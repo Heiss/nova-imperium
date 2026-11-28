@@ -2,7 +2,11 @@
 // render: the page „Nachrichten“ marks the reports as read (#169 and before),
 // and the chat of a guild that the member saw clears the mark on „Gilden“,
 // on the page of the guild, in the tab „Gilde“ or in the chat window (#496).
-import { guildChatShown, onGuildChatShown } from '../logic/chat-shown.ts';
+import {
+  guildChatShown,
+  onGuildChatShown,
+  pageInSight,
+} from '../logic/chat-shown.ts';
 import { chatToSee } from '../logic/menu-hints.ts';
 import { client } from '../logic/state.svelte.ts';
 import type { ClientCtx, ClientFeature } from './contract.ts';
@@ -49,6 +53,11 @@ export const clientFeature = {
     onGuildChatShown(() => {
       if (client.game) seeChat();
     });
+    // A tab in the background sees no chat in the window or a tab (PR #500).
+    const follow = (): void =>
+      pageInSight(document.visibilityState === 'visible');
+    follow();
+    document.addEventListener('visibilitychange', follow);
   },
   acts: () => ({}),
   afterRender: () => {

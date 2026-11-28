@@ -8,7 +8,7 @@
   import type { Readable } from 'svelte/store';
   import { showGuildChat } from '../logic/chat-shown.ts';
   import { chatBox } from '../logic/guilds.ts';
-  import { messageTabs } from '../logic/message-tabs.ts';
+  import { keptTab, messageTabs } from '../logic/message-tabs.ts';
   import { messagesPage } from '../logic/messages.ts';
   import { quickChoice } from '../logic/pm-compose.ts';
   import { privatePage, type MessageTab } from '../logic/private-messages.ts';
@@ -43,8 +43,12 @@
   // `lock` is fixed for the life of the view: it is set when the view is mounted.
   // svelte-ignore state_referenced_locally
   let chosen = $state<MessageTab>(lock ? 'inbox' : 'reports');
-  // A tab that went (the player left the guild): the inbox.
-  const tab = $derived(tabs.includes(chosen) ? chosen : 'inbox');
+  // A tab that went (the player left the guild): the inbox, also when the
+  // tab comes back later (PR #500).
+  const tab = $derived(keptTab(tabs, chosen));
+  $effect(() => {
+    chosen = keptTab(tabs, chosen);
+  });
   // The chat in sight is a visit of it (#496).
   $effect(() => {
     showGuildChat('messages', tab === 'guild');

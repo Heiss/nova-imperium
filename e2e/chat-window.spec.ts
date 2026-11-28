@@ -113,8 +113,12 @@ test.describe('the chat window (#496)', () => {
     await expect(
       chatwin(lead).getByRole('heading', { name: 'Chat' }),
     ).toBeVisible();
-    // „Gilde“ first; in sight, its count goes.
+    // „Gilde“ first, with the focus (PR #500); in sight, its count goes.
     await expect(tab(lead, /^Gilde/)).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(lead, /^Gilde/)).toBeFocused();
+    await expect(
+      chatwin(lead).getByRole('button', { name: 'Chat schließen' }),
+    ).toHaveAttribute('aria-expanded', 'true');
     await expect(windowLog(lead)).toContainText('Hallo Fenster');
     await expect(tab(lead, /^Gilde/)).toHaveText('Gilde', { timeout: 10000 });
     await expect(chatwin(lead)).toContainText(
@@ -181,6 +185,9 @@ test.describe('the chat window (#496)', () => {
       'true',
     );
     await chatwin(lead).getByRole('button', { name: 'Chat schließen' }).click();
+    // The focus goes back to „Chat“ (PR #500).
+    await expect(opener(lead)).toBeFocused();
+    await expect(opener(lead)).toHaveAttribute('aria-expanded', 'false');
     await lead.reload();
     await expect(opener(lead)).toBeVisible();
 
@@ -191,6 +198,105 @@ test.describe('the chat window (#496)', () => {
     await expect(
       lead.locator('#messages-panel-guild').getByRole('log', { name: 'Chat' }),
     ).toContainText('Antwort im Fenster');
+    expect(g.problems.flatMap((w) => w.problems)).toEqual([]);
+  });
+
+  test('the log of „Gilde“ stays at its newest line, also laid out while hidden; the window lies below the drawer of the Lexicanum (PR #500)', async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    const g = await guild(page, browser);
+    const { lead, member } = g;
+    await nav(lead, 'overview');
+    await opener(lead).click();
+    await tab(lead, /^Persönlich/).click();
+    // A short log, so a few lines overflow it (the page allows no inline
+    // style sheet; the style of the element is set through the DOM). The
+    // window is mounted once, so the log keeps it.
+    await chatwin(lead)
+      .locator('#chatwin-panel-guild .chat-log')
+      .evaluate((log) => {
+        (log as HTMLElement).style.maxHeight = '60px';
+      });
+    for (const text of ['eins', 'zwei', 'drei']) {
+      await member.waitForTimeout(2100);
+      await sayOnPage(member, text);
+    }
+    await expect(tab(lead, /^Gilde \(\d+\)$/)).toBeVisible({ timeout: 15000 });
+    await tab(lead, /^Gilde/).click();
+    const atEnd = (): Promise<boolean> =>
+      windowLog(lead).evaluate(
+        (log) =>
+          log.scrollHeight > log.clientHeight &&
+          log.scrollTop + log.clientHeight >= log.scrollHeight - 4,
+      );
+    await expect(windowLog(lead)).toContainText('drei');
+    await expect.poll(atEnd).toBe(true);
+    // A new line keeps it at the end.
+    await member.waitForTimeout(2100);
+    await sayOnPage(member, 'vier');
+    await expect(windowLog(lead)).toContainText('vier', { timeout: 10000 });
+    await expect.poll(atEnd).toBe(true);
+
+    // The drawer of the Lexicanum covers the window.
+    await lead.goto('/?view=buildings');
+    await lead
+      .getByRole('button', { name: 'Erklärung zu Adamant-Tiefbohrung' })
+      .click();
+    await expect(lead.locator('#lexicanum-panel')).toBeVisible();
+    await expect(chatwin(lead).locator('.chatwin')).toBeVisible();
+    const box = (await chatwin(lead).locator('.chatwin').boundingBox())!;
+    const top = await lead.evaluate(
+      ([x, y]) =>
+        document.elementFromPoint(x!, y!)?.closest('#lexicanum-panel') !== null,
+      [box.x + box.width / 2, box.y + box.height / 2],
+    );
+    expect(top).toBe(true);
+    expect(g.problems.flatMap((w) => w.problems)).toEqual([]);
+  });
+
+  test('„Nachrichten“ goes to „Posteingang“ when „Gilde“ goes, and stays there when it comes back (PR #500)', async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    const g = await guild(page, browser);
+    const { lead, member } = g;
+    const id = new URL(lead.url()).searchParams.get('guild')!;
+    await nav(member, 'messages');
+    const gilde = member.getByRole('tab', { name: /^Gilde/ });
+    await gilde.click();
+    await expect(gilde).toHaveAttribute('aria-selected', 'true');
+    // The Leitung removes the member: the tab goes, „Posteingang“ is shown.
+    const row = lead.locator('tr').filter({
+      has: lead.getByRole('cell', { name: g.memberName, exact: true }),
+    });
+    lead.once('dialog', (d) => void d.accept());
+    await row.getByRole('button', { name: 'Entfernen' }).click();
+    await expect(lastToast(lead)).toContainText('Mitglied entfernt.');
+    await expect(gilde).toHaveCount(0, { timeout: 15000 });
+    const inbox = member.getByRole('tab', { name: /^Posteingang/ });
+    await expect(inbox).toHaveAttribute('aria-selected', 'true');
+    // Back in the guild, without leaving the view: „Posteingang“ stays.
+    const applied = await member.evaluate(async (guildId) => {
+      const r = await fetch('/api/action', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'applyToGuild', id: guildId }),
+      });
+      return ((await r.json()) as { error?: string }).error;
+    }, id);
+    expect(applied).toBeUndefined();
+    await lead.reload();
+    await lead
+      .locator('p', { hasText: g.memberName })
+      .getByRole('button', { name: 'Annehmen' })
+      .click();
+    await expect(lastToast(lead)).toContainText('Bewerbung angenommen.');
+    await expect(gilde).toHaveCount(1, { timeout: 15000 });
+    await expect(inbox).toHaveAttribute('aria-selected', 'true');
+    await expect(gilde).toHaveAttribute('aria-selected', 'false');
     expect(g.problems.flatMap((w) => w.problems)).toEqual([]);
   });
 

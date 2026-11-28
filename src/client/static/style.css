@@ -981,13 +981,14 @@ textarea:focus-visible {
 #modal.show {
   display: flex;
 }
-/* The chat window at the bottom right (#496), below the toasts and the
-   modal; none on a phone (ChatWindow.svelte leaves it empty there too). */
+/* The chat window at the bottom right (#496), above the header (20), below
+   the drawer of the Lexicanum (30), the modal and the toasts (PR #500);
+   none on a phone (ChatWindow.svelte leaves it empty there too). */
 #chatwin {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 35;
+  z-index: 25;
   max-width: calc(100vw - 32px);
 }
 .chatwin-open {
@@ -1011,9 +1012,18 @@ textarea:focus-visible {
   gap: 8px;
   padding: 6px 10px;
 }
-.chatwin-hd h2 {
+.chatwin-title {
   margin: 0;
-  font-size: 1em;
+  font: 700 16px var(--head);
+  color: var(--gold);
+}
+.chatwin-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.chatwin-closed .chatwin-hd {
+  padding: 0;
 }
 .chatwin .pm-tabs {
   padding: 0 10px;

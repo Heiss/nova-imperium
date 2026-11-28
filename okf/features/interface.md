@@ -421,18 +421,26 @@ Up to 760 px only; the desktop stays as it is (D6).
   * Q3 Without a guild chat the window keeps its tab bar with „Persönlich“
     alone.
   * Q4 No window on the lock screen of the vacation mode or any other gate
-    (`renderGate` of `render.ts`), nor signed out.
+    (`renderGate` of `render.ts`), nor signed out; and no tab „Gilde“ under
+    „Nachrichten“ there, since the vacation refuses every action of the
+    guild chat (PR #500).
   * Q5 The count of „Gilde“ counts what the red mark counts: the entries of
     others and the events after the last visit (`chatUnreadCount`,
     `unreadCount` in the state).
   * While „Nachrichten“ is the view the window is gone: the poll follows one
     open conversation at a time (Q32 of #226), and the view shows the same.
   * Closed, a button „Chat“ with the sum of both counts, as „Chat (3)“;
-    open, the heading „Chat“, „Chat schließen“ and the tabs. Open or closed
+    open, the title „Chat“, „Chat schließen“ and the tabs. One button opens
+    and closes (`aria-expanded`, `aria-controls`); opening puts the focus on
+    the shown tab, closing keeps it on the button. The body of the window is
+    in the page only while open, and its title is a heading by role, not an
+    `h2` of the page, so nothing in it doubles a field or heading of the view
+    (PR #500). Open or closed
     and the tab are kept per player in this browser
     (`localStorage` `nova.chatwin.<uid>`), closed until the player opens it.
   * The window is `#chatwin` of `index.html`, outside the view, fixed at the
-    bottom right below the toasts and the modal (z 35), 360 px wide, at most
+    bottom right above the header (20) and below the drawer of the
+    Lexicanum (30), the modal and the toasts (z 25, PR #500), 360 px wide, at most
     70 % of the height; `display: none` at 760 px and below, and
     `ChatWindow.svelte` renders nothing there (`matchMedia`). It is mounted
     once per player (`views/chat-window.ts`) and follows the state, so the
@@ -440,6 +448,11 @@ Up to 760 px only; the desktop stays as it is (D6).
     its draft of the guild chat over a change of the view (`windowChat` of
     `drafts.svelte.ts`).
   * Updates come with the poll of 4 s, until #409.
+  * A chat log outside a render (the window, the tab „Gilde“) stays at its
+    newest line while the player has not scrolled up: when it comes into
+    sight and when new lines come (`ChatLog.svelte`, `logic/chat-scroll.ts`,
+    PR #500). The chat counts as seen there only while the page is in sight
+    (`document.visibilityState`, re-checked on `visibilitychange`).
 
 # Design draft
 

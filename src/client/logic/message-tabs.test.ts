@@ -1,6 +1,6 @@
 // The tabs of „Nachrichten“ with their counts (#226, #496).
 import { describe, expect, it } from 'vitest';
-import { counted, guildUnread, messageTabs } from './message-tabs.ts';
+import { counted, guildUnread, keptTab, messageTabs } from './message-tabs.ts';
 import type { GameState } from './types.ts';
 
 const state = (unread: number, chat: number | null) =>
@@ -57,11 +57,10 @@ describe('the tabs of „Nachrichten“', () => {
     ]);
   });
 
-  it('has no „Berichte“ on the lock screen of the vacation mode', () => {
+  it('has neither „Berichte“ nor „Gilde“ on the lock screen of the vacation mode (PR #500)', () => {
     expect(messageTabs(state(0, 1), true).map((t) => t.key)).toEqual([
       'inbox',
       'sent',
-      'guild',
     ]);
   });
 
@@ -70,5 +69,11 @@ describe('the tabs of „Nachrichten“', () => {
     expect(counted('Gilde', 12)).toBe('Gilde (12)');
     expect(guildUnread(state(0, null))).toBe(0);
     expect(guildUnread(state(0, 4))).toBe(4);
+  });
+
+  it('keeps the chosen tab while it is there, else „Posteingang“ (PR #500)', () => {
+    expect(keptTab(['inbox', 'sent', 'guild'], 'guild')).toBe('guild');
+    expect(keptTab(['inbox', 'sent'], 'guild')).toBe('inbox');
+    expect(keptTab(['reports', 'inbox'], 'reports')).toBe('reports');
   });
 });

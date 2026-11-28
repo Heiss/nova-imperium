@@ -204,7 +204,10 @@ The answers of the comment „Geklärt, Nachtrag“ (owner, 2026-11-15) to O15:
   „Gilde (n)“ with `unreadCount` of the state (the entries of the red
   mark). The chat in sight in the tab or the open window is a visit, as the
   page of the guild (`chatToSee` with `shown`, `src/client/logic/chat-shown.ts`,
-  `features/reading.ts`), also without a render.
+  `features/reading.ts`), also without a render. Only while the page is in sight
+  (PR #500). The tab is not on the lock screen of the vacation mode, which
+  refuses the actions of the chat. When the tab goes (the player left the
+  guild) „Nachrichten“ shows „Posteingang“ and keeps it.
 
 # Rules as built
 
