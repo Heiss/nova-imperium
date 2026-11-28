@@ -242,6 +242,34 @@ describe('planning a union whose arrival the leader’s fleet cannot reach at on
   });
 });
 
+describe('night protection for attack unions', () => {
+  it('refuses a delayed order whose chosen arrival is in the protection window', () => {
+    const ctx = setup();
+    ctx.clock.t = Date.UTC(2026, 0, 11, 20);
+    ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
+    const plan = Date.UTC(2026, 0, 12, 1);
+    expect(() =>
+      send(ctx, user(ctx, 'Anna'), go('p1_1_5', SHIPS, { plan })),
+    ).toThrow('Nachtruhe von 00:00 bis 07:00 Uhr');
+    expect(ctx.unions.ledBy('u_Anna')).toEqual([]);
+    expect(reservedAt(ctx, 'p1_1_5')).toEqual({});
+  });
+
+  it('rechecks a delayed attack on launch after the admin enables protection', () => {
+    const ctx = setup();
+    ctx.clock.t = Date.UTC(2026, 0, 12);
+    const { id, start } = planned(ctx);
+    const bert = bertJoins(ctx, id);
+    ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
+    ctx.clock.t = start;
+    tick(ctx);
+    expect(ctx.unions.get(id)).toBeNull();
+    expect(ctx.fleets.get(id)).toBeNull();
+    expect(ctx.fleets.get(bert.id)).toMatchObject({ state: 'back' });
+    expect(newest(ctx, 'u_Anna').text).toContain('Nachtruhe');
+  });
+});
+
 describe('the start of a planned fleet (#478)', () => {
   it('starts by itself at its time with the planned ships, pays the fuel then and arrives at X with the union', () => {
     const ctx = setup();

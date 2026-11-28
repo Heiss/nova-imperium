@@ -33,6 +33,7 @@ import {
 } from './fleet-actions.ts';
 import { attackEvent } from './guild-events.ts';
 import { dissolvedReport, RECALLED } from './union.ts';
+import { nightOrderRefusal } from './round.ts';
 
 const NONE = { m: 0, c: 0, d: 0 };
 
@@ -159,7 +160,9 @@ export function startPlanned(ctx: Ctx, row: Union): void {
   const ships = leftOf(s.ships, p.ships);
   if (!countUnits(ships))
     return notStarted(ctx, row, s.at, NOT_STARTED.ships(place));
-  const refused = targetRefusal(ctx, row, p, ships);
+  const refused =
+    nightOrderRefusal(ctx, UNION_MISSION, row.arr) ??
+    targetRefusal(ctx, row, p, ships);
   if (refused)
     return notStarted(ctx, row, s.at, NOT_STARTED.target(place, refused));
   const fuel = fuelFor(ships, distance(p, row.toC), s.pct);

@@ -62,6 +62,15 @@ const reports = (ctx: ReturnType<typeof testCtx>, uid: string) =>
   ctx.reports.ofPlayer(uid).map((r) => [r.title, r.text]);
 
 describe('missile: the launch', () => {
+  it('checks the impact time for night protection before spending rockets', () => {
+    const { ctx } = setup();
+    ctx.clock.t = Date.UTC(2026, 0, 11, 22, 59, 59);
+    ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
+    expect(() => launch(ctx, {})).toThrow('Nachtruhe von 00:00 bis 07:00 Uhr');
+    expect(ctx.planets.get('p1_1_5')!.def).toEqual({ ipm: 10 });
+    expect(ctx.fleets.all()).toEqual([]);
+  });
+
   it('takes the missiles off the planet and flies without a fleet slot', () => {
     const { ctx } = setup();
     expect(launch(ctx, { aim: 'gauss' })).toBe(

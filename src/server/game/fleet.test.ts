@@ -38,6 +38,46 @@ const go = (over = {}) => ({
   ...over,
 });
 
+describe('night protection for fleet orders', () => {
+  it('blocks a daytime launch that would arrive after midnight and allows a transport', () => {
+    const { ctx, a } = setup();
+    ctx.clock.t = Date.UTC(2026, 0, 11, 22, 59, 59);
+    ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
+    const before = ctx.planets.home(a.id)!;
+    expect(() => runAction(ctx, a.id, { ...go(), type: 'send' })).toThrow(
+      'Nachtruhe von 00:00 bis 07:00 Uhr',
+    );
+    expect(ctx.fleets.all()).toEqual([]);
+    expect(ctx.planets.home(a.id)).toEqual(before);
+    runAction(ctx, a.id, { ...go({ mission: 'transport' }), type: 'send' });
+    expect(ctx.fleets.all()).toMatchObject([{ mission: 'transport' }]);
+  });
+
+  it('allows a night launch that would arrive after the window ends', () => {
+    const { ctx, a } = setup();
+    ctx.clock.t = Date.UTC(2026, 0, 12, 5, 59, 59);
+    ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
+    send(ctx, a, go());
+    expect(ctx.fleets.all()[0]!.arr).toBeGreaterThanOrEqual(
+      Date.UTC(2026, 0, 12, 6),
+    );
+  });
+
+  it('leaves an attack in flight when protection is enabled', () => {
+    const { ctx, a } = setup();
+    ctx.clock.t = Date.UTC(2026, 0, 11, 22, 59, 59);
+    send(ctx, a, go());
+    const [attack] = ctx.fleets.all();
+    ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
+    ctx.clock.t = attack!.arr;
+    tick(ctx);
+    expect(ctx.fleets.get(attack!.id)).toMatchObject({
+      state: 'back',
+      recalled: false,
+    });
+  });
+});
+
 describe('sending fleets', () => {
   it('ignores ships asked for with 0 or not on the planet, satellites too (#46)', () => {
     const { ctx, a } = setup();

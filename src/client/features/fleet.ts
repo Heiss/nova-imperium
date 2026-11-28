@@ -7,6 +7,7 @@
 // logic/fleet-form.svelte.ts (#332), which the form binds; the handlers read
 // and write it, and logic/fleet-choice.ts works out what the form shows.
 import { settle } from '../../core/settle.ts';
+import { nightAttackRefusal } from '../../core/night-protection.ts';
 import type { Planet, Resources } from '../../core/types.ts';
 import { $, setField } from '../dom.ts';
 import { clampInt, dur, fmt } from '../logic/format.ts';
@@ -17,6 +18,7 @@ import {
   cargoPreview,
   cargoOne,
   type FleetForm,
+  type FleetPreview,
   fleetPreview,
 } from '../logic/game.ts';
 import { SPEEDS } from '../logic/fleet.ts';
@@ -190,6 +192,19 @@ const flying = (
 ): Extract<UnionJoin, { pct: number }> | undefined =>
   join && 'pct' in join ? join : undefined;
 
+function flightArrival(
+  mission: string,
+  now: number,
+  preview: FleetPreview,
+  join: UnionJoin | null,
+): string {
+  if (join && 'refusal' in join) return unionArrivalLine(join);
+  const arrival = join?.arr ?? now + preview.ms + preview.stay;
+  const refused = nightAttackRefusal(client.game!.round, mission, arrival);
+  if (refused) return unionArrivalLine({ refusal: refused });
+  return join ? unionArrivalLine(join) : arrivalLine(mission, now, preview);
+}
+
 function fleetCalc(): void {
   if (!$('#t_g') || !client.view || !client.game) return;
   settleKind();
@@ -215,7 +230,7 @@ function fleetCalc(): void {
   const now = client.now();
   set('i_dist', fmt(pv.dist));
   set('i_dur', dur(pv.ms));
-  set('i_arr', join ? unionArrivalLine(join) : arrivalLine(f.mission, now, pv));
+  set('i_arr', flightArrival(f.mission, now, pv, join));
   set(
     'i_fuel',
     `<span class="${pv.fuelShort ? 'bad' : ''}">${fmt(pv.fuel)}</span> Promethium`,
