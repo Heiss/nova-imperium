@@ -88,6 +88,9 @@ const LISTS: Record<string, Record<string, Verdict>> = {
     'row.key': constant('object keys of the catalog'),
   },
   'ChatLog.svelte': { 'line.id': source('guild_chat primary key') },
+  'ChatWindow.svelte': {
+    't.key': constant('the two tabs guild and private (chatWindowPage)'),
+  },
   'ChoicesBox.svelte': {
     'choice.value': constant('EXPLAIN_MODES and LEVEL_MODES'),
   },
@@ -325,6 +328,7 @@ const LOOPS: Record<string, string[]> = {
     'row.lines as line, i (i)',
   ],
   'ChatLog.svelte': ['log.lines as line (line.id)'],
+  'ChatWindow.svelte': ['page.tabs as t (t.key)'],
   'ChoicesBox.svelte': [
     'page.explain as choice (choice.value)',
     'page.levels as choice (choice.value)',
