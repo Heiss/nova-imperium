@@ -1,8 +1,21 @@
 // The rate limit per account for game actions and play time reports (#328,
-// #232): one counter for both.
+// #232): one counter for both. The brake of #468 comes on top for a braked
+// account and counts only the actions the player starts (`change` and
+// `click`, the play actions of #335): its play time reports and what the page
+// sends by itself keep the general limit, so the page keeps working and the
+// check still sees its play time (S1 [V]).
+import { countsAsPlayAction } from '../../core/action-kind.ts';
+import {
+  BRAKE_REFUSAL,
+  type Brake,
+  brakeOf,
+  brakeTold,
+} from '../../core/bot-brake.ts';
+import { BRAKE_ACTION } from '../../core/bot-hints.ts';
 import { record } from '../audit.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import type { User } from '../db/repos/players.ts';
+import { botSettings } from '../game/bot-settings.ts';
 import { type Ctx, fail } from '../game/context.ts';
 import { RateLimiter } from './rate-limit.ts';
 
@@ -25,58 +38,118 @@ const REFUSAL = 'Zu viele Aktionen in kurzer Zeit. Bitte warte einen Moment.';
 export interface ActionLimit {
   /** Counts one action or report of `u` and refuses it above the limit. */
   check(u: User, requestId: string): void;
+  /**
+   * Counts one play action `type` of a braked `u` (#468) and refuses it above
+   * the brake's limit per minute or within its minimum gap since the last
+   * action it took; an account without a brake and an action the page sends
+   * by itself pass.
+   */
+  brake(u: User, requestId: string, type: string): void;
   sweep(): void;
 }
 
-export function actionLimit(ctx: Ctx): ActionLimit {
-  const counts = new RateLimiter(ACTIONS_PER_MINUTE, WINDOW_MS, ctx.now);
+/**
+ * The note of a refusal in the audit log, at most once an hour per account
+ * (owner, 2026-11-19, #328): one per kind, the limit and the brake.
+ */
+function auditNote(ctx: Ctx, action: string) {
   // When the audit log last heard of an account. A miss asks the audit log
   // once, so the hour holds across a restart.
   const noted = new Map<string, number>();
   const lastNote = (id: string): number | undefined => {
     if (noted.has(id)) return noted.get(id);
-    const t = ctx.admin.lastAuditTime(id, LIMIT_AUDIT_ACTION);
+    const t = ctx.admin.lastAuditTime(id, action);
     if (t !== undefined) noted.set(id, t);
     return t;
   };
-  const note = (u: User, requestId: string): void => {
-    const t = ctx.now();
-    // Never noted: infinitely long ago.
-    const last = lastNote(u.id) ?? -Infinity;
-    if (t - last < AUDIT_EVERY_MS) return;
-    try {
-      record(
-        ctx,
-        {
-          category: 'game',
-          action: LIMIT_AUDIT_ACTION,
-          actor: u.id,
-          requestId,
-          detail: {
-            limit: ACTIONS_PER_MINUTE,
-            windowSeconds: WINDOW_MS / 1000,
-          },
-        },
-        'rejected',
-      );
-      noted.set(u.id, t);
-    } catch (error) {
-      // A busy log must not turn the refusal into a retry; the next
-      // refusal writes the entry.
-      if (!isDatabaseBusy(error)) throw error;
-    }
-  };
   return {
-    check(u, requestId) {
-      if (!counts.limited(u.id)) return;
-      note(u, requestId);
-      fail(REFUSAL);
+    note(u: User, requestId: string, detail: Record<string, number>): void {
+      const t = ctx.now();
+      // Never noted: infinitely long ago.
+      const last = lastNote(u.id) ?? -Infinity;
+      if (t - last < AUDIT_EVERY_MS) return;
+      try {
+        record(
+          ctx,
+          { category: 'game', action, actor: u.id, requestId, detail },
+          'rejected',
+        );
+        noted.set(u.id, t);
+      } catch (error) {
+        // A busy log must not turn the refusal into a retry; the next
+        // refusal writes the entry.
+        if (!isDatabaseBusy(error)) throw error;
+      }
     },
-    sweep() {
-      counts.sweep();
+    sweep(): void {
       const t = ctx.now();
       for (const [id, at] of noted)
         if (t - at >= AUDIT_EVERY_MS) noted.delete(id);
+    },
+  };
+}
+
+/** The window and the last taken action of the braked accounts (#468). */
+function brakeCounter(now: () => number) {
+  const windows = new Map<string, { n: number; until: number }>();
+  const taken = new Map<string, number>();
+  return {
+    /** Counts one action; true when the brake `b` refuses it. */
+    refuses(id: string, b: Brake): boolean {
+      const t = now();
+      let w = windows.get(id);
+      if (!w || w.until <= t) {
+        w = { n: 0, until: t + WINDOW_MS };
+        windows.set(id, w);
+      }
+      w.n++;
+      const last = taken.get(id) ?? -Infinity;
+      if (w.n > b.perMinute || t - last < b.gapMs) return true;
+      taken.set(id, t);
+      return false;
+    },
+    sweep(): void {
+      const t = now();
+      for (const [id, w] of windows) if (w.until <= t) windows.delete(id);
+      // No gap is longer than a minute (src/core/bot-brake.ts).
+      for (const [id, at] of taken) if (t - at >= WINDOW_MS) taken.delete(id);
+    },
+  };
+}
+
+export function actionLimit(ctx: Ctx): ActionLimit {
+  const counts = new RateLimiter(ACTIONS_PER_MINUTE, WINDOW_MS, ctx.now);
+  const limitNote = auditNote(ctx, LIMIT_AUDIT_ACTION);
+  const brakeNote = auditNote(ctx, BRAKE_ACTION);
+  const braked = brakeCounter(ctx.now);
+  return {
+    check(u, requestId) {
+      if (!counts.limited(u.id)) return;
+      limitNote.note(u, requestId, {
+        limit: ACTIONS_PER_MINUTE,
+        windowSeconds: WINDOW_MS / 1000,
+      });
+      fail(REFUSAL);
+    },
+    brake(u, requestId, type) {
+      if (!countsAsPlayAction(type)) return;
+      const check = ctx.admin.botCheck(u.id);
+      if (!check) return;
+      const values = botSettings(ctx);
+      const b = brakeOf(check.stage, values);
+      if (!b || !braked.refuses(u.id, b)) return;
+      brakeNote.note(u, requestId, {
+        limit: b.perMinute,
+        gapSeconds: b.gapMs / 1000,
+      });
+      // Only with „Nachricht bei Bremse“ does the refusal name the brake.
+      fail(brakeTold(values) ? BRAKE_REFUSAL : REFUSAL);
+    },
+    sweep() {
+      counts.sweep();
+      limitNote.sweep();
+      brakeNote.sweep();
+      braked.sweep();
     },
   };
 }

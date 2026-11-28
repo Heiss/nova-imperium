@@ -229,10 +229,10 @@ export const setMoon = (planet: string, chance: number): Promise<void> =>
     await loadPlayers();
   });
 
-/** „Automatisierung prüfen“ on or off for the open record (#181), then the record again. */
-export const switchBotCheck = (player: string, on: boolean): Promise<void> =>
+/** The stage of the check of the open record (#181, #468), then the record again. */
+export const switchBotCheck = (player: string, stage: number): Promise<void> =>
   run(async () => {
-    await call('bot-check', { player, on });
+    await call('bot-check', { player, stage });
     await loadPlayers();
   });
 

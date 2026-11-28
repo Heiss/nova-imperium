@@ -69,7 +69,7 @@ test.describe('admin', () => {
     await other.close();
   });
 
-  test('the admin switches „Automatisierung prüfen“ on and sees the facts since then; the player sees nothing (#181)', async ({
+  test('the admin sets „Automatisierung prüfen“ to „Prüfen“ and sees the facts since then; the player sees nothing (#181, #468)', async ({
     page,
     browser,
   }) => {
@@ -87,12 +87,19 @@ test.describe('admin', () => {
       .locator('[data-admin=stats]')
       .getByRole('button', { name: pilot, exact: true })
       .click();
+    // The stage control of #468: „Aus“ at the start.
     const check = page.getByLabel('Automatisierung prüfen');
-    await expect(check).not.toBeChecked();
+    await expect(check).toHaveValue('0');
+    await expect(check.locator('option')).toHaveText([
+      'Aus',
+      'Prüfen',
+      'Prüfen + leichte Bremse',
+      'Prüfen + starke Bremse',
+    ]);
     await expect(page.locator('[data-admin=bot-check-status]')).toHaveText(
       'Nicht geprüft',
     );
-    await check.check();
+    await check.selectOption('Prüfen');
     await expect(page.locator('[data-admin=bot-check-status]')).toContainText(
       'Geprüft seit',
     );
@@ -119,7 +126,7 @@ test.describe('admin', () => {
     await expect(page.locator('[data-admin=bot-hints] li')).toContainText(
       /: 1 Aktion, davon \d+ ohne aktive Spielzeit; 0 Treffer der Aktionsgrenze$/,
     );
-    await check.uncheck();
+    await check.selectOption('Aus');
     await expect(page.locator('[data-admin=bot-check-status]')).toHaveText(
       'Nicht geprüft',
     );
@@ -127,7 +134,7 @@ test.describe('admin', () => {
     await other.close();
   });
 
-  test('a refused „Automatisierung prüfen“ leaves the box as the server has it (#181)', async ({
+  test('a refused stage of „Automatisierung prüfen“ leaves the field as the server has it (#181, #468)', async ({
     page,
     browser,
   }) => {
@@ -146,30 +153,30 @@ test.describe('admin', () => {
       .getByRole('button', { name: pilot, exact: true })
       .click();
     const check = page.getByLabel('Automatisierung prüfen');
-    await expect(check).not.toBeChecked();
-    // The server refuses the switch: the box shows the state it confirmed.
+    await expect(check).toHaveValue('0');
+    // The server refuses the stage: the field shows the stage it confirmed.
     await page.route('**/api/admin/bot-check', (route) =>
       route.fulfill({
         status: 400,
         json: { error: 'Spieler nicht gefunden.' },
       }),
     );
-    await check.click();
+    await check.selectOption('Prüfen + starke Bremse');
     await expect(page.getByText('Spieler nicht gefunden.')).toBeVisible();
     // At once, not after the next redraw of the poll (which would set it
-    // back about 4 s later): checked without waiting.
-    expect(await check.isChecked()).toBe(false);
-    await expect(check).not.toBeChecked();
+    // back about 4 s later): read without waiting.
+    expect(await check.inputValue()).toBe('0');
+    await expect(check).toHaveValue('0');
     await expect(page.locator('[data-admin=bot-check-status]')).toHaveText(
       'Nicht geprüft',
     );
-    // Once the server takes it, the box is ticked.
+    // Once the server takes it, the field shows the stage.
     await page.unroute('**/api/admin/bot-check');
-    await check.click();
+    await check.selectOption('Prüfen + starke Bremse');
     await expect(page.locator('[data-admin=bot-check-status]')).toContainText(
       'Geprüft seit',
     );
-    await expect(check).toBeChecked();
+    await expect(check).toHaveValue('3');
   });
 
   test('only an admin made by the operator sees the admin panel', async ({
@@ -281,6 +288,7 @@ test.describe('admin (#68)', () => {
       'Gemeldete Nachrichten',
       'Einladungen',
       'Universum',
+      'Automatisierung',
       'Servernachricht',
     ];
     /** Only the shown tab is selected and in the tab order, and it has the focus. */

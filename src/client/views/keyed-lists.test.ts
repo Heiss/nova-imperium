@@ -55,8 +55,13 @@ const LISTS: Record<string, Record<string, Verdict>> = {
     i: index,
     r: index,
   },
+  'AdminAutomation.svelte': {
+    's.key': constant('the keys of BOT_SETTINGS'),
+    'c.value': constant('the two values of an on/off switch'),
+  },
   'AdminBotCheck.svelte': {
     line: source('one line per day, grouped in a Map, starting with the date'),
+    's.stage': constant('the stages of BOT_STAGES'),
   },
   'AdminDiagnostics.svelte': {
     id: constant('object keys of the players'),
@@ -286,7 +291,11 @@ const LOOPS: Record<string, string[]> = {
     'page.table.rows as row, r (r)',
     'row as cell, i (i)',
   ],
-  'AdminBotCheck.svelte': ['check.lines as line (line)'],
+  'AdminAutomation.svelte': ['specs as s (s.key)', 's.choices as c (c.value)'],
+  'AdminBotCheck.svelte': [
+    'BOT_STAGES as s (s.stage)',
+    'check.lines as line (line)',
+  ],
   'AdminDiagnostics.svelte': [
     'Object.entries(players) as [id, p] (id)',
     'outcomes as [value, label] (value)',

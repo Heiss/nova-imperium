@@ -42,14 +42,22 @@ async function world() {
 
 const recordOf = async (s: Awaited<ReturnType<typeof world>>) =>
   (await s.call('POST', '/api/admin/player', { player: 'u_Lea' })).json as {
-    botCheck: { since: number | null; days: { actions: number }[] };
+    botCheck: {
+      since: number | null;
+      stage: number;
+      days: { actions: number }[];
+    };
   };
 
 describe('POST /api/admin/bot-check (#181)', () => {
   it('is off by default and shows nothing, even with actions in the log', async () => {
     const s = await world();
     played(s.ctx, 'u_Lea');
-    expect((await recordOf(s)).botCheck).toEqual({ since: null, days: [] });
+    expect((await recordOf(s)).botCheck).toEqual({
+      since: null,
+      stage: 0,
+      days: [],
+    });
   });
 
   it('switches on with an audit entry, and the record shows only what came after', async () => {
@@ -59,10 +67,12 @@ describe('POST /api/admin/bot-check (#181)', () => {
     const on = s.ctx.clock.t;
     const switched = await s.call('POST', '/api/admin/bot-check', {
       player: 'u_Lea',
-      on: true,
+      stage: 1,
     });
     expect(switched.status).toBe(200);
-    expect(switched.json).toEqual({ botCheck: { since: on, days: [] } });
+    expect(switched.json).toEqual({
+      botCheck: { since: on, stage: 1, days: [] },
+    });
     expect(botAudit(s.ctx)).toEqual([
       {
         time: on,
@@ -71,7 +81,7 @@ describe('POST /api/admin/bot-check (#181)', () => {
         action: 'botCheck',
         target: 'u_Lea',
         outcome: 'ok',
-        detail: JSON.stringify({ on: true }),
+        detail: JSON.stringify({ before: 0, stage: 1 }),
       },
     ]);
     s.ctx.clock.t += 2000;
@@ -105,30 +115,30 @@ describe('POST /api/admin/bot-check (#181)', () => {
 
   it('switches off, and on again starts a new period (Q39)', async () => {
     const s = await world();
-    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', on: true });
+    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
     played(s.ctx, 'u_Lea');
     s.ctx.clock.t += 1000;
     const off = await s.call('POST', '/api/admin/bot-check', {
       player: 'u_Lea',
-      on: false,
+      stage: 0,
     });
-    expect(off.json).toEqual({ botCheck: { since: null, days: [] } });
+    expect(off.json).toEqual({ botCheck: { since: null, stage: 0, days: [] } });
     expect(s.ctx.db.prepare('SELECT * FROM bot_checks').all()).toEqual([]);
     s.ctx.clock.t += 1000;
-    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', on: true });
+    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
     expect((await recordOf(s)).botCheck.days).toEqual([]);
     expect(
       botAudit(s.ctx).map((r) => (r as { detail: string }).detail),
     ).toEqual([
-      JSON.stringify({ on: true }),
-      JSON.stringify({ on: false }),
-      JSON.stringify({ on: true }),
+      JSON.stringify({ before: 0, stage: 1 }),
+      JSON.stringify({ before: 1, stage: 0 }),
+      JSON.stringify({ before: 0, stage: 1 }),
     ]);
   });
 
   it('shows no day older than 30 days, though the log and the play time still hold it', async () => {
     const s = await world();
-    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', on: true });
+    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
     played(s.ctx, 'u_Lea');
     s.ctx.playtime.append({
       user: 'u_Lea',
@@ -160,20 +170,25 @@ describe('POST /api/admin/bot-check (#181)', () => {
     expect(days[0]!.outsidePlay).toBe(1);
   });
 
-  it('refuses a player who is not there, a missing on or off and a non-admin', async () => {
+  it('refuses a player who is not there, a stage that is none and a non-admin', async () => {
     const s = await world();
     expect(
       (
         await s.call('POST', '/api/admin/bot-check', {
           player: 'u_X',
-          on: true,
+          stage: 1,
         })
       ).json,
     ).toEqual({ error: 'Spieler nicht gefunden.' });
-    expect(
-      (await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', on: 1 }))
-        .json,
-    ).toEqual({ error: 'Bitte an oder aus wählen.' });
+    for (const stage of [true, '1', 4, -1, 1.5, null])
+      expect(
+        (
+          await s.call('POST', '/api/admin/bot-check', {
+            player: 'u_Lea',
+            stage,
+          })
+        ).json,
+      ).toEqual({ error: 'Bitte eine Stufe wählen.' });
     expect(s.ctx.db.prepare('SELECT * FROM bot_checks').all()).toEqual([]);
     const p = await start();
     addUser(p.ctx, 'Lea');
@@ -181,7 +196,7 @@ describe('POST /api/admin/bot-check (#181)', () => {
     await p.call('POST', '/api/login', { name: 'lea', password: 'secret1' });
     const refused = await p.call('POST', '/api/admin/bot-check', {
       player: 'u_Lea',
-      on: true,
+      stage: 1,
     });
     expect(refused.status).toBe(400);
     expect(refused.json).toEqual({ error: expect.any(String) });
@@ -203,14 +218,14 @@ describe('the player cannot tell the check (#181, D5)', () => {
       return JSON.stringify({ answer, state: stateFor(s.ctx, lea) });
     };
     const off = seen();
-    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', on: true });
+    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
     expect(seen()).toBe(off);
     expect(seen()).not.toContain('botCheck');
   });
 
   it('goes with the account, with the audit rows the hints read', async () => {
     const s = await world();
-    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', on: true });
+    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
     played(s.ctx, 'u_Lea');
     deleteAccount(s.ctx, s.ctx.players.get('u_Lea')!, 'secret1');
     expect(s.ctx.db.prepare('SELECT * FROM bot_checks').all()).toEqual([]);
