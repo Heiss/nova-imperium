@@ -78,6 +78,9 @@ describe('the report of a brake (#468, comment 4; coordinator, 2026-11-28)', () 
   it('is sent when a brake is switched on from no brake, not between the brakes and not when it ends', async () => {
     const s = await world();
     told(s, true);
+    s.ctx.db
+      .prepare("INSERT INTO push_subscriptions VALUES ('e', 'u_Lea', 'k', 'a')")
+      .run();
     await stageTo(s, 1);
     expect(reports(s)).toEqual([]);
     await stageTo(s, 2);
@@ -92,6 +95,20 @@ describe('the report of a brake (#468, comment 4; coordinator, 2026-11-28)', () 
     expect(reports(s)).toHaveLength(3);
     const report = s.ctx.reports.ofPlayer('u_Lea')[0]!;
     expect(report).toMatchObject({ type: 'info', ...BRAKE_REPORT });
+    // Each report goes as a push of the kind „Servernachrichten“.
+    expect(
+      s.ctx.db
+        .prepare(
+          "SELECT kind, body, topic FROM push_jobs WHERE topic = 'announcement'",
+        )
+        .all(),
+    ).toEqual(
+      Array.from({ length: 3 }, () => ({
+        kind: 'messages',
+        body: BRAKE_REPORT.text,
+        topic: 'announcement',
+      })),
+    );
   });
 });
 
@@ -197,6 +214,13 @@ describe('the brake of the game actions (#468, decisions 5 and 6)', () => {
       s.ctx.clock.t,
     );
     expect(days.reduce((n, d) => n + d.limitHits, 0)).toBe(0);
+    // Only the renames taken are actions; the refusals are not.
+    expect(days.reduce((n, d) => n + d.actions, 0)).toBe(
+      s.ctx.admin
+        .gameActions('u_Lea', since)
+        .filter((a) => a.action !== 'brake').length,
+    );
+    expect(days.reduce((n, d) => n + d.actions, 0)).toBeGreaterThan(0);
     expect(
       s.ctx.admin.gameActions('u_Lea', since).map((a) => a.action),
     ).toContain('brake');

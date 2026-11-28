@@ -46,10 +46,12 @@ describe('„Automatisierung speichern“ (#468)', () => {
     expect(botForm).toEqual({ botLightGap: '700' });
   });
 
-  it('sends nothing but an empty object without the settings', async () => {
-    client.game = {} as never;
-    const act = vi.fn(async () => true);
-    await clientFeature.acts({ act } as never).saveBotSettings!();
-    expect(act).toHaveBeenCalledWith('botSettings', { settings: {} });
+  it('sends nothing but an empty object without the settings or without a state', async () => {
+    for (const game of [{}, null]) {
+      client.game = game as never;
+      const act = vi.fn(async () => true);
+      await clientFeature.acts({ act } as never).saveBotSettings!();
+      expect(act).toHaveBeenCalledWith('botSettings', { settings: {} });
+    }
   });
 });

@@ -246,8 +246,8 @@
   >
     <Box title="Automatisierung"
       ><AdminAutomation
-        specs={page.automation.specs}
-        values={page.automation.values}
+        specs={page.automation?.specs ?? []}
+        values={page.automation?.values ?? {}}
       /></Box
     >
   </section>

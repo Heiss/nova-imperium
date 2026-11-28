@@ -90,7 +90,7 @@ function auditNote(ctx: Ctx, action: string) {
 }
 
 /** The window and the last taken action of the braked accounts (#468). */
-function brakeCounter(now: () => number) {
+export function brakeCounter(now: () => number) {
   const windows = new Map<string, { n: number; until: number }>();
   const taken = new Map<string, number>();
   return {
@@ -114,14 +114,20 @@ function brakeCounter(now: () => number) {
       // No gap is longer than a minute (src/core/bot-brake.ts).
       for (const [id, at] of taken) if (t - at >= WINDOW_MS) taken.delete(id);
     },
+    /** The windows and the last actions held, for the sweep's test. */
+    get size(): number {
+      return windows.size + taken.size;
+    },
   };
 }
 
-export function actionLimit(ctx: Ctx): ActionLimit {
+export function actionLimit(
+  ctx: Ctx,
+  braked = brakeCounter(ctx.now),
+): ActionLimit {
   const counts = new RateLimiter(ACTIONS_PER_MINUTE, WINDOW_MS, ctx.now);
   const limitNote = auditNote(ctx, LIMIT_AUDIT_ACTION);
   const brakeNote = auditNote(ctx, BRAKE_ACTION);
-  const braked = brakeCounter(ctx.now);
   return {
     check(u, requestId) {
       if (!counts.limited(u.id)) return;
