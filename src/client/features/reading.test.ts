@@ -15,8 +15,8 @@ const game = (readAt: number, reports: { time: number }[]) =>
 const page = {
   visibilityState: 'visible',
   listeners: [] as (() => void)[],
-  addEventListener(_: string, listener: () => void) {
-    this.listeners.push(listener);
+  addEventListener(type: string, listener: () => void) {
+    if (type === 'visibilitychange') this.listeners.push(listener);
   },
   turn(state: 'visible' | 'hidden') {
     this.visibilityState = state;
@@ -96,6 +96,43 @@ describe('the guild chat in the window or a tab (#496)', () => {
     showGuildChat('window', true);
     await vi.advanceTimersByTimeAsync(600);
     expect(ctx.quiet).toHaveBeenCalledWith('seeGuildChat', { id: 7 });
+  });
+
+  it('is seen on the page of the own guild after a render, once while the visit is on its way', async () => {
+    const ctx = fakeCtx();
+    clientFeature.listen(ctx);
+    client.ui.view = 'guilds';
+    client.ui.params = { guild: 'g1' };
+    client.game = member(true);
+    clientFeature.afterRender();
+    clientFeature.afterRender();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(ctx.quiet).toHaveBeenCalledOnce();
+    expect(ctx.quiet).toHaveBeenCalledWith('seeGuildChat', { id: 7 });
+    client.ui.params = {};
+  });
+
+  it('comes into sight without a game: nothing happens', () => {
+    const ctx = fakeCtx();
+    clientFeature.listen(ctx);
+    client.game = null;
+    expect(() => showGuildChat('window', true)).not.toThrow();
+    expect(ctx.quiet).not.toHaveBeenCalled();
+  });
+
+  it('takes a page that starts in the background as out of sight (PR #500)', async () => {
+    const ctx = fakeCtx();
+    page.visibilityState = 'hidden';
+    clientFeature.listen(ctx);
+    client.ui.view = 'overview';
+    client.game = member(true);
+    showGuildChat('window', true);
+    clientFeature.afterRender();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ctx.quiet).not.toHaveBeenCalled();
+    page.turn('visible');
+    await vi.advanceTimersByTimeAsync(600);
+    expect(ctx.quiet).toHaveBeenCalledOnce();
   });
 
   it('is not seen in a page in the background, and seen when the page comes back (PR #500)', async () => {
