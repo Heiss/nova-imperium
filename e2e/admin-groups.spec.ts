@@ -30,6 +30,8 @@ const ROUND_HEADINGS = [
   'Highscore',
   // The cap and the resources per percent of the moon chance (#433), live.
   'Monde',
+  // The switch of the chat window (#496), live.
+  'Chatfenster',
 ];
 
 /** The tab „Universum“: the base values, then the features with live settings, in the same order. */
@@ -51,6 +53,8 @@ const UNIVERSE_HEADINGS = [
   'Highscore',
   // The cap and the resources per percent of the moon chance (#433), live.
   'Monde',
+  // The switch of the chat window (#496), live.
+  'Chatfenster',
 ];
 
 async function violations(page: Page): Promise<string[]> {
