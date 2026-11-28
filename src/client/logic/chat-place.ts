@@ -8,7 +8,7 @@ import type { DraftField } from './drafts.svelte.ts';
 export type ChatPlace = 'guild' | 'messages' | 'window';
 
 /** The id of the form of the guild chat, and the prefix of every other place. */
-export const CHAT_FORM = 'guildchatform';
+const CHAT_FORM = 'guildchatform';
 const CHAT_FIELD = 'chat_text';
 
 /** The ids of the form and of its text field at `place`. */

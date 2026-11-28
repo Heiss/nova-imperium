@@ -120,7 +120,13 @@ describe('the chat box (#169)', () => {
   it('has no chat box without a chat right or outside the guild', () => {
     expect(view(null)).not.toContain('<div class="hd">Chat</div>');
     const outside = view(
-      { read: true, write: true, messages: [message()], unread: false, unreadCount: 0 },
+      {
+        read: true,
+        write: true,
+        messages: [message()],
+        unread: false,
+        unreadCount: 0,
+      },
       { member: false },
     );
     expect(outside).not.toContain('<div class="hd">Chat</div>');
@@ -178,7 +184,13 @@ describe('events and the notice in the chat box (#169; owner, 2026-11-15)', () =
     const line = '<p class="dim">Die Spielleitung kann diesen Chat lesen.</p>';
     expect(chat([])).toContain(line);
     expect(
-      view({ read: false, write: true, messages: [], unread: false, unreadCount: 0 }),
+      view({
+        read: false,
+        write: true,
+        messages: [],
+        unread: false,
+        unreadCount: 0,
+      }),
     ).toContain(line);
     expect(view(null)).not.toContain('Spielleitung');
   });

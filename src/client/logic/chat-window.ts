@@ -20,7 +20,7 @@ export const CHAT_WINDOW_LABELS = {
   private: 'Persönlich',
 } as const;
 
-export interface ChatWindowTabModel {
+interface ChatWindowTabModel {
   key: ChatWindowTab;
   label: string;
 }
@@ -92,9 +92,11 @@ const keyOf = (uid: string): string => `nova.chatwin.${uid}`;
 /** The prefs of the player; none stored, unreadable or no storage: closed. */
 export function readPrefs(uid: string, store: () => Store): ChatWindowPrefs {
   try {
-    const raw: unknown = JSON.parse(store().getItem(keyOf(uid)) ?? 'null');
-    if (typeof raw !== 'object' || raw === null) return NO_PREFS;
-    const { open, tab } = raw as Record<string, unknown>;
+    // Nothing stored reads "null"; null and what is no JSON throw, and are
+    // closed; any other value without the two fields reads closed too.
+    const { open, tab } = JSON.parse(
+      String(store().getItem(keyOf(uid))),
+    ) as Record<string, unknown>;
     return {
       open: open === true,
       tab: tab === 'private' ? 'private' : 'guild',
