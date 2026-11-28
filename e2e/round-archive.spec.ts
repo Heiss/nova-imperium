@@ -212,16 +212,27 @@ test.describe('the provisional report of the admin, view H (#235)', () => {
 
     // The preview does not move unasked: a player who joins now is not in it
     // until the admin asks again (view H: refresh feedback only).
+    // The new player changes the state of the admin, and the poll draws it:
+    // the spec waits for the first state that names the player, however late
+    // the poll comes under load, not for a fixed window (#495).
+    const named = page.waitForResponse(async (r) => {
+      if (!r.url().includes('/api/state') || !r.ok()) return false;
+      try {
+        return (await r.text()).includes(late);
+      } catch {
+        return false;
+      }
+    });
     await registerByMail(other, late);
     const refresh = box.getByRole('button', { name: 'Vorschau aktualisieren' });
     await expect(refresh).toHaveCount(1);
-    // The new player changes the state of the admin, and the poll draws it:
-    // the player choice of the event log names the new player (#361; the page
+    await named;
+    // The player choice of the event log names the new player (#361; the page
     // keeps its nodes over that render). The preview still does not show the
     // player until the admin asks.
     await expect(
       page.locator('#audit-player option', { hasText: late }),
-    ).toHaveCount(1, { timeout: 15000 });
+    ).toHaveCount(1);
     await refresh.click();
     await expect(ranking.locator('tr', { hasText: late })).toHaveCount(1);
     await expect(lastToast(page)).toContainText('Vorschau aktualisiert.');
