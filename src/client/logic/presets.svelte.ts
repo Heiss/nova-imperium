@@ -23,10 +23,38 @@ export function askPreset(place: PresetPlace, id: PresetId): void {
   presetAsk.id = id;
 }
 
-/** Closes the question. */
-export function closePreset(): void {
+/** Closes the question; with `place`, only a question open there. */
+export function closePreset(place?: PresetPlace): void {
+  if (place && presetAsk.place !== place) return;
   presetAsk.place = null;
   presetAsk.id = null;
+}
+
+/** The parts of the row of the presets that the focus moves between. */
+interface PresetRoot {
+  contains(node: Node | null): boolean;
+  querySelector(selector: string): { focus(): void } | null;
+}
+
+/**
+ * Moves the focus with the question (#441, review of #498): into the question
+ * when it opens, and back to the button of its preset when it closes, as
+ * „Umstellen“ and „Abbrechen“ leave the page with it. A focus the admin put
+ * elsewhere, outside the row, stays where it is.
+ */
+export function movePresetFocus(
+  root: PresetRoot,
+  was: PresetId | null,
+  now: PresetId | null,
+  active: Element | null,
+): void {
+  if (now === was) return;
+  if (active && active !== document.body && !root.contains(active)) return;
+  root
+    .querySelector(
+      now ? '[role=alertdialog]' : `[data-act=askPreset][data-id="${was}"]`,
+    )
+    ?.focus();
 }
 
 /** The question of a preset, in the owner's words (#441, 237). */

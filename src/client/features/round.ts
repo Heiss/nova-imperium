@@ -86,8 +86,9 @@ export const clientFeature = {
   },
   acts: ({ act, modal }) => ({
     reset: () => {
-      // A question of a preset left open goes with the old dialog (#441).
-      closePreset();
+      // A question of a preset left open goes with the old dialog (#441);
+      // one open under „Universum“ stays (review of #498).
+      closePreset('round');
       modal(
         roundDialog(
           client.game!.round,

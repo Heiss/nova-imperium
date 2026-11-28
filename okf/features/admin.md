@@ -468,7 +468,11 @@ universe settings) and their ranges are not decided yet.
     owner, 2026-11-28) has a
     button per preset; the question stands in place, below the buttons, as
     the dialog „Neue Runde“ is itself in the modal, and stays open over a
-    redraw (`logic/presets.svelte.ts`). `features/presets.ts` fills the
+    redraw (`logic/presets.svelte.ts`). One question is open at a time;
+    opening „Neue Runde“ closes only a question of the dialog, not one
+    under „Universum“. [V] The focus moves into the question when it opens
+    and back to the button of its preset when it closes, unless the admin
+    put it outside the row meanwhile (`movePresetFocus`, review of #498). `features/presets.ts` fills the
     fields: in „Neue Runde“ every field by its id, in „Universum“ the base
     values and the rows of the live settings (`presetUniverse` in
     `src/core/universe.ts`); each field reports its change like a typed one,
