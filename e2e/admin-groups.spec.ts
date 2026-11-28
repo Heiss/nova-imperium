@@ -224,7 +224,7 @@ for (const tag of ['', ' @phone']) {
       await dialog.getByRole('button', { name: 'Ja, neue Runde' }).click();
       await expect(lastToast(page)).toContainText('Abgefangen.');
       expect(sent).toMatchObject({
-        marketFee: 7,
+        market: { marketFee: 7 },
         unionTimingOn: 0,
         nightProtectionOn: 1,
         nightProtectionStart: 23,
