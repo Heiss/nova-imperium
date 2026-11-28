@@ -2,4 +2,4 @@
 art: geändert
 ---
 
-Verbandsangriff: Der Anführer kann eine spätere Ankunft planen. Seine Flotte startet dann von selbst, mit den Schiffen, die noch da sind; fehlt dann der Treibstoff, löst sich der Verband auf.
+Verbandsangriff: Admins können das Timing pro Runde ein- und ausschalten. Mit Timing kann der Anführer eine spätere Ankunft wählen und seine Flotte automatisch starten lassen. Ohne Timing müssen neue Verbände sofort starten.

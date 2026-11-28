@@ -34,17 +34,19 @@ const KEYS = [
   'roundUnionPlayers',
   'roundUnionCutoff',
   'roundUnionOn',
+  'roundUnionTimingOn',
 ];
 const setting = (key: string) => ROUND_SETTINGS.find((s) => s.key === key)!;
 
 describe('the settings of the round', () => {
-  it('are three live number fields with the classic values and the live switch (D3, X1, #466)', () => {
+  it('are three live number fields with the classic values and the live switches (D3, X1, #466)', () => {
     expect(UNION_DEFAULTS).toEqual({ fleets: 16, players: 5, cutoff: 0 });
     expect(roundSettings.map((s) => [s.key, s.name, s.order, s.def])).toEqual([
       ['roundUnionFleets', 'unionFleets', 200, 16],
       ['roundUnionPlayers', 'unionPlayers', 210, 5],
       ['roundUnionCutoff', 'unionCutoff', 230, 0],
       ['roundUnionOn', 'unionOn', 240, 1],
+      ['roundUnionTimingOn', 'unionTimingOn', 250, 1],
     ]);
     for (const s of roundSettings) {
       expect(s.live).toBe(true);
@@ -94,6 +96,7 @@ describe('the settings of the round', () => {
       ['roundUnionPlayers', 1, 20, 5],
       ['roundUnionCutoff', 0, 1440, 0],
       ['roundUnionOn', 0, 1, 1],
+      ['roundUnionTimingOn', 0, 1, 1],
     ]);
     const codes = (input: Record<string, unknown>) =>
       universeErrors(
@@ -127,6 +130,7 @@ describe('the settings of the round', () => {
       unionPlayers: 5,
       unionCutoff: 0,
       unionOn: 1,
+      unionTimingOn: 1,
     };
     expect(roundValues(current, { unionCutoff: 10 }, only)).toEqual({
       ...current,
@@ -142,6 +146,7 @@ describe('the settings of the round', () => {
       ['unionCutoff', 1441],
       ['unionCutoff', 1.5],
       ['unionOn', 2],
+      ['unionTimingOn', 2],
     ] as const)
       expect(
         roundRefused(current, { [name]: bad }, only).map((s) => s.name),

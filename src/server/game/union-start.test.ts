@@ -171,13 +171,30 @@ describe('planning a union whose arrival the leader’s fleet cannot reach at on
     ).toMatchObject([{ id, start }]);
   });
 
-  it('starts at once as before when X lies in the window from 10 % to 100 %', () => {
+  it.each([0, 1])(
+    'starts at once when X lies in the window from 10 %% to 100 %% (timing %i)',
+    (timing) => {
+      const ctx = setup();
+      ctx.admin.putSettings([['roundUnionTimingOn', timing]]);
+      const arr = ctx.now() + flightOf(ctx, 'u_Anna', ANNA, SHIPS, 1);
+      send(
+        ctx,
+        user(ctx, 'Anna'),
+        go('p1_1_5', SHIPS, { plan: arr, pct: STEP }),
+      );
+      const [f] = ctx.fleets.all();
+      expect(f).toMatchObject({ arr, dep: ctx.now(), union: f!.id });
+      expect(ctx.unions.get(f!.id)).not.toHaveProperty('start');
+    },
+  );
+
+  it('refuses a new delayed start while timing is disabled without reserving ships', () => {
     const ctx = setup();
-    const arr = ctx.now() + flightOf(ctx, 'u_Anna', ANNA, SHIPS, 1);
-    send(ctx, user(ctx, 'Anna'), go('p1_1_5', SHIPS, { plan: arr, pct: STEP }));
-    const [f] = ctx.fleets.all();
-    expect(f).toMatchObject({ arr, dep: ctx.now(), union: f!.id });
-    expect(ctx.unions.get(f!.id)).not.toHaveProperty('start');
+    ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
+    expect(refused(() => planned(ctx))).toMatch(/selbst mit 10 % zu früh/);
+    expect(ctx.unions.ledBy('u_Anna')).toEqual([]);
+    expect(ctx.fleets.all()).toEqual([]);
+    expect(reservedAt(ctx, 'p1_1_5')).toEqual({});
   });
 
   it('holds the planned ships back from other orders and counts a fleet slot; a battle at home still finds them', () => {
@@ -350,14 +367,17 @@ describe('the start of a planned fleet (#478)', () => {
     expect(text).toMatch(/Urlaubsmodus/);
   });
 
-  it('still starts while the switch is off', () => {
-    const ctx = setup();
-    const { id, start } = planned(ctx);
-    ctx.admin.putSettings([['roundUnionOn', 0]]);
-    ctx.clock.t = start;
-    tick(ctx);
-    expect(ctx.fleets.get(id)).toMatchObject({ state: 'out', union: id });
-  });
+  it.each(['roundUnionOn', 'roundUnionTimingOn'])(
+    'still starts when %s is switched off after planning',
+    (key) => {
+      const ctx = setup();
+      const { id, start } = planned(ctx);
+      ctx.admin.putSettings([[key, 0]]);
+      ctx.clock.t = start;
+      tick(ctx);
+      expect(ctx.fleets.get(id)).toMatchObject({ state: 'out', union: id });
+    },
+  );
 });
 
 describe('the leader aborts a planned start (#478)', () => {

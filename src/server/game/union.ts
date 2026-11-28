@@ -23,6 +23,7 @@ import {
   UNION_OFF_REFUSAL,
   unionFlight,
   unionOpen,
+  unionTimingOn,
 } from '../../core/union.ts';
 import type { Union } from '../db/repos/unions.ts';
 import type { Fleet, Levels } from '../../core/types.ts';
@@ -227,6 +228,7 @@ function later(
   arr: number,
   at: { dist: number; speed: number; pct: number },
 ): Required<UnionPlan> | null {
+  if (!unionTimingOn(roundRules(ctx))) return null;
   const world = universe(ctx);
   const flight = unionFlight({ ...at, universe: world, now: ctx.now(), arr });
   return 'error' in flight && flight.error === 'early'

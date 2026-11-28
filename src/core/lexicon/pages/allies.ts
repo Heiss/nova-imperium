@@ -22,12 +22,13 @@ import {
   splitLoot,
   UNION_RANGES,
   unionFlight,
+  unionTimingOn,
 } from '../../union.ts';
 import type { Universe } from '../../types.ts';
 import { facts, formulas, minutes, number, say, section } from '../say.ts';
 import type { Block, LexState, PageDef, PageSection } from '../types.ts';
 
-/** The number settings of the union in the order of the registry; the switch is the last. */
+/** The number settings of the union in the order of the registry, before the switches. */
 const UNION_KEYS = ['fleets', 'players', 'cutoff'] as const;
 
 /** The value of a live setting of the round, from the universe. */
@@ -158,7 +159,7 @@ const cutoffWords = (u: Universe): string => {
     : 'Eine Sperre kurz vor der Ankunft gibt es in dieser Runde nicht.';
 };
 
-const unionOpen = (): PageSection =>
+const unionOpen = (s: LexState): PageSection =>
   section(
     'union-open',
     'Verbandsangriff: planen, einladen, beitreten',
@@ -167,7 +168,9 @@ const unionOpen = (): PageSection =>
     ),
     // The planned start of the leader's fleet (owner, 2026-11-28, #478) [V].
     say(
-      'Liegt die Ankunft so spät, dass deine Flotte selbst mit der langsamsten Geschwindigkeit zu früh da wäre, startet sie später von selbst: zur Ankunft weniger ihrer Flugzeit mit der Geschwindigkeit, die du im Flottenauftrag wählst. Bis dahin bleiben die Schiffe auf dem Planeten, verteidigen ihn und können dort verloren gehen; kein anderer Auftrag nimmt sie, der Flottenslot zählt schon ab der Planung, und den Urlaubsmodus kannst du so lange nicht beginnen. Beim Start fliegt, was von den geplanten Schiffen noch da ist, und erst dann wird der Treibstoff bezahlt. Ist keines der Schiffe mehr da, reicht das Promethium nicht oder lässt das Ziel den Angriff nicht mehr zu, startet nichts, und der Verband ist aufgelöst: Alle beigetretenen Flotten kehren um. Den geplanten Start kannst du in den Flottenbewegungen abbrechen; auch das löst den Verband auf. Eine Flotte, die später startet, nimmt keine Ladung mit.',
+      unionTimingOn(s.round)
+        ? 'Liegt die Ankunft so spät, dass deine Flotte selbst mit der langsamsten Geschwindigkeit zu früh da wäre, startet sie später von selbst: zur Ankunft weniger ihrer Flugzeit mit der Geschwindigkeit, die du im Flottenauftrag wählst. Bis dahin bleiben die Schiffe auf dem Planeten, verteidigen ihn und können dort verloren gehen; kein anderer Auftrag nimmt sie, der Flottenslot zählt schon ab der Planung, und den Urlaubsmodus kannst du so lange nicht beginnen. Beim Start fliegt, was von den geplanten Schiffen noch da ist, und erst dann wird der Treibstoff bezahlt. Ist keines der Schiffe mehr da, reicht das Promethium nicht oder lässt das Ziel den Angriff nicht mehr zu, startet nichts, und der Verband ist aufgelöst: Alle beigetretenen Flotten kehren um. Den geplanten Start kannst du in den Flottenbewegungen abbrechen; auch das löst den Verband auf. Eine Flotte, die später startet, nimmt keine Ladung mit.'
+        : 'Wähle die Ankunft so, dass deine Flotte sofort mit 10 bis 100 % losfliegen kann.',
     ),
   );
 
@@ -232,7 +235,7 @@ const page: PageDef = {
     guardWho(s),
     guardFights(),
     guardLeaves(),
-    unionOpen(),
+    unionOpen(s),
     unionTiming(s),
     unionLootRecall(),
   ],

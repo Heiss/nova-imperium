@@ -200,6 +200,15 @@ describe('planning a union (#466, A1a)', () => {
     const arr = 10_000 + slow + 1;
     const ms = flightMs(1000, 10000, 5, cfg);
     const later = planJoin(s(), arr, 10_000, fleet1);
+    const off = s(round({ unionTimingOn: 0 }));
+    expect(planJoin(off, arr, 10_000, fleet1)).toEqual({
+      refusal: expect.stringContaining('selbst mit 10 % zu früh'),
+    });
+    expect(planJoin(off, arr - 1, 10_000, fleet1)).toEqual({
+      pct: expect.closeTo(1, 6),
+      ms: slow,
+      arr: arr - 1,
+    });
     expect(later).toEqual({ pct: 5, ms, arr, start: arr - ms });
     expect(unionArrivalLine(later)).toBe(
       `${dt(arr)} / ${dt(arr + ms)} <span class="dim">(Verband: Start am ${dt(arr - ms)} mit 50 %)</span>`,
