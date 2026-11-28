@@ -243,16 +243,63 @@ describe('planning a union whose arrival the leader’s fleet cannot reach at on
 });
 
 describe('night protection for attack unions', () => {
-  it('refuses a delayed order whose chosen arrival is in the protection window', () => {
+  it.each(['immediate', 'delayed'])(
+    'refuses an %s union order whose chosen arrival is in the protection window',
+    (launch) => {
+      const ctx = setup();
+      ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
+      const plan = Date.UTC(2026, 0, 12, 1);
+      ctx.clock.t = plan - flightOf(ctx, 'u_Anna', ANNA, SHIPS, 1);
+      if (launch === 'delayed') ctx.clock.t -= HOUR;
+      expect(() =>
+        send(ctx, user(ctx, 'Anna'), go('p1_1_5', SHIPS, { plan })),
+      ).toThrow('Nachtruhe von 00:00 bis 07:00 Uhr');
+      expect(ctx.unions.ledBy('u_Anna')).toEqual([]);
+      expect(ctx.fleets.all()).toEqual([]);
+      expect(reservedAt(ctx, 'p1_1_5')).toEqual({});
+    },
+  );
+
+  it('rejects joining an existing union during the protected window until the admin disables it', () => {
     const ctx = setup();
-    ctx.clock.t = Date.UTC(2026, 0, 11, 20);
+    const admin = addUser(ctx, 'Admin', { admin: true });
+    ctx.clock.t = Date.UTC(2026, 0, 12);
+    const { id, arr, start } = planned(ctx);
+    ctx.clock.t = arr - flightOf(ctx, 'u_Bert', BERT, { bs: 1 }, 1);
+    expect(ctx.now()).toBeLessThan(start);
+    runAction(ctx, 'u_Anna', { type: 'inviteUnion', id, name: 'Bert' });
+    const join = go('p1_2_6', { bs: 1 }, { union: id });
+    const settings = ctx.admin.universe();
+    runAction(ctx, admin.id, {
+      type: 'settings',
+      settings: { ...settings, roundNightProtectionOn: 1 },
+    });
+    const before = ctx.planets.home('u_Bert');
+    expect(() => runAction(ctx, 'u_Bert', { type: 'send', ...join })).toThrow(
+      'Nachtruhe von 00:00 bis 07:00 Uhr',
+    );
+    expect(ctx.fleets.ofUnion(id)).toEqual([]);
+    expect(ctx.planets.home('u_Bert')).toEqual(before);
+
+    runAction(ctx, admin.id, { type: 'settings', settings });
+    runAction(ctx, 'u_Bert', { type: 'send', ...join });
+    expect(ctx.fleets.ofUnion(id)).toMatchObject([
+      { owner: 'u_Bert', arr, union: id },
+    ]);
+  });
+
+  it('launches during the protection window when the fixed arrival is at its end', () => {
+    const ctx = setup();
+    const end = Date.UTC(2026, 0, 12, 6);
+    ctx.clock.t = end - flightOf(ctx, 'u_Anna', ANNA, SHIPS, 1) - HOUR;
     ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
-    const plan = Date.UTC(2026, 0, 12, 1);
-    expect(() =>
-      send(ctx, user(ctx, 'Anna'), go('p1_1_5', SHIPS, { plan })),
-    ).toThrow('Nachtruhe von 00:00 bis 07:00 Uhr');
-    expect(ctx.unions.ledBy('u_Anna')).toEqual([]);
-    expect(reservedAt(ctx, 'p1_1_5')).toEqual({});
+    const { id, arr, start } = planned(ctx);
+    expect(arr).toBe(end);
+    expect(start).toBeGreaterThan(Date.UTC(2026, 0, 11, 23));
+    expect(start).toBeLessThan(end);
+    ctx.clock.t = start;
+    tick(ctx);
+    expect(ctx.fleets.get(id)).toMatchObject({ dep: start, arr, state: 'out' });
   });
 
   it('rechecks a delayed attack on launch after the admin enables protection', () => {
