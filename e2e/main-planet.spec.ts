@@ -10,6 +10,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   cli,
   expectShownPlace,
+  logout,
   nav,
   ownArea,
   register,
@@ -106,6 +107,18 @@ async function mainPlanetFlow(page: Page): Promise<void> {
   // Without a selection the game shows the main planet.
   await page.goto('/');
   await expectShownPlace(page, colony);
+
+  // A different player sees the chosen colony and can open its system.
+  await logout(page);
+  await register(page, uniqueName('Beobachter'));
+  await nav(page, 'highscore');
+  const row = page.locator('.scores tr').filter({
+    has: page.locator('td:nth-child(2)').filter({ hasText: player }),
+  });
+  await expect(row.locator('.home')).toHaveText(colony);
+  await row.getByText(`[${home.g}:${system}:9]`, { exact: true }).click();
+  await expect(page.locator('#g_g')).toHaveValue(String(home.g));
+  await expect(page.locator('#g_s')).toHaveValue(String(system));
   expect(problems).toEqual([]);
 }
 
