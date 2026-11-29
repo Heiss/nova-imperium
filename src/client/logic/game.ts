@@ -22,6 +22,7 @@ import {
   loadableStock,
   resolveCargo,
 } from '../../core/cargo-fill.ts';
+import type { FleetOrder } from '../../core/actions/fleet.ts';
 import { hoursPerLevel, stayDuration } from '../../core/expedition.ts';
 import { HOUR_MS, dueAt } from '../../core/holding.ts';
 import { missionRules } from '../../core/missions.ts';
@@ -99,8 +100,8 @@ export interface FleetForm {
   stay?: number;
   /** The attack union the fleet joins (#225); only a Sturmangriff reads it. */
   union?: string;
-  /** The arrival X of a union the fleet plans (#466); 0 while the field is empty. */
-  plan?: number;
+  /** The chosen arrival, 0 while empty, or 'now' at the selected speed. */
+  plan?: FleetOrder['plan'];
 }
 
 /** Whether the mission stays at its target for hours the player chooses (#93): an expedition, not a Halten (`holds`). */

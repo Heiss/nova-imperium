@@ -112,7 +112,7 @@ export const roundSettings = [
       { value: 0, label: 'Nein' },
     ],
     explain: {
-      text: 'Erlaubt den automatischen Spätstart der Anführerflotte. Bei Nein ist eine Ankunft nur wählbar, wenn die Flotte sofort losfliegen kann. Bereits geplante Starts laufen weiter.',
+      text: 'Erlaubt den automatischen Spätstart der Anführerflotte. Bei Nein startet die Flotte sofort mit der gewählten Geschwindigkeit. Bereits geplante Starts laufen weiter.',
     },
   },
 ] as const satisfies readonly RoundSetting[];
@@ -126,8 +126,24 @@ export const unionOpen = (round: { unionOn?: number }): boolean =>
   round.unionOn !== 0;
 
 /** Whether a new union may schedule a later launch for its leader. */
-export const unionTimingOn = (round: { unionTimingOn?: number }): boolean =>
-  round.unionTimingOn !== 0;
+export const unionTimingOn = (
+  round: { unionTimingOn?: number } = {},
+): boolean => round.unionTimingOn !== 0;
+
+export const UNION_TIMING_OFF_REFUSAL =
+  'Das Timing für Verbandsangriffe ist ausgeschaltet. Starte den Verband mit der gewählten Geschwindigkeit.';
+
+/** The leader can start at the selected speed and use the resulting arrival. */
+export function immediateUnionFlight(at: {
+  dist: number;
+  speed: number;
+  pct: number;
+  universe: Universe;
+  now: number;
+}): { arr: number; pct: number; ms: number } {
+  const ms = flightMs(at.dist, at.speed, at.pct, at.universe);
+  return { arr: at.now + ms, pct: at.pct, ms };
+}
 
 /** The refusal while the switch is off [V], as the one of „Wache stellen“. */
 export const UNION_OFF_REFUSAL =
