@@ -126,8 +126,9 @@ export const unionOpen = (round: { unionOn?: number }): boolean =>
   round.unionOn !== 0;
 
 /** Whether a new union may schedule a later launch for its leader. */
-export const unionTimingOn = (round: { unionTimingOn?: number }): boolean =>
-  round.unionTimingOn !== 0;
+export const unionTimingOn = (
+  round: { unionTimingOn?: number } = {},
+): boolean => round.unionTimingOn !== 0;
 
 export const UNION_TIMING_OFF_REFUSAL =
   'Das Timing für Verbandsangriffe ist ausgeschaltet. Starte den Verband mit der gewählten Geschwindigkeit.';
