@@ -12,6 +12,7 @@ import {
   plannedStart,
   joinWindow,
   unionFlight,
+  unionTimingOn,
   type UnionLimits,
 } from '../../core/union.ts';
 import { flightMs } from '../../core/flight.ts';
@@ -205,7 +206,7 @@ export function planJoin(
   // Too early even at 10 %: the fleet starts later by itself, at the step of
   // the form, and arrives at X (#478).
   const flight = unionFlight({ ...fleet, universe: s.cfg, now, arr });
-  if ('error' in flight && flight.error === 'early')
+  if ('error' in flight && flight.error === 'early' && unionTimingOn(s.round))
     return {
       pct: fleet.pct,
       ms: flightMs(fleet.dist, fleet.speed, fleet.pct, s.cfg),

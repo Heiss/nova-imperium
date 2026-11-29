@@ -32,6 +32,7 @@ const ROUND_HEADINGS = [
   'Monde',
   // The switch of the chat window (#496), live.
   'Chatfenster',
+  'Nachtruhe',
 ];
 
 /** The tab „Universum“: the base values, then the features with live settings, in the same order. */
@@ -55,6 +56,7 @@ const UNIVERSE_HEADINGS = [
   'Monde',
   // The switch of the chat window (#496), live.
   'Chatfenster',
+  'Nachtruhe',
 ];
 
 async function violations(page: Page): Promise<string[]> {
@@ -99,6 +101,17 @@ for (const tag of ['', ' @phone']) {
       for (const heading of UNIVERSE_HEADINGS)
         await expect(group(panel, heading)).toHaveAttribute('open', '');
       expect(await violations(page)).toEqual([]);
+
+      await expect(panel.locator('#set_roundUnionTimingOn')).toHaveValue('1');
+      await expect(panel.locator('#set_roundNightProtectionOn')).toHaveValue(
+        '0',
+      );
+      await expect(panel.locator('#set_roundNightProtectionStart')).toHaveValue(
+        '0',
+      );
+      await expect(panel.locator('#set_roundNightProtectionEnd')).toHaveValue(
+        '7',
+      );
 
       const lock = panel.locator('#set_roundAbandonLock');
       const before = await lock.inputValue();
@@ -201,12 +214,22 @@ for (const tag of ['', ' @phone']) {
       expect(ROUND_HEADINGS.filter((h) => shared.includes(h))).toEqual(shared);
 
       await dialog.locator('#round-market-fee').fill('7');
+      await dialog.locator('#round-union-timing-on').selectOption('0');
+      await dialog.locator('#round-night-protection-on').selectOption('1');
+      await dialog.locator('#round-night-protection-start').selectOption('23');
+      await dialog.locator('#round-night-protection-end').selectOption('6');
       await toggle(dialog, 'Marktplatz');
       await expect(dialog.locator('#round-market-fee')).toBeHidden();
       expect(await violations(page)).toEqual([]);
       await dialog.getByRole('button', { name: 'Ja, neue Runde' }).click();
       await expect(lastToast(page)).toContainText('Abgefangen.');
-      expect(JSON.stringify(sent)).toContain('"marketFee":7');
+      expect(sent).toMatchObject({
+        market: { marketFee: 7 },
+        unionTimingOn: 0,
+        nightProtectionOn: 1,
+        nightProtectionStart: 23,
+        nightProtectionEnd: 6,
+      });
       expect(w.problems).toEqual([]);
     });
 

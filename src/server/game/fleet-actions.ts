@@ -77,7 +77,7 @@ import {
 } from './union.ts';
 import { isProtected } from './points.ts';
 import { exactPoints } from './scores.ts';
-import { roundRules } from './round.ts';
+import { nightOrderRefusal, roundRules } from './round.ts';
 import { inVacation } from './vacation.ts';
 import type { ServerFeature } from './feature.ts';
 import {
@@ -497,14 +497,17 @@ export const send: Handler<'send'> = (ctx, u, d, event) => {
   const dist = distance(p, dest);
   const speed = fleetSpeed(ships, researchOf(ctx, u));
   const planned = unionPlanOf(ctx, d, x, dist, speed);
-  if (startsLater(planned)) return sendLater(ctx, u, p, x, planned, d, event);
   const { joining, pct, ms } = flightAt(ctx, u, d, x, planned, {
     dist,
     speed,
     t,
   });
-  const fuel = launchFuel({ ...x, pct }, holds, dist);
   const hold = x.hours * HOUR_MS;
+  const times = timesOf(joining, t, ms, hold, stay);
+  const refused = nightOrderRefusal(ctx, mission, times.arr);
+  if (refused) return fail(refused);
+  if (startsLater(planned)) return sendLater(ctx, u, p, x, planned, d, event);
+  const fuel = launchFuel({ ...x, pct }, holds, dist);
   // The „alles“ buttons ask for amounts the server computes on its stock of
   // now, after the fuel (#407); a field typed by hand stays its number.
   const cargo = withIntent(p, x, fuel, d.cargoAll);
@@ -517,7 +520,7 @@ export const send: Handler<'send'> = (ctx, u, d, event) => {
     ships,
     cargo,
     dep: t,
-    ...timesOf(joining, t, ms, hold, stay),
+    ...times,
     state: 'out',
     recalled: false,
     fuel,

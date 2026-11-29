@@ -744,8 +744,11 @@ Everything below is [V] unless it names an owner's decision.
   * **Abort.** „Abbrechen“ of the planned start in the fleet movements
     (action `cancelPlan`, the leader only) dissolves the union; the members
     get the report of the recall.
-  * **The switch „Verbandsangriff“ off:** no new delayed plan; a start
-    already planned still starts.
+  * **Switch „Timing für Verbandsangriffe aktiviert“** (live per round,
+    defaults to „Ja“, proposed mark „neu“): „Nein“ restores the immediate-launch window
+    of #466. Both this switch and „Verbandsangriff“ must permit new
+    delayed plans. Existing plans still start after either switch is
+    turned off.
   * **Shown.** The fleet movements list the planned start („Geplanter
     Start: Deine Flotte (…) greift [g:s:p] an · Angriffsverband (Anführer),
     Ankunft …“) by its time; the union box says „Start der Flotte des
@@ -758,3 +761,20 @@ Everything below is [V] unless it names an owner's decision.
     Start gibt es nicht mehr.“, the lines above, the Lexicanum paragraph of
     „Verbandsangriff: planen, einladen, beitreten“ and the changelog
     fragment `changes/verband-spaeter-start.md`.
+
+## Night protection for hostile arrivals
+
+* **[E]** The game admin can enable or disable „Nachtruhe“ live per round
+  and configure its start and end. It starts off in running and new rounds.
+* **[V]** The default window is 00:00 to 07:00 in Europe/Berlin. Both times
+  are configurable in whole hours and must differ when enabled. The start
+  is included and the end is excluded. An end before the start wraps over
+  midnight; Berlin switches between standard and summer time.
+* **[V]** The guard uses the intended arrival of a new order. It covers
+  Sturmangriff, creating or joining an attack union, Mondbruch, orbital
+  missiles and Auspex-Erkundung, which can trigger combat when detected.
+  Peaceful missions can depart and arrive at any time. Hostile orders can
+  depart during the window if they reach the target outside it.
+* **[V]** Already airborne fleets keep their arrival time when the rules
+  change. A delayed leader's launch is checked again at departure; if
+  refused, the union dissolves and joined fleets return with a report.

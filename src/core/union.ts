@@ -42,7 +42,7 @@ export const roundHeading = 'Verbandsangriff';
  * The settings of the attack union as entries of the registry of the round
  * settings (#283, #310): number fields of the dialog „Neue Runde“ and,
  * `live`, rows of the universe settings (owner, 2026-11-17, X1). The order
- * numbers 200 to 240 follow the 100 and 110 of holding by a gap; 220, the
+ * numbers 200 to 250 follow the 100 and 110 of holding by a gap; 220, the
  * delay, went with #466 (8a).
  */
 export const roundSettings = [
@@ -100,6 +100,21 @@ export const roundSettings = [
     order: 240,
     ...LIVE_SWITCH,
   },
+  {
+    kind: 'number',
+    key: 'roundUnionTimingOn',
+    name: 'unionTimingOn',
+    label: 'Timing für Verbandsangriffe aktiviert',
+    order: 250,
+    ...LIVE_SWITCH,
+    choices: [
+      { value: 1, label: 'Ja' },
+      { value: 0, label: 'Nein' },
+    ],
+    explain: {
+      text: 'Erlaubt den automatischen Spätstart der Anführerflotte. Bei Nein ist eine Ankunft nur wählbar, wenn die Flotte sofort losfliegen kann. Bereits geplante Starts laufen weiter.',
+    },
+  },
 ] as const satisfies readonly RoundSetting[];
 
 /**
@@ -109,6 +124,10 @@ export const roundSettings = [
  */
 export const unionOpen = (round: { unionOn?: number }): boolean =>
   round.unionOn !== 0;
+
+/** Whether a new union may schedule a later launch for its leader. */
+export const unionTimingOn = (round: { unionTimingOn?: number }): boolean =>
+  round.unionTimingOn !== 0;
 
 /** The refusal while the switch is off [V], as the one of „Wache stellen“. */
 export const UNION_OFF_REFUSAL =

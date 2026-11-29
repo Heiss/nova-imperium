@@ -23,6 +23,7 @@ import { text } from '../../core/text.ts';
 import { route, target } from './fleet-actions.ts';
 import { isProtected } from './points.ts';
 import { exactPoints } from './scores.ts';
+import { nightOrderRefusal } from './round.ts';
 import { inVacation } from './vacation.ts';
 import type { ServerFeature } from './feature.ts';
 
@@ -72,9 +73,11 @@ const missile: Handler<'missile'> = (ctx, u, d, event) => {
   const t = ctx.now();
   const p = mine(ctx, u, d.planet);
   const { dest, to, owner, n, aim } = checked(ctx, u, p, d);
+  const arr = t + missileFlightMs(p, dest, universe(ctx).speed);
+  const refused = nightOrderRefusal(ctx, 'missile', arr);
+  if (refused) return fail(refused);
   p.def[STRIKER] = (p.def[STRIKER] ?? 0) - n;
   ctx.planets.save(p);
-  const arr = t + missileFlightMs(p, dest, universe(ctx).speed);
   const fleet: Fleet = {
     ...route(ctx, u, p, to, dest),
     mission: 'missile',
