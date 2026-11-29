@@ -6,6 +6,7 @@
 // the state they read and the calls that fill it are
 // logic/admin-panels.svelte.ts. The texts and the columns are those of the
 // DOM modules these panels were before.
+import type { BotStage } from '../../core/bot-brake.ts';
 import type { BotDay } from '../../core/bot-hints.ts';
 import { MIN_MOON_CHANCE } from '../../core/moon.ts';
 import { dt, fmt } from './format.ts';
@@ -44,6 +45,8 @@ interface PlayerPlanet {
 /** The check of #181 of a player as the server sends it with the record. */
 export interface BotCheck {
   since: number | null;
+  /** The stage, 0 while off (#468). */
+  stage: BotStage;
   days: BotDay[];
 }
 
@@ -378,6 +381,7 @@ export function botDayLine(d: BotDay): string {
 export function botCheckBlock(check: BotCheck) {
   return {
     on: check.since !== null,
+    stage: check.stage,
     status:
       check.since === null
         ? 'Nicht geprüft'

@@ -100,6 +100,7 @@ const KINDS: Record<string, Kinds> = {
   roundReport: { keep: ['round'] },
   roundRewind: { keep: ['round'] },
   settings: { keep: ['settings'] },
+  botSettings: { keep: ['settings'] },
   endzeit: { keep: ['minutes'] },
   closeRound: {},
   deleteRound: { keep: ['round'] },

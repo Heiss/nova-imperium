@@ -133,7 +133,7 @@ CREATE TABLE audit_events (
 CREATE TABLE bot_checks (
       player TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       since INTEGER NOT NULL
-    ) STRICT;
+    , stage INTEGER NOT NULL DEFAULT 1 CHECK (stage BETWEEN 1 AND 3)) STRICT;
 
 CREATE TABLE daily_rewards (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
