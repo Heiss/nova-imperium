@@ -15,7 +15,7 @@ import {
 import type { V } from '../views/common.ts';
 import { fmt } from './format.ts';
 import { type HomeLink, homeLink, homePlanetOf } from './friends.ts';
-import type { Players } from './types.ts';
+import type { GalaxyPlanet, Players } from './types.ts';
 
 export { highscoreCategory, type HighscoreCategory };
 
@@ -78,7 +78,9 @@ export function highscorePage(v: V): HighscorePage {
   const shown = (
     Object.entries(HIGHSCORE_CATEGORIES) as [HighscoreCategory, string][]
   ).filter(([key]) => !totalOnly || key === 'total');
-  const places = new Map(v.s.galaxy.map((place) => [place.id, place]));
+  const places = new Map<string | null, GalaxyPlanet>(
+    v.s.galaxy.map((place) => [place.id, place]),
+  );
   return {
     buttons: shown.map(([key, label]) => ({
       key,
@@ -86,11 +88,11 @@ export function highscorePage(v: V): HighscorePage {
       pressed: key === cat,
     })),
     rows: highscoreRanking(v.s.players, cat).map(([id, x], i) => {
-      const main = v.s.players[id]?.mainPlanet;
+      const main = v.s.players[id]!.mainPlanet;
       const home =
         main === undefined
           ? homePlanetOf(v.s.galaxy, id)
-          : (places.get(main ?? '') ?? null);
+          : (places.get(main) ?? null);
       return {
         id,
         rank: i + 1,

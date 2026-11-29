@@ -133,12 +133,15 @@ describe('choosing the main planet', () => {
     // These colonies are listed before the older planets on the galaxy map.
     ctx.clock.t += 1;
     addPlanet(ctx, 'u_Anna', { g: 1, s: 1, p: 1 });
+    // A later colony with an ID that sorts before the original planet's.
+    addPlanet(ctx, 'u_Anna', { g: 1, s: 10, p: 2 });
     addPlanet(ctx, 'u_Bert', { g: 1, s: 1, p: 3 });
     const cleo = addUser(ctx, 'Cleo');
     const dora = addUser(ctx, 'Dora');
     // Match the repository's ID ordering when creation times are equal.
     addPlanet(ctx, dora.id, { g: 1, s: 4, p: 5 });
     addPlanet(ctx, dora.id, { g: 1, s: 10, p: 5 });
+    addPlanet(ctx, dora.id, { g: 1, s: 11, p: 5 });
     const bert = ctx.players.get('u_Bert')!;
     const expected = {
       u_Anna: { mainPlanet: 'p1_1_5' },

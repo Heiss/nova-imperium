@@ -169,7 +169,8 @@ function oldestPlanets(places: readonly Planet[]): Map<string, Planet> {
     if (
       !first ||
       place.created < first.created ||
-      (place.created === first.created && place.id < first.id)
+      (place.created === first.created &&
+        [place.id, first.id].sort()[0] === place.id)
     ) {
       oldest.set(place.owner, place);
     }
@@ -183,11 +184,13 @@ const playersOf: Build<'players'> = (ctx, u, view) => {
   const modes = categoryModes(round);
   const shows = highscoreShows(round);
   const showHighscore = shows !== SHOWS.none;
-  const byId = new Map(places.map((place) => [place.id, place]));
+  const byId = new Map<string | null, Planet>(
+    places.map((place) => [place.id, place]),
+  );
   const oldest = oldestPlanets(places);
   const mainPlanetId = (player: User): string | null =>
     mainOf(
-      byId.get(player.mainPlanet ?? ''),
+      byId.get(player.mainPlanet),
       player.id,
       player.mainLockEnd,
       () => oldest.get(player.id) ?? null,
