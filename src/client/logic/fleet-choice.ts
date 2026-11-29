@@ -18,7 +18,7 @@ import { clampInt } from './format.ts';
 import { maxStay, staysAt } from './game.ts';
 import { shown } from './galaxy-position.svelte.ts';
 import { moonAt } from './moon.ts';
-import { unionOpen } from '../../core/union.ts';
+import { unionOpen, unionTimingOn } from '../../core/union.ts';
 import { joinChoices, PLAN } from './union.ts';
 
 /** What the choices read of the view: the state of the game, the shown planet and the memory of the page. */
@@ -47,8 +47,8 @@ export interface FleetChoice {
   limit: string;
   /** The attack union the fleet joins (#225), `plan` for a new one (#466), or empty for „Kein Verband“. */
   union: string;
-  /** The arrival of a union the fleet plans, as the field holds it; empty while none is chosen. */
-  plan: string;
+  /** The arrival field, or null when the fleet must launch at the selected speed. */
+  plan: string | null;
   /** The mission stays at the target (an expedition, #93): the row has the hours of the stay, else the holding time. */
   stays: boolean;
   /** The mission holds (#55): the row of the holding time is shown, else hidden. */
@@ -133,7 +133,7 @@ export function fleetChoice(
     mission: selected,
     limit: colonyNote(v.s, selected),
     union: unionOf(v, draft, selected),
-    plan: draft.plan ?? '',
+    plan: unionTimingOn(v.s.round) ? (draft.plan ?? '') : null,
     ...timeOf(v, selected, draft),
   };
 }

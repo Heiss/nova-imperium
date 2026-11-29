@@ -219,7 +219,7 @@
                 ></td
               >
             </tr>
-            {#if choice.union === PLAN}
+            {#if choice.union === PLAN && choice.plan !== null}
               <tr id="t_plan_row">
                 <td><label for="t_ux">Ankunft des Verbands</label></td>
                 <td

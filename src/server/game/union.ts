@@ -15,12 +15,14 @@ import {
   inviteLimitError,
   joinLimitError,
   flightRefusal,
+  immediateUnionFlight,
   joinMessage,
   joinWindow,
   planError,
   planMessage,
   plannedStart,
   UNION_OFF_REFUSAL,
+  UNION_TIMING_OFF_REFUSAL,
   unionFlight,
   unionOpen,
   unionTimingOn,
@@ -210,12 +212,28 @@ export function planOf(
     return fail(
       'Eine Flotte plant einen Angriffsverband oder tritt einem bei, nicht beides.',
     );
-  const arr = Number(plan);
+  return planLaunch(ctx, plan, at);
+}
+
+function planLaunch(
+  ctx: Ctx,
+  plan: unknown,
+  at: { dist: number; speed: number; pct: number },
+): UnionPlan {
+  const now = ctx.now();
+  const immediate =
+    plan === 'now'
+      ? immediateUnionFlight({ ...at, universe: universe(ctx), now })
+      : null;
+  if (!immediate && !unionTimingOn(roundRules(ctx)))
+    return fail(UNION_TIMING_OFF_REFUSAL);
+  const arr = immediate?.arr ?? Number(plan);
   const limits = limitsOf(ctx);
   const refused = Number.isSafeInteger(arr)
-    ? planError({ now: ctx.now(), arr, limits })
+    ? planError({ now, arr, limits })
     : 'past';
   if (refused) return fail(planMessage(refused, limits));
+  if (immediate) return { arr, pct: immediate.pct };
   return later(ctx, arr, at) ?? { arr, pct: flightTo(ctx, arr, at, limits) };
 }
 
@@ -228,7 +246,6 @@ function later(
   arr: number,
   at: { dist: number; speed: number; pct: number },
 ): Required<UnionPlan> | null {
-  if (!unionTimingOn(roundRules(ctx))) return null;
   const world = universe(ctx);
   const flight = unionFlight({ ...at, universe: world, now: ctx.now(), arr });
   return 'error' in flight && flight.error === 'early'

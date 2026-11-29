@@ -301,6 +301,17 @@ describe('sending, recalling and jumping', () => {
     });
   });
 
+  it('sends an immediate union order while timing is disabled, even with a date in the draft', async () => {
+    client.game!.round = { ...client.game!.round, unionTimingOn: 0 };
+    fleetForm.union = 'plan';
+    fleetForm.plan = '2026-11-28T12:30';
+    const ctx = fakeCtx();
+    await acts(ctx).send!({});
+    expect(vi.mocked(ctx.actHere).mock.calls[0]![1]).toMatchObject({
+      plan: 'now',
+    });
+  });
+
   it('sends no union that is not among those the player can join, or none chosen', async () => {
     const ctx = fakeCtx();
     for (const union of ['gone', '']) {
