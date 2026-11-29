@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { unionEditor } from './union-editor.svelte.ts';
 import {
   focusUnionPlanning,
   localArrival,
@@ -51,4 +52,9 @@ describe('union planning controls', () => {
       '2026-11-28T22:05',
     );
   });
+});
+
+it('opens with no selected union or contribution', () => {
+  expect(unionEditor.plan).toBe('');
+  expect(unionEditor.contribution).toBe('');
 });

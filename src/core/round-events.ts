@@ -20,6 +20,8 @@ export const EVENT_KIND = {
   hold: 'journal.hold',
   /** One fleet back home. */
   return: 'journal.return',
+  /** Production and reports committed while the clock processes a union plan. */
+  unionPlanning: 'journal.unionPlanning',
   /** A research that finished, at its logical end (version 2). */
   research: 'research.done',
   /** A colony or a moon that came into being (version 2). */

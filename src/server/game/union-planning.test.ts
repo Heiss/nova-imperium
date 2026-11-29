@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { distance, fleetSpeed, flightMs } from '../../core/flight.ts';
+import { distance, fleetSpeed, flightMs, fuelFor } from '../../core/flight.ts';
+import { EVENT_KIND } from '../../core/round-events.ts';
+import { productionOf } from '../../core/round-rewind-facts.ts';
 import {
   earliestUnionArrival,
   UNION_PLAN_SPEED,
@@ -10,6 +12,8 @@ import {
 import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
 import { tick } from './arrival.ts';
 import { runAction } from './dispatch.ts';
+import { closeActiveRound, ensureRound, ROUND_EVENT } from './round-archive.ts';
+import { joinRound } from './round-events.ts';
 import { scorePass } from './scores.ts';
 import { stateFor } from './state.ts';
 
@@ -75,6 +79,135 @@ const viewFor = (ctx: TestCtx, id: string, from?: string) =>
 const stock = (ctx: TestCtx, id: string) => ctx.planets.get(id)!;
 const start = (ctx: TestCtx, id: string, arrival?: number) =>
   runAction(ctx, ANNA, { type: 'startUnionDraft', id, arrival });
+
+describe('scheduled union cancellation and launch guards', () => {
+  it('lets only the leader cancel before any departure and releases both players’ reservations exactly once', () => {
+    const ctx = setup();
+    const draft = create(ctx);
+    runAction(ctx, ANNA, { type: 'inviteUnion', id: draft.id, name: 'Bert' });
+    contribute(ctx, draft, NEAR, { lf: 5 });
+    const arrival = ctx.now() + 7 * UNION_PLAN_TTL;
+    start(ctx, draft.id, arrival);
+    expect(ctx.fleets.all()).toEqual([]);
+    const fuel = stock(ctx, NEAR).res.d;
+    const cancel = { type: 'cancelUnionDraft', id: draft.id };
+    expect(() => runAction(ctx, BERT, cancel)).toThrow('Nur der Anführer');
+    runAction(ctx, ANNA, cancel);
+    expect(ctx.unions.get(draft.id)).toBeNull();
+    expect(ctx.unions.draft(draft.id)).toBeNull();
+    expect(() => runAction(ctx, ANNA, cancel)).toThrow('nicht mehr');
+    ctx.clock.t = arrival;
+    tick(ctx);
+    expect(ctx.fleets.all()).toEqual([]);
+    expect(stock(ctx, BASE).ships.lf).toBe(20);
+    expect(stock(ctx, NEAR)).toMatchObject({
+      ships: { lf: 20 },
+      res: { d: fuel },
+    });
+    expect(() => runAction(ctx, BERT, { type: 'startVacation' })).not.toThrow();
+  });
+
+  it('recalls flying fleets and releases pending ships when the leader cancels mid-execution', () => {
+    const ctx = setup();
+    ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
+    const draft = create(ctx);
+    runAction(ctx, ANNA, { type: 'inviteUnion', id: draft.id, name: 'Bert' });
+    contribute(ctx, draft, NEAR, { lf: 5 });
+    start(ctx, draft.id);
+    expect(ctx.fleets.ofUnion(draft.id)).toHaveLength(1);
+    ctx.clock.t++;
+    runAction(ctx, ANNA, { type: 'cancelUnionDraft', id: draft.id });
+    expect(stock(ctx, NEAR).ships.lf).toBe(20);
+    const recalled = ctx.fleets.get(draft.id)!;
+    expect(recalled).toMatchObject({ state: 'back', recalled: true });
+    expect(recalled.union).toBeUndefined();
+    ctx.clock.t = recalled.ret;
+    tick(ctx);
+    expect(stock(ctx, BASE).ships.lf).toBe(20);
+  });
+
+  it.each(['Urlaubsmodus', 'Noobschutz', 'Nachtruhe'])(
+    'cancels a deferred departure when %s applies before liftoff',
+    (protection) => {
+      const ctx = setup();
+      const draft = create(ctx);
+      const arrival = Date.UTC(2026, 10, 29, 1);
+      start(ctx, draft.id, arrival);
+      const pending = ctx.unions.draft(draft.id)!.contributions[0]!;
+      const fuel = stock(ctx, BASE).res.d;
+      if (protection === 'Urlaubsmodus')
+        runAction(ctx, DIRK, { type: 'startVacation' });
+      else if (protection === 'Noobschutz')
+        ctx.planets.save({ ...stock(ctx, BASE), ships: { lf: 100_000 } });
+      else ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
+
+      ctx.clock.t = pending.dep!;
+      tick(ctx);
+      expect(ctx.unions.get(draft.id)).toBeNull();
+      expect(ctx.unions.draft(draft.id)).toBeNull();
+      expect(ctx.fleets.all()).toEqual([]);
+      expect(stock(ctx, BASE).res.d).toBe(fuel);
+      expect(ctx.reports.ofPlayer(ANNA)[0]?.text).toContain(protection);
+    },
+  );
+});
+
+describe('union planning in the round history', () => {
+  it('archives reserved contributions by owner alongside the landed and flying stocks', () => {
+    const ctx = setup();
+    ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
+    const draft = create(ctx);
+    runAction(ctx, ANNA, { type: 'inviteUnion', id: draft.id, name: 'Bert' });
+    contribute(ctx, draft, NEAR, { lf: 5 });
+    start(ctx, draft.id);
+    ctx.tx(() => closeActiveRound(ctx));
+    const final = (owner: string) => {
+      const seat = ctx.rounds.seatOf(1, owner);
+      return ctx.rounds
+        .events(1, ROUND_EVENT.player)
+        .find((e) => e.seat === seat)?.payload;
+    };
+    expect(final(ANNA)).toMatchObject({
+      places: [{ ships: { lf: 16 } }],
+      flying: { lf: 4 },
+    });
+    expect(final(ANNA)).not.toHaveProperty('reserved');
+    expect(final(BERT)).toMatchObject({ flying: {}, reserved: { lf: 5 } });
+  });
+
+  it('journals production up to the logical expiry once and includes it in the Rewind', () => {
+    const ctx = setup();
+    ensureRound(ctx);
+    ctx.planets.save({
+      ...stock(ctx, BASE),
+      b: { metal: 5, solar: 10 },
+      res: { m: 0, c: 0, d: 1000 },
+    });
+    const seat = joinRound(ctx, ANNA, 'home')!;
+    const draft = create(ctx);
+    ctx.clock.t = draft.expires + 5000;
+    tick(ctx);
+    tick(ctx);
+    const events = ctx.rounds.events(1, EVENT_KIND.unionPlanning);
+    const metal = stock(ctx, BASE).res.m;
+    expect(metal).toBeGreaterThan(0);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      at: draft.expires,
+      seat: null,
+      payload: {
+        union: draft.id,
+        prod: [
+          { owner: seat, to: draft.expires, m: Math.round(metal * 100) / 100 },
+        ],
+        reports: [{ type: 'info', to: seat }],
+      },
+    });
+    expect(productionOf(ctx.rounds.events(1), seat)).toMatchObject({
+      m: Math.round(metal),
+    });
+  });
+});
 
 describe('two-phase union planning', () => {
   it('keeps the founder and contributions on the ground, outside the defending and spendable stock', () => {
@@ -206,6 +339,49 @@ describe('two-phase union planning', () => {
 });
 
 describe('recovering the event clock', () => {
+  it('queues a newly due return at its own time, after an older return following the shared battle', () => {
+    const ctx = setup();
+    ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
+    const defended = stock(ctx, 'p1_4_8');
+    addPlanet(ctx, DIRK, { s: 4, p: 9, ships: defended.ships });
+    ctx.planets.save({ ...defended, ships: {} });
+    const draft = create(ctx);
+    runAction(ctx, ANNA, { type: 'inviteUnion', id: draft.id, name: 'Bert' });
+    contribute(ctx, draft, NEAR, { lf: 5 });
+    start(ctx, draft.id);
+    const {
+      arrival,
+      contributions: [pending],
+    } = ctx.unions.draft(draft.id)!;
+    const olderReturn = arrival! + 1;
+    const unionReturn = arrival! + (arrival! - pending!.dep!);
+    ctx.fleets.save({
+      id: 'older-return',
+      owner: BERT,
+      from: NEAR,
+      fromC: stock(ctx, NEAR),
+      to: defended.id,
+      toC: TARGET,
+      mission: 'transport',
+      ships: { lf: 1 },
+      cargo: { m: 0, c: 0, d: 0 },
+      dep: olderReturn - 2000,
+      arr: olderReturn - 1000,
+      ret: olderReturn,
+      state: 'back',
+      recalled: false,
+      fuel: 1,
+    });
+    ctx.clock.t = unionReturn + 1;
+    tick(ctx);
+    const returns = ctx.reports
+      .ofPlayer(BERT)
+      .filter((r) => r.title.startsWith('Rückkehr'));
+    // The report store lists the newest write first.
+    expect(returns.map((r) => r.time)).toEqual([unionReturn, olderReturn]);
+    expect(stock(ctx, NEAR).ships.lf).toBe(21);
+  });
+
   it('keeps a reservation through older fleet events even when expiry and arrival are caught up in the same tick', () => {
     const ctx = setup();
     const draft = create(ctx);
@@ -332,5 +508,307 @@ describe('planning permissions and capacity', () => {
     );
     expect(stock(ctx, FAR).ships.lf).toBe(20);
     expect(ctx.unions.draft(draft.id)!.contributions).toHaveLength(2);
+  });
+});
+const invite = (ctx: TestCtx, id: string, name: string) =>
+  runAction(ctx, ANNA, { type: 'inviteUnion', id, name });
+
+describe('validating union orders', () => {
+  it.each([
+    [{ planet: 1 }, 'Wähle einen gültigen Startort.'],
+    [{ ships: null }, 'Wähle zuerst Schiffe aus.'],
+    [{ ships: [4] }, 'Wähle zuerst Schiffe aus.'],
+    [{ ships: 'lf' }, 'Wähle zuerst Schiffe aus.'],
+    [{ ships: {} }, 'Wähle zuerst Schiffe aus.'],
+    [
+      { ships: { lf: 2, rl: 0 } },
+      'Die gewählten Schiffe sind am Startort nicht verfügbar.',
+    ],
+    [
+      { ships: { lf: 2, bs: 1.5 } },
+      'Die gewählten Schiffe sind am Startort nicht verfügbar.',
+    ],
+    [
+      { ships: { lf: 2, bs: -1 } },
+      'Die gewählten Schiffe sind am Startort nicht verfügbar.',
+    ],
+    [
+      { to: { ...TARGET, p: 9 } },
+      'Für einen Verbandsangriff brauchst du ein besetztes Ziel.',
+    ],
+  ])('rejects invalid input %j without reserving ships', (over, message) => {
+    const ctx = setup();
+    const before = stock(ctx, BASE);
+    expect(() =>
+      runAction(ctx, ANNA, {
+        type: 'createUnionDraft',
+        planet: BASE,
+        to: TARGET,
+        ships: { lf: 4 },
+        ...over,
+      }),
+    ).toThrow(message);
+    expect(stock(ctx, BASE)).toEqual(before);
+    expect(ctx.unions.drafts()).toEqual([]);
+  });
+
+  it('uses the selected moon and checks the exact fuel cost', () => {
+    const ctx = setup();
+    const moon = 'm1_4_8';
+    addPlanet(ctx, DIRK, {
+      ...TARGET,
+      kind: 'moon',
+      id: moon,
+      ships: { lf: 20 },
+    });
+    const action = {
+      type: 'createUnionDraft',
+      to: { ...TARGET, kind: 'moon' },
+      ships: { lf: 4, bs: 0 },
+    };
+    const p = stock(ctx, BASE);
+    const fuel = fuelFor({ lf: 4 }, distance(p, TARGET), UNION_PLAN_SPEED);
+    ctx.planets.save({ ...p, res: { ...p.res, d: fuel - 1 } });
+    expect(() => runAction(ctx, ANNA, action)).toThrow('Zu wenig Promethium.');
+    ctx.planets.save({ ...p, res: { ...p.res, d: fuel } });
+    const answer = runAction(ctx, ANNA, action);
+    const draft = ctx.unions.drafts()[0]!;
+    expect(answer).toEqual({
+      msg: 'Verband angelegt. Du kannst jetzt Spieler einladen.',
+      data: { id: draft.id },
+    });
+    expect(draft).toMatchObject({
+      to: moon,
+      invited: [],
+      contributions: [{ from: BASE, fuel }],
+    });
+    expect(stock(ctx, BASE).res.d).toBe(0);
+  });
+
+  it('rejects an order when the founder already holds the only fleet slot', () => {
+    const ctx = setup();
+    ctx.players.save({ ...ctx.players.get(ANNA)!, research: {} });
+    create(ctx);
+    expect(() => create(ctx)).toThrow('Alle Flottenslots sind belegt.');
+  });
+
+  it('checks the contributor, the original reservation and the chosen start planet', () => {
+    const ctx = setup();
+    const draft = create(ctx);
+    invite(ctx, draft.id, 'Bert');
+    expect(() => contribute(ctx, draft, NEAR, { lf: 5 }, draft.id)).toThrow(
+      'Diesen Flottenbeitrag gibt es nicht.',
+    );
+    expect(() => contribute(ctx, draft, '', { lf: 5 })).toThrow(
+      'Wähle einen gültigen Startort.',
+    );
+    expect(() =>
+      contribute(ctx, draft, 1 as unknown as string, { lf: 5 }),
+    ).toThrow('Wähle einen gültigen Startort.');
+    expect(() =>
+      runAction(ctx, ANNA, {
+        type: 'removeUnionContribution',
+        id: draft.id,
+        contribution: draft.id,
+      }),
+    ).toThrow('Bearbeite die Anführerflotte oder löse den Verband auf.');
+    expect(() =>
+      runAction(ctx, BERT, {
+        type: 'removeUnionContribution',
+        id: draft.id,
+        contribution: draft.id,
+      }),
+    ).toThrow('Diesen Flottenbeitrag gibt es nicht.');
+    expect(contribute(ctx, draft, NEAR, { lf: 5 })).toMatch(
+      /^Flotte hinzugefügt\. [\d.]+ Promethium abgebucht\.$/,
+    );
+    const contribution = ctx.unions.draft(draft.id)!.contributions[1]!;
+    expect(contribute(ctx, draft, FAR, { lf: 5 }, contribution.id)).toBe(
+      'Flottenbeitrag aktualisiert.',
+    );
+    expect(stock(ctx, NEAR).ships.lf).toBe(20);
+    expect(stock(ctx, FAR).ships.lf).toBe(15);
+    expect(
+      runAction(ctx, BERT, {
+        type: 'removeUnionContribution',
+        id: draft.id,
+        contribution: contribution.id,
+      }),
+    ).toBe(
+      'Beitrag zurückgezogen. Schiffe und Treibstoff sind wieder verfügbar.',
+    );
+    expect(ctx.unions.draft(draft.id)!.contributions).toEqual(
+      draft.contributions,
+    );
+    expect(stock(ctx, FAR).ships.lf).toBe(20);
+  });
+
+  it('lets an existing contributor add another fleet at the player limit', () => {
+    const ctx = setup();
+    const draft = create(ctx);
+    invite(ctx, draft.id, 'Bert');
+    ctx.admin.putSettings([['roundUnionPlayers', 1]]);
+    expect(() => contribute(ctx, draft, NEAR, { lf: 1 })).toThrow(
+      'Der Verband hat sein Spielerlimit erreicht.',
+    );
+    ctx.admin.putSettings([['roundUnionPlayers', 2]]);
+    contribute(ctx, draft, NEAR, { lf: 1 });
+    contribute(ctx, draft, FAR, { lf: 1 });
+    expect(ctx.unions.draft(draft.id)?.contributions).toHaveLength(3);
+    ctx.admin.putSettings([['roundUnionPlayers', 1]]);
+    expect(() => start(ctx, draft.id)).toThrow(
+      'Der Verband überschreitet die aktuellen Rundengrenzen.',
+    );
+    ctx.admin.putSettings([
+      ['roundUnionPlayers', 2],
+      ['roundUnionFleets', 2],
+    ]);
+    expect(() => start(ctx, draft.id)).toThrow(
+      'Der Verband überschreitet die aktuellen Rundengrenzen.',
+    );
+    expect(ctx.fleets.ofUnion(draft.id)).toEqual([]);
+  });
+
+  it('accepts the exact earliest time and rejects invalid dates and night arrivals', () => {
+    const ctx = setup();
+    const date = Date.UTC(2026, 10, 30, 1);
+    ctx.clock.t = date - 3 * 3_600_000;
+    const draft = create(ctx);
+    const setArrival = (arrival: unknown) =>
+      runAction(ctx, ANNA, { type: 'setUnionArrival', id: draft.id, arrival });
+    for (const value of [String(date), date + 0.5, 8_640_000_000_000_001])
+      expect(() => setArrival(value)).toThrow(
+        'Wähle Datum und Uhrzeit der gewünschten Ankunft.',
+      );
+    const earliest = ctx.now() + viewFor(ctx, ANNA).plans[0]!.longest!;
+    expect(() => setArrival(earliest - 1)).toThrow(
+      'Früheste gemeinsame Ankunft',
+    );
+    expect(setArrival(earliest)).toBe('Ankunftstermin gespeichert.');
+    expect(ctx.unions.draft(draft.id)?.desired).toBe(earliest);
+    ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
+    expect(() => start(ctx, draft.id, date)).toThrow('Nachtruhe');
+    expect(ctx.unions.get(draft.id)).toBeNull();
+  });
+});
+
+describe('union planning messages and visibility', () => {
+  it('suggests eligible allies in order and sends an invitation only once', () => {
+    const ctx = setup();
+    for (const name of ['Zora', 'Adele']) {
+      addUser(ctx, name);
+      ctx.guilds.apply(`u_${name}`, 'g1');
+      ctx.guilds.accept(`u_${name}`);
+    }
+    const draft = create(ctx);
+    expect(viewFor(ctx, ANNA).plans[0]?.suggestions).toEqual([
+      'Adele',
+      'Bert',
+      'Zora',
+    ]);
+    expect(() => invite(ctx, draft.id, 'Missing')).toThrow(
+      'Spieler nicht gefunden.',
+    );
+    expect(() => invite(ctx, draft.id, 'Anna')).toThrow(
+      'Diesen Spieler kannst du nicht',
+    );
+    expect(() => invite(ctx, draft.id, 'Dirk')).toThrow(
+      'Diesen Spieler kannst du nicht',
+    );
+    expect(invite(ctx, draft.id, 'Bert')).toBe('Einladung an Bert gesendet.');
+    expect(() => invite(ctx, draft.id, 'Bert')).toThrow(
+      'Dieser Spieler wurde schon eingeladen.',
+    );
+    expect(viewFor(ctx, ANNA).plans[0]?.suggestions).toEqual(['Adele', 'Zora']);
+    ctx.admin.putSettings([['roundUnionPlayers', 2]]);
+    expect(() => invite(ctx, draft.id, 'Zora')).toThrow(
+      'Der Verband hat sein Spielerlimit erreicht.',
+    );
+    expect(ctx.reports.ofPlayer(BERT)).toMatchObject([
+      {
+        title: 'Einladung zum Verbandsangriff [1:4:8]',
+        text: 'Anna lädt dich zu einem Verbandsangriff auf [1:4:8] ein.',
+        unionDraft: draft.id,
+        unionExpires: draft.expires,
+      },
+    ]);
+  });
+
+  it('shows only the viewer’s own ship and fuel data, including after launch', () => {
+    const ctx = setup();
+    ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
+    const draft = create(ctx);
+    invite(ctx, draft.id, 'Bert');
+    contribute(ctx, draft, NEAR, { lf: 2 });
+    const plan = ctx.unions.draft(draft.id)!;
+    const [founder, guest] = plan.contributions;
+    const a = viewFor(ctx, ANNA);
+    const b = viewFor(ctx, BERT);
+    expect(viewFor(ctx, DIRK)).toEqual({ plans: [], sources: [] });
+    expect(a.sources).toContainEqual({
+      id: BASE,
+      name: stock(ctx, BASE).name,
+      kind: 'planet',
+      g: 1,
+      s: 1,
+      p: 5,
+      ships: { lf: 16, bs: 10 },
+    });
+    expect(a.plans[0]?.contributions).toEqual([
+      { ...founder, dep: undefined },
+      {
+        id: guest!.id,
+        owner: BERT,
+        from: NEAR,
+        origin: { g: 1, s: 4, p: 6 },
+        dep: undefined,
+      },
+    ]);
+    expect(b.plans[0]?.contributions[1]).toMatchObject({
+      ships: { lf: 2 },
+      fuel: guest!.fuel,
+    });
+    expect(b.plans[0]?.contributions[0]).not.toHaveProperty('ships');
+    expect(b.plans[0]).not.toHaveProperty('longest');
+    expect(b.plans[0]?.suggestions).toEqual([]);
+    expect(start(ctx, draft.id)).toBe('Verband gestartet.');
+    const running = viewFor(ctx, ANNA).plans[0]!;
+    expect(running.longest).toBe(a.plans[0]?.longest);
+    expect(running.suggestions).toEqual([]);
+    expect(running.contributions).toEqual([
+      {
+        id: guest!.id,
+        owner: BERT,
+        from: NEAR,
+        origin: guest!.origin,
+        dep: expect.any(Number),
+      },
+      { ...founder, dep: ctx.now() },
+    ]);
+    expect(() => invite(ctx, draft.id, 'Bert')).toThrow('nicht mehr');
+  });
+
+  it('reports cancellation to contributors and refunds the reservation once', () => {
+    const ctx = setup();
+    const draft = create(ctx);
+    invite(ctx, draft.id, 'Bert');
+    contribute(ctx, draft, FAR, { bs: 2 });
+    expect(
+      runAction(ctx, ANNA, { type: 'cancelUnionDraft', id: draft.id }),
+    ).toBe('Verband aufgelöst. Schiffe und Treibstoff wurden freigegeben.');
+    for (const uid of [ANNA, BERT]) {
+      expect(ctx.reports.ofPlayer(uid)).toContainEqual(
+        expect.objectContaining({
+          title: 'Verbandsplanung beendet [1:4:8]',
+          text: 'Der Anführer hat die Planung aufgelöst. Schiffe und Treibstoff wurden freigegeben.',
+        }),
+      );
+    }
+    expect(stock(ctx, BASE).ships.lf).toBe(20);
+    expect(stock(ctx, FAR).ships.bs).toBe(10);
+    expect(stock(ctx, FAR).res.d).toBe(30_000);
+    expect(() => start(ctx, draft.id)).toThrow(
+      'Diese Verbandsplanung gibt es nicht mehr.',
+    );
   });
 });

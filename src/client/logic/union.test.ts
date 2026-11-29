@@ -2,6 +2,7 @@
 // which fleets can open a union, the unions the fleet form offers, the arrival
 // line of a joining fleet and the words behind an own fleet of a union.
 import { describe, expect, it } from 'vitest';
+import { ALLIES } from '../../core/holding.ts';
 import type { RoundRules } from '../../core/round.ts';
 import { roundDefaults } from '../../test/fixtures.ts';
 import { flightMs } from '../../core/flight.ts';
@@ -15,6 +16,7 @@ import {
   freeShips,
   heldBack,
   planJoin,
+  plannedStarts,
   unionJoin,
   unionPart,
   unionSpeed,
@@ -352,4 +354,77 @@ describe('the arrival of a fleet that joins (#466)', () => {
     expect(unionJoin(s(), 'other', 10_000, fleet)).toBeNull();
     expect(unionJoin({ round: round(), cfg }, 'f1', 10_000, fleet)).toBeNull();
   });
+});
+
+it('shows planned unions once and counts only the player’s pending departures', () => {
+  const legacy = union({
+    id: 'legacy',
+    held: { from: 'p1', ships: { lf: 1 } },
+  });
+  const v = view([union(), legacy]);
+  v.s.now = 5;
+  const contribution = { id: 'a', owner: 'u1', from: 'p1', origin: legacy.toC };
+  const plan = {
+    id: 'f1',
+    leader: 'u1',
+    to: legacy.to,
+    destination: legacy.toC,
+    expires: 100,
+    invited: [],
+    suggestions: [],
+    contributions: [
+      contribution,
+      { ...contribution, id: 'b', dep: 6 },
+      { ...contribution, id: 'c', dep: 5 },
+      { ...contribution, id: 'd', dep: 4 },
+      { ...contribution, id: 'e', owner: 'u2' },
+    ],
+  };
+  v.s.unionPlanning = {
+    plans: [plan, { ...plan, id: 'next', contributions: [contribution] }],
+    sources: [],
+  };
+  expect(unionRows(v).map(({ id }) => id)).toEqual(['legacy']);
+  expect(joinChoices(v).map(({ id }) => id)).toEqual(['legacy']);
+  expect(plannedStarts(v.s)).toBe(4);
+  expect(plannedStarts({ unionPlanning: v.s.unionPlanning, me: v.s.me })).toBe(
+    5,
+  );
+  expect(plannedStarts({ unionPlanning: v.s.unionPlanning })).toBe(0);
+});
+
+it('suggests eligible allies by name only to the union leader', () => {
+  const v = view(
+    [union()],
+    'u1',
+    round({ allies: ALLIES.guild | ALLIES.friends, guilds: 1 }),
+  );
+  const members = ['u1', 'u2', 'u3', 'defender', 'z', 'a', 'unknown'].map(
+    (id) => ({ id }),
+  );
+  const { s } = v;
+  s.players.z = { name: 'Zora', points: 1 };
+  s.players.a = { name: 'Adele', points: 1 };
+  s.players.defender = { name: 'Dirk', points: 1 };
+  s.galaxy = [
+    { id: 'elsewhere', owner: 'a' },
+    { id: 'p1_4_8', owner: 'defender' },
+  ] as GameState['galaxy'];
+  s.guilds = {
+    own: { status: 'member', id: 'g1' },
+    directory: [
+      { id: 'g0', members: [] },
+      { id: 'g1', members },
+    ],
+  } as GameState['guilds'];
+  s.friends = { list: [{ id: 'a' }, { id: 'z' }] } as GameState['friends'];
+  expect(unionRows(v)[0]?.suggestions).toEqual(['Adele', 'Zora']);
+  s.round = round({ allies: ALLIES.guild, guilds: 1 });
+  expect(unionRows(v)[0]?.suggestions).toEqual(['Adele', 'Zora']);
+  s.guilds = { ...s.guilds!, directory: [] };
+  expect(unionRows(v)[0]?.suggestions).toEqual([]);
+  s.round = round({ allies: ALLIES.friends, guilds: 0 });
+  expect(unionRows(v)[0]?.suggestions).toEqual(['Adele', 'Zora']);
+  s.me.id = 'u2';
+  expect(unionRows(v)[0]?.suggestions).toEqual([]);
 });

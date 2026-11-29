@@ -728,6 +728,16 @@ describe('view H: the provisional report and the drilldown of the admin (#235)',
     expect(page.places[1]!.defense).toContain('20');
   });
 
+  it('shows reserved ships next to the flying fleet and supports archives without reservations', () => {
+    const archived = Object.fromEntries(participantPage(person()).facts);
+    expect(archived).not.toHaveProperty('Für Verbände reserviert');
+    const current = Object.fromEntries(
+      participantPage(person({ reserved: { lf: 4 } })).facts,
+    );
+    expect(current['Für Verbände reserviert']).toContain('4');
+    expect(current['Flotten unterwegs']).toBe(archived['Flotten unterwegs']);
+  });
+
   it('marks a participant of the running round as provisional and says that the play time is not shared yet', () => {
     const page = participantPage(
       person({

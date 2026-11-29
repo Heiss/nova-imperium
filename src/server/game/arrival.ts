@@ -1,8 +1,4 @@
-import {
-  runUnionTickEvent,
-  unionTickEvents,
-  type UnionTickEvent,
-} from './union-planning.ts';
+import { runUnionTickEvent, unionTickEvents } from './union-planning.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import { placeName } from '../../core/moon.ts';
 import { queuePush } from '../push-store.ts';
@@ -162,18 +158,47 @@ export function tick(
 ): number {
   const now = ctx.now();
   const due = dueEvents(ctx, now);
-  const fleetCount = due.filter((event) => event.kind === 'fleet').length;
+  let fleetCount = due.filter((event) => event.kind === 'fleet').length;
+  const queued = new Map(
+    due.filter((event) => event.kind === 'fleet').map(({ id, at }) => [id, at]),
+  );
+  const saved = new Map<string, number>();
+  const fleets = Object.create(ctx.fleets) as Ctx['fleets'];
+  fleets.save = (fleet) => {
+    ctx.fleets.save(fleet);
+    saved.set(fleet.id, dueAt(fleet));
+  };
+  const clock = { ...ctx, fleets };
   let started = 0;
-  for (const event of due) {
-    if (!runTickEvent(ctx, event, now, log)) break;
-    if (event.kind !== 'fleet') started++;
+  for (let event = due.pop(); event; event = due.pop()) {
+    if (event.kind === 'fleet' && queued.get(event.id) === event.at)
+      queued.delete(event.id);
+    saved.clear();
+    if (event.kind === 'fleet') {
+      if (!runFleetEvent(ctx, clock, event, log)) break;
+    } else {
+      if (!runDeparture(clock, event, now, log)) break;
+      started++;
+    }
+    fleetCount += queueSavedFleets(ctx, due, saved, queued, now);
   }
   return fleetCount + started;
 }
 
-type TickEvent = UnionTickEvent | { id: string; at: number; kind: 'legacy' };
+interface TickEvent {
+  id: string;
+  at: number;
+  kind: 'draft' | 'fleet' | 'legacy';
+}
 
 const tickOrder = { draft: 0, legacy: 0, fleet: 1 } as const;
+
+// Latest first, so taking the next event is a pop. A departure runs before
+// a fleet event at the same time, including when the departure created it.
+const latestFirst = (a: TickEvent, b: TickEvent): number =>
+  b.at - a.at ||
+  tickOrder[b.kind] - tickOrder[a.kind] ||
+  b.id.localeCompare(a.id);
 
 function dueEvents(ctx: Ctx, now: number): TickEvent[] {
   return [
@@ -186,35 +211,52 @@ function dueEvents(ctx: Ctx, now: number): TickEvent[] {
       kind: 'legacy',
     })),
     ...unionTickEvents(ctx, now),
-  ].sort(
-    (a, b) =>
-      a.at - b.at ||
-      tickOrder[a.kind] - tickOrder[b.kind] ||
-      a.id.localeCompare(b.id),
-  );
+  ].sort(latestFirst);
 }
 
-function runTickEvent(
+function queueSavedFleets(
+  ctx: Ctx,
+  due: TickEvent[],
+  saved: Map<string, number>,
+  queued: Map<string, number>,
+  now: number,
+): number {
+  let added = 0;
+  for (const [id, at] of saved) {
+    if (at > now || queued.get(id) === at) continue;
+    // Only enqueue changes that survived the event transaction, including
+    // its error recovery. A previously queued time is checked again on read.
+    const live = ctx.fleets.get(id);
+    if (!live || dueAt(live) !== at) continue;
+    const event: TickEvent = { id, at, kind: 'fleet' };
+    const index = due.findIndex((next) => latestFirst(event, next) < 0);
+    due.splice(index === -1 ? due.length : index, 0, event);
+    queued.set(id, at);
+    added++;
+  }
+  return added;
+}
+
+function runDeparture(
   ctx: Ctx,
   event: TickEvent,
   now: number,
   log: (msg: string, e: unknown) => void,
 ): boolean {
   if (event.kind === 'draft') return runUnionTickEvent(ctx, event.id, event.at);
-  if (event.kind === 'legacy') return runStart(ctx, event.id, now, log);
-  return runFleetEvent(ctx, event, now, log);
+  return runStart(ctx, event.id, now, log);
 }
 
 function runFleetEvent(
   ctx: Ctx,
+  clock: Ctx,
   event: TickEvent,
-  now: number,
   log: (msg: string, e: unknown) => void,
 ): boolean {
   try {
     ctx.tx(() => {
       const live = ctx.fleets.get(event.id);
-      if (!live || dueAt(live) > now) return;
+      if (!live || dueAt(live) !== event.at) return;
       // The journal of the round: one event per arrival, end of holding and return (#235).
       const at = dueAt(live);
       beginCause(at);
@@ -224,7 +266,13 @@ function runFleetEvent(
         hold: EVENT_KIND.hold,
         back: EVENT_KIND.return,
       }[live.state];
-      if (live.state === 'out') arrive(ctx, live);
+      if (live.state === 'out') {
+        // A planned union may have launched and fought during the downtime.
+        // Queue its newly due returns in the same pass, in timestamp order.
+        const isPlannedUnion =
+          live.union !== undefined && ctx.unions.draft(live.union) !== null;
+        arrive(isPlannedUnion ? clock : ctx, live);
+      }
       // A Halten flies home at the end of its holding time (#55).
       else if (live.state === 'hold') endHold(ctx, live);
       else comeHome(ctx, live);

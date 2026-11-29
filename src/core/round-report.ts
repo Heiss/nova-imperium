@@ -67,6 +67,8 @@ export interface PlayerFinal {
   places: FinalPlace[];
   /** The ships on their way at the cutoff, all fleets together. */
   flying: Levels;
+  /** Ships reserved for attack unions that have yet to depart, when present. */
+  reserved?: Levels;
   vacation: boolean;
 }
 
@@ -250,6 +252,7 @@ export interface ParticipantReport {
   places: FinalPlace[];
   /** The ships on their way, all fleets together. */
   flying: Levels;
+  reserved?: PlayerFinal['reserved'];
   vacation: boolean;
   /** The estimated active time in milliseconds; null for the running round and for an archive without it. */
   playtime: number | null;

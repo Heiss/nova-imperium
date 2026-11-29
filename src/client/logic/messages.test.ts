@@ -2,6 +2,7 @@
 // each with its time, whether it is new or open, and its body.
 import { describe, expect, it } from 'vitest';
 import type { Ui, V } from '../views/common.ts';
+import { dt } from './format.ts';
 import { messagesPage } from './messages.ts';
 import type { Report } from './types.ts';
 
@@ -102,4 +103,19 @@ describe('the body of a report', () => {
     expect(spy.kind).toBe('report');
     expect(spy).toMatchObject({ body: { kind: 'spy', counter: '0' } });
   });
+});
+
+it('links complete union invitations and keeps incomplete metadata as plain text', () => {
+  const invitation = { unionDraft: 'f1', unionExpires: 10_000 };
+  const message = (over: Partial<Report>) =>
+    messagesPage(view([report(over)])).rows[0]!.body;
+  expect(message({ ...invitation, text: 'Einladung' })).toEqual({
+    kind: 'union',
+    id: 'f1',
+    text: 'Einladung',
+    expires: dt(10_000),
+  });
+  expect(message(invitation)).toMatchObject({ kind: 'union', text: '' });
+  expect(message({ unionDraft: 'f1' })).toEqual({ kind: 'text', text: '' });
+  expect(message({ unionExpires: 10_000 })).toEqual({ kind: 'text', text: '' });
 });

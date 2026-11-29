@@ -335,6 +335,27 @@ export function journalAction(
   safely(() => writeFacts(ctx, cause, type));
 }
 
+/** Records the effects of an automatic union planning event in its transaction. */
+export function journalUnionPlanning(ctx: Ctx, id: string, at: number): void {
+  const cause = take();
+  if (cause.prod.length || cause.reports.length)
+    safely(() =>
+      writeRoundEvent(
+        ctx,
+        EVENT_KIND.unionPlanning,
+        null,
+        {
+          cause: 'unionPlanning',
+          union: id,
+          ...(cause.prod.length && { prod: cause.prod }),
+          ...(cause.reports.length && { reports: cause.reports }),
+        },
+        at,
+      ),
+    );
+  safely(() => writeFacts(ctx, cause, 'unionPlanning'));
+}
+
 /**
  * Writes the event of a refused action, after its transaction rolled back, in
  * a transaction of its own: what the player asked and the refusal they saw.

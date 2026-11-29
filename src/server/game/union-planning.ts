@@ -28,7 +28,15 @@ import type { StateShape } from '../../core/state/union-planning.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import type { User } from '../db/repos/players.ts';
 import { mine, researchOf, type Handler } from './actions.ts';
-import { addReport, coords, fail, fmt, universe, type Ctx } from './context.ts';
+import {
+  addReport,
+  coords,
+  fail,
+  fmt,
+  GameError,
+  universe,
+  type Ctx,
+} from './context.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 import {
   checkDestination,
@@ -40,6 +48,7 @@ import {
 } from './fleet-actions.ts';
 import { attackEvent } from './guild-events.ts';
 import { isAllyOf } from './holding.ts';
+import { beginCause, dropCause, journalUnionPlanning } from './journal.ts';
 import { nightOrderRefusal, roundRules } from './round.ts';
 import {
   refundUnionContribution,
@@ -54,9 +63,15 @@ function enabled(ctx: Ctx): void {
   if (!unionOpen(roundRules(ctx))) fail(UNION_OFF_REFUSAL);
 }
 
-function openDraft(ctx: Ctx, id: unknown): UnionDraft {
+function existingDraft(ctx: Ctx, id: unknown): UnionDraft {
   const draft = ctx.unions.draft(String(id));
-  if (!draft || draft.arrival !== undefined || draft.expires <= ctx.now())
+  if (!draft) return fail(GONE);
+  return draft;
+}
+
+function openDraft(ctx: Ctx, id: unknown): UnionDraft {
+  const draft = existingDraft(ctx, id);
+  if (draft.arrival !== undefined || draft.expires <= ctx.now())
     return fail(GONE);
   return draft;
 }
@@ -328,7 +343,7 @@ function dissolve(
       ctx,
       uid,
       {
-        time: ctx.now(),
+        time: at,
         type: 'info',
         title: `Verbandsplanung beendet ${coords(draft.destination)}`,
         text: reason,
@@ -339,6 +354,20 @@ function dissolve(
 }
 
 const cancelUnionDraft: Handler<'cancelUnionDraft'> = (ctx, u, d) => {
+  const draft = existingDraft(ctx, d.id);
+  if (draft.arrival !== undefined) {
+    if (draft.arrival <= ctx.now() || !ctx.unions.get(draft.id))
+      return fail(GONE);
+    if (draft.leader !== u.id)
+      return fail('Nur der Anführer darf den Verband verwalten.');
+    cancelDeparture(
+      ctx,
+      draft,
+      ctx.now(),
+      'Der Anführer hat den Verband abgebrochen.',
+    );
+    return 'Verbandsangriff abgebrochen. Reservierte Schiffe wurden freigegeben.';
+  }
   dissolve(
     ctx,
     leaderDraft(ctx, u, d.id),
@@ -347,9 +376,15 @@ const cancelUnionDraft: Handler<'cancelUnionDraft'> = (ctx, u, d) => {
   return 'Verband aufgelöst. Schiffe und Treibstoff wurden freigegeben.';
 };
 
-function cancelDeparture(ctx: Ctx, draft: UnionDraft, at: number): void {
+function cancelDeparture(
+  ctx: Ctx,
+  draft: UnionDraft,
+  at: number,
+  reason: string,
+): void {
   for (const fleet of ctx.fleets.ofUnion(draft.id)) {
     const ret = recalledAt(fleet, Math.max(at, fleet.dep));
+    ctx.fleets.setUnion(fleet.id, null);
     delete fleet.union;
     ctx.fleets.save({ ...fleet, state: 'back', recalled: true, ret });
   }
@@ -363,21 +398,28 @@ function cancelDeparture(ctx: Ctx, draft: UnionDraft, at: number): void {
         time: at,
         type: 'info',
         title: 'Verbandsangriff abgebrochen',
-        text: 'Ein Startort oder das Ziel des Verbands ist nicht mehr verfügbar.',
+        text: reason,
       },
       { topic: 'fleet' },
     );
 }
 
-function availableToDepart(
+function departureRefusal(
   ctx: Ctx,
   draft: UnionDraft,
   c: UnionContribution,
-): boolean {
-  return (
-    ctx.planets.get(c.from)?.owner === c.owner &&
-    ctx.planets.get(draft.to)?.owner === draft.targetOwner
-  );
+): string | null {
+  const owner = ctx.players.get(c.owner);
+  const origin = ctx.planets.get(c.from);
+  if (!owner || !origin || origin.owner !== c.owner)
+    return 'Ein Startort des Verbands ist nicht mehr verfügbar.';
+  try {
+    checkTarget(ctx, owner, draft, origin, c.ships);
+    return null;
+  } catch (error) {
+    if (error instanceof GameError) return error.message;
+    throw error;
+  }
 }
 
 function depart(ctx: Ctx, draft: UnionDraft, now: number): void {
@@ -386,9 +428,12 @@ function depart(ctx: Ctx, draft: UnionDraft, now: number): void {
   const due = draft.contributions
     .filter((c) => c.dep! <= now)
     .sort((a, b) => a.dep! - b.dep! || a.id.localeCompare(b.id));
-  if (due.some((c) => !availableToDepart(ctx, draft, c))) {
-    cancelDeparture(ctx, draft, now);
-    return;
+  const atDeparture = { ...ctx, now: () => now };
+  const night = nightOrderRefusal(ctx, UNION_MISSION, arrival);
+  if (night) return cancelDeparture(ctx, draft, now, night);
+  for (const c of due) {
+    const refusal = departureRefusal(atDeparture, draft, c);
+    if (refusal) return cancelDeparture(ctx, draft, now, refusal);
   }
   for (const c of due) {
     const dep = c.dep!;
@@ -428,10 +473,10 @@ function ended(ctx: Ctx, draft: UnionDraft, now: number): boolean {
   );
 }
 
-export interface UnionTickEvent {
+interface UnionTickEvent {
   id: string;
   at: number;
-  kind: 'draft' | 'fleet';
+  kind: 'draft';
 }
 
 function draftEvents(
@@ -448,17 +493,8 @@ function draftEvents(
   if (arrival === undefined)
     return ended(ctx, draft, now) ? [action(Math.min(draft.expires, now))] : [];
   if (!ctx.unions.get(draft.id)) return [action(now)];
-  const due = contributions.filter((c) => c.dep! <= now);
-  return [
-    ...[...new Set(due.map((c) => c.dep!))].map(action),
-    ...(arrival <= now
-      ? due.map((c): UnionTickEvent => ({
-          id: c.id,
-          at: arrival,
-          kind: 'fleet',
-        }))
-      : []),
-  ];
+  const times = contributions.filter((c) => c.dep! <= now).map((c) => c.dep!);
+  return [...new Set(times)].map(action);
 }
 
 /** Planning expirations and departures share the fleet event clock. */
@@ -471,6 +507,7 @@ export function runUnionTickEvent(ctx: Ctx, id: string, at: number): boolean {
     ctx.tx(() => {
       const draft = ctx.unions.draft(id);
       if (!draft) return;
+      beginCause(at);
       if (draft.arrival !== undefined) {
         if (ctx.unions.get(id)) depart(ctx, draft, at);
         else releasePendingUnion(ctx, id, at);
@@ -481,9 +518,11 @@ export function runUnionTickEvent(ctx: Ctx, id: string, at: number): boolean {
           'Die Verbandsplanung wurde beendet. Schiffe und Treibstoff wurden freigegeben.',
           at,
         );
+      journalUnionPlanning(ctx, id, at);
     });
     return true;
   } catch (e) {
+    dropCause();
     if (isDatabaseBusy(e)) return false;
     throw e;
   }

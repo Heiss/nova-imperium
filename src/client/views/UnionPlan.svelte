@@ -185,8 +185,8 @@
         </div>
       {/if}
     {/if}
-    {#if planning && leads}
-      {#if page.enabled}
+    {#if leads && (planning || plan.arrival! > now)}
+      {#if planning && page.enabled}
         <div class="mt10">
           <label for={'union-invite-' + plan.id}>Spieler einladen</label>
           <input
@@ -209,7 +209,7 @@
         </div>
       {/if}
       <div class="mt10">
-        {#if page.enabled}
+        {#if planning && page.enabled}
           <button
             data-act="startUnionDraft"
             data-id={plan.id}
@@ -222,7 +222,10 @@
           class="small"
           data-act="cancelUnionDraft"
           data-id={plan.id}
-          data-confirm="Verbandsplanung auflösen?">Verband auflösen</button
+          data-confirm={planning
+            ? 'Verbandsplanung auflösen?'
+            : 'Verbandsangriff abbrechen? Reservierte Schiffe werden freigegeben, gestartete Flotten kehren um.'}
+          >{planning ? 'Verband auflösen' : 'Verband abbrechen'}</button
         >
       </div>
     {/if}

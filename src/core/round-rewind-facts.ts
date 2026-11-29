@@ -7,7 +7,7 @@
 //
 // What the events hold (src/core/round-events.ts, version 2):
 //  - production: `prod` of `journal.action`, `journal.arrival`, `journal.hold`,
-//    `journal.return` and `journal.close`, entries of the seat as `owner`;
+//    `journal.return`, `journal.unionPlanning` and `journal.close`, entries of the seat as `owner`;
 //  - investment: `prod[].built` (a finished building), `research.done`,
 //    `prod[].unitsCost` (finished ships and defense);
 //  - battles: the numbers of `battle` of a fleet event, once per battle;

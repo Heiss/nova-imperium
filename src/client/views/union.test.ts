@@ -62,6 +62,30 @@ const view = (
   }) as unknown as V;
 
 describe('the box „Verbandsangriff“', () => {
+  it('offers cancellation to the leader while a scheduled union is executing', () => {
+    const plan = {
+      id: 'pending-union',
+      leader: 'u1',
+      to: union.to,
+      destination: union.toC,
+      expires: 50_000,
+      arrival: 100_000,
+      invited: ['u2'],
+      suggestions: [],
+      contributions: [],
+    };
+    const leader = view([]);
+    leader.s.unionPlanning = { plans: [plan], sources: [] };
+    const invited = view([], 'u2');
+    invited.s.unionPlanning = leader.s.unionPlanning;
+    expect(fleet(leader)).toContain('data-act="cancelUnionDraft"');
+    expect(fleet(leader)).toContain('>Verband abbrechen</button>');
+    expect(fleet(invited)).not.toContain('data-act="cancelUnionDraft"');
+    expect(fleet({ ...leader, now: plan.arrival })).not.toContain(
+      'data-act="cancelUnionDraft"',
+    );
+  });
+
   it('is not there while no union concerns the player', () => {
     expect(fleet(view([]))).not.toContain('Verbandsangriff');
   });

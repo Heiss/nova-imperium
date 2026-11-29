@@ -610,3 +610,50 @@ describe('a locked position', () => {
     expect(placePlanet(ctx, 'u_Anna', 'c', 1).p).toBe(4);
   });
 });
+
+it.each([COLONY, MOON])(
+  'protects reserved ships on %s until the plan is dissolved',
+  (planet) => {
+    const ctx = world();
+    const source = ctx.planets.get(planet)!;
+    const defender = ctx.planets.get('p1_2_5')!;
+    ctx.planets.save({ ...defender, ships: { lf: 5 }, b: { metal: 5 } });
+    ctx.planets.save({
+      ...source,
+      ships: { lf: 3 },
+      res: { ...source.res, d: 1_000 },
+    });
+    runAction(ctx, 'u_Anna', {
+      type: 'createUnionDraft',
+      planet,
+      ships: { lf: 1 },
+      to: { g: 1, s: 2, p: 5, kind: 'planet' },
+    });
+    const draft = ctx.unions.drafts()[0]!;
+    expect(() => giveUp(ctx)).toThrow(
+      'Ziehe zuerst die Flottenbeiträge dieser Kolonie zurück.',
+    );
+    runAction(ctx, 'u_Anna', { type: 'cancelUnionDraft', id: draft.id });
+    expect(giveUp(ctx)).toContain('wurde aufgegeben');
+  },
+);
+
+it('permits giving up a colony when the reserved ships are at the home planet', () => {
+  const ctx = world();
+  const source = ctx.planets.get('p1_1_5')!;
+  const defender = ctx.planets.get('p1_2_5')!;
+  ctx.planets.save({
+    ...source,
+    ships: { lf: 3 },
+    res: { ...source.res, d: 1_000 },
+  });
+  ctx.planets.save({ ...defender, ships: { lf: 5 }, b: { metal: 5 } });
+  runAction(ctx, 'u_Anna', {
+    type: 'createUnionDraft',
+    planet: source.id,
+    ships: { lf: 1 },
+    to: { g: 1, s: 2, p: 5, kind: 'planet' },
+  });
+  expect(giveUp(ctx)).toContain('wurde aufgegeben');
+  expect(ctx.unions.drafts()).toHaveLength(1);
+});

@@ -64,6 +64,7 @@ function finalOf(
   user: User,
   own: readonly Planet[],
   valuation: Valuation,
+  reserved: Levels | undefined,
 ): PlayerFinal {
   const now = ctx.now();
   const u = universe(ctx);
@@ -94,8 +95,20 @@ function finalOf(
     research: standing(research),
     places,
     flying: standing(flying),
+    ...(reserved && { reserved }),
     vacation: user.vacation !== null,
   };
+}
+
+function reservedByPlayer(ctx: Ctx): Map<string, Levels> {
+  const reserved = new Map<string, Levels>();
+  for (const draft of ctx.unions.drafts())
+    for (const { owner, ships } of draft.contributions) {
+      const totals = reserved.get(owner) ?? {};
+      addTo(totals, ships);
+      reserved.set(owner, totals);
+    }
+  return reserved;
 }
 
 /**
@@ -109,6 +122,7 @@ export function roundFacts(ctx: Ctx): RoundFacts {
   const { total, categories: scores } = scorePass(ctx);
   const modes = categoryModes(roundRules(ctx));
   const planets = ctx.planets.all();
+  const reserved = reservedByPlayer(ctx);
   // A player keeps the seat they got when they joined (`participant.joined`);
   // one who has none yet (a round without those events) gets the next free one.
   const seated = ctx.rounds.participants(roundRules(ctx).number);
@@ -129,7 +143,7 @@ export function roundFacts(ctx: Ctx): RoundFacts {
     players.push({
       seat: known.get(user.id) ?? free++,
       user,
-      final: finalOf(ctx, user, own, valuation),
+      final: finalOf(ctx, user, own, valuation, reserved.get(user.id)),
     });
   }
   players.sort((a, b) => a.seat - b.seat);

@@ -698,9 +698,11 @@ describe('the planned start in the tick (#478)', () => {
     expect(bert.dep).toBe(start + 5000);
     ctx.planets.save({ ...alpha(ctx), ships: { lf: 20 } });
     tick(ctx);
-    const back = ctx.fleets.get(bert.id)!;
-    expect(back.state).toBe('back');
-    expect(back.ret).toBe(bert.dep);
+    expect(ctx.fleets.get(bert.id)).toBeNull();
+    expect(newest(ctx, 'u_Bert')).toMatchObject({
+      title: expect.stringMatching(/^Rückkehr/),
+      time: bert.dep,
+    });
   });
 
   it('skips a start that is gone, or whose row starts later, by the time it runs', () => {

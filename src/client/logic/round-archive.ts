@@ -408,6 +408,12 @@ export function participantPage(p: ParticipantReport): ParticipantPage {
     ['Wirtschaft/h', resLine(p.economy)],
     ['Forschungsstufen', levelsText(p.research, 'Stufe ')],
     ['Flotten unterwegs', levelsText(p.flying, '')],
+    ...(p.reserved
+      ? ([['Für Verbände reserviert', levelsText(p.reserved, '')]] as [
+          string,
+          string,
+        ][])
+      : []),
     ['Urlaubsmodus', p.vacation ? 'ja' : 'nein'],
     [
       'Spielzeit',
