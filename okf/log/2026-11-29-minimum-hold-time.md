@@ -5,4 +5,4 @@ kind: Code
 issues: [55]
 ---
 
-New orders for „Wache stellen“ (#55) require at least one hour (owner, 2026-11-29). The shared duration list drives the fleet form, server validation and Lexicanum. Existing zero-hour orders complete as before.
+New orders for „Wache stellen“ (#55) require at least two hours (owner, 2026-11-29). The shared duration list drives the fleet form, server validation and Lexicanum. Existing zero- and one-hour orders complete as before.

@@ -218,7 +218,7 @@ describe('the server part of every mission (contract)', () => {
             mission: m,
             cargo: { m: 5, c: 0, d: 0 },
             pct: 10,
-            hold: 1,
+            hold: 2,
           }),
         );
       } catch {

@@ -366,7 +366,7 @@ describe('the row of the time at the target follows the mission (#55, #93, #332)
     const times = (html: string): string =>
       /<select id="t_h"[^]*?<\/select>/.exec(html)![0];
     expect(times(fleet(view({})))).toBe(
-      '<select id="t_h"><option value="1" selected="">1 Stunde</option><option value="2">2 Stunden</option><option value="4">4 Stunden</option><option value="8">8 Stunden</option><option value="16">16 Stunden</option><option value="32">32 Stunden</option></select>',
+      '<select id="t_h"><option value="2" selected="">2 Stunden</option><option value="4">4 Stunden</option><option value="8">8 Stunden</option><option value="16">16 Stunden</option><option value="32">32 Stunden</option></select>',
     );
     fleetForm.hold = '4';
     const html = times(fleet(view({})));

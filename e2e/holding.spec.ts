@@ -93,8 +93,14 @@ for (const phone of ['', ' @phone'])
     await expect(time).toBeHidden();
     await pg.getByLabel('Auftrag').selectOption('hold');
     await expect(time).toBeVisible();
-    await expect(time).toHaveValue('1');
-    await time.selectOption('2');
+    await expect(time).toHaveValue('2');
+    await expect(time.locator('option')).toHaveText([
+      '2 Stunden',
+      '4 Stunden',
+      '8 Stunden',
+      '16 Stunden',
+      '32 Stunden',
+    ]);
     await pg.getByRole('button', { name: 'Flotte losschicken' }).click();
     await expect(lastToast(pg)).toContainText('Flotte unterwegs nach');
     await expect(pg.locator('.fl-hold')).toContainText('Wache stellen');

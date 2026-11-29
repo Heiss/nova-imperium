@@ -2,4 +2,4 @@
 art: behoben
 ---
 
-Wache stellen ist ab einer Stunde möglich. Die Auswahl „0 Stunden“ entfällt.
+Für „Wache stellen“ beträgt die kürzeste wählbare Haltezeit jetzt zwei Stunden.

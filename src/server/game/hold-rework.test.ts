@@ -429,7 +429,7 @@ describe('the noob protection where a foreign fleet holds (#440, 238c, 281b)', (
         to: { g: 1, s: 2, p, kind },
         pct: 100,
         cargo: {},
-        hold: 1,
+        hold: 2,
       });
       ctx.db.prepare("DELETE FROM fleets WHERE owner = 'u_Anna'").run();
       return false;

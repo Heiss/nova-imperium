@@ -75,7 +75,7 @@ describe('holdTimeError', () => {
   it('asks a holding time of a Halten only', () => {
     for (const h of HOLD_HOURS)
       expect(holdTimeError({ holds: true }, h)).toBeNull();
-    for (const h of [0, 3, -1, '1', null, undefined, 0.5])
+    for (const h of [0, 1, 3, -1, '1', null, undefined, 0.5])
       expect(holdTimeError({ holds: true }, h)).toBe('holdTime');
     for (const h of [0, 3, undefined, 1])
       expect(holdTimeError({ holds: false }, h)).toBeNull();

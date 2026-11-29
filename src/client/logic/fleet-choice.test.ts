@@ -177,12 +177,12 @@ describe('the time at the target', () => {
   const atExpedition = { ft: { g: 1, s: 2, p: 16 } };
   const atForeign = { ft: { g: 1, s: 2, p: 6 } };
 
-  it('is the holding time of a Halten, 1 hour to start with, and no stay', () => {
+  it('is the holding time of a Halten, 2 hours to start with, and no stay', () => {
     const choice = choose(seen({ ...atForeign, fm: 'hold' }));
     expect(choice).toMatchObject({
       stays: false,
       holds: true,
-      hold: '1',
+      hold: '2',
       stayMost: 0,
       real: '',
     });

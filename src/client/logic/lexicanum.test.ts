@@ -453,7 +453,7 @@ describe('an article of a mission', () => {
     const hit = flatHits(searchHits('Wache stellen'))[0]!;
     expect(hit).toMatchObject({ id: 'mission-hold' });
     expect(hit.line).toBe(
-      'Am Ziel, dem Planeten eines Gildenmitglieds oder Freundes, bleibt die Flotte für die Haltezeit, die du beim Start wählst (von 1 bis 32 Stunden), und verteidigt den Planeten in jedem Kampf zusammen mit seinem Besitzer.',
+      'Am Ziel, dem Planeten eines Gildenmitglieds oder Freundes, bleibt die Flotte für die Haltezeit, die du beim Start wählst (von 2 bis 32 Stunden), und verteidigt den Planeten in jedem Kampf zusammen mit seinem Besitzer.',
     );
   });
 

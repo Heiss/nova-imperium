@@ -3,6 +3,7 @@
 // the handlers of features/fleet.ts call the same function, so the form never
 // shows one thing and sends another. A field nobody touched shows what the
 // page says (the shortcuts of the Sternenkarte, a union, the shown planet).
+import { HOLD_HOURS } from '../../core/holding.ts';
 import { missionRules } from '../../core/missions.ts';
 import type { V } from '../views/common.ts';
 import { colonyNote } from './colony-limit.ts';
@@ -99,7 +100,7 @@ function timeOf(v: FleetSeen, mission: string, draft: FleetDraft) {
     stayMost: stays ? Math.max(1, maxStay(mission, v.R.research, v.s.cfg)) : 0,
     stay,
     real: stays ? realStay(Number(stay), v.s.cfg) : '',
-    hold: draft.hold ?? '1',
+    hold: draft.hold ?? String(HOLD_HOURS[0]!),
   };
 }
 
@@ -110,10 +111,10 @@ function timeOf(v: FleetSeen, mission: string, draft: FleetDraft) {
  * the page remembers (`ui.fm`), while it fits the target, else the first that
  * does. The union is the one chosen, else the one of the page (`ui.union`),
  * while it is among those the player can join. The time at the target is the
- * stay of an expedition or the holding time of a Halten, by the mission; each
- * starts with 1 hour. The list of missions follows the kind as asked:
- * `fleetCalc` settles a moon that is not there (the state goes back to the
- * planet) before it reads the mission, so the two never differ for long.
+ * stay of an expedition (1 hour initially) or the holding time of a Halten
+ * (the shortest allowed duration initially). The list of missions follows
+ * the kind as asked: `fleetCalc` settles a moon that is not there (the state
+ * goes back to the planet) before it reads the mission.
  */
 export function fleetChoice(
   v: FleetSeen,
