@@ -31,10 +31,10 @@ const fieldSection = (): PageSection =>
       { share: percent(DEBRIS_SHARE) },
     ),
     say(
-      'Mitgeführte Fracht vergrößert das Trümmerfeld nicht. Wird bei einem Sturmangriff die gesamte angreifende Flotte zerstört, geht ihre Fracht verloren. Überlebt mindestens ein Schiff, bringt die Flotte ihre mitgebrachte Fracht zurück. Bei einer Flotte, die Wache hält, geht Fracht, die nicht mehr in die Laderäume passt, in den Vorrat des Gastgebers. Dort kann sie erbeutet werden.',
+      'Nach dem Kampf behalten angreifende Flotten von ihrer mitgebrachten Fracht so viel, wie ihre überlebenden Schiffe tragen können. Der Rest landet als Adamant und Psikristall vollständig im Trümmerfeld. Überschüssiges Promethium geht verloren. Wird eine angreifende Flotte vollständig zerstört, bleibt ihre gesamte bergbare Fracht im Feld. Bei einer Flotte, die Wache hält, geht überschüssige Fracht in den Vorrat des Gastgebers. Dort kann sie erbeutet werden.',
     ),
     formulas({
-      text: 'Trümmerfeld = {share} · (Adamant + Psikristall der zerstörten Schiffe)',
+      text: 'Wrackanteil = {share} · (Adamant + Psikristall der zerstörten Schiffe)',
       values: { share: percent(DEBRIS_SHARE) },
       fn: (n, i) =>
         DEBRIS_SHARE *

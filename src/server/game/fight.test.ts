@@ -2,6 +2,7 @@
 // raid with its audit entry, the two battle reports and the flight home,
 // with exact values.
 import { describe, expect, it } from 'vitest';
+import { debrisOf } from '../../core/debris.ts';
 import type { Fleet, Levels, Resources } from '../../core/types.ts';
 import { addPlanet, addUser, testCtx } from '../test-helpers.ts';
 import {
@@ -10,6 +11,8 @@ import {
   attackReports,
   cutLoot,
   flyHome,
+  flyHomeUnion,
+  joinedOf,
   plunder,
   raid,
   total,
@@ -144,6 +147,64 @@ describe('the raid', () => {
         scheduled: f.arr,
       }),
     );
+  });
+});
+
+describe('cargo wreckage', () => {
+  it('keeps what fits and adds overflowing cargo to the field and battle reports', () => {
+    const { ctx, f, at } = setup(
+      { lc: 1, bs: 2 },
+      { rl: 10 },
+      R(3000, 3000, 3000),
+    );
+    ctx.debris.add(f.toC, { m: 60, c: 30 });
+    const x = raid(ctx, f, at);
+    attackReports(ctx, f, at, x);
+    flyHome(ctx, f, x);
+
+    const wreck = debrisOf([{ before: { lc: 1 }, after: {} }]);
+    const debris = { m: wreck.m + 2000, c: wreck.c + 2000 };
+    expect(x.res).toMatchObject({ winner: 'att', att: { bs: 2 } });
+    expect(x.loot).toEqual(R(0, 0, 0));
+    expect(ctx.fleets.get(f.id)).toMatchObject({
+      ships: { bs: 2 },
+      cargo: R(1000, 1000, 1000),
+    });
+    expect(ctx.debris.get('d1_2_6')).toMatchObject({
+      m: debris.m + 60,
+      c: debris.c + 30,
+    });
+    for (const player of [f.owner, at.t.owner])
+      expect(ctx.reports.ofPlayer(player)[0]).toMatchObject({ debris });
+  });
+
+  it('leaves all recoverable cargo when the entire fleet is destroyed', () => {
+    const { ctx, f, at } = setup({ lc: 1 }, { pt: 50 }, R(3000, 2000, 1000));
+    const x = raid(ctx, f, at);
+    flyHome(ctx, f, x);
+    const wreck = debrisOf([{ before: { lc: 1 }, after: {} }]);
+    expect(ctx.fleets.get(f.id)).toBeNull();
+    expect(x.debris).toEqual({ m: wreck.m + 3000, c: wreck.c + 2000 });
+    expect(ctx.debris.get('d1_2_6')).toMatchObject(x.debris);
+  });
+
+  it('uses the holds of each attacking fleet separately within a union', () => {
+    const { ctx, f, at } = setup({ bs: 10, lc: 1 }, { rl: 30 }, R(0, 0, 0));
+    const joined = {
+      ...f,
+      id: 'f2',
+      ships: { sc: 1 },
+      cargo: R(800, 600, 400),
+    };
+    ctx.fleets.save(joined);
+    const x = raid(ctx, f, at, [], joinedOf(ctx, [joined], f.arr));
+    flyHomeUnion(ctx, f, x);
+
+    const wreck = debrisOf([{ before: { sc: 1 }, after: {} }]);
+    expect(x.res.att).toEqual({ bs: 10, lc: 1 });
+    expect(ctx.fleets.get(joined.id)).toBeNull();
+    expect(ctx.fleets.get(f.id)).toMatchObject({ cargo: R(4500, 3000, 1500) });
+    expect(x.debris).toEqual({ m: wreck.m + 800, c: wreck.c + 600 });
   });
 });
 

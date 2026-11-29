@@ -2,4 +2,4 @@
 art: geändert
 ---
 
-Das Lexicanum erklärt unter „Trümmerfelder und Bergung“, was bei einem Sturmangriff oder beim Verlust einer wachenden Flotte mit der mitgeführten Fracht passiert.
+Nach einem Kampf landet Adamant und Psikristall, das nicht mehr in die Laderäume der angreifenden Flotte passt, vollständig im Trümmerfeld. Überschüssiges Promethium geht verloren. Das Lexicanum erklärt die Regel.

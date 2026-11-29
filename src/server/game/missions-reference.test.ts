@@ -246,12 +246,16 @@ function rebuild(lost: number, rng: () => number): number {
 }
 
 /** The winner takes up to half of each resource, as much as the holds carry. */
-function plunder(stock: Resources, free: number): Resources {
+function plunder(stock: Resources, free: number, share = 0.5): Resources {
   let cap = free;
   const loot = { m: 0, c: 0, d: 0 };
-  const half = { m: stock.m / 2, c: stock.c / 2, d: stock.d / 2 };
+  const available = {
+    m: stock.m * share,
+    c: stock.c * share,
+    d: stock.d * share,
+  };
   const take = (k: keyof Resources, limit: number): void => {
-    const v = Math.max(0, Math.floor(Math.min(half[k] - loot[k], limit)));
+    const v = Math.max(0, Math.floor(Math.min(available[k] - loot[k], limit)));
     loot[k] += v;
     cap -= v;
   };
@@ -499,6 +503,12 @@ function refSpyBattle(
   return res.att;
 }
 
+/** Cargo remaining in the attacker’s surviving holds after the battle. */
+function refCarried(cargo: Resources, ships: Levels): Resources {
+  const room = capacity(ships);
+  return cargo.m + cargo.c + cargo.d <= room ? cargo : plunder(cargo, room, 1);
+}
+
 function attack(ctx: Ctx, f: Fleet, t: Planet, att: Player, def: Player): void {
   const attR = techAt(att, f.arr);
   const defR = techAt(def, f.arr);
@@ -512,6 +522,9 @@ function attack(ctx: Ctx, f: Fleet, t: Planet, att: Player, def: Player): void {
     [f.ships, res.att],
     [defBefore, res.def],
   ]);
+  const carried = refCarried(f.cargo, res.att);
+  debris.m += f.cargo.m - carried.m;
+  debris.c += f.cargo.c - carried.c;
   refLeaveDebris(ctx, f.toC, debris);
   const moon = refMoon(ctx, t, f.arr);
   const after = afterBattle(ctx, t, res.def);
@@ -547,9 +560,9 @@ function attack(ctx: Ctx, f: Fleet, t: Planet, att: Player, def: Player): void {
   });
   if (!countUnits(res.att)) return ctx.fleets.delete(f.id);
   const cargo = {
-    m: f.cargo.m + loot.m,
-    c: f.cargo.c + loot.c,
-    d: f.cargo.d + loot.d,
+    m: carried.m + loot.m,
+    c: carried.c + loot.c,
+    d: carried.d + loot.d,
   };
   turnBack(ctx, f, { ships: res.att, cargo });
 }
@@ -1109,8 +1122,7 @@ function order(w: World, o: Order, act: Action | Handler<'send'>) {
 // The reference knows the debris rule of #45, so the comparison takes every
 // table and report as they are, debris rows and the report field `debris`
 // included. `checkDebris` checks them once more on their own: they hold
-// exactly 30 % of the ships the report lists as lost, and only a battle
-// leaves a field.
+// the wreck share and overflowing attacker cargo. Only a battle leaves a field.
 
 type Dump = Record<string, unknown[]>;
 type ReportRow = { type: string; body: string };
@@ -1137,6 +1149,9 @@ function checkDebris(x: Flight, r: ReturnType<typeof fly>): boolean {
     { before: b.attBefore as Levels, after: b.attAfter as Levels },
     { before: b.defBefore as Levels, after: b.defAfter as Levels },
   ]);
+  const carried = refCarried(x.cargo, b.attAfter as Levels);
+  debris.m += x.cargo.m - carried.m;
+  debris.c += x.cargo.c - carried.c;
   for (const report of battles) expect(report.debris).toEqual(debris);
   const { g, s, p } = TARGETS[x.target];
   expect(last.debris).toEqual(

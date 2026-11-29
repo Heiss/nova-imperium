@@ -25,6 +25,13 @@ a place of its own.
   destroyed ship of both sides (Sonnenreliquiare included) form a
   „Trümmerfeld“ at the position; no Promethium, no defense (owner,
   2026-11-13).
+* **[E]** Carried cargo that exceeds the surviving holds of an attacking
+  fleet goes to the field (owner, 2026-11-29, PR #505). Each attacking fleet
+  keeps what fits with priority over loot, using the established order of
+  `cutLoot` [V]. All overflowing Adamant and Psikristall are recoverable.
+  The field does not hold Promethium. The battle report includes the cargo
+  in the new debris, and the moon roll uses the whole field as usual.
+  Holding fleets hand their excess to the host under #467.
 * **[E]** A Trümmerfeld adds up over several battles and stays until it is
   harvested; an empty field disappears (owner, 2026-11-13).
 * **[E]** Mission „Bergung“ only with at least one Bergungsbarke in the

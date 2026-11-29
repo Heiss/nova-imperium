@@ -15,6 +15,7 @@ import { DEF, SHIPS, fights } from '../../core/catalog.ts';
 import { type Debris, debrisOf, isEmpty } from '../../core/debris.ts';
 import { capacity, countUnits } from '../../core/flight.ts';
 import { cutLoot, plunder, rebuild } from '../../core/loot.ts';
+import { missionRules } from '../../core/missions.ts';
 import { placeName } from '../../core/moon.ts';
 import { splitLoot } from '../../core/union.ts';
 import type { Fleet, Levels, Planet, Resources } from '../../core/types.ts';
@@ -162,9 +163,22 @@ const attackOwners = (f: Fleet, joined: readonly Joined[]): string[] => [
   ...new Set([f.owner, ...joined.map((j) => j.f.owner)]),
 ];
 
+/** The original cargo has priority over loot in the surviving holds. */
+function carriedAfterBattle(f: Fleet, ships: Levels): Resources {
+  const room = capacity(ships);
+  return total(f.cargo) <= room ? f.cargo : cutLoot(f.cargo, room);
+}
+
+/** Adamant and Psikristall that no longer fit are recoverable. */
+function addCargoDebris(debris: Debris, f: Fleet, ships: Levels): void {
+  const carried = carriedAfterBattle(f, ships);
+  debris.m += f.cargo.m - carried.m;
+  debris.c += f.cargo.c - carried.c;
+}
+
 /**
  * The debris step: 30 % of the ships every party lost lie at the position
- * (#45), those of the fleets that held too (#55).
+ * (#45), along with lost Adamant and Psikristall from the attackers’ cargo.
  */
 function leaveDebris(
   ctx: Ctx,
@@ -180,6 +194,10 @@ function leaveDebris(
     { before: defBefore, after: res.def },
     ...held.map((h) => ({ before: h.f.ships, after: h.after })),
   ]);
+  if (missionRules(f.mission)?.cargo) {
+    addCargoDebris(debris, f, res.att);
+    for (const j of joined) addCargoDebris(debris, j.f, j.after);
+  }
   if (!isEmpty(debris)) ctx.debris.add(f.toC, debris);
   return debris;
 }
@@ -509,7 +527,7 @@ export const addResources = (a: Resources, b: Resources): Resources => ({
 });
 
 /**
- * The ships left fly home with `cargo`, by default what they carried plus
+ * The ships left fly home with `cargo`, by default what still fits plus
  * the loot; a fleet without survivors is gone.
  */
 export function flyHome(
@@ -517,7 +535,7 @@ export function flyHome(
   f: Fleet,
   x: Raid,
   ships: Levels = x.res.att,
-  cargo: Resources = addResources(f.cargo, x.shares[0]!),
+  cargo: Resources = addResources(carriedAfterBattle(f, ships), x.shares[0]!),
 ): void {
   if (!countUnits(ships)) return ctx.fleets.delete(f.id);
   turnBack(ctx, f, { ships, cargo });
@@ -525,12 +543,17 @@ export function flyHome(
 
 /**
  * Every fleet of an attack union flies home with its own survivors and its
- * own share of the loot (#225); a fleet without survivors is gone, with its
- * cargo.
+ * own share of the loot (#225). The cargo limit applies to each fleet.
  */
 export function flyHomeUnion(ctx: Ctx, f: Fleet, x: Raid): void {
   flyHome(ctx, f, x);
   x.joined.forEach((j, i) =>
-    flyHome(ctx, j.f, x, j.after, addResources(j.f.cargo, x.shares[i + 1]!)),
+    flyHome(
+      ctx,
+      j.f,
+      x,
+      j.after,
+      addResources(carriedAfterBattle(j.f, j.after), x.shares[i + 1]!),
+    ),
   );
 }
