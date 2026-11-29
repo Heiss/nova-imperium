@@ -1,7 +1,7 @@
 ---
 type: feature
 title: Check for automated play
-description: „Automatisierung prüfen“ per player in the admin's player record, off by default and on until the admin turns it off, with raw facts from the server since the switch-on (actions, actions without active play time, hits of the action limit, the gaps between actions), at most 30 days, no score and no consequence, and the rule „Fair spielen“ in the Lexicanum (issue #181).
+description: „Automatisierung prüfen“ per player in the admin's player record, since #468 a stage control „Aus“ / „Prüfen“ / „Prüfen“ with a light or a strong brake, with raw facts from the server since the switch-on (actions, actions without active play time, hits of the action limit, the gaps between actions), at most 30 days; the brake values and the switch „Nachricht bei Bremse“ in the admin tab „Automatisierung“; the rule „Fair spielen“ in the Lexicanum (issues #181, #468).
 ---
 
 # Check for automated play
@@ -23,11 +23,38 @@ description: „Automatisierung prüfen“ per player in the admin's player reco
   opens the record, no table of hints; only the newest period (switching off
   and on again starts anew).
 
+* **[E]** (owner, 2026-11-28, #468) More than the hints: a list
+  „auffällige Spieler“ (S2), a stage control in the player record
+  („Aus“, „Prüfen“, „Prüfen + leichte Bremse“, „Prüfen + starke Bremse“),
+  deeper analyses while a player is checked (S3), and browser signals for a
+  checked player only (S4). The brake: a lower action limit per minute than
+  the 120 of everyone, and a minimum gap between two actions; the values of
+  both stages are settings of the admin. A refused action of a braked player
+  gets its own hint: „Dein Konto ist gebremst: Die Spielleitung prüft
+  auffällig automatisierte Aktionen. Bitte warte kurz zwischen deinen
+  Aktionen.“ Braking stays the admin's decision; no automatic warning or
+  suspension (D2).
+* **[E]** (owner, 2026-11-28, comment on #468) A server-wide switch
+  „Nachricht bei Bremse“, valid across rounds, off by default. On: the
+  player gets a report when the brake is switched on, and the own hint on a
+  refused action. Off: a refused action shows only the general „Zu viele
+  Aktionen in kurzer Zeit“, so nothing reveals the brake.
+* **[V]** (coordinator, 2026-11-28, B1) The thresholds, the brake values and
+  the two switches of #468 are server-wide settings: rows of `settings`, in
+  their own admin tab „Automatisierung“, touched by no preset of #441 and no
+  „Neue Runde“.
+
 ## As built
 
 * **[V]** The switch is a row of `bot_checks` (migration
   `20261121T1900-bot-check`): the player and `since`, the moment of the
-  switch-on. No row is off. The row stays over a new round and goes with
+  switch-on. No row is off. Since #468 (migration `20261128T1530-bot-stage`)
+  the row has a `stage`: 1 „Prüfen“, 2 „Prüfen + leichte Bremse“, 3
+  „Prüfen + starke Bremse“; a check that was on became 1. A change between
+  the stages keeps `since`; „Aus“ deletes the row, and the next stage starts a
+  new period [V]. The route takes `{ player, stage }` (0 to 3) and refuses
+  anything else with „Bitte eine Stufe wählen.“ [V]; the audit `detail` is
+  `{ before, stage }`. The row stays over a new round and goes with
   the account (`ON DELETE CASCADE`). The route `POST /api/admin/bot-check`
   (`{ player, on }`) is an admin write; its audit entry `admin.write` /
   `botCheck` names the admin (actor), the player (target), the time and
@@ -55,9 +82,41 @@ description: „Automatisierung prüfen“ per player in the admin's player reco
   by `ON DELETE CASCADE`; the hints read nothing else (not the journal).
 * **[V]** The player cannot tell: nothing of the check is in the state or
   in an answer (a test compares the state and an answer with the check on
-  and off). The admin's page shows it in its own block below „Diagnose und
+  and off). A brake of #468 shows only in its refusals, and with
+  „Nachricht bei Bremse“ in the report and the hint; „Prüfen“ alone still
+  shows nothing. The admin's page shows it in its own block below „Diagnose und
   Protokoll“ (`AdminBotCheck.svelte`), so the record keeps its frozen
   reference of #118.
+
+## The brake (#468, S1) [V]
+
+* `src/core/bot-brake.ts` holds the stages, the settings and the texts;
+  `src/server/http/action-limit.ts` brakes. The general limit of 120 counts
+  first, then the brake of a braked account: its own window of a minute
+  (refused actions counted, as in #328) and the minimum gap since the last
+  action it took (a refused one does not move it).
+* The brake counts only the actions the player starts, `change` and `click`
+  of `ACTION_KIND` (the play actions of #335). The play time reports and
+  what the page sends by itself (`view`, `auto`) keep only the general
+  limit: otherwise the page of a braked player would fail at its own calls,
+  and the strong brake would cut the play time the check reads.
+* A refusal is noted in the audit log at most once an hour per account, as
+  the hits of the limit, under its own action `brake` (detail: limit and
+  gap). The hints do not count it, neither as an action nor as a hit, so a
+  braked player does not keep himself on the list by the brake alone.
+* The refusal names the brake only while „Nachricht bei Bremse“ is on;
+  otherwise it is the general text of #328.
+* The report, while the message is on, when a brake is switched on from no
+  brake (from „Aus“ or „Prüfen“); not between the brakes and not when it
+  ends (coordinator, 2026-11-28). Push kind „Servernachrichten“.
+* Starting values (the issue's examples): light 30 per minute and 1 s,
+  strong 10 per minute and 5 s; ranges 1 to 119 per minute and 0 to 60 s.
+  „Nachricht bei Bremse“ off.
+* The tab „Automatisierung“ (`views/AdminAutomation.svelte`) shows each
+  setting with what it does; „Automatisierung speichern“ is the admin action
+  `botSettings`, audited with the values before and after; one value out of
+  its range refuses the whole save. The settings reach only the admin
+  (`botSettings` in the state).
 
 ## Texts [V]
 
@@ -80,6 +139,20 @@ description: „Automatisierung prüfen“ per player in the admin's player reco
   nicht von einer KI oder einem Programm bedient werden; die Spielleitung
   kann das prüfen.“
 
+* #468, S1: the stage field keeps its label „Automatisierung prüfen“; the
+  tab „Automatisierung“; „Diese Einstellungen gelten für den ganzen Server
+  und über alle Runden.“; the labels „Leichte Bremse: Aktionen je Minute“,
+  „Leichte Bremse: Mindestabstand (s)“, „Starke Bremse: Aktionen je
+  Minute“, „Starke Bremse: Mindestabstand (s)“, „Nachricht bei Bremse“ (the
+  owner's name) with „An“ / „Aus“, and their explanations in
+  `src/core/bot-brake.ts`; „Automatisierung speichern“, „Automatisierung
+  gespeichert.“; the report „Hinweis der Spielleitung“: „Hinweis der
+  Spielleitung: Dein Konto ist gebremst, weil Aktionen aufgefallen sind, die
+  nach Automatisierung aussehen. Zwischen deinen Aktionen muss nun eine
+  kurze Pause liegen. Die Spielleitung prüft das.“
+
 ## Not built
 
-* Signals of the browser (D3: a separate decision), a score, a threshold.
+* #468 S2 to S4: the list „auffällige Spieler“ with its thresholds and the
+  automatic „Prüfen“, the message on landing on the list, the deeper
+  analyses and the browser signals.

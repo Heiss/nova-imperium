@@ -16,6 +16,13 @@ export const HINT_DAYS = 30;
 /** The action of the audit entry of a hit of the action limit (#328). */
 export const LIMIT_ACTION = 'rateLimit';
 
+/**
+ * The action of the audit entry of a refusal by the brake (#468): no game
+ * action and no hit of the action limit, so a braked player does not keep
+ * himself on the list by the brake alone.
+ */
+export const BRAKE_ACTION = 'brake';
+
 /** A game action of the audit log: its time and its name. */
 export interface Action {
   time: number;
@@ -94,7 +101,7 @@ export function botHints(
     { times: number[]; outside: number; hits: number }
   >();
   for (const a of actions) {
-    if (a.time < from || a.time > now) continue;
+    if (a.time < from || a.time > now || a.action === BRAKE_ACTION) continue;
     const day = a.time - (a.time % DAY_MS);
     const d = days.get(day) ?? { times: [], outside: 0, hits: 0 };
     days.set(day, d);

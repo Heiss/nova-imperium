@@ -23,6 +23,7 @@
   import { panels } from '../logic/admin-panels.svelte.ts';
   import AdminBotCheck from './AdminBotCheck.svelte';
   import AdminTotp from './AdminTotp.svelte';
+  import AdminAutomation from './AdminAutomation.svelte';
   import AdminDiagnostics from './AdminDiagnostics.svelte';
   import AdminErrors from './AdminErrors.svelte';
   import AdminInvitations from './AdminInvitations.svelte';
@@ -235,6 +236,20 @@
       Alle Spieler behalten ihr Konto und bekommen einen frischen Planeten.
       <button class="red" data-act="reset">Neue Runde starten</button>
     </Box>
+  </section>
+  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+  <section
+    id="admin-panel-automation"
+    role="tabpanel"
+    aria-labelledby="admin-tab-automation"
+    hidden={shown !== 'automation'}
+  >
+    <Box title="Automatisierung"
+      ><AdminAutomation
+        specs={page.automation?.specs ?? []}
+        values={page.automation?.values ?? {}}
+      /></Box
+    >
   </section>
   <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
   <section

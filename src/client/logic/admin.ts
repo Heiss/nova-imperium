@@ -47,6 +47,8 @@ export const ADMIN_TABS = {
   reports: 'Gemeldete Nachrichten',
   invitations: 'Einladungen',
   universe: 'Universum',
+  // [V] The tab of the server-wide settings of the check (#468, B1).
+  automation: 'Automatisierung',
   announce: 'Servernachricht',
 } as const;
 
@@ -170,6 +172,8 @@ export interface AdminPage {
   players: Players;
   /** The cap of the moon chance in the round: „Mond anlegen“ takes up to it (#433, 210a). */
   moonCap: number;
+  /** The server-wide settings of the tab „Automatisierung“ (#468); null in a state without them. */
+  automation: GameState['botSettings'];
 }
 
 const settingsOf = (
@@ -205,6 +209,7 @@ export function adminPage(v: V): AdminPage | null {
     archive: archivePage(shownArchive(v.s), true),
     players: v.s.players,
     moonCap: v.s.round.moonChanceMax,
+    automation: v.s.botSettings,
   };
 }
 

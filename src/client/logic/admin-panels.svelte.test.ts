@@ -346,19 +346,19 @@ describe('the record of a player', () => {
     expect(urls().slice(1)).toEqual(['stats', 'player']);
   });
 
-  it('switches „Automatisierung prüfen“ on and off and reads the record again (#181)', async () => {
-    await switchBotCheck('u1', true);
+  it('sets the stage of the check and reads the record again (#181, #468)', async () => {
+    await switchBotCheck('u1', 2);
     expect(calls[0]).toEqual({
       url: '/api/admin/bot-check',
-      body: { player: 'u1', on: true },
+      body: { player: 'u1', stage: 2 },
     });
     expect(urls().slice(1)).toEqual(['stats', 'player']);
     calls = [];
-    await switchBotCheck('u1', false);
-    expect(calls[0]!.body).toEqual({ player: 'u1', on: false });
+    await switchBotCheck('u1', 0);
+    expect(calls[0]!.body).toEqual({ player: 'u1', stage: 0 });
     answers['bot-check'] = () => new Error('Spieler nicht gefunden.');
     calls = [];
-    await switchBotCheck('u9', true);
+    await switchBotCheck('u9', 1);
     expect(panels.notice).toBe('Spieler nicht gefunden.');
     expect(urls()).toEqual(['bot-check']);
   });

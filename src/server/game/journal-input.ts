@@ -120,6 +120,7 @@ export const INPUT: Readonly<Record<string, Spec>> = {
   roundRewind: { round: 'keep' },
   // The admin.
   settings: { settings: 'keep' },
+  botSettings: { settings: 'keep' },
   reset: 'scalars',
   endzeit: { minutes: 'keep' },
   closeRound: {},

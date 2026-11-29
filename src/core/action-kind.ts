@@ -31,6 +31,7 @@ export const ACTION_KIND = {
   claimDailyReward: 'change',
   settings: 'change',
   reset: 'change',
+  botSettings: 'change',
   demolish: 'change',
   endzeit: 'change',
   send: 'change',
