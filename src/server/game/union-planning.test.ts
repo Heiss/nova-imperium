@@ -23,7 +23,7 @@ const DIRK = 'u_Dirk';
 const BASE = 'p1_1_5';
 const NEAR = 'p1_4_6';
 const FAR = 'p1_1_6';
-const TARGET = { g: 1, s: 4, p: 8, kind: 'planet' };
+const TARGET = { g: 1, s: 4, p: 8, kind: 'planet' } as const;
 
 function setup(): TestCtx {
   const ctx = testCtx();
@@ -339,6 +339,55 @@ describe('two-phase union planning', () => {
 });
 
 describe('recovering the event clock', () => {
+  it('processes a recalled fleet once when its return replaces an arrival at the same time', () => {
+    const ctx = setup();
+    ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
+    const draft = create(ctx);
+    invite(ctx, draft.id, 'Bert');
+    contribute(ctx, draft, NEAR, { lf: 4 });
+    start(ctx, draft.id);
+    const fleet = ctx.fleets.get(draft.id)!;
+    // Put the pending departure exactly halfway through the leader’s flight.
+    const arrival = fleet.arr + ((fleet.arr - fleet.dep) % 2);
+    ctx.db
+      .prepare('UPDATE fleets SET arr = ?, ret = ? WHERE id = ?')
+      .run(arrival, arrival + (arrival - fleet.dep), fleet.id);
+    const pending = ctx.unions.draft(draft.id)!;
+    pending.contributions[0]!.dep = (arrival + fleet.dep) / 2;
+    ctx.unions.saveDraft(pending);
+    ctx.planets.delete(NEAR);
+    ctx.clock.t = arrival;
+    expect(tick(ctx)).toBe(2);
+    expect(ctx.fleets.get(draft.id)).toBeNull();
+    expect(
+      ctx.reports.ofPlayer(ANNA).filter((r) => r.title.startsWith('Rückkehr')),
+    ).toHaveLength(1);
+    expect(stock(ctx, BASE).ships.lf).toBe(20);
+  });
+
+  it.each(['missing', 'changed owner'])(
+    'turns back the launched fleets when the target is %s',
+    (change) => {
+      const ctx = setup();
+      ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
+      const draft = create(ctx);
+      start(ctx, draft.id);
+      const fleet = ctx.fleets.get(draft.id)!;
+      const defended = stock(ctx, fleet.to);
+      ctx.planets.delete(fleet.to);
+      if (change === 'changed owner') {
+        addUser(ctx, 'Cora');
+        addPlanet(ctx, 'u_Cora', { ...TARGET, ships: defended.ships });
+      }
+      ctx.clock.t = fleet.arr;
+      expect(tick(ctx)).toBe(1);
+      expect(ctx.fleets.get(draft.id)?.state).toBe('back');
+      expect(ctx.reports.ofPlayer(ANNA).map((r) => r.title)).toEqual([
+        'Flotte kehrt um',
+      ]);
+      expect(ctx.reports.ofPlayer('u_Cora')).toEqual([]);
+    },
+  );
   it('queues a newly due return at its own time, after an older return following the shared battle', () => {
     const ctx = setup();
     ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
@@ -373,7 +422,7 @@ describe('recovering the event clock', () => {
       fuel: 1,
     });
     ctx.clock.t = unionReturn + 1;
-    tick(ctx);
+    expect(tick(ctx)).toBe(5);
     const returns = ctx.reports
       .ofPlayer(BERT)
       .filter((r) => r.title.startsWith('Rückkehr'));
@@ -382,44 +431,50 @@ describe('recovering the event clock', () => {
     expect(stock(ctx, NEAR).ships.lf).toBe(21);
   });
 
-  it('keeps a reservation through older fleet events even when expiry and arrival are caught up in the same tick', () => {
-    const ctx = setup();
-    const draft = create(ctx);
-    const p = stock(ctx, BASE);
-    const ret = draft.expires - 1;
-    ctx.fleets.save({
-      id: 'older-return',
-      owner: ANNA,
-      from: BASE,
-      fromC: p,
-      to: 'p1_4_8',
-      toC: TARGET,
-      mission: 'transport',
-      ships: { lf: 1 },
-      cargo: { m: 0, c: 0, d: 0 },
-      dep: ret - 200_000,
-      arr: ret - 100_000,
-      ret,
-      state: 'back',
-      recalled: false,
-      fuel: 1,
-    });
-    const stockDuringReturn: number[] = [];
-    const reports = Object.create(ctx.reports, {
-      add: {
-        value: (...args: Parameters<typeof ctx.reports.add>) => {
-          if (args[1].title.startsWith('Rückkehr'))
-            stockDuringReturn.push(stock(ctx, BASE).ships.lf!);
-          ctx.reports.add(...args);
+  it.each([
+    { offset: -1, duringReturn: 17 },
+    { offset: 0, duringReturn: 21 },
+  ])(
+    'orders a return at expiry plus $offset ms and the release of reserved ships',
+    ({ offset, duringReturn }) => {
+      const ctx = setup();
+      const draft = create(ctx);
+      const p = stock(ctx, BASE);
+      const ret = draft.expires + offset;
+      ctx.fleets.save({
+        id: 'older-return',
+        owner: ANNA,
+        from: BASE,
+        fromC: p,
+        to: 'p1_4_8',
+        toC: TARGET,
+        mission: 'transport',
+        ships: { lf: 1 },
+        cargo: { m: 0, c: 0, d: 0 },
+        dep: ret - 200_000,
+        arr: ret - 100_000,
+        ret,
+        state: 'back',
+        recalled: false,
+        fuel: 1,
+      });
+      const stockDuringReturn: number[] = [];
+      const reports = Object.create(ctx.reports, {
+        add: {
+          value: (...args: Parameters<typeof ctx.reports.add>) => {
+            if (args[1].title.startsWith('Rückkehr'))
+              stockDuringReturn.push(stock(ctx, BASE).ships.lf!);
+            ctx.reports.add(...args);
+          },
         },
-      },
-    }) as typeof ctx.reports;
-    ctx.clock.t = draft.expires + 1000;
-    tick({ ...ctx, reports });
-    expect(stockDuringReturn).toEqual([17]);
-    expect(stock(ctx, BASE).ships.lf).toBe(21);
-    expect(ctx.unions.draft(draft.id)).toBeNull();
-  });
+      }) as typeof ctx.reports;
+      ctx.clock.t = draft.expires + 1000;
+      tick({ ...ctx, reports });
+      expect(stockDuringReturn).toEqual([duringReturn]);
+      expect(stock(ctx, BASE).ships.lf).toBe(21);
+      expect(ctx.unions.draft(draft.id)).toBeNull();
+    },
+  );
 
   it('returns the other fleets if a scheduled origin disappears after execution starts', () => {
     const ctx = setup();

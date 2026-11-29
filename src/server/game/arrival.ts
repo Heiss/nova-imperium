@@ -158,26 +158,12 @@ export function tick(
 ): number {
   const now = ctx.now();
   const due = dueEvents(ctx, now);
-  const queued = new Map(
-    due.filter((event) => event.kind === 'fleet').map(({ id, at }) => [id, at]),
-  );
-  let count = queued.size;
-  const saved = new Map<string, number>();
-  const fleets = Object.create(ctx.fleets) as Ctx['fleets'];
-  fleets.save = (fleet) => {
-    ctx.fleets.save(fleet);
-    saved.set(fleet.id, dueAt(fleet));
-  };
-  const clock = { ...ctx, fleets };
+  let count = due.filter(({ kind }) => kind === 'fleet').length;
   for (let event = due.pop(); event; event = due.pop()) {
-    const isFleet = event.kind === 'fleet';
-    if (isFleet && queued.get(event.id) === event.at) queued.delete(event.id);
-    saved.clear();
-    const processed = isFleet
-      ? runFleetEvent(ctx, clock, event, log)
-      : runDeparture(clock, event, now, log);
-    if (!processed) break;
-    count += Number(!isFleet) + queueSavedFleets(ctx, due, saved, queued, now);
+    const saved = processTickEvent(ctx, event, now, log);
+    if (saved === null) break;
+    count +=
+      Number(event.kind !== 'fleet') + queueSavedFleets(ctx, due, saved, now);
   }
   return count;
 }
@@ -192,10 +178,13 @@ const tickOrder = { draft: 0, legacy: 0, fleet: 1 } as const;
 
 // Latest first, so taking the next event is a pop. A departure runs before
 // a fleet event at the same time, including when the departure created it.
-const latestFirst = (a: TickEvent, b: TickEvent): number =>
-  b.at - a.at ||
-  tickOrder[b.kind] - tickOrder[a.kind] ||
-  b.id.localeCompare(a.id);
+function latestFirst(a: TickEvent, b: TickEvent): number {
+  return (
+    b.at - a.at ||
+    tickOrder[b.kind] - tickOrder[a.kind] ||
+    b.id.localeCompare(a.id)
+  );
+}
 
 function dueEvents(ctx: Ctx, now: number): TickEvent[] {
   return [
@@ -214,24 +203,44 @@ function dueEvents(ctx: Ctx, now: number): TickEvent[] {
 function queueSavedFleets(
   ctx: Ctx,
   due: TickEvent[],
-  saved: Map<string, number>,
-  queued: Map<string, number>,
+  saved: Set<string>,
   now: number,
 ): number {
-  let added = 0;
-  for (const [id, at] of saved) {
-    if (at > now || queued.get(id) === at) continue;
-    // Only enqueue changes that survived the event transaction, including
-    // its error recovery. A previously queued time is checked again on read.
+  if (saved.size === 0) return 0;
+  const previous = due.length;
+  for (const id of saved) {
+    // Read the saved fleet after the transaction, including its error recovery.
     const live = ctx.fleets.get(id);
-    if (!live || dueAt(live) !== at) continue;
-    const event: TickEvent = { id, at, kind: 'fleet' };
-    const index = due.findIndex((next) => latestFirst(event, next) < 0);
-    due.splice(index === -1 ? due.length : index, 0, event);
-    queued.set(id, at);
-    added++;
+    if (!live) continue;
+    const at = dueAt(live);
+    if (
+      at <= now &&
+      !due.some((e) => e.kind === 'fleet' && e.id === id && e.at === at)
+    )
+      due.push({ id, at, kind: 'fleet' });
   }
-  return added;
+  due.sort(latestFirst);
+  return due.length - previous;
+}
+
+function processTickEvent(
+  ctx: Ctx,
+  event: TickEvent,
+  now: number,
+  log: (msg: string, e: unknown) => void,
+): Set<string> | null {
+  const saved = new Set<string>();
+  const fleets = Object.create(ctx.fleets) as Ctx['fleets'];
+  fleets.save = (fleet) => {
+    ctx.fleets.save(fleet);
+    saved.add(fleet.id);
+  };
+  const clock = { ...ctx, fleets };
+  const processed =
+    event.kind === 'fleet'
+      ? runFleetEvent(ctx, clock, event, log)
+      : runDeparture(clock, event, now, log);
+  return processed ? saved : null;
 }
 
 function runDeparture(

@@ -220,7 +220,7 @@ describe('the refusals', () => {
 
   it('only the owner gives up a planet', () => {
     const ctx = world();
-    for (const target of ['p1_2_5', 'p9_9_9', 7, undefined])
+    for (const target of ['p1_2_5', 'p9_9_9', 7, {}, undefined])
       refused(ctx, ABANDON_ERROR.unknown, { target });
     const before = snapshot(ctx);
     expect(() =>
@@ -630,6 +630,22 @@ it.each([COLONY, MOON])(
       to: { g: 1, s: 2, p: 5, kind: 'planet' },
     });
     const draft = ctx.unions.drafts()[0]!;
+    const home = ctx.planets.get('p1_1_5')!;
+    ctx.players.save({
+      ...ctx.players.get('u_Anna')!,
+      research: { computer: 1 },
+    });
+    ctx.planets.save({
+      ...home,
+      ships: { lf: 1 },
+      res: { ...home.res, d: 1_000 },
+    });
+    runAction(ctx, 'u_Anna', {
+      type: 'saveUnionContribution',
+      id: draft.id,
+      from: home.id,
+      ships: { lf: 1 },
+    });
     expect(() => giveUp(ctx)).toThrow(
       'Ziehe zuerst die Flottenbeiträge dieser Kolonie zurück.',
     );
