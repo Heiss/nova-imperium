@@ -3,14 +3,13 @@
 // 0.78b did at 00:05, 08:05 and 16:05 (owiki „Punkte“); 0 is live, but one
 // pass at most every 10 s, for the weak hardware the game runs on. Every
 // reader between two passes takes the stored one. The slots are UTC, the
-// same whatever the time zone of the server (owner, 2026-11-26, 149e): the
-// first of a UTC day is at 23:05 UTC of the day before, so three passes are
-// at 00:05, 08:05 and 16:05 in German winter time, an hour later in summer.
+// same whatever the time zone of the server. The first pass is at 00:05 UTC
+// (owner, 2026-11-29), so three passes run at 00:05, 08:05 and 16:05 UTC.
 import type { RoundSetting, SettingExplain } from './round.ts';
 
 const DAY_MS = 86_400_000;
-/** The first pass of a UTC day: 23:05 UTC of the day before (149e). */
-const ANCHOR_MS = (23 * 60 + 5) * 60_000;
+/** The first pass of a UTC day: 00:05 UTC. */
+const ANCHOR_MS = 5 * 60_000;
 /** „Echtzeit“ (0): one pass at most every 10 s, not one per call. */
 export const LIVE_MS = 10_000;
 
@@ -113,9 +112,9 @@ export const roundSettings = [
 ] as const satisfies readonly RoundSetting[];
 
 /**
- * The time of the last scheduled pass at or before `now`: 23:05 UTC, then
- * every 24/N hours; before 23:05 UTC the passes from 23:05 UTC of the day
- * before count. Arithmetic on UTC milliseconds only, no local clock.
+ * The time of the last scheduled pass at or before `now`. Before 00:05 UTC
+ * the last slot of the previous day still applies. Slots are spaced by
+ * 24/N hours, independent of the local clock.
  */
 export function lastSlot(now: number, perDay: number): number {
   const start = Math.floor((now - ANCHOR_MS) / DAY_MS) * DAY_MS + ANCHOR_MS;
