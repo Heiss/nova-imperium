@@ -11,8 +11,8 @@ import type { Fleet, Levels, Mission } from './types.ts';
 /** One hour in milliseconds; the holding time runs in real time [V]. */
 export const HOUR_MS = 3_600_000;
 
-/** The holding times a player can choose, in hours (owner, 2026-11-16, classic). */
-export const HOLD_HOURS: readonly number[] = [0, 1, 2, 4, 8, 16, 32];
+/** The holding times a player can choose, in hours (owner, 2026-11-29). */
+export const HOLD_HOURS: readonly number[] = [1, 2, 4, 8, 16, 32];
 
 /** Whether `hours` is a holding time a player can choose. */
 export const isHoldHours = (hours: unknown): hours is number =>

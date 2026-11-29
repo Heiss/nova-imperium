@@ -109,7 +109,7 @@ describe('the row „Haltezeit“ of the fleet form', () => {
   afterEach(forgetForms);
 
   const OPTIONS =
-    '<option value="0">0 Stunden</option><option value="1" selected>1 Stunde</option><option value="2">2 Stunden</option><option value="4">4 Stunden</option><option value="8">8 Stunden</option><option value="16">16 Stunden</option><option value="32">32 Stunden</option>';
+    '<option value="1" selected>1 Stunde</option><option value="2">2 Stunden</option><option value="4">4 Stunden</option><option value="8">8 Stunden</option><option value="16">16 Stunden</option><option value="32">32 Stunden</option>';
 
   /** The row of the fleet form for the mission chosen, aimed at a foreign planet at 1:2:6. */
   const row = (mission: string): string => {

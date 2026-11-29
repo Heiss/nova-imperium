@@ -261,13 +261,13 @@ describe('sending a fleet to hold', () => {
     });
     expect(ctx.planets.home('u_Anna')!.res.d).toBe(30000 - fuel);
   });
-  it('takes every classic holding time and refuses any other', () => {
-    for (const h of [0, 1, 2, 4, 8, 16, 32]) {
+  it('takes every supported holding time and refuses any other', () => {
+    for (const h of [1, 2, 4, 8, 16, 32]) {
       const ctx = setup();
       send(ctx, user(ctx, 'Anna'), hold({ hold: h }));
       expect(ctx.fleets.all()[0]!.hold).toBe(h * HOUR_MS);
     }
-    for (const h of [3, -1, 64, '2', undefined]) {
+    for (const h of [0, 3, -1, 64, '2', undefined]) {
       const ctx = setup();
       expect(() => send(ctx, user(ctx, 'Anna'), hold({ hold: h }))).toThrow(
         'Bitte eine Haltezeit auswählen.',
@@ -398,10 +398,13 @@ describe('holding', () => {
     expect(ctx.planets.activeTimes()).toEqual({});
     expect(ctx.players.lastActive()).toEqual(accounts);
   });
-  it('holds for no time at 0 hours and flies home at the next beat', () => {
+  it('returns a legacy zero-hour hold at the next beat after arrival', () => {
     const ctx = setup();
-    send(ctx, user(ctx, 'Anna'), hold({ hold: 0 }));
-    const f = ctx.fleets.all()[0]!;
+    const f = holding(ctx, 'legacy', 'u_Anna', {
+      state: 'out',
+      hold: 0,
+      ret: ctx.now(),
+    });
     ctx.clock.t = f.arr;
     tick(ctx);
     expect(ctx.fleets.get(f.id)!.state).toBe('hold');

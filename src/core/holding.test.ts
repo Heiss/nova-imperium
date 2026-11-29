@@ -98,13 +98,13 @@ describe('a hold that turns home (#440, 231a, 4a)', () => {
 });
 
 describe('holding times', () => {
-  it('are the classic 0, 1, 2, 4, 8, 16 and 32 hours', () => {
-    expect(HOLD_HOURS).toEqual([0, 1, 2, 4, 8, 16, 32]);
+  it('are 1, 2, 4, 8, 16 and 32 hours', () => {
+    expect(HOLD_HOURS).toEqual([1, 2, 4, 8, 16, 32]);
     expect(HOUR_MS).toBe(3_600_000);
     for (const h of HOLD_HOURS) expect(isHoldHours(h)).toBe(true);
   });
   it('refuse any other value', () => {
-    for (const h of [-1, 3, 5, 31, 33, 64, 0.5, NaN, '1', null, undefined])
+    for (const h of [-1, 0, 3, 5, 31, 33, 64, 0.5, NaN, '1', null, undefined])
       expect(isHoldHours(h)).toBe(false);
   });
 });
