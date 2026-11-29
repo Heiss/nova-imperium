@@ -237,22 +237,22 @@ describe('background jobs', () => {
   });
 
   it('a clock beat makes the pass of the highscore at its slot and records a failed one (#405)', () => {
-    const at = (h: number, m: number) => new Date(2026, 10, 25, h, m).getTime();
-    const ctx = testCtx(at(7, 0));
+    const at = (h: number, m: number) => Date.UTC(2026, 10, 25, h, m);
+    const ctx = testCtx(at(0, 0));
     addUser(ctx, 'Anna');
     const log = vi.fn();
     clockBeat(ctx, log, null);
-    expect(storedScores(ctx).at).toBe(at(7, 0));
-    ctx.clock.t = at(8, 5);
+    expect(storedScores(ctx).at).toBe(at(0, 0));
+    ctx.clock.t = at(0, 5);
     clockBeat(ctx, log, null);
-    // Made by the beat at 08:05, not by the reader after it.
-    ctx.clock.t = at(8, 30);
-    expect(storedScores(ctx).at).toBe(at(8, 5));
+    // Made by the beat at 00:05 UTC, not by the reader after it.
+    ctx.clock.t = at(0, 30);
+    expect(storedScores(ctx).at).toBe(at(0, 5));
     const broken = new Error('no players');
     vi.spyOn(ctx.players, 'all').mockImplementation(() => {
       throw broken;
     });
-    ctx.clock.t = at(16, 5);
+    ctx.clock.t = at(8, 5);
     clockBeat(ctx, log, '26.11.25');
     expect(log.mock.calls).toEqual([['Highscore pass failed', broken]]);
     expect(errors(ctx)).toEqual([
