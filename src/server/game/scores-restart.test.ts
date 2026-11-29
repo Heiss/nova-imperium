@@ -71,7 +71,7 @@ describe('the stored pass over a restart (#491)', () => {
     const first = storedScores(before);
     expect(first.at).toBe(at(6, 0));
     grow(before);
-    // The server starts again at 06:30, before the slot of 07:05.
+    // The server starts again at 06:30, before the slot of 08:05.
     const after = boot(db, at(6, 30));
     expect(storedScores(after)).toEqual(first);
     // „Stand“ and the points of the state are those of the pass before.
@@ -82,13 +82,13 @@ describe('the stored pass over a restart (#491)', () => {
     expect(shown.scoresAt).toBe(first.at);
     expect(shown.players.u_Anna!.points).toBe(first.total.u_Anna);
     // The clock makes the next pass at its time, with the new points.
-    after.clock.t = at(7, 5, 1);
+    after.clock.t = at(8, 5, 1);
     scoreBeat(after);
     const next = storedScores(after);
-    expect(next.at).toBe(at(7, 5, 1));
+    expect(next.at).toBe(at(8, 5, 1));
     expect(next.total.u_Anna).toBeGreaterThan(first.total.u_Anna!);
     // And the next restart shows that one.
-    expect(storedScores(boot(db, at(7, 30)))).toEqual(next);
+    expect(storedScores(boot(db, at(8, 30)))).toEqual(next);
   });
 
   it('makes a pass at the first reader when none is stored, and stores it', () => {
@@ -129,8 +129,8 @@ describe('the stored pass over a restart (#491)', () => {
     // A restart after the slot makes the pass of now, not the old one.
     const late = world(file(), 3);
     const old = storedScores(late);
-    const restarted = boot(late.store.db.name, at(8, 0));
-    expect(storedScores(restarted).at).toBe(at(8, 0));
+    const restarted = boot(late.store.db.name, at(9, 0));
+    expect(storedScores(restarted).at).toBe(at(9, 0));
     expect(old.at).toBe(at(6, 0));
   });
 
@@ -185,19 +185,19 @@ describe('the stored pass over a restart (#491)', () => {
     const first = storedScores(ctx);
     // After the slot, a reader inside an action makes a new pass, and the
     // action rolls back.
-    ctx.clock.t = at(7, 6);
+    ctx.clock.t = at(8, 6);
     expect(() =>
       ctx.tx(() => {
         expect(topPoints(ctx)).toBeGreaterThanOrEqual(0);
-        expect(storedScores(ctx).at).toBe(at(7, 6));
+        expect(storedScores(ctx).at).toBe(at(8, 6));
         throw new Error('zurück');
       }),
     ).toThrow('zurück');
     expect(ctx.scorePasses.get()!.at).toBe(first.at);
     // The same server reads the stored pass again, not the rolled back one:
     // it is past its slot, so it makes a new one, and stores it.
-    ctx.clock.t = at(7, 7);
-    expect(storedScores(ctx).at).toBe(at(7, 7));
-    expect(ctx.scorePasses.get()!.at).toBe(at(7, 7));
+    ctx.clock.t = at(8, 7);
+    expect(storedScores(ctx).at).toBe(at(8, 7));
+    expect(ctx.scorePasses.get()!.at).toBe(at(8, 7));
   });
 });

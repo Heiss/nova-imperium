@@ -48,7 +48,7 @@ describe('the guild points between two passes (#494)', () => {
     const first = shown(ctx);
     const score = first.guilds.directory[0]!.score!;
     expect(score).toBe(first.players.u_Anna!.points);
-    // Anna builds, and the state is read again before the slot of 07:05.
+    // Anna builds, and the state is read again before the slot of 08:05.
     grow(ctx);
     ctx.clock.t = at(6, 30);
     const later = shown(ctx);
@@ -56,10 +56,10 @@ describe('the guild points between two passes (#494)', () => {
     expect(later.guilds.directory[0]!.members[0]!.points).toBe(score);
     expect(later.scoresAt).toBe(first.scoresAt);
     // The pass of the slot: the guild points and the „Stand“ move together.
-    ctx.clock.t = at(7, 5, 1);
+    ctx.clock.t = at(8, 5, 1);
     scoreBeat(ctx);
     const next = shown(ctx);
-    expect(next.scoresAt).toBe(at(7, 5, 1));
+    expect(next.scoresAt).toBe(at(8, 5, 1));
     expect(next.guilds.directory[0]!.score).toBeGreaterThan(score);
     expect(next.guilds.directory[0]!.score).toBe(next.players.u_Anna!.points);
   });
