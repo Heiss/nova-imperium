@@ -80,6 +80,17 @@ describe('the box „Verbandsangriff“', () => {
     );
     expect(html).toContain('class="cd" data-end="100000"');
   });
+  it('keeps invitations and the arrival countdown without a scheduled date when timing is off', () => {
+    const v = view([union]);
+    v.s.round = { ...v.s.round, unionTimingOn: 0 };
+    const html = fleet(v);
+    expect(html).toContain('data-act="inviteUnion" data-id="un&lt;1>"');
+    expect(html).toContain('id="un_name_un&lt;1>"');
+    expect(html).toContain('data-act="joinUnion" data-id="un&lt;1>"');
+    expect(html).toContain('class="cd" data-end="100000"');
+    expect(html).toContain('<option value="un&lt;1>">Anna → [1:4:8]</option>');
+    expect(html).not.toContain('type="datetime-local"');
+  });
   it('lets only the leader invite', () => {
     const html = fleet(view([union], 'u2'));
     expect(html).not.toContain('inviteUnion');
@@ -182,7 +193,12 @@ describe('planning a union in the fleet form (#466, A1a)', () => {
     fleetForm.union = 'plan';
     fleetForm.plan = '2026-11-28T12:30';
     const html = fleet(off);
-    expect(html).toContain('<option selected value="plan">');
+    expect(html).toContain(
+      '<option selected value="plan">Neuen Verband starten</option>',
+    );
+    expect(html).toContain(
+      'Nach dem Start kannst du hier Verbündete einladen.',
+    );
     expect(html).not.toContain('id="t_plan_row"');
   });
   it('asks for the arrival of the union, date and time, once it is chosen', () => {
@@ -213,9 +229,7 @@ describe('a union in the fleet view (#466)', () => {
   });
   it('says with a union how it arrives and what a recall does', () => {
     const page = html({ ...own, union: 'f1' }, [union]);
-    expect(page).toContain(
-      'Alle Flotten des Verbands kommen zur geplanten Ankunft an',
-    );
+    expect(page).toContain('Alle Flotten des Verbands kommen gleichzeitig an');
     expect(page).toContain(
       'Ruft der Anführer seine Flotte zurück, kehren alle Flotten des Verbands um',
     );

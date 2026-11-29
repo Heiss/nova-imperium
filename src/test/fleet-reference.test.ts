@@ -82,7 +82,7 @@ function unionBox(v: V): string {
   // The words of the hint changed with #466 (the fixed arrival); the rest of
   // the box is as frozen. The switch of the round is on in every state here.
   const hint = rows.length
-    ? '<div class="dim mt">Alle Flotten des Verbands kommen zur geplanten Ankunft an; wer beitritt, startet sofort mit der Geschwindigkeit, die ihn genau dann ans Ziel bringt. Ruft der Anführer seine Flotte zurück, kehren alle Flotten des Verbands um; ein Beteiligter ruft nur seine eigene zurück.</div>'
+    ? '<div class="dim mt">Alle Flotten des Verbands kommen gleichzeitig an. Wer beitritt, startet sofort und passt sein Tempo an die gemeinsame Ankunft an. Ruft der Anführer seine Flotte zurück, kehren alle Flotten des Verbands um; ein Beteiligter ruft nur seine eigene zurück.</div>'
     : '';
   return box('Verbandsangriff', list.join('') + open + hint);
 }

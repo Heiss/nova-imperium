@@ -180,7 +180,7 @@ describe('planning a union whose arrival the leader’s fleet cannot reach at on
     expect(ctx.unions.get(f!.id)).not.toHaveProperty('start');
   });
 
-  it('starts a new union at the selected speed when timing is disabled', () => {
+  it('starts immediately and lets the leader invite an ally when timing is disabled', () => {
     const ctx = setup();
     ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
     const arr = ctx.now() + flightOf(ctx, 'u_Anna', ANNA, SHIPS, STEP);
@@ -198,6 +198,19 @@ describe('planning a union whose arrival the leader’s fleet cannot reach at on
     });
     expect(ctx.unions.get(f!.id)).toMatchObject({ arr });
     expect(ctx.unions.get(f!.id)).not.toHaveProperty('start');
+    const id = f!.id;
+    runAction(ctx, 'u_Anna', { type: 'inviteUnion', id, name: 'Bert' });
+    expect(unionsFor(ctx, 'u_Bert')).toMatchObject([{ id, arr }]);
+    expect(newest(ctx, 'u_Bert').title).toBe(
+      'Einladung zum Verbandsangriff [1:4:8]',
+    );
+    runAction(ctx, 'u_Bert', {
+      type: 'send',
+      ...go('p1_2_6', { bs: 1 }, { union: id }),
+    });
+    expect(
+      ctx.fleets.ofUnion(id).find((fleet) => fleet.owner === 'u_Bert'),
+    ).toMatchObject({ arr });
   });
 
   it('refuses a chosen date while timing is disabled without reserving ships', () => {

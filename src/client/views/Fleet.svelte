@@ -19,7 +19,6 @@
   import {
     CARGO_FIELDS,
     type FleetPage,
-    PLAN_OPTION,
     SPEEDS,
     UNION_HINT,
   } from '../logic/fleet.ts';
@@ -199,7 +198,7 @@
               <span id="t_limit" class="dim">{choice.limit}</span></td
             >
           </tr>
-          {#if form.unions.length || (form.plans && choice.mission === 'attack')}
+          {#if form.unions.length || (form.planLabel && choice.mission === 'attack')}
             <tr id="t_union_row">
               <td><label for="t_u">Verband</label></td>
               <td
@@ -207,17 +206,21 @@
                   id="t_u"
                   onchange={(e) => (fleetForm.union = e.currentTarget.value)}
                   ><option value="">Kein Verband</option
-                  >{#if form.plans && choice.mission === 'attack'}<option
-                      value={PLAN_OPTION.value}
-                      selected={choice.union === PLAN}
-                      >{PLAN_OPTION.label}</option
+                  >{#if form.planLabel && choice.mission === 'attack'}<option
+                      value={PLAN}
+                      selected={choice.union === PLAN}>{form.planLabel}</option
                     >{/if}{#each form.unions as union (union.value)}<option
                       value={union.value}
                       selected={union.value === choice.union}
                       >{union.label}</option
                     >{/each}</select
-                ></td
-              >
+                >
+                {#if choice.union === PLAN && choice.plan === null}
+                  <div class="dim">
+                    Nach dem Start kannst du hier Verbündete einladen.
+                  </div>
+                {/if}
+              </td>
             </tr>
             {#if choice.union === PLAN && choice.plan !== null}
               <tr id="t_plan_row">

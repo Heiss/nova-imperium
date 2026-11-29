@@ -745,9 +745,11 @@ Everything below is [V] unless it names an owner's decision.
     (action `cancelPlan`, the leader only) dissolves the union; the members
     get the report of the recall.
   * **Switch „Timing für Verbandsangriffe aktiviert“** (live per round,
-    defaults to „Ja“, proposed mark „neu“): „Nein“ hides the arrival field.
-    A new union starts immediately at the leader’s selected speed, and the
-    server derives the shared arrival from that flight. Both switches must
+    defaults to „Ja“, proposed mark „neu“): „Nein“ offers „Neuen Verband
+    starten“ without an arrival field. The new union starts immediately at
+    the leader’s selected speed. Its flight determines the shared arrival.
+    The leader invites allies in the fleet view after dispatch. The union
+    box shows the remaining flight time. Both switches must
     permit new delayed plans. Existing plans still start after either
     switch is turned off.
   * **Shown.** The fleet movements list the planned start („Geplanter

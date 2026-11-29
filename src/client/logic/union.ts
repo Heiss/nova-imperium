@@ -148,13 +148,15 @@ export interface JoinChoice {
 }
 
 /** The unions the fleet form offers: every one the player leads, flies in or is invited to. */
-export const joinChoices = (v: Pick<V, 's'>): JoinChoice[] =>
-  unionsOf(v.s).map((u) => ({
+export function joinChoices(v: Pick<V, 's'>): JoinChoice[] {
+  const timed = unionTimingOn(v.s.round);
+  return unionsOf(v.s).map((u) => ({
     id: u.id,
-    label: `${nameOf(v.s.players, u.leader)} → ${coords(u.toC)}, Ankunft ${dt(u.arr)}`,
+    label: `${nameOf(v.s.players, u.leader)} → ${coords(u.toC)}${timed ? `, Ankunft ${dt(u.arr)}` : ''}`,
     to: u.toC,
     moon: u.to.startsWith('m'),
   }));
+}
 
 /**
  * How a fleet of the form joins a union: its speed, its flight and the
