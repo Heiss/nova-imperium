@@ -45,6 +45,9 @@ Issue #221, part of the Classic features (#222). The owner's request of
 
 # Built
 
+* The highscore shows each player’s effective main planet in the “Hauptplanet”
+  column, with a link to its system on the galaxy map.
+
 * **[V]** What „research“ of D1 covers: the two places where research used
   the home planet: research started before #49 has no planet, so its
   cancel refunds the main planet and the research view names the main

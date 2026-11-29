@@ -65,7 +65,7 @@ function highscore(v: V): string {
     const home = homeCell(homePlanetOf(v.s.galaxy, id));
     return `<tr class="${id === v.s.me.id ? 'me' : ''}"><td class="n">${i + 1}</td><td>${esc(x.name)}</td><td>${home}</td><td class="n">${fmt(x.points)}</td></tr>`;
   });
-  return `<h2 id="highscore-h">Highscore</h2>${highscoreButtonsHTML(cat)}<div class="scores-wrap"><div class="box"><table class="scores"><tr><th class="n">Platz</th><th>Spieler</th><th>Heimatplanet</th><th class="n">Punkte</th></tr>${rows.join('')}</table></div>${stand(v)}</div><div class="dim">${highscoreNote(cat, categoryModes(v.s.round))}</div>`;
+  return `<h2 id="highscore-h">Highscore</h2>${highscoreButtonsHTML(cat)}<div class="scores-wrap"><div class="box"><table class="scores"><tr><th class="n">Platz</th><th>Spieler</th><th>Hauptplanet</th><th class="n">Punkte</th></tr>${rows.join('')}</table></div>${stand(v)}</div><div class="dim">${highscoreNote(cat, categoryModes(v.s.round))}</div>`;
 }
 
 // ----- the comparison -----
@@ -221,6 +221,26 @@ describe('Highscore against the view before #118, bundle 5', () => {
   it('renders the hand-built cases as before', () => {
     for (const [name, v] of HAND_BUILT)
       expect(normalize(highscoreView(v)), name).toBe(normalize(highscore(v)));
+  });
+
+  it('links another player’s chosen main planet in the highscore', () => {
+    const html = highscoreView(
+      viewOf(
+        [
+          ['u_a', { name: 'Anna', points: 7, mainPlanet: 'x1' }],
+          ['u_b', { name: 'Bert', points: 5, mainPlanet: null }],
+        ],
+        'u_b',
+        [
+          { ...at, owner: 'u_a', kind: 'planet', name: 'Heimat' },
+          { ...at, g: 2, s: 8, owner: 'u_a', kind: 'planet', name: 'Kolonie' },
+        ],
+      ),
+    );
+    expect(html).toContain('<th>Hauptplanet</th>');
+    expect(html).toContain('<span class="home">Kolonie</span>');
+    expect(html).toContain('data-g="2" data-s="8">[2:8:5]');
+    expect(html).not.toContain('Heimat');
   });
 
   it('keeps the classes and cells the phone layout of style.css reads', () => {

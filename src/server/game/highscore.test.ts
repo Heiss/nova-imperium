@@ -298,6 +298,7 @@ describe('„Highscore zeigt“ in the state (#422, 175a to 182a)', () => {
     const s = state(ctx);
     expect(s.players.u_Bert).toEqual({
       name: 'Bert',
+      mainPlanet: 'p1_2_6',
       points: pointsMap(ctx).u_Bert,
     });
     expect(s.players.u_Anna).not.toHaveProperty('scores');

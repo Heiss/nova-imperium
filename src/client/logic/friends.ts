@@ -24,7 +24,7 @@ export interface Contact extends Named {
   online: boolean;
 }
 
-/** A planet of `owner`, never a moon: the one the Highscore names (#53). */
+/** The first planet of `owner` in the galaxy list, excluding moons (#53). */
 export const homePlanetOf = (
   galaxy: readonly GalaxyPlanet[],
   owner: string,

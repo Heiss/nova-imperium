@@ -28,7 +28,7 @@
     <table class="scores">
       <tbody>
         <tr>
-          <th class="n">Platz</th><th>Spieler</th><th>Heimatplanet</th><th
+          <th class="n">Platz</th><th>Spieler</th><th>Hauptplanet</th><th
             class="n">Punkte</th
           >
         </tr>

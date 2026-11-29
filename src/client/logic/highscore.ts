@@ -52,7 +52,7 @@ interface HighscoreRow {
   /** The player's own line. */
   me: boolean;
   name: string;
-  /** A planet, never a moon (#53); none until the player has one. */
+  /** The main planet; none until the player has one. */
   home: HomeLink | null;
   points: string;
 }
@@ -78,6 +78,7 @@ export function highscorePage(v: V): HighscorePage {
   const shown = (
     Object.entries(HIGHSCORE_CATEGORIES) as [HighscoreCategory, string][]
   ).filter(([key]) => !totalOnly || key === 'total');
+  const places = new Map(v.s.galaxy.map((place) => [place.id, place]));
   return {
     buttons: shown.map(([key, label]) => ({
       key,
@@ -85,7 +86,11 @@ export function highscorePage(v: V): HighscorePage {
       pressed: key === cat,
     })),
     rows: highscoreRanking(v.s.players, cat).map(([id, x], i) => {
-      const home = homePlanetOf(v.s.galaxy, id);
+      const main = v.s.players[id]?.mainPlanet;
+      const home =
+        main === undefined
+          ? homePlanetOf(v.s.galaxy, id)
+          : (places.get(main ?? '') ?? null);
       return {
         id,
         rank: i + 1,
