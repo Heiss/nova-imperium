@@ -540,6 +540,7 @@ code and here in the same pull request.
 * **[V]** Line: „Was zerstörte Schiffe hinterlassen und wie eine Bergung es einsammelt.“
 * **[V]** Heading: „Wie ein Trümmerfeld entsteht“
 * **[V]** Text: „Nach einem Kampf bleiben 30 % des Adamants und des Psikristalls aller zerstörten Schiffe beider Seiten als Trümmerfeld an der Position liegen, auch die der Flotten, die dort Wache gehalten haben. Promethium und Verteidigungsanlagen hinterlassen nichts. Ein Trümmerfeld wächst mit jedem Kampf an derselben Position und bleibt liegen, bis es eingesammelt ist; ein leeres Feld verschwindet. Jeder Spieler sieht jedes Trümmerfeld.“
+* **[V]** Text: „Mitgeführte Fracht vergrößert das Trümmerfeld nicht. Wird bei einem Sturmangriff die gesamte angreifende Flotte zerstört, geht ihre Fracht verloren. Überlebt mindestens ein Schiff, bringt die Flotte ihre mitgebrachte Fracht zurück. Bei einer Flotte, die Wache hält, geht Fracht, die nicht mehr in die Laderäume passt, in den Vorrat des Gastgebers. Dort kann sie erbeutet werden.“
 * **[V]** Formula: „Trümmerfeld = 30 % · (Adamant + Psikristall der zerstörten Schiffe)“
 * **[V]** Table: „Was ein zerstörtes Schiff am Trümmerfeld hinterlässt“
 * **[V]** Table: „Schiff | Adamant | Psikristall“
