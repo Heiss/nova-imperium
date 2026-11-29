@@ -39,10 +39,11 @@ The battle with several parties is built with #55
   verified): max(⌊Σ ships × base consumption × hours / 10⌋, 1) Promethium,
   a tenth of the normal consumption per ship and hour, paid at the launch
   with the flight fuel (owiki „Treibstoff“ and „Allianzkampfsystem“).
-* **[E]** Holding times 0, 1, 2, 4, 8, 16 or 32 hours; at most four
-  different players and 15 fleets per planet, besides the owner's own
-  fleet (owner, 2026-11-16, classic values verified, owiki
-  „Allianzkampfsystem“).
+* **[E]** New holding orders allow 2, 4, 8, 16 or 32 hours (owner,
+  2026-11-29). Existing zero- and one-hour orders run to completion.
+* **[E]** At most four different players and 15 fleets can hold per planet,
+  besides the owner's own fleet (owner, 2026-11-16, classic values verified,
+  owiki „Allianzkampfsystem“).
 * **[E]** Loot (owner, 2026-11-16, D3; replaced by #440, 233b: held
   cargo is no loot; 233b replaced by #467, see „The cargo of a destroyed
   hold“): the cargo of held fleets can be plundered too. This is a Nova rule: no classic source documents it;

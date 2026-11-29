@@ -143,13 +143,13 @@ function shipRows(v: V): string {
 const hours = (h: number): string => (h === 1 ? '1 Stunde' : `${h} Stunden`);
 
 /**
- * The row „Haltezeit“ (#55): the classic holding times, 1 hour preselected
+ * The row „Haltezeit“ (#55): the holding times, 2 hours preselected
  * [V]; shown only while the chosen mission holds (main.ts switches it).
  */
 function holdRow(mission: string): string {
   const options = HOLD_HOURS.map(
     (h) =>
-      `<option value="${h}"${h === 1 ? ' selected' : ''}>${hours(h)}</option>`,
+      `<option value="${h}"${h === 2 ? ' selected' : ''}>${hours(h)}</option>`,
   ).join('');
   const hidden = missionRules(mission)?.holds ? '' : ' hidden';
   return `<tr id="t_hold"${hidden}><td><label for="t_h">Haltezeit</label></td><td><select id="t_h">${options}</select></td></tr>`;
