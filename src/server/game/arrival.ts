@@ -158,10 +158,10 @@ export function tick(
 ): number {
   const now = ctx.now();
   const due = dueEvents(ctx, now);
-  let fleetCount = due.filter((event) => event.kind === 'fleet').length;
   const queued = new Map(
     due.filter((event) => event.kind === 'fleet').map(({ id, at }) => [id, at]),
   );
+  let count = queued.size;
   const saved = new Map<string, number>();
   const fleets = Object.create(ctx.fleets) as Ctx['fleets'];
   fleets.save = (fleet) => {
@@ -169,20 +169,17 @@ export function tick(
     saved.set(fleet.id, dueAt(fleet));
   };
   const clock = { ...ctx, fleets };
-  let started = 0;
   for (let event = due.pop(); event; event = due.pop()) {
-    if (event.kind === 'fleet' && queued.get(event.id) === event.at)
-      queued.delete(event.id);
+    const isFleet = event.kind === 'fleet';
+    if (isFleet && queued.get(event.id) === event.at) queued.delete(event.id);
     saved.clear();
-    if (event.kind === 'fleet') {
-      if (!runFleetEvent(ctx, clock, event, log)) break;
-    } else {
-      if (!runDeparture(clock, event, now, log)) break;
-      started++;
-    }
-    fleetCount += queueSavedFleets(ctx, due, saved, queued, now);
+    const processed = isFleet
+      ? runFleetEvent(ctx, clock, event, log)
+      : runDeparture(clock, event, now, log);
+    if (!processed) break;
+    count += Number(!isFleet) + queueSavedFleets(ctx, due, saved, queued, now);
   }
-  return fleetCount + started;
+  return count;
 }
 
 interface TickEvent {
