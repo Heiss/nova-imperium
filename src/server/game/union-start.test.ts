@@ -171,27 +171,45 @@ describe('planning a union whose arrival the leader’s fleet cannot reach at on
     ).toMatchObject([{ id, start }]);
   });
 
-  it.each([0, 1])(
-    'starts at once when X lies in the window from 10 %% to 100 %% (timing %i)',
-    (timing) => {
-      const ctx = setup();
-      ctx.admin.putSettings([['roundUnionTimingOn', timing]]);
-      const arr = ctx.now() + flightOf(ctx, 'u_Anna', ANNA, SHIPS, 1);
-      send(
-        ctx,
-        user(ctx, 'Anna'),
-        go('p1_1_5', SHIPS, { plan: arr, pct: STEP }),
-      );
-      const [f] = ctx.fleets.all();
-      expect(f).toMatchObject({ arr, dep: ctx.now(), union: f!.id });
-      expect(ctx.unions.get(f!.id)).not.toHaveProperty('start');
-    },
-  );
+  it('starts at once when the chosen date is reachable', () => {
+    const ctx = setup();
+    const arr = ctx.now() + flightOf(ctx, 'u_Anna', ANNA, SHIPS, 1);
+    send(ctx, user(ctx, 'Anna'), go('p1_1_5', SHIPS, { plan: arr, pct: STEP }));
+    const [f] = ctx.fleets.all();
+    expect(f).toMatchObject({ arr, dep: ctx.now(), union: f!.id });
+    expect(ctx.unions.get(f!.id)).not.toHaveProperty('start');
+  });
 
-  it('refuses a new delayed start while timing is disabled without reserving ships', () => {
+  it('starts a new union at the selected speed when timing is disabled', () => {
     const ctx = setup();
     ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
-    expect(refused(() => planned(ctx))).toMatch(/selbst mit 10 % zu früh/);
+    const arr = ctx.now() + flightOf(ctx, 'u_Anna', ANNA, SHIPS, STEP);
+    send(
+      ctx,
+      user(ctx, 'Anna'),
+      go('p1_1_5', SHIPS, { plan: 'now', pct: STEP }),
+    );
+    const [f] = ctx.fleets.all();
+    expect(f).toMatchObject({
+      arr,
+      dep: ctx.now(),
+      union: f!.id,
+      fuel: fuelFor(SHIPS, distance(ANNA, DIRK), STEP),
+    });
+    expect(ctx.unions.get(f!.id)).toMatchObject({ arr });
+    expect(ctx.unions.get(f!.id)).not.toHaveProperty('start');
+  });
+
+  it('refuses a chosen date while timing is disabled without reserving ships', () => {
+    const ctx = setup();
+    ctx.admin.putSettings([['roundUnionTimingOn', 0]]);
+    const plan = ctx.now() + flightOf(ctx, 'u_Anna', ANNA, SHIPS, STEP);
+    expect(() =>
+      send(ctx, user(ctx, 'Anna'), go('p1_1_5', SHIPS, { plan })),
+    ).toThrow('Das Timing für Verbandsangriffe ist ausgeschaltet.');
+    expect(refused(() => planned(ctx))).toContain(
+      'Timing für Verbandsangriffe ist ausgeschaltet',
+    );
     expect(ctx.unions.ledBy('u_Anna')).toEqual([]);
     expect(ctx.fleets.all()).toEqual([]);
     expect(reservedAt(ctx, 'p1_1_5')).toEqual({});

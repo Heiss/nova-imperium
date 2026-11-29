@@ -6,6 +6,7 @@
 import type { RoundRules } from '../../core/round.ts';
 import {
   flightRefusal,
+  immediateUnionFlight,
   joinMessage,
   planError,
   planMessage,
@@ -13,6 +14,7 @@ import {
   joinWindow,
   unionFlight,
   unionTimingOn,
+  UNION_TIMING_OFF_REFUSAL,
   type UnionLimits,
 } from '../../core/union.ts';
 import { flightMs } from '../../core/flight.ts';
@@ -194,19 +196,26 @@ export const PLAN = 'plan';
  */
 export function planJoin(
   s: Pick<GameState, 'round'> & { cfg: Universe },
-  arr: number,
+  plan: number | 'now',
   now: number,
   fleet: { dist: number; speed: number; pct: number },
 ): UnionJoin {
-  if (Number.isNaN(arr))
-    return { refusal: 'Bitte die Ankunft des Verbands wählen.' };
   const limits = limitsOf(s.round);
+  if (plan === 'now') {
+    const flight = immediateUnionFlight({ ...fleet, universe: s.cfg, now });
+    const refused = planError({ now, arr: flight.arr, limits });
+    return refused ? { refusal: planMessage(refused, limits) } : flight;
+  }
+  if (!unionTimingOn(s.round)) return { refusal: UNION_TIMING_OFF_REFUSAL };
+  if (Number.isNaN(plan))
+    return { refusal: 'Bitte die Ankunft des Verbands wählen.' };
+  const arr = plan;
   const refused = planError({ now, arr, limits });
   if (refused) return { refusal: planMessage(refused, limits) };
   // Too early even at 10 %: the fleet starts later by itself, at the step of
   // the form, and arrives at X (#478).
   const flight = unionFlight({ ...fleet, universe: s.cfg, now, arr });
-  if ('error' in flight && flight.error === 'early' && unionTimingOn(s.round))
+  if ('error' in flight && flight.error === 'early')
     return {
       pct: fleet.pct,
       ms: flightMs(fleet.dist, fleet.speed, fleet.pct, s.cfg),
