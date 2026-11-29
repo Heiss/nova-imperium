@@ -65,6 +65,17 @@ export const INPUT: Readonly<Record<string, Spec>> = {
     amount: 'keep',
     price: 'keep',
   },
+  createUnionDraft: { to: 'keep', ships: 'keep' },
+  saveUnionContribution: {
+    id: 'keep',
+    contribution: 'keep',
+    from: 'keep',
+    ships: 'keep',
+  },
+  removeUnionContribution: { id: 'keep', contribution: 'keep' },
+  setUnionArrival: { id: 'keep', arrival: 'keep' },
+  startUnionDraft: { id: 'keep', arrival: 'keep' },
+  cancelUnionDraft: { id: 'keep' },
   inviteUnion: { id: 'keep', name: 'seatByName' },
   cancelPlan: { id: 'keep' },
   // The account and its rewards.

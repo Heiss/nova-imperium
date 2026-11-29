@@ -12,6 +12,8 @@ export interface UnionState {
   toC: Coords;
   /** When all its fleets arrive. */
   arr: number;
+  /** Longest one-way flight in milliseconds, visible to the leader only. */
+  longestFlightMs?: number;
   /** When the leader's fleet starts by itself, while it is planned (#478). */
   start?: number;
   /**

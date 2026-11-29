@@ -27,14 +27,8 @@ import {
   type FleetRow,
   fleetRows,
 } from './overview.ts';
-import { unionOpen } from '../../core/union.ts';
-import {
-  freeShips,
-  joinChoices,
-  PLAN,
-  plannedStarts,
-  unionRows,
-} from './union.ts';
+import { unionOpen, unionTimingOn } from '../../core/union.ts';
+import { freeShips, joinChoices, plannedStarts, unionRows } from './union.ts';
 
 /** A ship on the shown planet that can fly. */
 interface FleetShip {
@@ -75,7 +69,7 @@ export const SPEEDS: readonly FleetOption[] = [
  * (#466; owner, 2026-11-16, Q2) [V].
  */
 export const UNION_HINT =
-  'Alle Flotten des Verbands kommen zur geplanten Ankunft an; wer beitritt, startet sofort mit der Geschwindigkeit, die ihn genau dann ans Ziel bringt. Ruft der Anführer seine Flotte zurück, kehren alle Flotten des Verbands um; ein Beteiligter ruft nur seine eigene zurück.';
+  'Alle Flotten des Verbands kommen gleichzeitig an. Wer beitritt, startet sofort und passt sein Tempo an die gemeinsame Ankunft an. Ruft der Anführer seine Flotte zurück, kehren alle Flotten des Verbands um; ein Beteiligter ruft nur seine eigene zurück.';
 
 /** A union of the box „Verbandsangriff“ with the countdown to its arrival. */
 interface UnionBoxRow {
@@ -86,6 +80,8 @@ interface UnionBoxRow {
   counts: string;
   fleets: string;
   invited: string;
+  suggestions: string[];
+  longestFlight: string | null;
   /** The player leads it and the switch of the round is on: he can invite. */
   leads: boolean;
   /** The switch of the round is on: „Beitreten“ is offered (#466). */
@@ -127,8 +123,8 @@ interface FleetFormPage {
   choose: (draft: FleetDraft) => FleetChoice;
   /** The unions the fleet can join (#225); empty when none. The one chosen is `choose(draft).union`. */
   unions: FleetOption[];
-  /** A Sturmangriff can plan a union: the switch of the round is on (#466). */
-  plans: boolean;
+  /** Label for founding a union, or null while attack unions are disabled. */
+  planLabel: string | null;
   /** All slots are taken: „Flotte losschicken“ is disabled. */
   full: boolean;
 }
@@ -142,6 +138,16 @@ export interface FleetPage {
   ships: FleetShip[];
   form: FleetFormPage;
   jump: JumpBox | null;
+  planning?: {
+    data: NonNullable<V['s']['unionPlanning']>;
+    uid: string;
+    names: V['s']['players'];
+    timed: boolean;
+    enabled: boolean;
+    cfg: V['s']['cfg'];
+    from: string;
+    now: number;
+  };
 }
 
 /**
@@ -201,12 +207,6 @@ function joinOptions(v: V): FleetOption[] {
     : [];
 }
 
-/** The choice of the row „Verband“ that plans a new union with a Sturmangriff (#466, A1a). */
-export const PLAN_OPTION: FleetOption = {
-  value: PLAN,
-  label: 'Neuen Verband planen',
-};
-
 function jumpBox(v: V): JumpBox | null {
   const panel = jumpPanel(v.s, v.P, v.now);
   if (!panel) return null;
@@ -234,8 +234,12 @@ function formPage(v: V, full: boolean): FleetFormPage {
     },
     choose: (draft) => fleetChoice(v, draft, v.now),
     unions: joinOptions(v),
-    // A Sturmangriff can plan a union while the switch of the round is on.
-    plans: unionOpen(v.s.round),
+    planLabel:
+      !s.unionPlanning && unionOpen(v.s.round)
+        ? unionTimingOn(v.s.round)
+          ? 'Neuen Verband planen'
+          : 'Neuen Verband starten'
+        : null,
     full,
   };
 }
@@ -255,5 +259,17 @@ export function fleetPage(v: V): FleetPage {
     ships: fleetShips(v),
     form: formPage(v, used >= slots),
     jump: jumpBox(v),
+    ...(v.s.unionPlanning?.plans.length && {
+      planning: {
+        data: v.s.unionPlanning,
+        uid: v.s.me.id,
+        names: v.s.players,
+        timed: unionTimingOn(v.s.round),
+        enabled: unionOpen(v.s.round),
+        cfg: v.s.cfg,
+        from: v.P.id,
+        now: v.now,
+      },
+    }),
   };
 }

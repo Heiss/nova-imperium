@@ -6,6 +6,7 @@
 // the speed, the cargo, the kind of target and the mission are the state of
 // logic/fleet-form.svelte.ts (#332), which the form binds; the handlers read
 // and write it, and logic/fleet-choice.ts works out what the form shows.
+import { focusUnionPlanning } from '../logic/union-planning.ts';
 import { settle } from '../../core/settle.ts';
 import { nightAttackRefusal } from '../../core/night-protection.ts';
 import type { Planet, Resources } from '../../core/types.ts';
@@ -93,12 +94,15 @@ function readFleetForm(): FleetForm {
     ships: shipsOf(),
     // The planet or its moon (#53).
     to: { ...to, kind },
-    mission,
+    mission: mission === 'unionAttack' ? 'attack' : mission,
     ...unionFields(union, plan),
     // The row of the time at the target holds one of the two: the stay of an expedition (#93) or the holding time (#55).
     hold: stays ? 0 : Number(hold),
     stay: stays ? clampInt(stay, 1, 1e6) : 1,
-    pct: clampInt(fleetForm.speed ?? SPEEDS[0]!.value, 1, 10),
+    pct:
+      mission === 'unionAttack'
+        ? 10
+        : clampInt(fleetForm.speed ?? SPEEDS[0]!.value, 1, 10),
     cargo: cargoOf(),
     // The fields the „alles“ buttons filled: the server computes them on its
     // stock at the launch (#407).
@@ -286,6 +290,37 @@ const cargoActs = (): Record<string, Handler> => ({
   },
 });
 
+async function submitUnionDraft(
+  actHere: ClientCtx['actHere'],
+  form: FleetForm,
+  render: ClientCtx['render'],
+): Promise<void> {
+  const known = new Set(
+    client.game?.unionPlanning?.plans.map((plan) => plan.id),
+  );
+  const { to, ships } = form;
+  if (
+    !(await actHere('createUnionDraft', {
+      to: { ...to, kind: to.kind ?? 'planet' },
+      ships,
+    }))
+  )
+    return;
+  resetDestination(render);
+  const state = client.game;
+  const id = state?.unionPlanning?.plans.find(
+    (plan) => !known.has(plan.id) && plan.leader === state.me.id,
+  )?.id;
+  if (id) focusUnionPlanning(id);
+}
+
+function resetDestination(render: ClientCtx['render']): void {
+  client.ui.ft = null;
+  client.ui.fk = undefined;
+  client.ui.union = null;
+  render(true);
+}
+
 /** Sending, recalling and jumping. */
 const flightActs = ({
   act,
@@ -294,14 +329,10 @@ const flightActs = ({
 }: ClientCtx): Record<string, Handler> => ({
   send: async () => {
     const form = readFleetForm();
-    // No mission fits the target: the list is empty and sending is blocked (#253).
     if (!form.mission) return;
-    if (await actHere('send', form)) {
-      client.ui.ft = null;
-      client.ui.fk = undefined;
-      client.ui.union = null;
-      render(true);
-    }
+    if (choiceOf().mission === 'unionAttack')
+      return submitUnionDraft(actHere, form, render);
+    if (await actHere('send', form)) resetDestination(render);
   },
   recall: (d) => act('recall', { id: d.id }),
   jump: async () => {

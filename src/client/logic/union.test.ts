@@ -107,6 +107,8 @@ describe('the unions of the state', () => {
         fleets: 'Anna (1), Bert (2)',
         invited: 'Cora',
         leads: true,
+        suggestions: [],
+        longestFlight: null,
         start: null,
       },
     ]);

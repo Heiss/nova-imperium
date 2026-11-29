@@ -746,9 +746,14 @@ Everything below is [V] unless it names an owner's decision.
     (action `cancelPlan`, the leader only) dissolves the union; the members
     get the report of the recall.
   * **Switch „Timing für Verbandsangriffe aktiviert“** (live per round,
-    defaults to „Ja“, proposed mark „neu“): „Nein“ hides the arrival field.
-    A new union starts immediately at the leader’s selected speed, and the
-    server derives the shared arrival from that flight. Both switches must
+    defaults to „Ja“, proposed mark „neu“): „Nein“ offers „Neuen Verband
+    starten“ without an arrival field. The new union starts immediately at
+    the leader’s selected speed. Its flight determines the shared arrival.
+    The leader invites allies in the fleet view after dispatch. The name
+    field suggests eligible guildmates and friends and accepts typed names.
+    The union box shows the remaining time to arrival. The leader also sees
+    the longest one-way flight duration among the fleets already in the
+    union, including the leader’s fleet while its start is still planned. Both switches must
     permit new delayed plans. Existing plans still start after either
     switch is turned off.
   * **Shown.** The fleet movements list the planned start („Geplanter
@@ -780,3 +785,33 @@ Everything below is [V] unless it names an owner's decision.
 * **[V]** Already airborne fleets keep their arrival time when the rules
   change. A delayed leader's launch is checked again at departure; if
   refused, the union dissolves and joined fleets return with a report.
+
+## Two-phase attack unions (2026-11-29)
+
+New unions use an explicit planning draft and an execution phase in the fleet
+view. The leader submits the separate „Verbandsangriff“ order, invites from
+the newly opened block, and starts the union from that block. Contributions
+are edited there with an origin selector and per-ship counts. Ships and fuel
+are reserved at save, with the ships outside the defending stock. Expiry
+after 24 hours and dissolution before execution refund the reservation. The
+live timing switch controls the desired date and the earliest-arrival
+validation and adjustment. Without it, execution uses the longest flight to
+set the common arrival. See the
+[owner decisions and UI drafts](/log/2026-11-29-union-planning.md).
+
+The fleet clock processes expirations and deferred departures at their event
+time, alongside existing fleet movements. A catch-up tick after a restart
+must keep earlier battles ahead of later refunds and starts. If a pending
+origin or the intended owner of the target is gone, the executing union
+turns back and releases its unlaunched ships without refunding spent fuel.
+
+The migration is additive. Before reverting to a build without two-phase
+planning, disable the feature, let executing plans finish, and let open
+plans expire or have their leaders dissolve them. Reverting with reservations
+still stored leaves the older build unable to return the ships or the fuel.
+
+The contribution list keeps the edit and withdrawal controls visible on a
+phone. The two-player browser test covers the invitation link and focus,
+the inline origin selector, multiple commitments, editing and withdrawal.
+A separate browser test changes the timing switch in the admin panel and
+verifies that the leader can start without a date.

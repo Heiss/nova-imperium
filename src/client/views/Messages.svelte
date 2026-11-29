@@ -44,6 +44,14 @@
               >Zu den Neuigkeiten</a
             >
           </p>
+        {:else if report.body.kind === 'union'}
+          <div>{report.body.text}</div>
+          <div class="dim mt">Planung läuft am {report.body.expires} ab.</div>
+          <button
+            class="small mt"
+            data-act="showUnionPlanning"
+            data-id={report.body.id}>Zur Planung</button
+          >
         {:else}
           <div>{report.body.text}</div>
         {/if}

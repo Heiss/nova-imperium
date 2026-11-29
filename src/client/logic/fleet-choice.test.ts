@@ -226,3 +226,35 @@ describe('the time at the target', () => {
     expect(choose(v).real).toBe('');
   });
 });
+
+describe('the separate union attack order', () => {
+  it('is available on an attackable target and selected by itself', () => {
+    const v = seen({ ft: { g: 1, s: 2, p: 6 } });
+    v.s.unionPlanning = { plans: [], sources: [] };
+    expect(choose(v).missions.find((m) => m.value === 'unionAttack')).toEqual({
+      value: 'unionAttack',
+      label: 'Verbandsangriff',
+      selected: false,
+      disabled: false,
+    });
+    fleetForm.mission = 'unionAttack';
+    fleetForm.union = 'plan';
+    const selected = choose(v);
+    expect(
+      selected.missions.filter((m) => m.selected).map((m) => m.value),
+    ).toEqual(['unionAttack']);
+    expect(selected.mission).toBe('unionAttack');
+    expect(selected.union).toBe('');
+  });
+
+  it('is absent when the round disables unions or the target cannot be attacked', () => {
+    const v = seen();
+    v.s.unionPlanning = { plans: [], sources: [] };
+    fleetForm.mission = 'unionAttack';
+    expect(choose(v).missions.map((m) => m.value)).not.toContain('unionAttack');
+    fleetForm.to = { g: '1', s: '2', p: '6' };
+    v.s.round = { ...v.s.round, unionOn: 0 };
+    expect(choose(v).missions.map((m) => m.value)).not.toContain('unionAttack');
+    expect(choose(v).mission).toBe('attack');
+  });
+});

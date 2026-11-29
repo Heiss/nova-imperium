@@ -3,6 +3,7 @@
 // open a union, which unions the fleet form can join, and the arrival line
 // of a fleet that joins. The rules are those of src/core/union.ts, the
 // limits those of the round the server sends.
+import { ALLIES } from '../../core/holding.ts';
 import type { RoundRules } from '../../core/round.ts';
 import {
   flightRefusal,
@@ -20,7 +21,7 @@ import {
 import { flightMs } from '../../core/flight.ts';
 import type { Levels, Universe } from '../../core/types.ts';
 import type { V } from '../views/common.ts';
-import { coords, dt } from './format.ts';
+import { coords, dt, dur } from './format.ts';
 import { nameOf } from './game.ts';
 import type { ClientFleet, GameState, UnionState } from './types.ts';
 
@@ -53,6 +54,10 @@ export interface UnionRow {
   invited: string;
   /** The player leads it: he can invite. */
   leads: boolean;
+  /** Eligible allies who are not already invited or in the union. */
+  suggestions: string[];
+  /** Longest one-way flight as a duration for the leader. */
+  longestFlight: string | null;
   /** When the leader's fleet starts by itself, while it is planned (#478); else null. */
   start: number | null;
 }
@@ -76,9 +81,41 @@ function fleetsLine(v: Pick<V, 's'>, u: UnionState): string {
     .join(', ');
 }
 
+function guildmates(s: GameState) {
+  const own = s.guilds?.own;
+  if (
+    !s.round.guilds ||
+    !(s.round.allies & ALLIES.guild) ||
+    own?.status !== 'member'
+  )
+    return [];
+  return s.guilds?.directory.find((g) => g.id === own.id)?.members ?? [];
+}
+
+/** Names the leader can use for an invitation under the current alliance rule. */
+function invitationSuggestions(s: GameState, u: UnionState): string[] {
+  if (u.leader !== s.me.id) return [];
+
+  const members = guildmates(s);
+  const friends =
+    s.round.allies & ALLIES.friends ? (s.friends?.list ?? []) : [];
+  const defender = s.galaxy?.find((p) => p.id === u.to)?.owner;
+  const excluded = new Set([u.leader, defender, ...u.invited, ...ownersOf(u)]);
+  const names = new Set<string>();
+  for (const { id } of [...members, ...friends].filter(
+    (p) => !excluded.has(p.id),
+  )) {
+    const name = s.players[id]?.name;
+    if (name) names.add(name);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, 'de'));
+}
+
 /** The unions of the box „Verbandsangriff“, the earliest arrival first (the server sorts them). */
 export function unionRows(v: Pick<V, 's'>): UnionRow[] {
-  return unionsOf(v.s).map((u) => unionRow(v, u, limitsOf(v.s.round)));
+  return unionsOf(v.s)
+    .filter((u) => !v.s.unionPlanning?.plans.some((plan) => plan.id === u.id))
+    .map((u) => unionRow(v, u, limitsOf(v.s.round)));
 }
 
 /** One union of the box. */
@@ -96,6 +133,9 @@ const unionRow = (
   fleets: fleetsLine(v, u),
   invited: u.invited.map((i) => nameOf(v.s.players, i)).join(', '),
   leads: u.leader === v.s.me.id,
+  suggestions: invitationSuggestions(v.s, u),
+  longestFlight:
+    u.longestFlightMs === undefined ? null : dur(u.longestFlightMs),
   start: u.start ?? null,
 });
 
@@ -113,8 +153,23 @@ export function heldBack(s: Pick<GameState, 'unions'>, planet: string): Levels {
 }
 
 /** The planned starts of the player that have not started: each takes a fleet slot (#478). */
-export const plannedStarts = (s: Pick<GameState, 'unions'>): number =>
-  unionsOf(s).filter((u) => u.held !== undefined).length;
+export const plannedStarts = (
+  s: Pick<GameState, 'unions' | 'unionPlanning'> &
+    Partial<Pick<GameState, 'me' | 'now'>>,
+): number => {
+  const now = s.now ?? 0;
+  return (
+    unionsOf(s).filter((u) => u.held !== undefined).length +
+    (s.unionPlanning?.plans.reduce(
+      (n, plan) =>
+        n +
+        plan.contributions.filter(
+          (c) => c.owner === s.me?.id && (c.dep === undefined || c.dep > now),
+        ).length,
+      0,
+    ) ?? 0)
+  );
+};
 
 /** The ships of `planet` free for an order: what is there, less what a planned start holds back (#478). */
 export function freeShips(
@@ -148,13 +203,17 @@ export interface JoinChoice {
 }
 
 /** The unions the fleet form offers: every one the player leads, flies in or is invited to. */
-export const joinChoices = (v: Pick<V, 's'>): JoinChoice[] =>
-  unionsOf(v.s).map((u) => ({
-    id: u.id,
-    label: `${nameOf(v.s.players, u.leader)} → ${coords(u.toC)}, Ankunft ${dt(u.arr)}`,
-    to: u.toC,
-    moon: u.to.startsWith('m'),
-  }));
+export function joinChoices(v: Pick<V, 's'>): JoinChoice[] {
+  const timed = unionTimingOn(v.s.round);
+  return unionsOf(v.s)
+    .filter((u) => !v.s.unionPlanning?.plans.some((plan) => plan.id === u.id))
+    .map((u) => ({
+      id: u.id,
+      label: `${nameOf(v.s.players, u.leader)} → ${coords(u.toC)}${timed ? `, Ankunft ${dt(u.arr)}` : ''}`,
+      to: u.toC,
+      moon: u.to.startsWith('m'),
+    }));
+}
 
 /**
  * How a fleet of the form joins a union: its speed, its flight and the

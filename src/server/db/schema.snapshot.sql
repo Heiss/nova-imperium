@@ -552,6 +552,8 @@ CREATE TABLE totp (
       attempts INTEGER NOT NULL DEFAULT 0
     ) STRICT;
 
+CREATE TABLE union_planning (id TEXT PRIMARY KEY, draft TEXT NOT NULL);
+
 CREATE TABLE user_research (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     key TEXT NOT NULL,

@@ -84,6 +84,7 @@ function targetOf(v: FleetSeen, draft: FleetDraft) {
  * is on (#466): another mission drops it, so a hidden choice is never sent.
  */
 function unionOf(v: FleetSeen, draft: FleetDraft, mission: string): string {
+  if (mission === 'unionAttack') return '';
   const chosen = draft.union ?? v.ui.union ?? '';
   if (chosen === PLAN)
     return mission === 'attack' && unionOpen(v.s.round) ? PLAN : '';
@@ -101,6 +102,42 @@ function timeOf(v: FleetSeen, mission: string, draft: FleetDraft) {
     stay,
     real: stays ? realStay(Number(stay), v.s.cfg) : '',
     hold: draft.hold ?? String(HOLD_HOURS[0]!),
+  };
+}
+
+function missionsForForm(
+  v: FleetSeen,
+  draft: FleetDraft,
+  to: FleetChoice['to'] & { kind: FleetChoice['kind'] },
+  now: number,
+) {
+  const { options, selected } = missionChoices(
+    offeredMissions(v.s, v.P.id, to, now),
+    draft.mission || v.ui.fm,
+  );
+  const isUnion =
+    !!v.s.unionPlanning &&
+    unionOpen(v.s.round) &&
+    options.some((option) => option.value === 'attack');
+  const choice =
+    isUnion && draft.mission === 'unionAttack' ? 'unionAttack' : selected;
+  if (isUnion) {
+    options.push({
+      value: 'unionAttack',
+      label: 'Verbandsangriff',
+      selected: choice === 'unionAttack',
+      disabled: false,
+    });
+  }
+  return {
+    choice,
+    missions:
+      choice === 'unionAttack'
+        ? options.map((option) => ({
+            ...option,
+            selected: option.value === choice,
+          }))
+        : options,
   };
 }
 
@@ -122,19 +159,21 @@ export function fleetChoice(
   now: number,
 ): FleetChoice {
   const { to, wanted, moon } = targetOf(v, draft);
-  const { options, selected } = missionChoices(
-    offeredMissions(v.s, v.P.id, { ...to, kind: wanted }, now),
-    draft.mission || v.ui.fm,
+  const { choice, missions } = missionsForForm(
+    v,
+    draft,
+    { ...to, kind: wanted },
+    now,
   );
   return {
     to,
     moon,
     kind: moon && wanted === 'moon' ? 'moon' : 'planet',
-    missions: options,
-    mission: selected,
-    limit: colonyNote(v.s, selected),
-    union: unionOf(v, draft, selected),
+    missions,
+    mission: choice,
+    limit: colonyNote(v.s, choice),
+    union: unionOf(v, draft, choice),
     plan: unionTimingOn(v.s.round) ? (draft.plan ?? '') : null,
-    ...timeOf(v, selected, draft),
+    ...timeOf(v, choice, draft),
   };
 }

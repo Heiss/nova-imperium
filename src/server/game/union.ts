@@ -8,6 +8,9 @@
 // `attack_unions` (leader, target, X, the leader's fleet that leads it) and
 // the fleets that carry its ID (`fleets.union_id`); it ends at X, or when
 // the leader recalls the fleet that leads it (owner, 2026-11-16, Q2).
+import { releasePendingUnion } from './union-reservations.ts';
+import type { UnionDraft } from '../../core/union-planning.ts';
+import type { User } from '../db/repos/players.ts';
 import { ALLIES } from '../../core/holding.ts';
 import {
   type UnionFacts,
@@ -121,10 +124,56 @@ function notAlly(ctx: Ctx, what: 'invite' | 'join'): string {
     : `Dem Angriffsverband treten nur ${who} des Anführers bei.`;
 }
 
+function inviteToDraft(
+  ctx: Ctx,
+  u: User,
+  draft: UnionDraft,
+  name: string,
+): string {
+  if (draft.expires <= ctx.now() || draft.arrival !== undefined)
+    return fail(GONE);
+  if (draft.leader !== u.id)
+    return fail('Nur der Anführer lädt zum Angriffsverband ein.');
+  const invitee = ctx.players.byName(name);
+  if (!invitee) return fail('Spieler nicht gefunden.');
+  if (
+    invitee.id === u.id ||
+    invitee.id === draft.targetOwner ||
+    !isAllyOf(ctx, u.id, invitee.id)
+  )
+    return fail('Diesen Spieler kannst du nicht zum Angriffsverband einladen.');
+  if (draft.invited.includes(invitee.id))
+    return fail('Dieser Spieler wurde schon eingeladen.');
+  if (
+    new Set([...draft.contributions.map((c) => c.owner), ...draft.invited])
+      .size >= roundRules(ctx).unionPlayers
+  )
+    return fail('Der Verband hat sein Spielerlimit erreicht.');
+  draft.invited.push(invitee.id);
+  ctx.unions.saveDraft(draft);
+  addReport(
+    ctx,
+    invitee.id,
+    {
+      time: ctx.now(),
+      type: 'info',
+      title: `Einladung zum Verbandsangriff ${coords(draft.destination)}`,
+      text: `${u.name} lädt dich zu einem Verbandsangriff auf ${coords(draft.destination)} ein.`,
+      unionDraft: draft.id,
+      unionExpires: draft.expires,
+    },
+    { topic: 'fleet' },
+  );
+  return `Einladung an ${invitee.name} gesendet.`;
+}
+
 /** The leader invites the player `d.name` to the union `d.id`. */
 const inviteUnion: Handler<'inviteUnion'> = (ctx, u, d) => {
   switchedOn(ctx);
-  const union = unionOf(ctx, d.id);
+  const id = String(d.id);
+  const draft = ctx.unions.draft(id);
+  if (draft) return inviteToDraft(ctx, u, draft, str(d.name, 20));
+  const union = unionOf(ctx, id);
   if (!union) return fail(GONE);
   const { row } = union;
   if (row.leader !== u.id)
@@ -294,7 +343,14 @@ export function reservedAt(ctx: Ctx, planet: string): Levels {
 /** The planned starts of `uid` that have not started yet: each takes a fleet slot (#478). */
 export const plannedBy = (ctx: Ctx, uid: string): number =>
   ctx.unions.ledBy(uid).filter((id) => ctx.unions.get(id)?.start !== undefined)
-    .length;
+    .length +
+  ctx.unions
+    .drafts()
+    .reduce(
+      (sum, draft) =>
+        sum + draft.contributions.filter((c) => c.owner === uid).length,
+      0,
+    );
 
 /**
  * Founds the union of a planned fleet before it is saved: the fleet carries
@@ -339,6 +395,10 @@ export function joinPlan(
   // A fleet of no union: the form sends no union, or an empty one.
   if (id === undefined || id === null || id === '') return null;
   switchedOn(ctx);
+  if (ctx.unions.draft(String(id)))
+    return fail(
+      'Der Verband nimmt in der Ausführung keine weiteren Flotten an.',
+    );
   const union = unionOf(ctx, id);
   if (!union) return fail(GONE);
   const { row } = union;
@@ -402,7 +462,10 @@ export function recalledWith(ctx: Ctx, f: Fleet): Fleet[] {
     ctx.fleets.setUnion(m.id, null);
     delete m.union;
   }
-  if (leads) ctx.unions.delete(row.id);
+  if (leads) {
+    releasePendingUnion(ctx, row.id);
+    ctx.unions.delete(row.id);
+  }
   for (const m of all)
     if (m.owner !== f.owner) dissolvedReport(ctx, m, ctx.now(), RECALLED);
   return all;
@@ -481,6 +544,12 @@ export function unionsFor(ctx: Ctx, uid: string): UnionView[] {
       to: row.target,
       toC: row.toC,
       arr: row.arr,
+      ...(row.leader === uid && {
+        longestFlightMs: Math.max(
+          row.start ? row.arr - row.start.at : 0,
+          ...union.fleets.map((f) => f.arr - f.dep),
+        ),
+      }),
       ...(row.start && { start: row.start.at }),
       ...(row.start &&
         row.leader === uid && {

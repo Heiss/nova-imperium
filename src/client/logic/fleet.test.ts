@@ -217,8 +217,8 @@ describe('the ships and the form', () => {
     const off = view({ ships: { lc: 1 }, state: { unions }, union: 'f9' });
     off.s.round = { ...off.s.round, unionOn: 0 };
     expect(fleetPage(off).form.unions).toEqual([]);
-    expect(fleetPage(off).form.plans).toBe(false);
-    expect(page.form.plans).toBe(true);
+    expect(fleetPage(off).form.planLabel).toBeNull();
+    expect(page.form.planLabel).toBe('Neuen Verband planen');
     // The one of the page, else the one chosen; none that is gone.
     expect(page.form.choose(fleetForm).union).toBe('f9');
     fleetForm.union = '';

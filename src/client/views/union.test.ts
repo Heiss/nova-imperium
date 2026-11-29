@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { roundDefaults } from '../../test/fixtures.ts';
 import { fleetView } from '../../test/fleet-view.ts';
 import { normalize } from '../../test/markup.ts';
+import { ALLIES } from '../../core/holding.ts';
 import type { RoundRules } from '../../core/round.ts';
 import type { ClientFleet, GameState, UnionState } from '../logic/types.ts';
 import type { V } from './common.ts';
@@ -79,6 +80,72 @@ describe('the box „Verbandsangriff“', () => {
       'data-act="joinUnion" data-id="un&lt;1>">Beitreten</button>',
     );
     expect(html).toContain('class="cd" data-end="100000"');
+  });
+  it('shows the leader the longest one-way flight', () => {
+    const html = fleet(view([{ ...union, longestFlightMs: 2_700_000 }]));
+    expect(html).toContain('Längste Flugdauer zum Ziel: 45m 00s');
+    expect(fleet(view([union], 'u2'))).not.toContain(
+      'Längste Flugdauer zum Ziel',
+    );
+  });
+  it('keeps invitations and the arrival countdown without a scheduled date when timing is off', () => {
+    const v = view([union]);
+    v.s.round = { ...v.s.round, unionTimingOn: 0 };
+    const html = fleet(v);
+    expect(html).toContain('data-act="inviteUnion" data-id="un&lt;1>"');
+    expect(html).toContain('id="un_name_un&lt;1>"');
+    expect(html).toContain('data-act="joinUnion" data-id="un&lt;1>"');
+    expect(html).toContain('class="cd" data-end="100000"');
+    expect(html).toContain('<option value="un&lt;1>">Anna → [1:4:8]</option>');
+    expect(html).not.toContain('type="datetime-local"');
+  });
+  it('suggests eligible friends and guildmates once and keeps the invitation field free text', () => {
+    const v = view([union]);
+    v.s.players = {
+      ...v.s.players,
+      both: { name: 'Cora' },
+      guild: { name: 'Dora' },
+      friend: { name: 'Eva' },
+      defender: { name: 'Frieda' },
+    };
+    v.s.galaxy = [{ id: union.to, owner: 'defender' }] as GameState['galaxy'];
+    v.s.friends = {
+      list: ['both', 'friend', 'defender', 'u2'].map((id) => ({
+        id,
+        online: false,
+      })),
+      incoming: [],
+      outgoing: [],
+    };
+    v.s.guilds = {
+      own: { id: 'g1', status: 'member' },
+      directory: [
+        {
+          id: 'g1',
+          tag: 'G',
+          name: 'Gilde',
+          html: '',
+          members: ['u1', 'both', 'guild'].map((id) => ({
+            id,
+            name: v.s.players[id]!.name,
+          })),
+        },
+      ],
+      management: null,
+    };
+    const suggestions = (html: string): string[] => {
+      const list = /<datalist[^>]*>(.*?)<\/datalist>/.exec(html)?.[1] ?? '';
+      return [...list.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]!);
+    };
+    const html = fleet(v);
+    expect(html).toMatch(
+      /<input[^>]*id="un_name_un&lt;1>"[^>]*list="un_names_un&lt;1>"[^>]*type="text"/,
+    );
+    expect(suggestions(html)).toEqual(['Cora', 'Dora', 'Eva']);
+    v.s.round = { ...v.s.round, allies: ALLIES.guild };
+    expect(suggestions(fleet(v))).toEqual(['Cora', 'Dora']);
+    v.s.round = { ...v.s.round, allies: ALLIES.friends };
+    expect(suggestions(fleet(v))).toEqual(['Cora', 'Eva']);
   });
   it('lets only the leader invite', () => {
     const html = fleet(view([union], 'u2'));
@@ -182,7 +249,12 @@ describe('planning a union in the fleet form (#466, A1a)', () => {
     fleetForm.union = 'plan';
     fleetForm.plan = '2026-11-28T12:30';
     const html = fleet(off);
-    expect(html).toContain('<option selected value="plan">');
+    expect(html).toContain(
+      '<option selected value="plan">Neuen Verband starten</option>',
+    );
+    expect(html).toContain(
+      'Nach dem Start kannst du hier Verbündete einladen.',
+    );
     expect(html).not.toContain('id="t_plan_row"');
   });
   it('asks for the arrival of the union, date and time, once it is chosen', () => {
@@ -213,9 +285,7 @@ describe('a union in the fleet view (#466)', () => {
   });
   it('says with a union how it arrives and what a recall does', () => {
     const page = html({ ...own, union: 'f1' }, [union]);
-    expect(page).toContain(
-      'Alle Flotten des Verbands kommen zur geplanten Ankunft an',
-    );
+    expect(page).toContain('Alle Flotten des Verbands kommen gleichzeitig an');
     expect(page).toContain(
       'Ruft der Anführer seine Flotte zurück, kehren alle Flotten des Verbands um',
     );

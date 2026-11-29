@@ -64,6 +64,16 @@ function giveUpTarget(
   const target = typeof id === 'string' ? ctx.planets.get(id) : null;
   const moon = target?.kind === 'planet' ? moonAt(ctx, target) : null;
   const places = [target, moon].flatMap((x) => (x ? [x.id] : []));
+  if (
+    ctx.unions
+      .drafts()
+      .some((draft) =>
+        draft.contributions.some(
+          (c) => c.owner === u.id && places.includes(c.from),
+        ),
+      )
+  )
+    fail('Ziehe zuerst die Flottenbeiträge dieser Kolonie zurück.');
   const error = abandonError({
     target,
     created,

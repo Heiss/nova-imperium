@@ -19,12 +19,16 @@
   import {
     CARGO_FIELDS,
     type FleetPage,
-    PLAN_OPTION,
     SPEEDS,
     UNION_HINT,
   } from '../logic/fleet.ts';
   import Due from './Due.svelte';
   import FleetMoves from './FleetMoves.svelte';
+  import UnionPlanning from './UnionPlanning.svelte';
+  import {
+    UNION_FUEL_HELP,
+    UNION_RESERVATION_HELP,
+  } from '../logic/union-planning.ts';
 
   let { page }: { page: FleetPage } = $props();
   const form = $derived(page.form);
@@ -38,6 +42,7 @@
   <div class="hd">{page.heading}</div>
   <div class="bd"><FleetMoves fleets={page.fleets} /></div>
 </div>
+{#if page.planning}<UnionPlanning page={page.planning} />{/if}
 {#if page.unions}
   <div class="box">
     <div class="hd">Verbandsangriff</div>
@@ -51,6 +56,9 @@
             </div>{/if}
           <div class="dim">{union.counts}</div>
           <div>Flotten: {union.fleets}</div>
+          {#if union.longestFlight !== null}
+            <div>Längste Flugdauer zum Ziel: {union.longestFlight}</div>
+          {/if}
           {#if union.invited}<div class="dim">
               Eingeladen: {union.invited}
             </div>{/if}
@@ -58,6 +66,10 @@
               <input
                 type="text"
                 id="un_name_{union.id}"
+                list={union.suggestions.length
+                  ? `un_names_${union.id}`
+                  : undefined}
+                autocomplete="off"
                 value={fleetForm.invite[union.id]}
                 oninput={(e) =>
                   (fleetForm.invite[union.id] = e.currentTarget.value)}
@@ -65,6 +77,13 @@
                 placeholder="Spielername"
                 aria-label="Spieler zum Angriffsverband einladen"
               />
+              {#if union.suggestions.length}
+                <datalist id="un_names_{union.id}">
+                  {#each union.suggestions as name (name)}
+                    <option value={name}></option>
+                  {/each}
+                </datalist>
+              {/if}
               <button class="small" data-act="inviteUnion" data-id={union.id}
                 >Einladen</button
               >
@@ -199,7 +218,7 @@
               <span id="t_limit" class="dim">{choice.limit}</span></td
             >
           </tr>
-          {#if form.unions.length || (form.plans && choice.mission === 'attack')}
+          {#if choice.mission !== 'unionAttack' && (form.unions.length || (form.planLabel && choice.mission === 'attack'))}
             <tr id="t_union_row">
               <td><label for="t_u">Verband</label></td>
               <td
@@ -207,17 +226,21 @@
                   id="t_u"
                   onchange={(e) => (fleetForm.union = e.currentTarget.value)}
                   ><option value="">Kein Verband</option
-                  >{#if form.plans && choice.mission === 'attack'}<option
-                      value={PLAN_OPTION.value}
-                      selected={choice.union === PLAN}
-                      >{PLAN_OPTION.label}</option
+                  >{#if form.planLabel && choice.mission === 'attack'}<option
+                      value={PLAN}
+                      selected={choice.union === PLAN}>{form.planLabel}</option
                     >{/if}{#each form.unions as union (union.value)}<option
                       value={union.value}
                       selected={union.value === choice.union}
                       >{union.label}</option
                     >{/each}</select
-                ></td
-              >
+                >
+                {#if choice.union === PLAN && choice.plan === null}
+                  <div class="dim">
+                    Nach dem Start kannst du hier Verbündete einladen.
+                  </div>
+                {/if}
+              </td>
             </tr>
             {#if choice.union === PLAN && choice.plan !== null}
               <tr id="t_plan_row">
@@ -267,66 +290,88 @@
               >
             </tr>
           {/if}
-          <tr>
-            <td>Geschwindigkeit</td>
-            <td
-              ><select
-                id="t_v"
-                aria-label="Geschwindigkeit"
-                onchange={(e) => (fleetForm.speed = e.currentTarget.value)}
-                >{#each SPEEDS as speed (speed.value)}<option
-                    value={speed.value}
-                    selected={fleetForm.speed === speed.value}
-                    >{speed.label}</option
-                  >{/each}</select
-              ></td
-            >
-          </tr>
-          <tr>
-            <td>Ladung (Adamant / Psikristall / Promethium)</td>
-            <td
-              >{#each CARGO_FIELDS as field, i (field.key)}{#if i}{' '}{/if}<span
-                  class="cargo"
-                  ><input
-                    type="number"
-                    id="c_{field.key}"
-                    value={fleetForm.cargo[field.key]}
-                    oninput={(e) => {
-                      fleetForm.cargo[field.key] = e.currentTarget.value;
-                      // Typed by hand, the field is a number again (#407).
-                      fleetForm.cargoAll = typedCargo(
-                        fleetForm.cargoAll,
-                        field.key,
-                      );
-                    }}
-                    min="0"
-                    placeholder="0"
-                    aria-label={field.name}
-                  /><button
-                    type="button"
-                    id="cone_{field.key}"
-                    class="small"
-                    data-act="cone"
-                    data-k={field.key}
-                    aria-label="Alles {field.name}">alles</button
-                  ></span
-                >{/each}
-              <span class="lnk" data-act="cmax">alles (gleichmäßig)</span></td
-            >
-          </tr>
+          {#if choice.mission !== 'unionAttack'}
+            <tr>
+              <td>Geschwindigkeit</td>
+              <td
+                ><select
+                  id="t_v"
+                  aria-label="Geschwindigkeit"
+                  onchange={(e) => (fleetForm.speed = e.currentTarget.value)}
+                  >{#each SPEEDS as speed (speed.value)}<option
+                      value={speed.value}
+                      selected={fleetForm.speed === speed.value}
+                      >{speed.label}</option
+                    >{/each}</select
+                ></td
+              >
+            </tr>
+            <tr>
+              <td>Ladung (Adamant / Psikristall / Promethium)</td>
+              <td
+                >{#each CARGO_FIELDS as field, i (field.key)}{#if i}{' '}{/if}<span
+                    class="cargo"
+                    ><input
+                      type="number"
+                      id="c_{field.key}"
+                      value={fleetForm.cargo[field.key]}
+                      oninput={(e) => {
+                        fleetForm.cargo[field.key] = e.currentTarget.value;
+                        // Typed by hand, the field is a number again (#407).
+                        fleetForm.cargoAll = typedCargo(
+                          fleetForm.cargoAll,
+                          field.key,
+                        );
+                      }}
+                      min="0"
+                      placeholder="0"
+                      aria-label={field.name}
+                    /><button
+                      type="button"
+                      id="cone_{field.key}"
+                      class="small"
+                      data-act="cone"
+                      data-k={field.key}
+                      aria-label="Alles {field.name}">alles</button
+                    ></span
+                  >{/each}
+                <span class="lnk" data-act="cmax">alles (gleichmäßig)</span></td
+              >
+            </tr>
+          {/if}
           <tr><td>Entfernung</td><td id="i_dist">-</td></tr>
           <tr><td>Flugdauer (eine Richtung)</td><td id="i_dur">-</td></tr>
-          <tr><td>Ankunft / Rückkehr</td><td id="i_arr">-</td></tr>
-          <tr><td>Treibstoff</td><td id="i_fuel">-</td></tr>
-          <tr><td>Laderaum</td><td id="i_cap">-</td></tr>
+          {#if choice.mission === 'unionAttack'}
+            <tr hidden><td></td><td id="i_arr"></td></tr>
+            <tr
+              ><td
+                >Treibstoffverbrauch <details>
+                  <summary aria-label="Hinweis zum Treibstoffverbrauch"
+                    >?</summary
+                  >{UNION_FUEL_HELP}
+                </details></td
+              ><td id="i_fuel">-</td></tr
+            >
+            <tr hidden><td></td><td id="i_cap"></td></tr>
+          {:else}
+            <tr><td>Ankunft / Rückkehr</td><td id="i_arr">-</td></tr>
+            <tr><td>Treibstoff</td><td id="i_fuel">-</td></tr>
+            <tr><td>Laderaum</td><td id="i_cap">-</td></tr>
+          {/if}
         </tbody>
       </table>
+      {#if choice.mission === 'unionAttack'}<p class="notice">
+          {UNION_RESERVATION_HELP}
+        </p>{/if}
       <div class="mt10">
         <button
           id="t_send"
           data-act="send"
           data-full={form.full ? '1' : ''}
-          disabled={form.full || !choice.mission}>Flotte losschicken</button
+          disabled={form.full || !choice.mission}
+          >{choice.mission === 'unionAttack'
+            ? 'Absenden'
+            : 'Flotte losschicken'}</button
         >
         {#if form.full}<span class="bad"
             >Alle Flottenslots belegt (Kogitator-Doktrin erhöht die Anzahl).</span

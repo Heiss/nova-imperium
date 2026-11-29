@@ -5,6 +5,7 @@
 // planned for later (#478). The
 // fleets of a union carry its ID (`fleets.union_id`) and its invitations are
 // rows of `attack_union_invites`, both in the fleets repository.
+import type { UnionDraft } from '../../../core/union-planning.ts';
 import type { Coords, Levels } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
@@ -39,6 +40,10 @@ interface PlannedStart {
 }
 
 export interface Unions {
+  drafts(): UnionDraft[];
+  draft(id: string): UnionDraft | null;
+  saveDraft(draft: UnionDraft): void;
+  deleteDraft(id: string): void;
   get(id: string): Union | null;
   /** Saves a union, a new one or one whose leading fleet or planned start changes. */
   save(u: Union): void;
@@ -79,6 +84,32 @@ class SqliteUnions implements Unions {
   private readonly db: Db;
   constructor(db: Db) {
     this.db = db;
+  }
+
+  drafts(): UnionDraft[] {
+    return (
+      this.db.prepare('SELECT draft FROM union_planning').all() as Row[]
+    ).map((row) => JSON.parse(row.draft as string) as UnionDraft);
+  }
+
+  draft(id: string): UnionDraft | null {
+    const row = this.db
+      .prepare('SELECT draft FROM union_planning WHERE id = ?')
+      .get(id) as Row | undefined;
+    return row ? (JSON.parse(row.draft as string) as UnionDraft) : null;
+  }
+
+  saveDraft(draft: UnionDraft): void {
+    this.db
+      .prepare(
+        `INSERT INTO union_planning (id, draft) VALUES (?, ?)
+      ON CONFLICT(id) DO UPDATE SET draft = excluded.draft`,
+      )
+      .run(draft.id, JSON.stringify(draft));
+  }
+
+  deleteDraft(id: string): void {
+    this.db.prepare('DELETE FROM union_planning WHERE id = ?').run(id);
   }
 
   get(id: string): Union | null {
@@ -167,5 +198,5 @@ export const repository = {
 
 /** The unions go with the round, like the fleets and the invitations. */
 export const roundReset = [
-  { order: 105, clears: ['attack_unions'] },
+  { order: 105, clears: ['attack_unions', 'union_planning'] },
 ] satisfies readonly RoundReset[];

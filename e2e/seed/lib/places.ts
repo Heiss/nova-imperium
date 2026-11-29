@@ -24,7 +24,7 @@ export function addColony(s: Seed): void {
     name: d.colony.name ?? 'Kolonie',
     res: d.colony.res ?? p.res,
     b: d.colony.b ?? {},
-    ships: {},
+    ships: d.colony.ships ?? {},
     def: d.colony.def ?? {},
     bq: null,
     sq: [],

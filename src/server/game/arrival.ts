@@ -1,3 +1,8 @@
+import {
+  runUnionTickEvent,
+  unionTickEvents,
+  type UnionTickEvent,
+} from './union-planning.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import { placeName } from '../../core/moon.ts';
 import { queuePush } from '../push-store.ts';
@@ -101,6 +106,11 @@ export function arrive(ctx: Ctx, f: Fleet): void {
   // Both indexes list the same folders (gen-features).
   const server = SERVERS.get(f.mission)!;
   const t0 = ctx.planets.get(f.to);
+  const plannedTarget = f.union
+    ? ctx.unions.draft(f.union)?.targetOwner
+    : undefined;
+  if (plannedTarget !== undefined && t0?.owner !== plannedTarget)
+    return unsuitableTarget(ctx, f, rules.target);
   if (!fits(ctx, rules.target, f, t0))
     return launchOf(rules) === 'missiles'
       ? lostMissiles(ctx, f)
@@ -151,48 +161,84 @@ export function tick(
   log: (msg: string, e: unknown) => void = console.error,
 ): number {
   const now = ctx.now();
-  const due = ctx.fleets.due(now);
-  // The planned starts of attack unions (#478) go in the order of time with
-  // the fleets: a battle at the planet before the start comes first.
-  const starts = ctx.unions.dueStarts(now);
-  let next = 0;
-  const startUntil = (t: number): boolean => {
-    for (; next < starts.length && starts[next]!.start!.at <= t; next++)
-      if (!runStart(ctx, starts[next]!.id, now, log)) return false;
-    return true;
-  };
-  for (const f of due) {
-    if (!startUntil(dueAt(f))) return due.length + next;
-    try {
-      ctx.tx(() => {
-        const live = ctx.fleets.get(f.id);
-        if (!live || dueAt(live) > now) return;
-        // The journal of the round: one event per arrival, end of holding and return (#235).
-        const at = dueAt(live);
-        beginCause(at);
-        const before = fleetBefore(ctx, live);
-        const kind = {
-          out: EVENT_KIND.arrival,
-          hold: EVENT_KIND.hold,
-          back: EVENT_KIND.return,
-        }[live.state];
-        if (live.state === 'out') arrive(ctx, live);
-        // A Halten flies home at the end of its holding time (#55).
-        else if (live.state === 'hold') endHold(ctx, live);
-        else comeHome(ctx, live);
-        journalFleet(ctx, kind, live, at, before);
-      });
-    } catch (e) {
-      dropCause();
-      // Leave the fleet in place for the next tick when another writer holds
-      // the lock, and every planned start after it too, so the order holds (#478).
-      if (isDatabaseBusy(e)) return due.length + next;
-      log(`Fleet ${f.id} failed and was removed`, e);
-      ctx.fleets.delete(f.id);
-    }
+  const due = dueEvents(ctx, now);
+  const fleetCount = due.filter((event) => event.kind === 'fleet').length;
+  let started = 0;
+  for (const event of due) {
+    if (!runTickEvent(ctx, event, now, log)) break;
+    if (event.kind !== 'fleet') started++;
   }
-  startUntil(now);
-  return due.length + next;
+  return fleetCount + started;
+}
+
+type TickEvent = UnionTickEvent | { id: string; at: number; kind: 'legacy' };
+
+const tickOrder = { draft: 0, legacy: 0, fleet: 1 } as const;
+
+function dueEvents(ctx: Ctx, now: number): TickEvent[] {
+  return [
+    ...ctx.fleets
+      .due(now)
+      .map((f): TickEvent => ({ id: f.id, at: dueAt(f), kind: 'fleet' })),
+    ...ctx.unions.dueStarts(now).map((row): TickEvent => ({
+      id: row.id,
+      at: row.start!.at,
+      kind: 'legacy',
+    })),
+    ...unionTickEvents(ctx, now),
+  ].sort(
+    (a, b) =>
+      a.at - b.at ||
+      tickOrder[a.kind] - tickOrder[b.kind] ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+function runTickEvent(
+  ctx: Ctx,
+  event: TickEvent,
+  now: number,
+  log: (msg: string, e: unknown) => void,
+): boolean {
+  if (event.kind === 'draft') return runUnionTickEvent(ctx, event.id, event.at);
+  if (event.kind === 'legacy') return runStart(ctx, event.id, now, log);
+  return runFleetEvent(ctx, event, now, log);
+}
+
+function runFleetEvent(
+  ctx: Ctx,
+  event: TickEvent,
+  now: number,
+  log: (msg: string, e: unknown) => void,
+): boolean {
+  try {
+    ctx.tx(() => {
+      const live = ctx.fleets.get(event.id);
+      if (!live || dueAt(live) > now) return;
+      // The journal of the round: one event per arrival, end of holding and return (#235).
+      const at = dueAt(live);
+      beginCause(at);
+      const before = fleetBefore(ctx, live);
+      const kind = {
+        out: EVENT_KIND.arrival,
+        hold: EVENT_KIND.hold,
+        back: EVENT_KIND.return,
+      }[live.state];
+      if (live.state === 'out') arrive(ctx, live);
+      // A Halten flies home at the end of its holding time (#55).
+      else if (live.state === 'hold') endHold(ctx, live);
+      else comeHome(ctx, live);
+      journalFleet(ctx, kind, live, at, before);
+    });
+  } catch (e) {
+    dropCause();
+    // Leave the fleet in place for the next tick when another writer holds
+    // the lock, and every planned start after it too, so the order holds (#478).
+    if (isDatabaseBusy(e)) return false;
+    log(`Fleet ${event.id} failed and was removed`, e);
+    ctx.fleets.delete(event.id);
+  }
+  return true;
 }
 
 /**

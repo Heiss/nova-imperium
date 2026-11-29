@@ -13,6 +13,7 @@ import type { V } from '../views/common.ts';
 /** The body of a report: a text, an update message with its link, or the values of a battle, espionage or survey report. */
 type MessageBody =
   | { kind: 'text'; text: string }
+  | { kind: 'union'; text: string; id: string; expires: string }
   | { kind: 'update'; lines: string[]; link: string }
   | { kind: 'report'; body: ReportBody };
 
@@ -36,6 +37,13 @@ export interface MessagesPage {
 const linesOf = (text: unknown): string[] => String(text ?? '').split('\n');
 
 function bodyOf(r: Report): MessageBody {
+  if (typeof r.unionDraft === 'string' && typeof r.unionExpires === 'number')
+    return {
+      kind: 'union',
+      text: String(r.text ?? ''),
+      id: r.unionDraft,
+      expires: dt(r.unionExpires),
+    };
   const body = reportBody(r);
   if (body !== null) return { kind: 'report', body };
   if (typeof r.news === 'string')

@@ -1278,7 +1278,9 @@ describe('the state', () => {
       fleets: [{ id, owner: 'u_Anna' }],
       invited: ['u_Bert'],
     };
-    expect(view('Anna')).toEqual([wanted]);
+    expect(view('Anna')).toEqual([
+      { ...wanted, longestFlightMs: lead.arr - lead.dep },
+    ]);
     expect(view('Bert')).toEqual([wanted]);
     expect(view('Cora')).toEqual([]);
     // The defender sees every fleet as before and nothing of the union.

@@ -24,6 +24,7 @@ import {
   unionFlight,
   unionTimingOn,
 } from '../../union.ts';
+import { UNION_PLAN_TTL } from '../../union-planning.ts';
 import type { Universe } from '../../types.ts';
 import { facts, formulas, minutes, number, say, section } from '../say.ts';
 import type { Block, LexState, PageDef, PageSection } from '../types.ts';
@@ -164,16 +165,23 @@ const unionOpen = (s: LexState): PageSection =>
     'union-open',
     'Verbandsangriff: planen, einladen, beitreten',
     say(
-      'Einen Angriffsverband planst du mit einem eigenen [[mission-attack|Sturmangriff]]: Im Flottenauftrag wählst du in der Zeile Verband einen neuen Verband. Mit aktiviertem Timing kannst du seine Ankunft wählen. Die Flotte, mit der du den Verband gründest, führt ihn an. Der Anführer lädt Verbündete mit Namen ein, nicht den Besitzer des Ziels; die Eingeladenen zählen schon gegen die Grenze der Spieler. Wer Verbündeter ist, bestimmt dieselbe Einstellung wie bei der Wache. Beitreten heißt, einen Sturmangriff auf dasselbe Ziel zu schicken, mit allen Prüfungen eines Angriffs: Schiffe, Treibstoff, Flottenslots, Urlaubsmodus und Schutz des Ziels. Der Anführer und wer schon im Verband ist, braucht keine Einladung, alle anderen schon; ein Spieler darf mehrere Flotten schicken. Ein Spieler im Urlaubsmodus kann nicht beitreten. Bei deaktiviertem Timing startet deine Flotte sofort mit der gewählten Geschwindigkeit. Ihre Flugzeit bestimmt die Ankunft des Verbands.',
+      'Wähle auf der Flottenseite die Schiffe, das Ziel und den Auftrag Verbandsangriff. Mit Absenden legst du die Planung an. Im Verbandsblock lädst du Verbündete ein. Eingeladene können dort mehrere Flotten von eigenen Planeten oder Monden hinzufügen, bearbeiten und zurückziehen. Es gelten die üblichen Prüfungen für einen [[mission-attack|Sturmangriff]], die Flottenslots sowie die Spieler- und Flottengrenzen der Runde.',
     ),
-    // The planned start of the leader's fleet (owner, 2026-11-28, #478) [V].
+    say(
+      'Zugesagte Schiffe werden sofort reserviert, können keine anderen Aufträge ausführen und verteidigen den Startort nicht. Der Treibstoff wird bei der Zusage abgebucht. Beim Zurückziehen oder Auflösen vor dem Start wird er erstattet, ebenso beim automatischen Ablauf nach {expiry} Stunden. Mit Verband starten beginnt die Ausführung.',
+      { expiry: number(UNION_PLAN_TTL / 3_600_000) },
+    ),
     ...(unionTimingOn(s.round)
       ? [
           say(
-            'Liegt die Ankunft so spät, dass deine Flotte selbst mit der langsamsten Geschwindigkeit zu früh da wäre, startet sie später von selbst: zur Ankunft weniger ihrer Flugzeit mit der Geschwindigkeit, die du im Flottenauftrag wählst. Bis dahin bleiben die Schiffe auf dem Planeten, verteidigen ihn und können dort verloren gehen; kein anderer Auftrag nimmt sie, der Flottenslot zählt schon ab der Planung, und den Urlaubsmodus kannst du so lange nicht beginnen. Beim Start fliegt, was von den geplanten Schiffen noch da ist, und erst dann wird der Treibstoff bezahlt. Ist keines der Schiffe mehr da, reicht das Promethium nicht oder lässt das Ziel den Angriff nicht mehr zu, startet nichts, und der Verband ist aufgelöst: Alle beigetretenen Flotten kehren um. Den geplanten Start kannst du in den Flottenbewegungen abbrechen; auch das löst den Verband auf. Eine Flotte, die später startet, nimmt keine Ladung mit.',
+            'Der Anführer wählt in der Planung die gewünschte Ankunft. Ist der Termin für die langsamste Flotte zu früh, übernimmt Anpassen die früheste gemeinsame Ankunft.',
           ),
         ]
-      : []),
+      : [
+          say(
+            'In dieser Runde wird die gemeinsame Ankunft beim Start anhand der langsamsten Flotte berechnet.',
+          ),
+        ]),
   );
 
 const unionTiming = (s: LexState): PageSection =>
@@ -181,7 +189,10 @@ const unionTiming = (s: LexState): PageSection =>
     'union-timing',
     'Ankunft, Geschwindigkeit und Grenzen',
     say(
-      'Ein Verband hat eine feste Ankunftszeit. Alle Flotten eines Verbands kommen genau dann an und kämpfen in einem Kampf als mehrere Angreifer, jede mit der Forschung ihres Besitzers; die Flotte des Anführers führt. Eine Flotte, die beitritt, startet sofort: Ihre Geschwindigkeit liegt zwischen {slowest} und {fastest}, auch zwischen den Stufen, sodass sie genau zur Ankunft des Verbands da ist, und ihr Treibstoff richtet sich nach dieser Geschwindigkeit. Wäre sie selbst mit {slowest} zu früh da, wird sie abgelehnt, und die Meldung nennt, wann du sie frühestens losschicken kannst; erreicht sie das Ziel selbst mit {fastest} nicht rechtzeitig, wird sie ebenfalls abgelehnt. {cutoff} Ein Verband, der angekommen ist, ist geschlossen. Eine beigetretene Flotte kehrt nach der Dauer ihres eigenen Flugs zurück.',
+      'Ein Verband hat eine feste Ankunftszeit. Alle Flotten eines Verbands kommen genau dann an und kämpfen in einem Kampf als mehrere Angreifer, jede mit der Forschung ihres Besitzers; die Flotte des Anführers führt. Bei neuen Verbänden starten die Flotten mit voller Geschwindigkeit und bei Bedarf zeitversetzt. Sobald die Ausführung beginnt, sind keine weiteren Zusagen möglich. Eine beigetretene Flotte kehrt nach der Dauer ihres eigenen Flugs zurück.',
+    ),
+    say(
+      'Für bereits fliegende Verbände aus dem früheren Ablauf gilt: Eine Flotte, die beitritt, startet sofort: Ihre Geschwindigkeit liegt zwischen {slowest} und {fastest}, auch zwischen den Stufen, sodass sie genau zur Ankunft des Verbands da ist, und ihr Treibstoff richtet sich nach dieser Geschwindigkeit. Wäre sie selbst mit {slowest} zu früh da, wird sie abgelehnt, und die Meldung nennt, wann du sie frühestens losschicken kannst; erreicht sie das Ziel selbst mit {fastest} nicht rechtzeitig, wird sie ebenfalls abgelehnt. {cutoff} Ein Verband, der angekommen ist, ist geschlossen. Eine beigetretene Flotte kehrt nach der Dauer ihres eigenen Flugs zurück.',
       {
         slowest: `${number(SLOWEST * 10)} %`,
         fastest: `${number(FASTEST * 10)} %`,

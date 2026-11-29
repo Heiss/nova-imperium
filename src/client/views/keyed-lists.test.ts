@@ -99,17 +99,34 @@ const LISTS: Record<string, Record<string, Verdict>> = {
   },
   'Fleet.svelte': {
     'union.id': source('union ids of the server (#362)'),
+    name: merged(
+      'guild members and friends deduplicated by name',
+      'src/client/views/union.test.ts',
+    ),
     'ship.key': constant('object keys of SHIPS'),
     'place.id': merged(
       'own places, friends, guild members and last targets, the first kept',
       'src/client/logic/fleet-quick.test.ts',
     ),
-    'option.value': constant('FLEET_MISSIONS (fleet-keys.test.ts)'),
+    'option.value': constant(
+      'FLEET_MISSIONS and the separate unionAttack entry',
+    ),
     'union.value': source('union ids of the server (#362)'),
     hours: constant('HOLD_HOURS (fleet-keys.test.ts)'),
     'speed.value': constant('SPEEDS (fleet-keys.test.ts)'),
     'field.key': constant('CARGO_FIELDS (fleet-keys.test.ts)'),
     'place.value': source('moon ids with a gate'),
+  },
+  'UnionPlanning.svelte': { 'plan.id': source('union_planning primary key') },
+  'UnionPlan.svelte': {
+    'c.id': source(
+      'a contribution has a unique fleet id and is queued or flying',
+    ),
+    name: source('unique player names from the players repository'),
+  },
+  'UnionContributionEditor.svelte': {
+    'p.id': source('planets primary key'),
+    key: constant('object keys of the available ship types'),
   },
   'FleetMoves.svelte': { 'fleet.id': source('fleet ids, one filter') },
   'FleetText.svelte': { i: index },
@@ -336,6 +353,7 @@ const LOOPS: Record<string, string[]> = {
   'Cost.svelte': ['parts as x (x.key)'],
   'Fleet.svelte': [
     'page.unions.unions as union (union.id)',
+    'union.suggestions as name (name)',
     'page.ships as ship (ship.key)',
     'form.quick as place (place.id)',
     'choice.missions as option (option.value)',
@@ -344,6 +362,12 @@ const LOOPS: Record<string, string[]> = {
     'SPEEDS as speed (speed.value)',
     'CARGO_FIELDS as field, i (field.key)',
     'page.jump.targets as place (place.value)',
+  ],
+  'UnionPlanning.svelte': ['page.data.plans as plan (plan.id)'],
+  'UnionPlan.svelte': ['own as c (c.id)', 'plan.suggestions as name (name)'],
+  'UnionContributionEditor.svelte': [
+    'page.data.sources as p (p.id)',
+    'available as [key, n] (key)',
   ],
   'FleetMoves.svelte': ['fleets as fleet (fleet.id)'],
   'FleetText.svelte': ['parts as part, i (i)'],

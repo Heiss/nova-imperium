@@ -76,7 +76,7 @@ export const roundSettings = [
     kind: 'number',
     key: 'roundUnionCutoff',
     explain: {
-      text: 'In den letzten so vielen Minuten vor der Ankunft kann niemand mehr dem Verband beitreten. Beim Wert null gibt es diese Sperre nicht.',
+      text: 'Bei bereits fliegenden Verbänden aus dem früheren Ablauf sperrt das spätere Beitritte. Neue Verbände nehmen Flotten nur in der Planung auf.',
     },
     name: 'unionCutoff',
     label: 'Verbandsangriff: kein Beitritt in den letzten Minuten (0 = aus)',
@@ -112,7 +112,7 @@ export const roundSettings = [
       { value: 0, label: 'Nein' },
     ],
     explain: {
-      text: 'Erlaubt den automatischen Spätstart der Anführerflotte. Bei Nein startet die Flotte sofort mit der gewählten Geschwindigkeit. Bereits geplante Starts laufen weiter.',
+      text: 'Bei Ja wählt der Anführer den gewünschten Ankunftstermin in der Planung. Bei Nein berechnet das Spiel beim Start die gemeinsame Ankunft anhand der langsamsten Flotte.',
     },
   },
 ] as const satisfies readonly RoundSetting[];
@@ -125,7 +125,7 @@ export const roundSettings = [
 export const unionOpen = (round: { unionOn?: number }): boolean =>
   round.unionOn !== 0;
 
-/** Whether a new union may schedule a later launch for its leader. */
+/** Whether the leader may choose the common arrival. */
 export const unionTimingOn = (
   round: { unionTimingOn?: number } = {},
 ): boolean => round.unionTimingOn !== 0;

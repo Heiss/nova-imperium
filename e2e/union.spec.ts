@@ -18,6 +18,7 @@ import {
   type Page,
 } from '@playwright/test';
 import {
+  cli,
   galaxyAction,
   galaxyRow,
   lastToast,
@@ -100,38 +101,50 @@ const arrivalIn30Minutes = (page: Page): Promise<string> =>
     return `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}T${two(t.getHours())}:${two(t.getMinutes())}`;
   });
 
-/**
- * The leader plans a union on the home planet of `target` with a Sturmangriff
- * of `ships` Abfangjäger (#466): „Neuen Verband planen“, the arrival, and the
- * speed the form shows for it.
- */
-async function plan(p: Player, target: Player, ships: number): Promise<void> {
+/** Set up a legacy union through the unchanged send API. */
+async function legacySend(
+  p: Player,
+  target: Player,
+  ships: number,
+  date: string,
+): Promise<string> {
   await openSystemOf(p.page, target.name);
   await (
     await galaxyAction(p.page, galaxyRow(p.page, target.name), 'Sturmangriff')
   ).click();
-  await expect(p.page.getByLabel('Auftrag')).toHaveValue('attack');
-  await p.page.getByLabel('Anzahl Abfangjäger').fill(String(ships));
-  await p.page
-    .getByLabel('Verband', { exact: true })
-    .selectOption({ label: 'Neuen Verband planen' });
-  // Another mission drops the plan, and nothing hidden is sent (review of
-  // #473); a Sturmangriff offers it again.
-  await p.page.getByLabel('Auftrag').selectOption('transport');
-  await expect(p.page.getByLabel('Ankunft des Verbands')).toHaveCount(0);
-  await expect(p.page.getByLabel('Verband', { exact: true })).toHaveCount(0);
-  await p.page.getByLabel('Auftrag').selectOption('attack');
-  await expect(p.page.getByLabel('Verband', { exact: true })).toHaveValue(
-    'plan',
+  return p.page.evaluate(
+    async ({ ships, date }) => {
+      const coord = (id: string) =>
+        Number((document.getElementById(id) as HTMLInputElement).value);
+      const response = await fetch('/api/action', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'send',
+          mission: 'attack',
+          ships: { lf: ships },
+          to: { g: coord('t_g'), s: coord('t_s'), p: coord('t_p') },
+          pct: 10,
+          cargo: {},
+          plan: new Date(date).getTime(),
+        }),
+      });
+      const result = (await response.json()) as {
+        msg?: string;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error);
+      return result.msg ?? '';
+    },
+    { ships, date },
   );
-  await p.page
-    .getByLabel('Ankunft des Verbands')
-    .fill(await arrivalIn30Minutes(p.page));
-  await expect(p.page.locator('#i_arr')).toContainText(
-    'Verband: Geschwindigkeit',
-  );
-  await p.page.getByRole('button', { name: 'Flotte losschicken' }).click();
-  await expect(lastToast(p.page)).toContainText('Flotte unterwegs nach');
+}
+
+async function plan(p: Player, target: Player, ships: number): Promise<void> {
+  expect(
+    await legacySend(p, target, ships, await arrivalIn30Minutes(p.page)),
+  ).toContain('Flotte unterwegs nach');
+  await p.page.reload();
 }
 
 /**
@@ -155,22 +168,10 @@ async function planLater(
   target: Player,
   ships: number,
 ): Promise<void> {
-  await openSystemOf(p.page, target.name);
-  await (
-    await galaxyAction(p.page, galaxyRow(p.page, target.name), 'Sturmangriff')
-  ).click();
-  await p.page.getByLabel('Anzahl Abfangjäger').fill(String(ships));
-  await p.page
-    .getByLabel('Verband', { exact: true })
-    .selectOption({ label: 'Neuen Verband planen' });
-  await p.page
-    .getByLabel('Ankunft des Verbands')
-    .fill(await arrivalIn6Hours(p.page));
-  await expect(p.page.locator('#i_arr')).toContainText('Verband: Start am');
-  await p.page.getByRole('button', { name: 'Flotte losschicken' }).click();
-  await expect(lastToast(p.page)).toContainText(
-    'Sturmangriff geplant: Start am',
-  );
+  expect(
+    await legacySend(p, target, ships, await arrivalIn6Hours(p.page)),
+  ).toContain('Sturmangriff geplant: Start am');
+  await p.page.reload();
 }
 
 /** The box of a union in the fleet view; `.union` is its row. */
@@ -254,10 +255,12 @@ test.describe('the attack union (#225)', () => {
         'Sturmangriff',
       )
     ).click();
-    // His row „Verband“ offers only to plan a union of his own (#466).
     await expect(
-      outsider.page.getByLabel('Verband', { exact: true }).locator('option'),
-    ).toHaveText(['Kein Verband', 'Neuen Verband planen']);
+      outsider.page.getByLabel('Verband', { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      outsider.page.getByLabel('Auftrag', { exact: true }).locator('option'),
+    ).toContainText(['Verbandsangriff']);
     const refused = await outsider.page.evaluate(async (union) => {
       const value = (i: string) =>
         Number((document.getElementById(i) as HTMLInputElement).value);
@@ -443,4 +446,172 @@ test.describe('a later start of the leader (#478)', () => {
     await expect(union(leader.page)).toHaveCount(0);
     expect(leader.problems).toEqual([]);
   });
+});
+
+const planning = (page: Page): Locator => page.locator('[id^=union-planning-]');
+
+async function createDraft(leader: Player, target: Player): Promise<Locator> {
+  const { page } = leader;
+  await openSystemOf(page, target.name);
+  await (
+    await galaxyAction(page, galaxyRow(page, target.name), 'Sturmangriff')
+  ).click();
+  await page
+    .getByRole('combobox', { name: 'Auftrag' })
+    .selectOption({ label: 'Verbandsangriff' });
+  await expect(planning(page)).toHaveCount(0);
+  await page.getByLabel('Anzahl Abfangjäger').fill('5');
+  await page.getByRole('button', { name: 'Absenden', exact: true }).click();
+  await expect(planning(page)).toContainText('Planung läuft');
+  await expect(planning(page)).toBeFocused();
+  return planning(page);
+}
+
+async function openInvitation(
+  leader: Player,
+  friend: Player,
+): Promise<Locator> {
+  const panel = planning(leader.page);
+  await panel.getByLabel('Spieler einladen').fill(friend.name);
+  await panel.getByRole('button', { name: 'Einladen', exact: true }).click();
+  await expect(panel).toContainText(`Eingeladen: ${friend.name}`);
+  await friend.page.reload();
+  await nav(friend.page, 'messages');
+  const invitation = report(friend.page, /^Einladung zum Verbandsangriff/);
+  await invitation.locator('.t').click();
+  await invitation.getByRole('button', { name: 'Zur Planung' }).click();
+  const block = planning(friend.page);
+  await expect(block).toBeFocused();
+  await expect(block).toContainText('Du hast noch keine Flotte zugesagt.');
+  return block;
+}
+
+async function twoContributions(panel: Locator): Promise<void> {
+  await panel
+    .getByRole('button', { name: 'Flotte hinzufügen', exact: true })
+    .click();
+  await expect(panel.getByLabel('Startort')).toHaveCount(1);
+  await expect(
+    panel.getByText('verteidigen ihren Startort nicht', { exact: false }),
+  ).toBeVisible();
+  await panel.getByLabel('Anzahl Abfangjäger').fill('3');
+  await panel.getByText('Treibstoffverbrauch', { exact: false }).click();
+  await expect(
+    panel.getByText('Treibstoff am Startort sofort abgebucht', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await panel
+    .getByRole('button', { name: /^Flotte von .* hinzufügen$/ })
+    .click();
+  await expect(
+    panel.getByRole('heading', { name: 'Deine Flottenbeiträge (1)' }),
+  ).toBeVisible();
+  await panel
+    .getByRole('button', { name: 'Weitere Flotte hinzufügen' })
+    .click();
+  await expect(
+    panel.getByRole('listitem').filter({ hasText: '3 × Abfangjäger' }),
+  ).toBeVisible();
+  const helios = await panel
+    .getByLabel('Startort')
+    .getByRole('option', { name: /^Helios/ })
+    .getAttribute('value');
+  await panel.getByLabel('Startort').selectOption(helios!);
+  await expect(
+    panel.getByRole('columnheader', { name: 'Verfügbar auf Helios' }),
+  ).toBeVisible();
+  await panel.getByLabel('Anzahl Abfangjäger').fill('4');
+  await panel
+    .getByRole('button', { name: 'Flotte von Helios hinzufügen' })
+    .click();
+  await expect(
+    panel.getByRole('heading', { name: 'Deine Flottenbeiträge (2)' }),
+  ).toBeVisible();
+}
+
+for (const phone of ['', ' @phone'])
+  test(`the invited player can reserve and edit two fleets within one planning block${phone}`, async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const size = page.viewportSize();
+    const target = await defender(browser, size);
+    const leader = await join(browser, size, 'Planer', page);
+    const friend = await join(browser, size, 'Zusage');
+    arm(leader.name, 8);
+    arm(friend.name, 8);
+    seed({
+      name: friend.name,
+      research: { computer: 2 },
+      colony: { name: 'Helios', ships: { lf: 8 } },
+    });
+    await befriend(leader, friend);
+
+    const own = await createDraft(leader, target);
+    await own.getByLabel('Gewünschte Ankunft').fill('2020-01-01T10:00');
+    await expect(
+      own.getByRole('button', { name: 'Verband starten' }),
+    ).toBeDisabled();
+    await own.getByRole('button', { name: 'Anpassen' }).click();
+    await expect(own.getByLabel('Gewünschte Ankunft')).not.toHaveValue(
+      '2020-01-01T10:00',
+    );
+    const panel = await openInvitation(leader, friend);
+    await twoContributions(panel);
+    const heliosRow = panel.getByRole('listitem').filter({ hasText: 'Helios' });
+    await heliosRow.getByRole('button', { name: 'Bearbeiten' }).click();
+    await expect(panel.getByLabel('Anzahl Abfangjäger')).toHaveValue('4');
+    await panel.getByLabel('Anzahl Abfangjäger').fill('2');
+    await panel.getByRole('button', { name: 'Änderungen speichern' }).click();
+    await expect(heliosRow).toContainText('2 × Abfangjäger');
+    await heliosRow.getByRole('button', { name: 'Zurückziehen' }).click();
+    await expect(panel).toContainText('Deine Flottenbeiträge (1)');
+    expect(
+      await friend.page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    for (const p of [target, leader, friend]) expect(p.problems).toEqual([]);
+  });
+
+async function switchTiming(page: Page, value: '0' | '1'): Promise<void> {
+  await nav(page, 'admin');
+  await page.getByRole('tab', { name: 'Universum' }).click();
+  await page
+    .getByLabel('Timing für Verbandsangriffe aktiviert')
+    .selectOption(value);
+  await page.getByRole('button', { name: 'Einstellungen speichern' }).click();
+  await expect(lastToast(page)).toContainText('Einstellungen gespeichert.');
+}
+
+test('admin timing off removes the date and lets the founder start from the block', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const size = page.viewportSize();
+  const leader = await join(browser, size, 'ZeitAdmin', page);
+  const target = await defender(browser, size);
+  arm(leader.name, 8);
+  cli('admin', leader.name);
+  await page.reload();
+  try {
+    await switchTiming(page, '0');
+    const panel = await createDraft(leader, target);
+    await expect(panel.getByLabel('Gewünschte Ankunft')).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'Anpassen' })).toHaveCount(
+      0,
+    );
+    await panel.getByRole('button', { name: 'Verband starten' }).click();
+    await expect(panel).toContainText('Ausführung');
+    await expect(panel).toContainText('Gemeinsame Ankunft');
+    await expect(panel.getByRole('button', { name: 'Bearbeiten' })).toHaveCount(
+      0,
+    );
+    expect(leader.problems).toEqual([]);
+  } finally {
+    await switchTiming(page, '1');
+  }
 });

@@ -102,8 +102,9 @@ export function scorePass(ctx: Ctx, only?: ReadonlySet<string>): ScorePass {
     r.economy.value += levelValue(s.b, BUILD);
     addUnits(r, { ...s.ships, ...s.def });
   }
-  // Ships and missiles in flight count until they are back or hit (#54, owiki).
-  for (const f of ctx.fleets.all()) {
+  // Ships count while flying or committed to a union, until they are back or lost.
+  const planned = ctx.unions.drafts().flatMap((draft) => draft.contributions);
+  for (const f of [...ctx.fleets.all(), ...planned]) {
     const r = raw[f.owner];
     if (r) addUnits(r, f.ships);
   }

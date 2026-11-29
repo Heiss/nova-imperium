@@ -35,6 +35,12 @@ const migrations: Migration[] = [
       FROM fleets WHERE union_id = id AND state = 'out';
   `,
   },
+  {
+    id: '20261129T1405-union-planning',
+    sql: `
+      CREATE TABLE union_planning (id TEXT PRIMARY KEY, draft TEXT NOT NULL);
+    `,
+  },
 ];
 
 export default migrations;

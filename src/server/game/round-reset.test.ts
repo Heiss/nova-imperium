@@ -97,6 +97,16 @@ function seedTable(
       ),
     ]),
   );
+  if (table === 'union_planning')
+    row.set(
+      'draft',
+      JSON.stringify({
+        id: row.get('id'),
+        leader: player,
+        contributions: [],
+        invited: [],
+      }),
+    );
   // A single INTEGER key is the rowid itself; any other table gets its rowid set.
   const keys = columns.filter((c) => c.pk > 0);
   const alias = keys.length === 1 && keys[0]?.type.toUpperCase() === 'INTEGER';
