@@ -3,6 +3,7 @@
 // program (#181) and the retention of the error log.
 // The error log itself is still raw SQL in error-log.ts until a follow-up.
 import { UNIVERSE_SPECS } from '../../../core/universe.ts';
+import type { Signal } from '../../../core/bot-list.ts';
 import type { Universe } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -14,6 +15,15 @@ import type { RoundReset } from '../round-reset.ts';
 export interface BotCheckRow {
   since: number;
   stage: 1 | 2 | 3;
+  /** Whether the list „auffällige Spieler“ set it (#468, S2); false when the admin did. */
+  auto?: boolean;
+}
+
+/** A player on the list „auffällige Spieler“ (#468, S2): since when, and the signals of the last check. */
+export interface BotListRow {
+  player: string;
+  since: number;
+  signals: Signal[];
 }
 
 export interface AuditFilter {
@@ -71,6 +81,16 @@ export interface Admin {
   setBotCheck(uid: string, check: BotCheckRow | null): void;
   /** The game actions of the audit log of `actor` from `from`, by time (#181). */
   gameActions(actor: string, from: number): { time: number; action: string }[];
+  /** The game actions of every player from `from`, by player and time (#468, S2). */
+  allGameActions(
+    from: number,
+  ): { actor: string; time: number; action: string }[];
+  /** The players on the list „auffällige Spieler“, newest first (#468, S2). */
+  botList(): BotListRow[];
+  /** Puts the player on the list from `since`, or updates the signals of a listed one. */
+  putBotListed(row: BotListRow): void;
+  /** Takes the player off the list. */
+  unlistBot(uid: string): void;
 }
 
 const EVENT_WHERE = `
@@ -216,9 +236,12 @@ class SqliteAdmin implements Admin {
 
   botCheck(uid: string): BotCheckRow | null {
     const row = this.db
-      .prepare('SELECT since, stage FROM bot_checks WHERE player = ?')
-      .get(uid) as BotCheckRow | undefined;
-    return row ?? null;
+      .prepare('SELECT since, stage, auto FROM bot_checks WHERE player = ?')
+      .get(uid) as
+      { since: number; stage: 1 | 2 | 3; auto: number } | undefined;
+    return row
+      ? { since: row.since, stage: row.stage, auto: row.auto === 1 }
+      : null;
   }
 
   setBotCheck(uid: string, check: BotCheckRow | null): void {
@@ -227,11 +250,48 @@ class SqliteAdmin implements Admin {
     else
       this.db
         .prepare(
-          `INSERT INTO bot_checks (player, since, stage) VALUES (?, ?, ?)
+          `INSERT INTO bot_checks (player, since, stage, auto) VALUES (?, ?, ?, ?)
            ON CONFLICT(player) DO UPDATE SET since = excluded.since,
-             stage = excluded.stage`,
+             stage = excluded.stage, auto = excluded.auto`,
         )
-        .run(uid, check.since, check.stage);
+        .run(uid, check.since, check.stage, check.auto ? 1 : 0);
+  }
+
+  allGameActions(
+    from: number,
+  ): { actor: string; time: number; action: string }[] {
+    return this.db
+      .prepare(
+        `SELECT actor, time, action FROM audit_events
+         WHERE category = 'game' AND actor IS NOT NULL AND time >= ?
+         ORDER BY actor, time, id`,
+      )
+      .all(from) as { actor: string; time: number; action: string }[];
+  }
+
+  botList(): BotListRow[] {
+    const rows = this.db
+      .prepare(
+        'SELECT player, since, signals FROM bot_list ORDER BY since DESC, player',
+      )
+      .all() as { player: string; since: number; signals: string }[];
+    return rows.map((r) => ({
+      ...r,
+      signals: JSON.parse(r.signals) as Signal[],
+    }));
+  }
+
+  putBotListed(row: BotListRow): void {
+    this.db
+      .prepare(
+        `INSERT INTO bot_list (player, since, signals) VALUES (?, ?, ?)
+         ON CONFLICT(player) DO UPDATE SET signals = excluded.signals`,
+      )
+      .run(row.player, row.since, JSON.stringify(row.signals));
+  }
+
+  unlistBot(uid: string): void {
+    this.db.prepare('DELETE FROM bot_list WHERE player = ?').run(uid);
   }
 
   gameActions(actor: string, from: number): { time: number; action: string }[] {
@@ -260,6 +320,7 @@ export const roundReset = [
       'suspensions',
       'player_activity',
       'bot_checks',
+      'bot_list',
     ],
   },
 ] satisfies readonly RoundReset[];

@@ -14,7 +14,10 @@ import type { Handler } from './actions.ts';
 import { requireAdmin } from './admin.ts';
 import { type Ctx, fail } from './context.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
-import type { StateShape } from '../../core/state/bot-settings.ts';
+import type {
+  BotListEntry,
+  StateShape,
+} from '../../core/state/bot-settings.ts';
 
 /** The saved values, a missing one at its starting value. */
 export const botSettings = (ctx: Ctx): BotValues =>
@@ -32,9 +35,18 @@ const saveBotSettings: Handler<'botSettings'> = (ctx, u, d, event) => {
   return 'Automatisierung gespeichert.';
 };
 
-/** What only the admin gets: the settings and their values. */
+/** The list „auffällige Spieler“ with the stage of each player now (#468, S2). */
+const botListOf = (ctx: Ctx): BotListEntry[] =>
+  ctx.admin.botList().map((r) => {
+    const check = ctx.admin.botCheck(r.player);
+    return { ...r, stage: check?.stage ?? 0, auto: check?.auto ?? false };
+  });
+
+/** What only the admin gets: the settings, their values and the list. */
 const botSettingsOf = (ctx: Ctx, u: User) =>
-  u.admin ? { specs: BOT_SETTINGS, values: botSettings(ctx) } : null;
+  u.admin
+    ? { specs: BOT_SETTINGS, values: botSettings(ctx), list: botListOf(ctx) }
+    : null;
 
 export const serverFeature = {
   state: {

@@ -1,5 +1,6 @@
 // Starts the game: database, HTTP server and the background clock that lands
 // fleets and removes old sessions while nobody is online.
+import { checkBotList } from './game/bot-list.ts';
 import {
   createServer,
   type IncomingMessage,
@@ -104,6 +105,8 @@ export function hourlySweep(
     purgeSurveys(ctx);
     // A planned attack union no fleet reached ends silently (#466).
     ctx.unions.purge(ctx.now());
+    // The list „auffällige Spieler“ of the last 24 hours (#468).
+    checkBotList(ctx);
     sweepApp();
   } catch (e) {
     jobFailure(ctx, log, 'sweep', version)('Sweep failed', e);

@@ -7,6 +7,7 @@ import { announce, requireAdmin } from '../game/admin.ts';
 import { type Ctx, fail, str } from '../game/context.ts';
 import { orders, playerDetail, playerStats } from '../game/diagnostics.ts';
 import { switchBotCheck } from '../game/bot-check.ts';
+import { checkBotList } from '../game/bot-list.ts';
 import { adminGuildChat } from '../game/guild-chat.ts';
 import { adminMessageReports } from '../game/private-messages.ts';
 import { moderate } from '../game/moderation.ts';
@@ -201,6 +202,7 @@ function moderationRoutes(
     }),
     'POST /api/admin/moon': moonCreation(ctx, admin),
     'POST /api/admin/bot-check': botCheckSwitch(ctx, admin),
+    'POST /api/admin/bot-list': botListCheck(ctx, admin),
     'POST /api/admin/totp-reset': totpReset(ctx, admin),
   };
 }
@@ -243,6 +245,24 @@ function botCheckSwitch(ctx: Ctx, admin: Admin): Handler {
       switchBotCheck(ctx, call.body, entry),
     );
     return { json: { botCheck } };
+  });
+}
+
+/**
+ * The tab „Automatisierung“ was opened (#468, S2): the list „auffällige
+ * Spieler“ is checked now, an admin write, as it may set „Prüfen“ and send
+ * reports; the next state shows the list.
+ */
+function botListCheck(ctx: Ctx, admin: Admin): Handler {
+  return admin((call, u) => {
+    const entry: AuditEntry = {
+      category: 'admin.write',
+      action: 'botList',
+      actor: u.id,
+      requestId: call.requestId,
+    };
+    audited(ctx, entry, () => checkBotList(ctx));
+    return { json: { ok: true } };
   });
 }
 

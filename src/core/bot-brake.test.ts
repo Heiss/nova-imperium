@@ -14,7 +14,18 @@ import {
   stageOf,
 } from './bot-brake.ts';
 
+const LIST_DEFAULTS = {
+  botOutsideShare: 50,
+  botOutsideMin: 50,
+  botLimitHits: 3,
+  botRhythmMs: 500,
+  botRhythmMin: 100,
+  botClockHours: 20,
+  botListMessage: 0,
+};
+
 const DEFAULTS = {
+  ...LIST_DEFAULTS,
   botLightPerMinute: 30,
   botLightGap: 1,
   botStrongPerMinute: 10,
@@ -69,6 +80,7 @@ describe('the settings of the tab „Automatisierung“ (#468)', () => {
     expect(botSettingsErrors(DEFAULTS)).toEqual([]);
     expect(
       botSettingsErrors({
+        ...LIST_DEFAULTS,
         botLightPerMinute: '1',
         botLightGap: '60',
         botStrongPerMinute: 119,
@@ -78,6 +90,7 @@ describe('the settings of the tab „Automatisierung“ (#468)', () => {
     ).toEqual([]);
     expect(
       botSettingsErrors({
+        ...LIST_DEFAULTS,
         botLightPerMinute: 0,
         botLightGap: 61,
         botStrongPerMinute: 1.5,

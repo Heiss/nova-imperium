@@ -248,6 +248,8 @@
       ><AdminAutomation
         specs={page.automation?.specs ?? []}
         values={page.automation?.values ?? {}}
+        list={page.automation?.list ?? []}
+        players={page.players}
       /></Box
     >
   </section>

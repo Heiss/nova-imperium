@@ -28,9 +28,17 @@ export const stageLabel = (stage: BotStage): string => BOT_STAGES[stage].label;
 /** Whether a stage brakes. */
 export const brakes = (stage: BotStage): boolean => stage >= 2;
 
+/** The groups of the settings, by their heading [V]. */
+export const BOT_GROUPS = {
+  list: 'Schwellen der Liste',
+  brake: 'Bremse',
+} as const;
+
 /** One server-wide setting of the tab „Automatisierung“. */
 export interface BotSetting {
   key: string;
+  /** The group the setting stands in. */
+  group: keyof typeof BOT_GROUPS;
   label: string;
   min: number;
   max: number;
@@ -47,13 +55,96 @@ const SWITCH = [
 ] as const;
 
 /**
+ * The thresholds of the list „auffällige Spieler“ (#468, S2; owner,
+ * 2026-11-28, decisions 1 and 2): each a setting, over the last 24 hours,
+ * with the starting values of the plan [V]; the switch „Nachricht bei
+ * Auffälligkeit“ (owner, comment 1) off by default. The labels and the
+ * explanations are [V].
+ */
+const LIST_SETTINGS: readonly BotSetting[] = [
+  {
+    key: 'botOutsideShare',
+    group: 'list',
+    label: 'Ohne aktive Spielzeit: Anteil ab (%)',
+    min: 1,
+    max: 100,
+    def: 50,
+    explain:
+      'Ein Spieler kommt auf die Liste, wenn in den letzten 24 Stunden mindestens dieser Anteil seiner Aktionen in keine aktive Spielzeit fällt.',
+  },
+  {
+    key: 'botOutsideMin',
+    group: 'list',
+    label: 'Ohne aktive Spielzeit: ab Aktionen',
+    min: 1,
+    max: 100000,
+    def: 50,
+    explain:
+      'Der Anteil ohne aktive Spielzeit zählt erst ab so vielen Aktionen in den letzten 24 Stunden.',
+  },
+  {
+    key: 'botLimitHits',
+    group: 'list',
+    label: 'Aktionsgrenze: ab Treffern',
+    min: 1,
+    max: 24,
+    def: 3,
+    explain:
+      'Ein Spieler kommt auf die Liste, wenn er in den letzten 24 Stunden in so vielen Stunden an die Aktionsgrenze von 120 je Minute gestoßen ist.',
+  },
+  {
+    key: 'botRhythmMs',
+    group: 'list',
+    label: 'Gleichmäßiger Takt: mittlere Hälfte bis (ms)',
+    min: 0,
+    max: 60000,
+    def: 500,
+    explain:
+      'Ein Spieler kommt auf die Liste, wenn die mittlere Hälfte der Abstände zwischen seinen Aktionen in den letzten 24 Stunden höchstens so viele Millisekunden breit ist.',
+  },
+  {
+    key: 'botRhythmMin',
+    group: 'list',
+    label: 'Gleichmäßiger Takt: ab Abständen',
+    min: 2,
+    max: 100000,
+    def: 100,
+    explain:
+      'Der Takt zählt erst ab so vielen Abständen zwischen Aktionen in den letzten 24 Stunden.',
+  },
+  {
+    key: 'botClockHours',
+    group: 'list',
+    label: 'Rund um die Uhr: ab Stunden',
+    min: 1,
+    max: 24,
+    def: 20,
+    explain:
+      'Ein Spieler kommt auf die Liste, wenn er in mindestens so vielen der letzten 24 Stunden mindestens eine Aktion hatte.',
+  },
+  {
+    key: 'botListMessage',
+    group: 'list',
+    label: 'Nachricht bei Auffälligkeit',
+    min: 0,
+    max: 1,
+    def: 0,
+    choices: SWITCH,
+    explain:
+      'An: Ein Spieler, der auf die Liste kommt, erhält einmal einen Hinweis der Spielleitung, erneut erst, wenn er die Liste verlassen hat und wieder daraufkommt. Aus: kein Hinweis.',
+  },
+];
+
+/**
  * The settings with their starting values [V] (the issue's examples: light
  * 30 per minute and 1 s, strong 10 per minute and 5 s; the message off by
  * default, owner, comment 4). The labels and explanations are [V].
  */
 export const BOT_SETTINGS: readonly BotSetting[] = [
+  ...LIST_SETTINGS,
   {
     key: 'botLightPerMinute',
+    group: 'brake',
     label: 'Leichte Bremse: Aktionen je Minute',
     min: 1,
     max: 119,
@@ -63,6 +154,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
   },
   {
     key: 'botLightGap',
+    group: 'brake',
     label: 'Leichte Bremse: Mindestabstand (s)',
     min: 0,
     max: 60,
@@ -72,6 +164,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
   },
   {
     key: 'botStrongPerMinute',
+    group: 'brake',
     label: 'Starke Bremse: Aktionen je Minute',
     min: 1,
     max: 119,
@@ -81,6 +174,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
   },
   {
     key: 'botStrongGap',
+    group: 'brake',
     label: 'Starke Bremse: Mindestabstand (s)',
     min: 0,
     max: 60,
@@ -90,6 +184,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
   },
   {
     key: 'botBrakeMessage',
+    group: 'brake',
     label: 'Nachricht bei Bremse',
     min: 0,
     max: 1,

@@ -250,7 +250,10 @@ export function endzeitDialog(minutes: number): string {
 
 /** The tab „Automatisierung“ (#468): the server-wide settings, each with its explanation. */
 function automationPanel(s: V['s']): string {
-  const a = s.botSettings ?? { specs: [], values: {} };
+  const a = s.botSettings ?? {
+    specs: [],
+    values: {} as Record<string, number>,
+  };
   const rows = a.specs
     .map((x) => {
       const value = String(a.values[x.key] ?? '');

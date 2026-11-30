@@ -55,7 +55,11 @@ describe('the stage of the check (#468, decision 3)', () => {
       expect((await stageTo(s, stage)).json).toMatchObject({
         botCheck: { since, stage },
       });
-    expect(s.ctx.admin.botCheck('u_Lea')).toEqual({ since, stage: 1 });
+    expect(s.ctx.admin.botCheck('u_Lea')).toEqual({
+      since,
+      stage: 1,
+      auto: false,
+    });
     await stageTo(s, 0);
     expect(s.ctx.admin.botCheck('u_Lea')).toBeNull();
     // Switching a brake on from „Aus“ starts the period there.
@@ -64,6 +68,7 @@ describe('the stage of the check (#468, decision 3)', () => {
     expect(s.ctx.admin.botCheck('u_Lea')).toEqual({
       since: s.ctx.clock.t,
       stage: 3,
+      auto: false,
     });
   });
 });
@@ -228,7 +233,18 @@ describe('the brake of the game actions (#468, decisions 5 and 6)', () => {
 });
 
 describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
+  /** The thresholds of the list (S2) at their starting values. */
+  const LIST = {
+    botOutsideShare: 50,
+    botOutsideMin: 50,
+    botLimitHits: 3,
+    botRhythmMs: 500,
+    botRhythmMin: 100,
+    botClockHours: 20,
+    botListMessage: 0,
+  };
   const values = {
+    ...LIST,
     botLightPerMinute: '40',
     botLightGap: '2',
     botStrongPerMinute: '5',
@@ -240,6 +256,7 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
     const s = await world();
     expect(shown(s.ctx, 'u_Lea')).toBeNull();
     expect(shown(s.ctx, 'u_Boss')!.values).toEqual({
+      ...LIST,
       botLightPerMinute: 30,
       botLightGap: 1,
       botStrongPerMinute: 10,
@@ -268,6 +285,7 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
     });
     expect(JSON.parse(audit[0]!.detail)).toEqual({
       before: {
+        ...LIST,
         botLightPerMinute: 30,
         botLightGap: 1,
         botStrongPerMinute: 10,
@@ -275,6 +293,7 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
         botBrakeMessage: 0,
       },
       after: {
+        ...LIST,
         botLightPerMinute: 40,
         botLightGap: 2,
         botStrongPerMinute: 5,
@@ -283,6 +302,7 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
       },
     });
     expect(shown(s.ctx, 'u_Boss')!.values).toEqual({
+      ...LIST,
       botLightPerMinute: 40,
       botLightGap: 2,
       botStrongPerMinute: 5,

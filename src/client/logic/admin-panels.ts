@@ -47,6 +47,8 @@ export interface BotCheck {
   since: number | null;
   /** The stage, 0 while off (#468). */
   stage: BotStage;
+  /** Whether the list „auffällige Spieler“ set it (#468, S2). */
+  auto: boolean;
   days: BotDay[];
 }
 
@@ -385,7 +387,7 @@ export function botCheckBlock(check: BotCheck) {
     status:
       check.since === null
         ? 'Nicht geprüft'
-        : `Geprüft seit ${dt(check.since)}`,
+        : `Geprüft seit ${dt(check.since)}${check.auto ? ' (von der Liste „Auffällige Spieler“ gesetzt)' : ''}`,
     lines: check.days.map(botDayLine),
     empty:
       check.since !== null && !check.days.length

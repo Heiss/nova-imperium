@@ -28,6 +28,8 @@ export interface BotCheck {
   since: number | null;
   /** The stage, 0 while off (#468). */
   stage: BotStage;
+  /** Whether the list „auffällige Spieler“ set it (#468, S2). */
+  auto: boolean;
   /** The days with actions since then, newest first; empty while off. */
   days: BotDay[];
 }
@@ -35,13 +37,14 @@ export interface BotCheck {
 /** The check of `uid` with its hints, for the admin's player record. */
 export function botCheckOf(ctx: Ctx, uid: string): BotCheck {
   const check = ctx.admin.botCheck(uid);
-  if (check === null) return { since: null, stage: 0, days: [] };
+  if (check === null) return { since: null, stage: 0, auto: false, days: [] };
   const { since, stage } = check;
   const now = ctx.now();
   const from = hintsFrom(since, now);
   return {
     since,
     stage,
+    auto: check.auto === true,
     days: botHints(
       ctx.admin.gameActions(uid, from),
       ctx.playtime.active(uid, from, now),

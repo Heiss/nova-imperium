@@ -422,21 +422,31 @@ describe('the reported private messages (#226)', () => {
 describe('„Automatisierung prüfen“ in the player record (#181)', () => {
   const day = Date.UTC(2026, 10, 21);
   it('says whether the check is on and since when', () => {
-    expect(botCheckBlock({ since: null, stage: 0, days: [] })).toEqual({
+    expect(
+      botCheckBlock({ since: null, stage: 0, auto: false, days: [] }),
+    ).toEqual({
       on: false,
       stage: 0,
       status: 'Nicht geprüft',
       lines: [],
       empty: '',
     });
-    expect(botCheckBlock({ since: day + 3600000, stage: 3, days: [] })).toEqual(
-      {
-        on: true,
-        stage: 3,
-        status: `Geprüft seit ${dt(day + 3600000)}`,
-        lines: [],
-        empty: 'Noch keine Aktionen seit dem Einschalten.',
-      },
+    expect(
+      botCheckBlock({ since: day + 3600000, stage: 3, auto: false, days: [] }),
+    ).toEqual({
+      on: true,
+      stage: 3,
+      status: `Geprüft seit ${dt(day + 3600000)}`,
+      lines: [],
+      empty: 'Noch keine Aktionen seit dem Einschalten.',
+    });
+  });
+
+  it('says when the list „Auffällige Spieler“ set the check (#468, S2)', () => {
+    expect(
+      botCheckBlock({ since: day, stage: 1, auto: true, days: [] }).status,
+    ).toBe(
+      `Geprüft seit ${dt(day)} (von der Liste „Auffällige Spieler“ gesetzt)`,
     );
   });
 
@@ -466,6 +476,7 @@ describe('„Automatisierung prüfen“ in the player record (#181)', () => {
     const block = botCheckBlock({
       since: day,
       stage: 1,
+      auto: false,
       days: [{ day, actions: 2, outsidePlay: 0, limitHits: 0, gaps: null }],
     });
     expect(block.lines).toHaveLength(1);

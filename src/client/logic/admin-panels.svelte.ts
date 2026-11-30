@@ -348,6 +348,11 @@ export function openAdminTab(tab: AdminTab, value?: string): void {
   if (tab === 'invitations') void refreshInvitations();
   if (tab === 'errors') void runErrors(() => loadErrors());
   if (tab === 'reports') void refreshMessageReports();
+  // The list „auffällige Spieler“ is checked when its tab opens (#468, S2).
+  if (tab === 'automation')
+    void run(async () => {
+      await call('bot-list');
+    });
 }
 
 /** The arrow keys, Home and End move between the tabs (the pattern of a tab list). */
