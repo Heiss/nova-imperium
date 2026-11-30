@@ -359,6 +359,16 @@ tasks).
   draft [V] in the review list
   [Lexicanum texts](/features/lexicanum-texts.md) until the owner confirms
   it (see [Lexicanum](/features/lexicanum.md)).
+* **[E]** The texts of the Lexicanum follow one structure and plain
+  language (owner, 2026-11-30, #545, [Lexicanum](/features/lexicanum.md)):
+  „Was ist das?“, „So funktioniert es“, „Zusammenspiel“, „Zahlen“; loose,
+  „du“, short sentences, the mechanic as the code does it. When a pull
+  request changes a mechanic, it checks its article and every article whose
+  „Zusammenspiel“ names it against the changed code and rewrites them in
+  the same pull request; the CI check of #545 reports a missing change, and
+  an exception needs the label `lexicon-unchanged` with a reason. The
+  texts of a rewrite pull request count as confirmed once the owner merges
+  it.
 * **[E]** Claude bundles pushes: while the CI of a pull request runs, no
   push of documentation or OKF alone (for example confirmed [V] → [E]); such
   changes go with the next code push, or are pushed before the pull request

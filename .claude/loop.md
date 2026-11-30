@@ -217,7 +217,12 @@ interface is German.
    OKF and docs, the article in the Lexicanum when it changes a rule or
    adds a catalog entry or a mission (`src/features/<key>/lexicon.de.ts`,
    #285), the rule page or question that states the rule
-   (`src/core/lexicon/pages/`, #288), and the log entry as a new file
+   (`src/core/lexicon/pages/`, #288), and every article whose
+   „Zusammenspiel“ names the changed mechanic, checked against the changed
+   code and written in the structure and tone of #545 („Was ist das?“,
+   „So funktioniert es“, „Zusammenspiel“, „Zahlen“; loose, „du“, short
+   sentences); a skipped article needs the label `lexicon-unchanged` with a
+   reason, and the log entry as a new file
    `okf/log/<date>-<short-name>.md` with the UTC time in `date` (never an
    edit of another entry; the format is in `okf/ops/website.md`). Run the cheap local checks above
    before the push after which you mark it ready, and after a merge of
