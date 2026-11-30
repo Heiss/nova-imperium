@@ -3,6 +3,7 @@
 // the handlers of features/fleet.ts call the same function, so the form never
 // shows one thing and sends another. A field nobody touched shows what the
 // page says (the shortcuts of the Sternenkarte, a union, the shown planet).
+import { HOLD_HOURS } from '../../core/holding.ts';
 import { missionRules } from '../../core/missions.ts';
 import type { V } from '../views/common.ts';
 import { colonyNote } from './colony-limit.ts';
@@ -18,7 +19,7 @@ import { clampInt } from './format.ts';
 import { maxStay, staysAt } from './game.ts';
 import { shown } from './galaxy-position.svelte.ts';
 import { moonAt } from './moon.ts';
-import { unionOpen } from '../../core/union.ts';
+import { unionOpen, unionTimingOn } from '../../core/union.ts';
 import { joinChoices, PLAN } from './union.ts';
 
 /** What the choices read of the view: the state of the game, the shown planet and the memory of the page. */
@@ -47,8 +48,8 @@ export interface FleetChoice {
   limit: string;
   /** The attack union the fleet joins (#225), `plan` for a new one (#466), or empty for „Kein Verband“. */
   union: string;
-  /** The arrival of a union the fleet plans, as the field holds it; empty while none is chosen. */
-  plan: string;
+  /** The arrival field, or null when the fleet must launch at the selected speed. */
+  plan: string | null;
   /** The mission stays at the target (an expedition, #93): the row has the hours of the stay, else the holding time. */
   stays: boolean;
   /** The mission holds (#55): the row of the holding time is shown, else hidden. */
@@ -99,7 +100,7 @@ function timeOf(v: FleetSeen, mission: string, draft: FleetDraft) {
     stayMost: stays ? Math.max(1, maxStay(mission, v.R.research, v.s.cfg)) : 0,
     stay,
     real: stays ? realStay(Number(stay), v.s.cfg) : '',
-    hold: draft.hold ?? '1',
+    hold: draft.hold ?? String(HOLD_HOURS[0]!),
   };
 }
 
@@ -110,10 +111,10 @@ function timeOf(v: FleetSeen, mission: string, draft: FleetDraft) {
  * the page remembers (`ui.fm`), while it fits the target, else the first that
  * does. The union is the one chosen, else the one of the page (`ui.union`),
  * while it is among those the player can join. The time at the target is the
- * stay of an expedition or the holding time of a Halten, by the mission; each
- * starts with 1 hour. The list of missions follows the kind as asked:
- * `fleetCalc` settles a moon that is not there (the state goes back to the
- * planet) before it reads the mission, so the two never differ for long.
+ * stay of an expedition (1 hour initially) or the holding time of a Halten
+ * (the shortest allowed duration initially). The list of missions follows
+ * the kind as asked: `fleetCalc` settles a moon that is not there (the state
+ * goes back to the planet) before it reads the mission.
  */
 export function fleetChoice(
   v: FleetSeen,
@@ -133,7 +134,7 @@ export function fleetChoice(
     mission: selected,
     limit: colonyNote(v.s, selected),
     union: unionOf(v, draft, selected),
-    plan: draft.plan ?? '',
+    plan: unionTimingOn(v.s.round) ? (draft.plan ?? '') : null,
     ...timeOf(v, selected, draft),
   };
 }

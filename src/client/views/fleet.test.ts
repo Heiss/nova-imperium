@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { planet, roundDefaults, U } from '../../test/fixtures.ts';
 import type { ClientFleet, GameState } from '../logic/types.ts';
 import { fleetView as fleet } from '../../test/fleet-view.ts';
-import { realStay } from '../logic/fleet-time.ts';
+import { hoursLabel, realStay } from '../logic/fleet-time.ts';
 import { fleetForm } from '../logic/fleet-form.svelte.ts';
 import { forgetForms } from '../logic/form-state.svelte.ts';
 import type { Ui, V } from './common.ts';
@@ -130,6 +130,13 @@ describe('the fleet form', () => {
     const none = view({}, [], 'expedition');
     none.s.cfg = v.s.cfg;
     expect(fleet(none)).not.toContain('Expeditionen (');
+  });
+
+  // The holding times start at 2 hours since #506, so no form test shows the
+  // singular any more.
+  it('names one hour in the singular and more in the plural', () => {
+    expect(hoursLabel(1)).toBe('1 Stunde');
+    expect(hoursLabel(2)).toBe('2 Stunden');
   });
 
   it('says the real time of a stay beside it only when the speed divides it', () => {
@@ -366,7 +373,7 @@ describe('the row of the time at the target follows the mission (#55, #93, #332)
     const times = (html: string): string =>
       /<select id="t_h"[^]*?<\/select>/.exec(html)![0];
     expect(times(fleet(view({})))).toBe(
-      '<select id="t_h"><option value="0">0 Stunden</option><option value="1" selected="">1 Stunde</option><option value="2">2 Stunden</option><option value="4">4 Stunden</option><option value="8">8 Stunden</option><option value="16">16 Stunden</option><option value="32">32 Stunden</option></select>',
+      '<select id="t_h"><option value="2" selected="">2 Stunden</option><option value="4">4 Stunden</option><option value="8">8 Stunden</option><option value="16">16 Stunden</option><option value="32">32 Stunden</option></select>',
     );
     fleetForm.hold = '4';
     const html = times(fleet(view({})));

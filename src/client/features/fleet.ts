@@ -75,13 +75,14 @@ const cargoOf = (): FleetForm['cargo'] => ({
 
 /**
  * The union the fleet joins (#225), or the arrival of one it plans (#466):
- * the time of the field, 0 while it is empty, which the server refuses.
+ * the time of the field, 0 while it is empty, or 'now' when timing is off.
  */
 function unionFields(
   union: string,
-  plan: string,
+  plan: string | null,
 ): Pick<FleetForm, 'union' | 'plan'> {
   if (union !== PLAN) return union ? { union } : {};
+  if (plan === null) return { plan: 'now' };
   const arr = new Date(plan).getTime();
   return { plan: Number.isNaN(arr) ? 0 : arr };
 }

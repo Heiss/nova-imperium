@@ -39,10 +39,11 @@ The battle with several parties is built with #55
   verified): max(⌊Σ ships × base consumption × hours / 10⌋, 1) Promethium,
   a tenth of the normal consumption per ship and hour, paid at the launch
   with the flight fuel (owiki „Treibstoff“ and „Allianzkampfsystem“).
-* **[E]** Holding times 0, 1, 2, 4, 8, 16 or 32 hours; at most four
-  different players and 15 fleets per planet, besides the owner's own
-  fleet (owner, 2026-11-16, classic values verified, owiki
-  „Allianzkampfsystem“).
+* **[E]** New holding orders allow 2, 4, 8, 16 or 32 hours (owner,
+  2026-11-29). Existing zero- and one-hour orders run to completion.
+* **[E]** At most four different players and 15 fleets can hold per planet,
+  besides the owner's own fleet (owner, 2026-11-16, classic values verified,
+  owiki „Allianzkampfsystem“).
 * **[E]** Loot (owner, 2026-11-16, D3; replaced by #440, 233b: held
   cargo is no loot; 233b replaced by #467, see „The cargo of a destroyed
   hold“): the cargo of held fleets can be plundered too. This is a Nova rule: no classic source documents it;
@@ -745,10 +746,11 @@ Everything below is [V] unless it names an owner's decision.
     (action `cancelPlan`, the leader only) dissolves the union; the members
     get the report of the recall.
   * **Switch „Timing für Verbandsangriffe aktiviert“** (live per round,
-    defaults to „Ja“, proposed mark „neu“): „Nein“ restores the immediate-launch window
-    of #466. Both this switch and „Verbandsangriff“ must permit new
-    delayed plans. Existing plans still start after either switch is
-    turned off.
+    defaults to „Ja“, proposed mark „neu“): „Nein“ hides the arrival field.
+    A new union starts immediately at the leader’s selected speed, and the
+    server derives the shared arrival from that flight. Both switches must
+    permit new delayed plans. Existing plans still start after either
+    switch is turned off.
   * **Shown.** The fleet movements list the planned start („Geplanter
     Start: Deine Flotte (…) greift [g:s:p] an · Angriffsverband (Anführer),
     Ankunft …“) by its time; the union box says „Start der Flotte des

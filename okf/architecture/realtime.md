@@ -48,13 +48,12 @@ generated: { by: claude-code/web, at: 2026-11-25T09:30:00Z }
     (`ROUND_SETTINGS`, `live: true`, so also a row of the universe
     settings): „Highscore-Aktualisierungen pro Tag (0 = Echtzeit)“, 0 to
     24. N times a day means every 24/N hours.
-  * **[E]** The slots are UTC, independent of the time zone of the server
-    (owner, 2026-11-26, 149e): the first pass of a UTC day is at 23:05 UTC
-    of the day before, then every 24/N hours (N = 3: 23:05, 07:05 and
-    15:05 UTC, that is 00:05, 08:05 and 16:05 in German winter time and
-    01:05, 09:05 and 17:05 in summer time). Before the first slot of a day
-    the slots of the day before count. „Stand“ is shown on the clock of the
-    browser.
+  * **[E]** Scheduled daily game jobs start at 00:05 UTC (owner,
+    2026-11-29). The highscore runs its first pass at 00:05 UTC and then
+    every 24/N hours, independent of the server's time zone. With N = 3
+    the slots are 00:05, 08:05 and 16:05 UTC. Before the first slot of a
+    day, the last slot of the previous day still applies. „Stand“ is
+    shown on the clock of the browser.
   * **[E]** „Live“ (0) means one pass at most every 10 s, not one per call,
     as the requirement of weak hardware asks.
   * **[E]** The pass runs in the clock of the server at its time, so the
@@ -88,7 +87,7 @@ generated: { by: claude-code/web, at: 2026-11-25T09:30:00Z }
     each planet settled once for the total and the categories) and keeps it
     per database in the memory of the server (`storedScores`) and, since
     #491, in the database. A pass holds until the next slot
-    (`core/highscore-passes.ts`: `lastSlot` from 23:05 UTC on UTC
+    (`core/highscore-passes.ts`: `lastSlot` from 00:05 UTC on UTC
     milliseconds only, every 24/N hours; a pass made between two slots, at a start,
     holds until the next) or, live, 10 s. The clock of the server makes the
     pass of a slot at its time (`scoreBeat` after the arrivals; live waits

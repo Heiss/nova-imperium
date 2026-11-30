@@ -196,19 +196,25 @@ describe('planning a union (#466, A1a)', () => {
         'Deine Flotte erreicht das Ziel selbst mit 100 % nicht bis zur Ankunft des Verbands.',
     });
   });
+  it('previews an immediate launch at the selected speed when timing is off', () => {
+    const off = s(round({ unionTimingOn: 0 }));
+    const now = 10_000;
+    const ms = flightMs(fleet1.dist, fleet1.speed, fleet1.pct, cfg);
+    expect(planJoin(off, 'now', now, fleet1)).toEqual({
+      pct: fleet1.pct,
+      ms,
+      arr: now + ms,
+    });
+    expect(planJoin(off, now + slow, now, fleet1)).toMatchObject({
+      refusal: expect.stringContaining(
+        'Timing für Verbandsangriffe ist ausgeschaltet',
+      ),
+    });
+  });
   it('starts the leader’s fleet later at the step of the form when even 10 % is too early (#478)', () => {
     const arr = 10_000 + slow + 1;
     const ms = flightMs(1000, 10000, 5, cfg);
     const later = planJoin(s(), arr, 10_000, fleet1);
-    const off = s(round({ unionTimingOn: 0 }));
-    expect(planJoin(off, arr, 10_000, fleet1)).toEqual({
-      refusal: expect.stringContaining('selbst mit 10 % zu früh'),
-    });
-    expect(planJoin(off, arr - 1, 10_000, fleet1)).toEqual({
-      pct: expect.closeTo(1, 6),
-      ms: slow,
-      arr: arr - 1,
-    });
     expect(later).toEqual({ pct: 5, ms, arr, start: arr - ms });
     expect(unionArrivalLine(later)).toBe(
       `${dt(arr)} / ${dt(arr + ms)} <span class="dim">(Verband: Start am ${dt(arr - ms)} mit 50 %)</span>`,

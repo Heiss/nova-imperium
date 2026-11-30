@@ -50,7 +50,7 @@ const TURNS_OFF: Readonly<
   },
   unionTimingOn: {
     views: [],
-    none: 'blocks new delayed launches in the fleet form and hides the delayed-launch instructions in the Lexicanum; immediate launches and existing plans remain available',
+    none: 'hides the arrival field and lets the leader start at the selected speed; existing plans remain available',
   },
   nightProtectionOn: {
     views: [],
