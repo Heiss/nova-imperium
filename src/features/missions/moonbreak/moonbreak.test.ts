@@ -355,6 +355,24 @@ describe('moonbreak: the arrival', () => {
     expect(ctx.debris.wreckage('d1_2_6')).toEqual({ m: 0, c: 0 });
   });
 
+  it('leaves no field with the setting on while the Weltenbrecher come back, or nothing is lost (#520)', () => {
+    const rich = { res: { m: 100000, c: 100000, d: 100000 } };
+    const kept = setup({ dstar: 1, sc: 1 }, rich);
+    kept.ctx.admin.putSettings([['roundCargoDebris', 1]]);
+    kept.f.cargo = { m: 3000, c: 3000, d: 3000 };
+    // The moon holds and the Weltenbrecher are not lost.
+    kept.ctx.rng = draws(0.9, 0.9);
+    onArrive(kept.ctx, kept.f, kept.at);
+    expect(kept.ctx.debris.get('d1_2_6')).toBeNull();
+    // Lost Weltenbrecher, but the cargo fits the Frachtläufer left.
+    const fits = setup({ dstar: 1, sc: 1 }, rich);
+    fits.ctx.admin.putSettings([['roundCargoDebris', 1]]);
+    fits.f.cargo = { m: 100, c: 100, d: 100 };
+    fits.ctx.rng = draws(0.5, 0);
+    onArrive(fits.ctx, fits.f, fits.at);
+    expect(fits.ctx.debris.get('d1_2_6')).toBeNull();
+  });
+
   it('leaves no field of the cargo with the round setting off (#95)', () => {
     const rich = { res: { m: 100000, c: 100000, d: 100000 } };
     const { ctx, f, at } = setup({ dstar: 1, sc: 1 }, rich);

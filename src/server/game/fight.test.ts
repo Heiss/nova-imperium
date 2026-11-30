@@ -9,6 +9,7 @@ import {
   WON,
   addResources,
   attackReports,
+  carriedAfterBattle,
   cutLoot,
   flyHome,
   flyHomeUnion,
@@ -211,6 +212,19 @@ describe('cargo wreckage (#505, #520)', () => {
     expect(x.debrisCargo).toEqual({ m: 0, c: 0 });
     expect(ctx.debris.get('d1_2_6')).toMatchObject(wreck);
     expect(ctx.reports.ofPlayer(f.owner)[0]).not.toHaveProperty('debrisCargo');
+  });
+
+  it('keeps cargo that fits exactly as it is, fractions included (a Bergung brings them)', () => {
+    const { ctx, f, at } = setup({ lc: 1, bs: 2 }, {}, R(0.5, 1999.5, 0));
+    cargoOn(ctx);
+    // Two Schlachtschiffe hold 3,000: 2,000 fits, also with 1,000 more.
+    const x = raid(ctx, f, at);
+    flyHome(ctx, f, x, x.res.att, carriedAfterBattle(f, x.res.att));
+    expect(ctx.fleets.get(f.id)!.cargo).toEqual(R(0.5, 1999.5, 0));
+    expect(x.debrisCargo).toEqual({ m: 0, c: 0 });
+    // Exactly full holds keep the fractions too.
+    const full = { ...f, cargo: R(0.5, 2999.5, 0) };
+    expect(carriedAfterBattle(full, { bs: 2 })).toEqual(R(0.5, 2999.5, 0));
   });
 
   it('leaves all recoverable cargo when the entire fleet is destroyed', () => {

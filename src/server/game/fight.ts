@@ -16,7 +16,6 @@ import { cargoDebrisOn, lostCargo } from '../../core/cargo-debris.ts';
 import { type Debris, debrisOf, isEmpty } from '../../core/debris.ts';
 import { capacity, countUnits } from '../../core/flight.ts';
 import { cutLoot, plunder, rebuild } from '../../core/loot.ts';
-import { missionRules } from '../../core/missions.ts';
 import { placeName } from '../../core/moon.ts';
 import { splitLoot } from '../../core/union.ts';
 import type { Fleet, Levels, Planet, Resources } from '../../core/types.ts';
@@ -194,8 +193,8 @@ function cargoPart(
   res: BattleResult,
   joined: readonly JoinedFight[],
 ): Debris {
-  if (!cargoDebrisOn(roundRules(ctx)) || !missionRules(f.mission)?.cargo)
-    return NO_DEBRIS;
+  // A fleet of a mission without cargo (spying) carries none: nothing is lost.
+  if (!cargoDebrisOn(roundRules(ctx))) return NO_DEBRIS;
   return joined.reduce(
     (part, j) => sum(part, cargoLost(j.f, j.after)),
     cargoLost(f, res.att),
