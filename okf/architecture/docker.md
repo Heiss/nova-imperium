@@ -49,9 +49,11 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   only, so the point above and U3 go. A stage of the production
   dependencies keyed on the manifests and the lockfile; better-sqlite3 only
   with `linuxmusl-x64` and without `deps/`; no tests and no npm in any
-  layer [U: `node:26-alpine` itself carries npm in a base layer, so „no npm
-  in any layer“ needs a clean Alpine base with the Node files copied in,
-  else npm is only absent from the final filesystem; open in #484]; the CI records the size of the image and of the changed layers.
+  layer (owner, 2026-11-30: a clean Alpine base,
+  `alpine` pinned by digest, with the Node binary copied from
+  `node:26-alpine` and only the libraries it needs; npm, corepack and yarn
+  are in no layer; [V] the libraries `libstdc++` and `libgcc`, and the
+  security hotfix and Renovate watch both digests); the CI records the size of the image and of the changed layers.
   One pull request. This replaces the bullets above once #484 is built.
 * **[E]** No package may need AVX: the server is a Celeron J4104 without it
   (owner, 2026-11-27, #449). The CI starts the built app a second time on an
