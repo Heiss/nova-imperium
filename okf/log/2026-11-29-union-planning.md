@@ -18,6 +18,6 @@ This revises the attack union rules of #225, #466, #478 and #502.
 
 ## Confirmed design drafts
 
-- [Fleet page, direct Auftrag and timing on/off](https://chatgpt.com/library?file_id=libfile_25328073f1448191a3e31ba176f2bf1f&account_id=personal). The owner subsequently confirmed that the panel opens after submitting.
-- [Invited player, from invitation to execution](https://chatgpt.com/library?file_id=libfile_fb3e7eba2d808191b25a937a11d33d63&account_id=personal). The contribution editor was subsequently moved directly into the planning block.
-- [Final inline editor and separate contribution rows](https://chatgpt.com/library?file_id=libfile_465ebf36060881918889a3c2d4ebab0a&account_id=personal).
+- [Fleet page, direct Auftrag and timing on/off](../../assets/union-planning/fleet-and-timing.png). The owner subsequently confirmed that the panel opens after submitting.
+- [Invited player, from invitation to execution](../../assets/union-planning/invited-player.png). The contribution editor was subsequently moved directly into the planning block.
+- [Final inline editor and separate contribution rows](../../assets/union-planning/add-another-fleet.png).
