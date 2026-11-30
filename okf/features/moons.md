@@ -19,6 +19,12 @@ model of places (#119, O11) and fields (#51, [Planet fields](/features/fields.md
   20) %, counted from the **whole** Trümmerfeld at the position after the
   battle (owner, 2026-11-13; owiki.de counts only the new debris of the
   battle). At most one moon per planet; it belongs to the planet's owner.
+* **[E]** Only the wreckage of ships in the field counts, not the lost
+  attacker cargo it holds (owner, 2026-11-30, #520): lost loaded transports
+  buy no moon. **[V]** As built: the field keeps its cargo part apart
+  (`cargo_m`, `cargo_c` of the table `debris`, migration
+  `20261130T2330-debris-cargo`); `rollMoon` reads `ctx.debris.wreckage`,
+  the field without that part.
 * **[E]** Since #433 (owner, 2026-11-27, 207b): the chance is
   ⌊(Adamant + Psikristall) / resources per percent⌋ %, at most the cap,
   both round settings of the admin: „Mondchance höchstens (%)“ (211), 1 to
@@ -141,7 +147,7 @@ places (#119) and the fields (#51).
   „<Name> (Mond)“); `src/server/game/moons.ts` (`addMoon`, `rollMoon`,
   `createMoon`, `moonAt`, the start name „Mond“). The attack runs it after
   the debris step and before the rebuilt defense, at a planet without a
-  moon, with the whole field at the position; a rolled chance goes into both
+  moon, with the wreckage of the whole field at the position (#520); a rolled chance goes into both
   battle reports as `moonChance` and `moon`. A battle at a moon rolls
   nothing. The moon lines are part of the battle reports, so they go with
   their push kinds of #192 (`fleet` for the attacker, `attacked` for the

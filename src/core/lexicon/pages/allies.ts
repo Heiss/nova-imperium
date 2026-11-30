@@ -211,7 +211,7 @@ const unionLootRecall = (): PageSection =>
     'union-loot',
     'Beute und Rückruf',
     say(
-      'Es gibt eine einzige Beute wie bei einem einzelnen Angreifer; sie reicht höchstens so weit, wie der freie Laderaum aller überlebenden Schiffe zusammen. Sie wird nach dem freien Laderaum auf die Flotten verteilt; keine Flotte bekommt mehr, als sie tragen kann, und was nirgends Platz findet, wird nicht ausgegeben. Jede Flotte behält ihre eigene Ladung und fliegt damit heim; eine Flotte ohne Überlebende ist verloren.',
+      'Es gibt eine einzige Beute wie bei einem einzelnen Angreifer; sie reicht höchstens so weit, wie der freie Laderaum aller überlebenden Schiffe zusammen. Sie wird nach dem freien Laderaum auf die Flotten verteilt; keine Flotte bekommt mehr, als sie tragen kann, und was nirgends Platz findet, wird nicht ausgegeben. Jede Flotte behält von ihrer eigenen Ladung, was ihre überlebenden Schiffe tragen können, und fliegt damit heim; was nicht mehr passt, landet je nach Runde im Trümmerfeld oder geht verloren. Eine Flotte ohne Überlebende ist verloren.',
     ),
     lootFormula(),
     say(

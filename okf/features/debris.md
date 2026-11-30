@@ -25,13 +25,32 @@ a place of its own.
   destroyed ship of both sides (Sonnenreliquiare included) form a
   „Trümmerfeld“ at the position; no Promethium, no defense (owner,
   2026-11-13).
-* **[E]** Carried cargo that exceeds the surviving holds of an attacking
-  fleet goes to the field (owner, 2026-11-29, PR #505). Each attacking fleet
-  keeps what fits with priority over loot, using the established order of
-  `cutLoot` [V]. All overflowing Adamant and Psikristall are recoverable.
-  The field does not hold Promethium. The battle report includes the cargo
-  in the new debris, and the moon roll uses the whole field as usual.
-  Holding fleets hand their excess to the host under #467.
+* **[E]** Lost attacker cargo (owner, 2026-11-30, #520, the decisions on
+  #505): the cargo of attacking fleets that no longer fits into the
+  surviving holds goes into the field at 100 % (Adamant and Psikristall;
+  Promethium not). It is a round setting, off in „Klassisch“; off, the
+  classic rule of #95 holds and the cargo is lost. The same for the
+  Weltenbrecher lost in a Mondbruch: with the setting on their excess cargo
+  goes into the field, off it is lost. Only the wreckage of ships counts for
+  the moon chance, not the cargo in the field
+  ([Monde](/features/moons.md)).
+* **[V]** As built (#505, #520): each attacking fleet keeps of the cargo it
+  brought what its surviving holds carry, before the loot, in the order of
+  `cutLoot`; this holds with the setting on and off. The setting is
+  „Verlorene Ladung ins Trümmerfeld“ (`roundCargoDebris`,
+  `src/core/cargo-debris.ts`, order 570, its own heading „Trümmerfeld“),
+  „An“/„Aus“, off by default and without a value, live like the other
+  switches (okf/ops/feature-switches.md). The field keeps the cargo part
+  apart from the wreckage (`cargo_m`, `cargo_c`, migration
+  `20261130T2330-debris-cargo`); a Bergung takes from both parts in the
+  same proportion. The battle report keeps `debris` as the whole new field
+  and adds `debrisCargo` with the cargo part, with the line „Davon stammen
+  … aus verlorener Ladung; für die Mondchance zählen nur die Wracks.“ A
+  fleet that holds hands its excess to the host under #467. In a Mondbruch
+  the cargo the fleet still carried after the battle is cut to the ships
+  left without the Weltenbrecher; what no longer fits goes into the field
+  as cargo with the setting on (`src/features/missions/moonbreak/`); the
+  loot cut away there stays lost.
 * **[E]** A Trümmerfeld adds up over several battles and stays until it is
   harvested; an empty field disappears (owner, 2026-11-13).
 * **[E]** Mission „Bergung“ only with at least one Bergungsbarke in the

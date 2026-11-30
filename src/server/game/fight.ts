@@ -203,7 +203,7 @@ function cargoPart(
 }
 
 /** The debris of a battle: all of it, and the part of it from lost cargo (#520). */
-export interface BattleDebris {
+interface BattleDebris {
   debris: Debris;
   cargo: Debris;
 }
@@ -289,14 +289,7 @@ export function fight(
   };
   const fought = held.map((h, i) => handOver(t, h, parties.def[i + 1]!));
   const together = joined.map((j, i) => ({ ...j, after: parties.att[i + 1]! }));
-  const { debris, cargo } = leaveDebris(
-    ctx,
-    f,
-    defBefore,
-    res,
-    fought,
-    together,
-  );
+  const left = leaveDebris(ctx, f, defBefore, res, fought, together);
   const moon = rollMoon(ctx, t, f.arr);
   const after = afterBattle(ctx, t, res.def);
   t.ships = after.ships;
@@ -309,8 +302,8 @@ export function fight(
     joined: together,
     defBefore,
     rebuilt: after.rebuilt,
-    debris,
-    debrisCargo: cargo,
+    debris: left.debris,
+    debrisCargo: left.cargo,
     moon,
     attTech,
     defTech,

@@ -245,6 +245,13 @@ describe('the body of a battle report', () => {
     expect(battle({ debris: { m: 0, c: 7 } }).lines).toEqual([
       'Es entstand ein Trümmerfeld mit 0 Adamant und 7 Psikristall.',
     ]);
+    // The part of lost cargo follows the field (#520).
+    expect(
+      battle({ debris: { m: 900, c: 0 }, debrisCargo: { m: 600, c: 0 } }).lines,
+    ).toEqual([
+      'Es entstand ein Trümmerfeld mit 900 Adamant und 0 Psikristall.',
+      'Davon stammen 600 Adamant und 0 Psikristall aus verlorener Ladung; für die Mondchance zählen nur die Wracks.',
+    ]);
     expect(battle({ moonChance: 5, moonLost: true }).lines).toEqual([
       'Mondchance: 5 %',
       'Dein Mond bei [1:2:6] wurde zerstört.',

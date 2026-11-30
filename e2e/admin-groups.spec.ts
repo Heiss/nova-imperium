@@ -33,6 +33,8 @@ const ROUND_HEADINGS = [
   // The switch of the chat window (#496), live.
   'Chatfenster',
   'Nachtruhe',
+  // The setting „Verlorene Ladung ins Trümmerfeld“ (#520), live.
+  'Trümmerfeld',
 ];
 
 /** The tab „Universum“: the base values, then the features with live settings, in the same order. */
@@ -57,6 +59,8 @@ const UNIVERSE_HEADINGS = [
   // The switch of the chat window (#496), live.
   'Chatfenster',
   'Nachtruhe',
+  // The setting „Verlorene Ladung ins Trümmerfeld“ (#520), live.
+  'Trümmerfeld',
 ];
 
 async function violations(page: Page): Promise<string[]> {

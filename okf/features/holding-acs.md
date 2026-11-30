@@ -379,8 +379,12 @@ Everything below is [V] unless it names an owner's decision.
   of the stock, then the cargo of the held fleets) against the free cargo
   space of all surviving ships together, split between the fleets in
   proportion to their free space, rounded down; the units left go one by one
-  to the first fleets that still have room. Each fleet keeps its own cargo and
-  flies home with it; a fleet without survivors is gone with its cargo.
+  to the first fleets that still have room. Each fleet keeps of its own
+  cargo what its surviving holds carry and flies home with it; what no
+  longer fits goes into the Trümmerfeld or is lost, by the round setting
+  „Verlorene Ladung ins Trümmerfeld“ (owner, 2026-11-30, #520,
+  [Trümmerfelder](/features/debris.md)); a fleet without survivors is gone,
+  its cargo with it under the same rule.
 * **Reports and debris.** Every owner of an attacking fleet gets the same
   report once (title by the result), with a block per further attacker
   (`attackers`: name, ships before and after, research, loot) and the loot

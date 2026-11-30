@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { debrisAt, debrisLine, debrisTip } from './debris.ts';
+import { debrisAt, debrisCargoLine, debrisLine, debrisTip } from './debris.ts';
 
 const FIELDS = [
   { id: 'd1_2_6', g: 1, s: 2, p: 6, m: 1800, c: 600.5 },
@@ -53,5 +53,18 @@ describe('Trümmerfelder in the interface', () => {
     expect(debrisLine({ m: 0, c: 0 })).toBe('');
     // A battle report from before #45 has no debris.
     expect(debrisLine(undefined)).toBe('');
+  });
+});
+
+describe('the part of lost cargo in a battle report (#520)', () => {
+  it('names the cargo part and that only the wreckage counts for the moon; none without one', () => {
+    expect(debrisCargoLine({ m: 2000, c: 1500.5 })).toBe(
+      'Davon stammen 2.000 Adamant und 1.500 Psikristall aus verlorener Ladung; für die Mondchance zählen nur die Wracks.',
+    );
+    expect(debrisCargoLine({ m: 0, c: 1 })).toContain(
+      '0 Adamant und 1 Psikristall',
+    );
+    expect(debrisCargoLine({ m: 0, c: 0 })).toBe('');
+    expect(debrisCargoLine(undefined)).toBe('');
   });
 });

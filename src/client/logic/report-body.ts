@@ -9,7 +9,7 @@ import type { Coords, Levels, Resources } from '../../core/types.ts';
 import type { Debris } from '../../core/debris.ts';
 import type { PlanetActivity } from '../../core/activity.ts';
 import { spyActivityText } from './activity.ts';
-import { debrisLine } from './debris.ts';
+import { debrisCargoLine, debrisLine } from './debris.ts';
 import { moonLines } from './moon.ts';
 import { moonbreakLines } from './moonbreak.ts';
 import { coords, fmt, resLine, techLine } from './format.ts';
@@ -208,6 +208,8 @@ function battleBody(r: Report): BattleBody {
     loot: lootLine(r.loot as Resources | undefined),
     lines: [
       debrisLine(r.debris as Debris | undefined),
+      // The part of the field from lost cargo (#520).
+      debrisCargoLine(r.debrisCargo as Debris | undefined),
       ...moonLines(r),
       ...moonbreakLines(r),
     ].filter(Boolean),

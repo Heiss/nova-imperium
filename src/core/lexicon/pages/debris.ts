@@ -31,7 +31,7 @@ const fieldSection = (): PageSection =>
       { share: percent(DEBRIS_SHARE) },
     ),
     say(
-      'Nach dem Kampf behalten angreifende Flotten von ihrer mitgebrachten Fracht so viel, wie ihre überlebenden Schiffe tragen können. Der Rest landet als Adamant und Psikristall vollständig im Trümmerfeld. Überschüssiges Promethium geht verloren. Wird eine angreifende Flotte vollständig zerstört, bleibt ihre gesamte bergbare Fracht im Feld. Bei einer Flotte, die Wache hält, geht überschüssige Fracht in den Vorrat des Gastgebers. Dort kann sie erbeutet werden.',
+      'Nach dem Kampf behält jede angreifende Flotte von ihrer mitgebrachten Fracht so viel, wie ihre überlebenden Schiffe tragen können. Was nicht mehr passt, hängt von der Runde ab: Ist ‚Verlorene Ladung ins Trümmerfeld‘ eingeschaltet, landen Adamant und Psikristall davon vollständig im Trümmerfeld, sonst geht die Fracht verloren. Promethium geht immer verloren. Das gilt auch für die Fracht der Weltenbrecher, die ein Mondbruch zerreißt. Für die Mondchance zählen nur die Wracks der Schiffe, nicht die Fracht im Feld. Bei einer Flotte, die Wache hält, geht überschüssige Fracht in den Vorrat des Gastgebers. Dort kann sie erbeutet werden.',
     ),
     formulas({
       text: 'Wrackanteil = {share} · (Adamant + Psikristall der zerstörten Schiffe)',

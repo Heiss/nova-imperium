@@ -22,3 +22,13 @@ export const debrisLine = (d: Debris | undefined): string =>
   d && d.m + d.c > 0
     ? `Es entstand ein Trümmerfeld mit ${fmt(d.m)} Adamant und ${fmt(d.c)} Psikristall.`
     : '';
+
+/**
+ * The sentence of a battle report whose Trümmerfeld holds lost attacker
+ * cargo (#520) [V]: how much of it, and that the moon chance counts only the
+ * wreckage; none without such a part.
+ */
+export const debrisCargoLine = (d: Debris | undefined): string =>
+  d && d.m + d.c > 0
+    ? `Davon stammen ${fmt(d.m)} Adamant und ${fmt(d.c)} Psikristall aus verlorener Ladung; für die Mondchance zählen nur die Wracks.`
+    : '';
