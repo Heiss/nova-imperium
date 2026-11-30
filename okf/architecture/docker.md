@@ -41,7 +41,8 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
 * **[U]** The arm64 image is built by the release workflow (QEMU) and was not
   started on real arm64 hardware.
 * **[E]** Decided for #484, not built yet (owner, 2026-11-28): the base
-  becomes `node:26-alpine`, replacing the Debian base and Debian's security
+  becomes Alpine (a clean `alpine` with the Node binary of
+  `node:26-alpine`, see below), replacing the Debian base and Debian's security
   updates on top of it (2026-11-12); the updates stay as a layer `apk
   upgrade` in every release, night and hotfix, and the security hotfix and
   the Trivy gate move to Alpine; a security release of Node waits for the
