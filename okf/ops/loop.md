@@ -35,8 +35,24 @@ tasks).
   request, so the loop stops there (since 2026-11-23 after its tag and
   its merged retrospective [V], see below) and a restarted `/loop` plans
   next.
-* **[V]** Questions to the owner are asked with the question tool inside the
-  iteration; the iteration waits for the answer and continues with it. An
+* **[E]** Questions to the owner are written into the issue (owner,
+  2026-11-30, #547): a section „Offene Fragen“ in the body (numbered, 3 to
+  5 options each, the recommended one first), the label `frage-owner`, and
+  `ready` removed; the loop goes on with other work, and a session of the
+  owner answers them and sets `ready` again. This replaces „asked with the
+  question tool inside the iteration; the iteration waits for the answer“.
+* **[E]** Decided for #547 and #548, not built yet (owner, 2026-11-30): the
+  loop releases by itself once the CI Gate of the release pull request is
+  green, with the tags of the version and `latest` (no `stable` any more),
+  `nightly` from `main` and `v3` from `develop/v3`; a release bundles
+  related `ready` issues, at most 5 features; it merges Renovate's patch
+  and minor updates with a green CI, a major update gets a question; the
+  export of the error log before a release ends (#549); the loop never
+  stops and waits for new work; its state lives on GitHub (a completion
+  issue per release and hotfix, hotfixes watched, a declined
+  retrospective, a wait with `frage-owner`). This replaces the release on
+  the owner's word, the merge by the owner and the stop rule below once
+  built. An
   issue counts as clarified when it has a comment that starts with
   `Geklärt` and lists the decisions with the OKF link.
 * **[E]** The owner's decisions are written into the body of the issue,

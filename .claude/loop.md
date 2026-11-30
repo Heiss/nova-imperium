@@ -45,9 +45,14 @@ interface is German.
      release does not stop it [V]. Open details: O25 in
      `okf/open-points.md`.
      Then do the first step below that applies, and only that one.
-3. When a step needs the owner, ask with the question tool inside the
-   iteration: the iteration waits for the answer and goes on with it, so
-   the loop never waits without a question on screen. A step that needs no
+3. When a step needs the owner, do not wait (owner, 2026-11-30, #547):
+   write the questions into the body of the issue as a section „Offene
+   Fragen“ (numbered, 3 to 5 options each, the recommended one first and
+   marked), set the label `frage-owner`, remove `ready`, and go on with
+   the next step that needs no answer. The owner answers in another
+   session, which writes the decisions into the body, adds the comment
+   „Geklärt“ and sets `ready` again. An issue with `frage-owner` blocks
+   nothing else. A step that needs no
    decision, or only recommendations taken as [V] (step 4), asks nothing.
 4. End the iteration: when the next step can start at once, wake up again
    in one to two minutes; while you wait on CI or a review, do not poll:
