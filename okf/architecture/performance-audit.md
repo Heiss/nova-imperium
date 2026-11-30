@@ -14,9 +14,9 @@ maintain and the architecture tighter, with the best UX possible: low
 latency, connection drops of mobile internet handled without long loading
 times, a shorter pull of the image and a shorter CI. A rewrite in another
 language was looked at first ([Stack evaluation](/architecture/stack-evaluation.md)).
-**Nothing in this concept is decided.** Every finding is in an issue with
-the owner's open decisions; an issue gets `ready` only by the owner's word,
-and the release loop builds it then ([Release loop](/ops/loop.md)).
+Every finding is in an issue. The owner decided them on 2026-11-28 and
+2026-11-30 (see Decisions below); none of them is built yet: the release
+loop builds an issue once it is `ready` ([Release loop](/ops/loop.md)).
 
 Marks as in the issues: **[M]** measured, **[R]** read in the code, **[U]**
 unverified.

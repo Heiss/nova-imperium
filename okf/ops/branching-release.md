@@ -102,8 +102,9 @@ bullets they replace below are marked.
   goes away; in its place `nightly`, built and published only when the
   three night workflows (`ci.yml` on its schedule, `mutation.yml`,
   `migrations-nightly.yml`) are green for the same commit of `main`, every
-  night, also when `main` is unchanged, so the staging server gets Debian's
-  security updates (replacing „not built again while `main` is unchanged“
+  night, also when `main` is unchanged, so the staging server gets the
+  security updates of the base (Debian's today, Alpine's apk updates once
+  #484 is built) (replacing „not built again while `main` is unchanged“
   of the same day); only the moving tag, no dated tags.
   The tags are then `<version>`, `latest` and `stable` from a release and
   `nightly` every night. The owner's staging server pulls `nightly` by
