@@ -56,6 +56,10 @@ const TURNS_OFF: Readonly<
     views: [],
     none: 'changes which arrival times are permitted for hostile orders, without hiding any view',
   },
+  cargoDebris: {
+    views: [],
+    none: 'puts lost attacker cargo into the Trümmerfeld (#520): a rule of the battle, no view',
+  },
   chatWindowOn: {
     views: [],
     none: 'hides the chat window at the bottom right (#496), a frame of its own; the guild chat and the private messages stay in their views: no view',
