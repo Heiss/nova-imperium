@@ -344,7 +344,13 @@ universe settings) and their ranges are not decided yet.
   `max`, `def`, optional `choices` shown as a selection, optional
   `refusal`; without one the server refuses with the wording of the
   universe settings, `rangeError`: „<label>: ganze Zahl von <min> bis
-  <max>.“). Entries with one `group` are sent as one object and refused
+  <max>.“). **[E]** (#536, owner, 2026-11-30) A value of the tab
+  „Universum“ is a whole number only as a number or as digits with an
+  optional minus (blanks around them allowed); an empty or blank field, no
+  value and texts such as „1e1“, „0x1“ or „1.5“ get that range refusal
+  instead of being read as 0. [V] One helper for the check of the universe
+  (`checkOne`, the rules between settings, `universeOf`) and of the
+  automation check (#524): `wholeOf` in `src/core/whole-number.ts`. Entries with one `group` are sent as one object and refused
   together. A value the admin does not send keeps the current one; a
   missing setting is the default; nothing is stored when one value is
   refused, and the first refused entry (or group) in the order of the

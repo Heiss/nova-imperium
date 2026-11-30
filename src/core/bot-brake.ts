@@ -7,6 +7,7 @@
 // „Automatisierung“: kept across rounds, untouched by a preset and by „Neue
 // Runde“ (coordinator, 2026-11-28, B1).
 import { rangeError } from './round.ts';
+import { wholeOf } from './whole-number.ts';
 
 /** The stages of the check (owner, decision 3): none, checked, light or strong brake. */
 export const BOT_STAGES = [
@@ -108,18 +109,6 @@ export const botValues = (
   stored: (key: string) => number | undefined,
 ): BotValues =>
   Object.fromEntries(BOT_SETTINGS.map((s) => [s.key, stored(s.key) ?? s.def]));
-
-/**
- * A value of the form as a whole number: a number, or a text of digits with
- * an optional minus (blanks around it allowed); anything else, an empty
- * field above all, is no number. `Number` alone would read an empty or blank
- * text and null as 0, and „1e1“ or „0x1“ as numbers.
- */
-const wholeOf = (raw: unknown): number => {
-  if (typeof raw === 'number') return raw;
-  if (typeof raw === 'string' && /^-?\d+$/.test(raw.trim())) return Number(raw);
-  return Number.NaN;
-};
 
 /** The refusal of every value out of its range, in the order of the settings; none when all fit. */
 export const botSettingsErrors = (input: Record<string, unknown>): string[] =>

@@ -187,3 +187,34 @@ describe('positions inside the universe', () => {
     expect(inUniverse({ g: 2, s: 3, p: 5 }, u)).toBe(false);
   });
 });
+
+// A cleared field of the tab „Universum“ is refused, not read as 0 (#536;
+// owner, 2026-11-30): the check of #524, one helper for both.
+describe('a value of the tab „Universum“ that is no whole number (#536)', () => {
+  const fine = Object.fromEntries(
+    UNIVERSE_SPECS.map((s) => [
+      s.key,
+      String(DEFAULT_UNIVERSE[s.key as keyof typeof DEFAULT_UNIVERSE]),
+    ]),
+  );
+  const BAD = ['', ' ', null, undefined, 'abc', '1e1', '0x1', '1.5'];
+
+  it('is refused as out of range for every setting', () => {
+    expect(codes(fine)).toEqual([]);
+    for (const s of UNIVERSE_SPECS)
+      for (const bad of BAD)
+        expect(
+          codes({ ...fine, [s.key]: bad }),
+          `${s.key} = ${JSON.stringify(bad)}`,
+        ).toEqual([[s.key, 'range']]);
+  });
+
+  it('takes a number, or digits with blanks around them', () => {
+    const blanks = Object.fromEntries(
+      Object.entries(fine).map(([k, v]) => [k, ` ${v} `]),
+    );
+    expect(codes(blanks)).toEqual([]);
+    expect(universeOf(blanks)).toEqual(DEFAULT_UNIVERSE);
+    expect(codes({ ...DEFAULT_UNIVERSE })).toEqual([]);
+  });
+});

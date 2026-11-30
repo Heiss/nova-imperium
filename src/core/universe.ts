@@ -3,6 +3,7 @@
 // server check and the documentation table read this list. A `live` setting
 // of the round (#283, X1) is a row here too, read from the registry
 // `ROUND_SETTINGS`, under the key the round stores it.
+import { wholeOf } from './whole-number.ts';
 import { GIFT_DEFAULT_MINUTES, GIFT_MINUTES } from './endzeit.ts';
 import {
   type PresetId,
@@ -373,7 +374,8 @@ const checkOne = (
   raw: unknown,
   used: UsedSize,
 ): UniverseCode | null => {
-  const value = Number(raw);
+  // An empty field is no 0 (#536): it is refused as out of range.
+  const value = wholeOf(raw);
   if (!Number.isInteger(value) || value < spec.min || value > spec.max)
     return 'range';
   return spec.size && value < used[spec.size] ? 'used' : null;
@@ -396,7 +398,7 @@ export const universeErrors = (
   if (errors.length) return errors;
   // A rule between settings is asked once every value is in its range (#237).
   const round = Object.fromEntries(
-    specs.map((spec) => [spec.key, Number(input[spec.key])]),
+    specs.map((spec) => [spec.key, wholeOf(input[spec.key])]),
   );
   return specs.flatMap((spec) =>
     spec.agrees && !spec.agrees(round[spec.key]!, round)
@@ -408,5 +410,5 @@ export const universeErrors = (
 /** The settings as numbers, once `universeErrors` refused none. */
 export const universeOf = (input: Record<string, unknown>): Universe =>
   Object.fromEntries(
-    UNIVERSE_SPECS.map((spec) => [spec.key, Number(input[spec.key])]),
+    UNIVERSE_SPECS.map((spec) => [spec.key, wholeOf(input[spec.key])]),
   ) as unknown as Universe;
