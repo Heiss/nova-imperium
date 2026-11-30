@@ -14,12 +14,7 @@ their result.
 
 | ID | Topic | State and options |
 |---|---|---|
-| O1 | systemd unit | Version 1 had `nova-imperium.service`. It was removed because the start changed (build step, `.env`, secrets) and only Docker is tested. Options: leave it out; add an untested unit with `EnvironmentFile`; add a tested unit with a CI job. |
-| O2 | Minimum password length | Kept at 6 like version 1. Options: keep 6; 8; 12; a passphrase rule. |
-| O3 | Ranges of the universe settings | Proposals in [Admin](/features/admin.md) (speed 1 to 100, galaxies up to 9, …). Confirm or change. |
-| O16 | „Angriff auf“ in the attack event of the guild chat (#169) | The owner's text of 2026-11-15, „⚔ Angriff auf [1:27:11] (Vex → Lea), Ankunft 20:15“, is built as given; the grimdark naming of #94 replaced the classic „Angriff auf …“ by „Feindkontakt! …“, so the naming test allows it in `core/guild-chat.ts` only. 1. keep the owner's text (built); 2. „⚔ Sturmangriff auf [1:27:11] (Vex → Lea), Ankunft 20:15“, the mission's name; 3. „⚔ Feindkontakt bei [1:27:11] (Vex → Lea), Ankunft 20:15“, the word of the battle report. Recommended: 1 or 2. |
-| O17 | Name of a deleted attacker in an attack event (#169) | The owner decided „ehemaliges Mitglied“ for a deleted name; the attacker is no member. 1. „Unbekannt“, as the fleet arrival names a player it does not know (built [V]); 2. „ehemaliges Mitglied“ for every deleted name; 3. „gelöschter Spieler“. Recommended: 1. |
-| O24 | Scope of a release (CodeRabbit on #380) | The scope of a release closes, with „Ausnahme“ by the owner ([Branching and release](/ops/branching-release.md)), but step 5 of the loop builds every `ready` issue with a `Geklärt` comment and has no machine check of the scope. Open [U]: how the loop knows whether an issue was in the scope when it closed, and how an „Ausnahme“ is recorded. Until then the rule is text and the coordinating session watches it (owner, 2026-11-23). |
+| O24 | Scope of a release (CodeRabbit on #380) | Decided (owner, 2026-11-30): the release pull request lists the issues of its scope and the owner's exceptions; to be built in #530. Before:  The scope of a release closes, with „Ausnahme“ by the owner ([Branching and release](/ops/branching-release.md)), but step 5 of the loop builds every `ready` issue with a `Geklärt` comment and has no machine check of the scope. Open [U]: how the loop knows whether an issue was in the scope when it closed, and how an „Ausnahme“ is recorded. Until then the rule is text and the coordinating session watches it (owner, 2026-11-23). |
 | O25 | The retrospective check of the loop (CodeRabbit on #380) | Open [U], undecided, no mechanism proposed ([Release loop](/ops/loop.md)): (1) „the release this loop run made ready“ is memory, not state: after a restart of `/loop` between the merge and the merged retrospective the new run does not stop; (2) the wait for the tag looks at `VERSION` on `main` only: a hotfix on `hotfix/**` is seen only once its tag exists (late, not lost), and a failed push run or tag job of a hotfix is not seen; (3) a retrospective pull request closed without a merge is written again on the next iteration, and there is no way to mark a retrospective as declined; (4) a failed tag whose fix needs the owner has no wait state of its own; (5) (CodeRabbit on #395, [V] coordinator, 2026-11-24) a release head of `main` that is green is merged in the window between a hotfix tag and the rebuild of the release pull request that the tag starts: its merge commit holds the version the hotfix took, `release.sh` refuses to tag it, the release commit of `main` stays untagged and the tag job is red, which the loop reports; the way out is a new release pull request of `main` on the owner's word, which takes the next free version (`release.sh` names it in its refusal, `src/test/release-tag.test.ts`); nothing starts one by itself (#387). Guard (owner, 2026-11-25, 108): a release head left with a version at or below the newest tag (its rebuild after the hotfix failed) is refused by the CI of the release head and is never tagged by `release.sh`, so the window cannot publish a release after a newer one. |
 
 # B. Tasks of the owner
@@ -47,6 +42,11 @@ their result.
 
 | Topic | Result |
 |---|---|
+| O1 systemd unit | Settled (owner, 2026-11-30): left out; only Docker Compose is supported and tested. |
+| O2 Minimum password length | Settled (owner, 2026-11-30): stays 6. |
+| O3 Ranges of the universe settings | Settled (owner, 2026-11-30): the ranges as built in [Admin](/features/admin.md) are confirmed. |
+| O16 „Angriff auf“ in the attack event of the guild chat (#169) | Settled (owner, 2026-11-30): „⚔ Angriff auf [1:27:11] (Vex → Lea), Ankunft 20:15“ as built. |
+| O17 Name of a deleted attacker in an attack event (#169) | Decided (owner, 2026-11-30): „gelöschter Spieler“; to be built in #529. |
 | Interface never clicked through (hand-over note) | Covered by the E2E suite on every pull request. |
 | Old JSON state | Not imported (round 1). |
 | O4 Merging | The assistant merges its pull requests itself after a green CI Gate and with no open review findings (owner, 2026-11-10). |
