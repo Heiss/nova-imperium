@@ -12,6 +12,7 @@
 // the battle, before any loot (#467). Missiles do not fight.
 import { type BattleResult, battleOf } from '../../core/battle.ts';
 import { DEF, SHIPS, fights } from '../../core/catalog.ts';
+import { cargoDebrisOn, lostCargo } from '../../core/cargo-debris.ts';
 import { type Debris, debrisOf, isEmpty } from '../../core/debris.ts';
 import { capacity, countUnits } from '../../core/flight.ts';
 import { cutLoot, plunder, rebuild } from '../../core/loot.ts';
@@ -22,6 +23,7 @@ import type { Fleet, Levels, Planet, Resources } from '../../core/types.ts';
 import { record } from '../audit.ts';
 import { type Ctx, type ReportInput, addReport, coords } from './context.ts';
 import { heldAt } from './holding.ts';
+import { roundRules } from './round.ts';
 import {
   type Arrival,
   type Player,
@@ -163,22 +165,53 @@ const attackOwners = (f: Fleet, joined: readonly Joined[]): string[] => [
   ...new Set([f.owner, ...joined.map((j) => j.f.owner)]),
 ];
 
-/** The original cargo has priority over loot in the surviving holds. */
-function carriedAfterBattle(f: Fleet, ships: Levels): Resources {
+/**
+ * The cargo a fleet keeps in its surviving holds, before the loot (#505,
+ * #520): what it brought first, the rest no longer fits.
+ */
+export function carriedAfterBattle(f: Fleet, ships: Levels): Resources {
   const room = capacity(ships);
   return total(f.cargo) <= room ? f.cargo : cutLoot(f.cargo, room);
 }
 
-/** Adamant and Psikristall that no longer fit are recoverable. */
-function addCargoDebris(debris: Debris, f: Fleet, ships: Levels): void {
-  const carried = carriedAfterBattle(f, ships);
-  debris.m += f.cargo.m - carried.m;
-  debris.c += f.cargo.c - carried.c;
+/** The Adamant and Psikristall of the cargo of `f` that its `ships` no longer carry. */
+const cargoLost = (f: Fleet, ships: Levels): Debris =>
+  lostCargo(f.cargo, carriedAfterBattle(f, ships));
+
+const NO_DEBRIS: Debris = { m: 0, c: 0 };
+
+/** The sum of two fields. */
+const sum = (a: Debris, b: Debris): Debris => ({ m: a.m + b.m, c: a.c + b.c });
+
+/**
+ * The cargo part of the debris of a battle: with the round setting on
+ * (owner, 2026-11-30, #520), the cargo every attacking fleet lost; off, the
+ * cargo is lost (#95) and the part is empty.
+ */
+function cargoPart(
+  ctx: Ctx,
+  f: Fleet,
+  res: BattleResult,
+  joined: readonly JoinedFight[],
+): Debris {
+  if (!cargoDebrisOn(roundRules(ctx)) || !missionRules(f.mission)?.cargo)
+    return NO_DEBRIS;
+  return joined.reduce(
+    (part, j) => sum(part, cargoLost(j.f, j.after)),
+    cargoLost(f, res.att),
+  );
+}
+
+/** The debris of a battle: all of it, and the part of it from lost cargo (#520). */
+export interface BattleDebris {
+  debris: Debris;
+  cargo: Debris;
 }
 
 /**
  * The debris step: 30 % of the ships every party lost lie at the position
- * (#45), along with lost Adamant and Psikristall from the attackers’ cargo.
+ * (#45), those of the fleets that held too (#55), and with the round setting
+ * on the cargo the attackers lost, kept apart in the field (#520).
  */
 function leaveDebris(
   ctx: Ctx,
@@ -187,19 +220,17 @@ function leaveDebris(
   res: BattleResult,
   held: readonly HeldFight[],
   joined: readonly JoinedFight[],
-): Debris {
-  const debris = debrisOf([
+): BattleDebris {
+  const wreckage = debrisOf([
     { before: f.ships, after: res.att },
     ...joined.map((j) => ({ before: j.f.ships, after: j.after })),
     { before: defBefore, after: res.def },
     ...held.map((h) => ({ before: h.f.ships, after: h.after })),
   ]);
-  if (missionRules(f.mission)?.cargo) {
-    addCargoDebris(debris, f, res.att);
-    for (const j of joined) addCargoDebris(debris, j.f, j.after);
-  }
-  if (!isEmpty(debris)) ctx.debris.add(f.toC, debris);
-  return debris;
+  const cargo = cargoPart(ctx, f, res, joined);
+  const debris = sum(wreckage, cargo);
+  if (!isEmpty(debris)) ctx.debris.add(f.toC, debris, cargo);
+  return { debris, cargo };
 }
 
 /**
@@ -215,6 +246,8 @@ export interface Fight {
   defBefore: Levels;
   rebuilt: Levels;
   debris: Debris;
+  /** The part of `debris` from lost attacker cargo (#520); empty while the setting is off. */
+  debrisCargo: Debris;
   moon: MoonRoll;
   attTech: Levels;
   defTech: Levels;
@@ -256,7 +289,14 @@ export function fight(
   };
   const fought = held.map((h, i) => handOver(t, h, parties.def[i + 1]!));
   const together = joined.map((j, i) => ({ ...j, after: parties.att[i + 1]! }));
-  const debris = leaveDebris(ctx, f, defBefore, res, fought, together);
+  const { debris, cargo } = leaveDebris(
+    ctx,
+    f,
+    defBefore,
+    res,
+    fought,
+    together,
+  );
   const moon = rollMoon(ctx, t, f.arr);
   const after = afterBattle(ctx, t, res.def);
   t.ships = after.ships;
@@ -270,6 +310,7 @@ export function fight(
     defBefore,
     rebuilt: after.rebuilt,
     debris,
+    debrisCargo: cargo,
     moon,
     attTech,
     defTech,
@@ -348,6 +389,8 @@ export function battleReport(
     rebuilt: x.rebuilt,
     ...(loot && { loot }),
     debris: x.debris,
+    // The part from lost cargo, named in the report only when there is one (#520).
+    ...(!isEmpty(x.debrisCargo) && { debrisCargo: x.debrisCargo }),
     // Only a rolled moon chance is reported (owner, 2026-11-14).
     ...x.moon,
     attTech: x.attTech,

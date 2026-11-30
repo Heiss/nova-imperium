@@ -150,20 +150,26 @@ describe('the raid', () => {
   });
 });
 
-describe('cargo wreckage', () => {
-  it('keeps what fits and adds overflowing cargo to the field and battle reports', () => {
+/** The round setting „Verlorene Ladung ins Trümmerfeld“ (#520) on. */
+const cargoOn = (ctx: ReturnType<typeof setup>['ctx']): void =>
+  ctx.admin.putSettings([['roundCargoDebris', 1]]);
+
+describe('cargo wreckage (#505, #520)', () => {
+  it('keeps what fits and adds overflowing cargo to the field and battle reports, with the setting on', () => {
     const { ctx, f, at } = setup(
       { lc: 1, bs: 2 },
       { rl: 10 },
       R(3000, 3000, 3000),
     );
+    cargoOn(ctx);
     ctx.debris.add(f.toC, { m: 60, c: 30 });
     const x = raid(ctx, f, at);
     attackReports(ctx, f, at, x);
     flyHome(ctx, f, x);
 
     const wreck = debrisOf([{ before: { lc: 1 }, after: {} }]);
-    const debris = { m: wreck.m + 2000, c: wreck.c + 2000 };
+    const cargo = { m: 2000, c: 2000 };
+    const debris = { m: wreck.m + cargo.m, c: wreck.c + cargo.c };
     expect(x.res).toMatchObject({ winner: 'att', att: { bs: 2 } });
     expect(x.loot).toEqual(R(0, 0, 0));
     expect(ctx.fleets.get(f.id)).toMatchObject({
@@ -174,22 +180,54 @@ describe('cargo wreckage', () => {
       m: debris.m + 60,
       c: debris.c + 30,
     });
+    // The field keeps the cargo part apart: the wreckage is the rest.
+    expect(ctx.debris.wreckage('d1_2_6')).toEqual({
+      m: wreck.m + 60,
+      c: wreck.c + 30,
+    });
+    expect(x.debrisCargo).toEqual(cargo);
     for (const player of [f.owner, at.t.owner])
-      expect(ctx.reports.ofPlayer(player)[0]).toMatchObject({ debris });
+      expect(ctx.reports.ofPlayer(player)[0]).toMatchObject({
+        debris,
+        debrisCargo: cargo,
+      });
+  });
+
+  it('loses the cargo that no longer fits with the setting off, as #95: the field is the wreckage alone', () => {
+    const { ctx, f, at } = setup(
+      { lc: 1, bs: 2 },
+      { rl: 10 },
+      R(3000, 3000, 3000),
+    );
+    const x = raid(ctx, f, at);
+    attackReports(ctx, f, at, x);
+    flyHome(ctx, f, x);
+    const wreck = debrisOf([{ before: { lc: 1 }, after: {} }]);
+    expect(ctx.fleets.get(f.id)).toMatchObject({
+      ships: { bs: 2 },
+      cargo: R(1000, 1000, 1000),
+    });
+    expect(x.debris).toEqual(wreck);
+    expect(x.debrisCargo).toEqual({ m: 0, c: 0 });
+    expect(ctx.debris.get('d1_2_6')).toMatchObject(wreck);
+    expect(ctx.reports.ofPlayer(f.owner)[0]).not.toHaveProperty('debrisCargo');
   });
 
   it('leaves all recoverable cargo when the entire fleet is destroyed', () => {
     const { ctx, f, at } = setup({ lc: 1 }, { pt: 50 }, R(3000, 2000, 1000));
+    cargoOn(ctx);
     const x = raid(ctx, f, at);
     flyHome(ctx, f, x);
     const wreck = debrisOf([{ before: { lc: 1 }, after: {} }]);
     expect(ctx.fleets.get(f.id)).toBeNull();
     expect(x.debris).toEqual({ m: wreck.m + 3000, c: wreck.c + 2000 });
+    expect(x.debrisCargo).toEqual({ m: 3000, c: 2000 });
     expect(ctx.debris.get('d1_2_6')).toMatchObject(x.debris);
   });
 
   it('uses the holds of each attacking fleet separately within a union', () => {
     const { ctx, f, at } = setup({ bs: 10, lc: 1 }, { rl: 30 }, R(0, 0, 0));
+    cargoOn(ctx);
     const joined = {
       ...f,
       id: 'f2',
@@ -205,6 +243,27 @@ describe('cargo wreckage', () => {
     expect(ctx.fleets.get(joined.id)).toBeNull();
     expect(ctx.fleets.get(f.id)).toMatchObject({ cargo: R(4500, 3000, 1500) });
     expect(x.debris).toEqual({ m: wreck.m + 800, c: wreck.c + 600 });
+    expect(x.debrisCargo).toEqual({ m: 800, c: 600 });
+  });
+
+  it('rolls the moon chance from the wreckage alone, not from the cargo in the field (#520)', () => {
+    // 2,000,000 of cargo would be a chance of 20 %; the wreckage of one
+    // Leichter Jäger is none.
+    const { ctx, f, at } = setup(
+      { lf: 1 },
+      { pt: 50 },
+      R(1_000_000, 1_000_000, 0),
+    );
+    cargoOn(ctx);
+    const x = raid(ctx, f, at);
+    expect(x.debrisCargo).toEqual({ m: 1_000_000, c: 1_000_000 });
+    expect(x.moon).toBeNull();
+    // A field of wreckage of the same size rolls.
+    const other = setup({ lf: 1 }, { pt: 50 }, R(0, 0, 0));
+    other.ctx.debris.add(other.f.toC, { m: 1_000_000, c: 1_000_000 });
+    expect(raid(other.ctx, other.f, other.at).moon).toMatchObject({
+      moonChance: 20,
+    });
   });
 });
 

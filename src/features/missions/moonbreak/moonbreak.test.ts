@@ -342,6 +342,39 @@ describe('moonbreak: the arrival', () => {
     expect(ctx.fleets.all()).toEqual([]);
   });
 
+  it('puts the cargo the lost Weltenbrecher leave into the Trümmerfeld with the round setting on, as cargo, not as wreckage (#520)', () => {
+    const rich = { res: { m: 100000, c: 100000, d: 100000 } };
+    const { ctx, f, at } = setup({ dstar: 1, sc: 1 }, rich);
+    ctx.admin.putSettings([['roundCargoDebris', 1]]);
+    f.cargo = { m: 3000, c: 3000, d: 3000 };
+    ctx.rng = draws(0.5, 0);
+    onArrive(ctx, f, at);
+    // The same holds left as with the setting off; Promethium is lost.
+    expect(ctx.fleets.get('f1')!.cargo).toEqual({ m: 1666, c: 1667, d: 1667 });
+    expect(ctx.debris.get('d1_2_6')).toMatchObject({ m: 1334, c: 1333 });
+    expect(ctx.debris.wreckage('d1_2_6')).toEqual({ m: 0, c: 0 });
+  });
+
+  it('leaves no field of the cargo with the round setting off (#95)', () => {
+    const rich = { res: { m: 100000, c: 100000, d: 100000 } };
+    const { ctx, f, at } = setup({ dstar: 1, sc: 1 }, rich);
+    f.cargo = { m: 3000, c: 3000, d: 3000 };
+    ctx.rng = draws(0.5, 0);
+    onArrive(ctx, f, at);
+    expect(ctx.debris.get('d1_2_6')).toBeNull();
+  });
+
+  it('puts all the cargo into the field when the last ships are lost, with the setting on (#520)', () => {
+    const rich = { res: { m: 100000, c: 100000, d: 100000 } };
+    const { ctx, f, at } = setup({ dstar: 2 }, rich);
+    ctx.admin.putSettings([['roundCargoDebris', 1]]);
+    f.cargo = { m: 500, c: 400, d: 300 };
+    ctx.rng = draws(0, 0);
+    onArrive(ctx, f, at);
+    expect(ctx.fleets.get('f1')).toBeNull();
+    expect(ctx.debris.get('d1_2_6')).toMatchObject({ m: 500, c: 400 });
+  });
+
   it('cuts nothing while the Weltenbrecher fly home', () => {
     const rich = { res: { m: 100000, c: 100000, d: 100000 } };
     const { ctx, f, at } = setup({ dstar: 1, sc: 1 }, rich);

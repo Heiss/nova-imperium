@@ -309,27 +309,34 @@ function refDebris(sides: [before: Levels, after: Levels][]): {
   return { m: m * REF_DEBRIS_SHARE, c: c * REF_DEBRIS_SHARE };
 }
 
-/** Adds the debris to the field at the position; nothing makes no field. */
+/**
+ * Adds the debris to the field at the position; nothing makes no field.
+ * `cargo` is the part of it from lost cargo, kept apart (#520).
+ */
 function refLeaveDebris(
   ctx: Ctx,
   { g, s, p }: Coords,
   d: { m: number; c: number },
+  cargo: { m: number; c: number } = { m: 0, c: 0 },
 ): void {
   if (d.m <= 0 && d.c <= 0) return;
   ctx.db
     .prepare(
-      `INSERT INTO debris (id, g, s, p, res_m, res_c) VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO debris (id, g, s, p, res_m, res_c, cargo_m, cargo_c)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET res_m = res_m + excluded.res_m,
-         res_c = res_c + excluded.res_c`,
+         res_c = res_c + excluded.res_c,
+         cargo_m = cargo_m + excluded.cargo_m,
+         cargo_c = cargo_c + excluded.cargo_c`,
     )
-    .run(`d${g}_${s}_${p}`, g, s, p, d.m, d.c);
+    .run(`d${g}_${s}_${p}`, g, s, p, d.m, d.c, cargo.m, cargo.c);
 }
 
 // The moon rule of #53, written here on its own and not taken from
 // src/core/moon.ts or src/server/game/moons.ts, so that the comparison fails
 // when the rule changes (owner, 2026-11-13 and 2026-11-14): after the debris,
 // at a planet without a moon, the chance is ⌊(Adamant + Psikristall of the
-// whole field) / 100,000⌋ %, at most 20; above 0 one draw decides, and a hit
+// whole field without its part from cargo, #520) / 100,000⌋ %, at most 20; above 0 one draw decides, and a hit
 // puts a moon „Mond“ of the planet's owner at the position, with the
 // planet's temperature, no stock and the diameter ⌊√(x + 3 · chance) · 1000⌋
 // km with x = 10 + ⌊draw · 11⌋. A rolled chance goes into both reports.
@@ -337,10 +344,17 @@ type RefMoon = { moonChance: number; moon: boolean } | null;
 
 function refMoonChance(ctx: Ctx, { g, s, p }: Coords): number {
   const field = ctx.db
-    .prepare('SELECT res_m, res_c FROM debris WHERE id = ?')
-    .get(`d${g}_${s}_${p}`) as { res_m: number; res_c: number } | undefined;
+    .prepare('SELECT res_m, res_c, cargo_m, cargo_c FROM debris WHERE id = ?')
+    .get(`d${g}_${s}_${p}`) as
+    | { res_m: number; res_c: number; cargo_m: number; cargo_c: number }
+    | undefined;
   return field
-    ? Math.min(Math.floor((field.res_m + field.res_c) / 1e5), 20)
+    ? Math.min(
+        Math.floor(
+          (field.res_m - field.cargo_m + field.res_c - field.cargo_c) / 1e5,
+        ),
+        20,
+      )
     : 0;
 }
 
@@ -403,6 +417,8 @@ interface Fight {
   rebuilt: Levels;
   loot: Resources;
   debris: { m: number; c: number };
+  /** The part of the debris from lost cargo (#520); only an attack has one. */
+  cargo?: { m: number; c: number };
   moon: RefMoon;
 }
 
@@ -425,6 +441,8 @@ function battleReports(ctx: Ctx, x: Fight): void {
     rebuilt: x.rebuilt,
     loot: x.loot,
     debris: x.debris,
+    ...(x.cargo &&
+      (x.cargo.m > 0 || x.cargo.c > 0) && { debrisCargo: x.cargo }),
     ...x.moon,
     attTech: tech(x.attR),
     defTech: tech(x.defR),
@@ -503,6 +521,10 @@ function refSpyBattle(
   return res.att;
 }
 
+/** The round setting „Verlorene Ladung ins Trümmerfeld“ as stored: off without a value (#520). */
+const refCargoDebris = (ctx: Ctx): boolean =>
+  ctx.admin.setting('roundCargoDebris') === 1;
+
 /** Cargo remaining in the attacker’s surviving holds after the battle. */
 function refCarried(cargo: Resources, ships: Levels): Resources {
   const room = capacity(ships);
@@ -523,9 +545,14 @@ function attack(ctx: Ctx, f: Fleet, t: Planet, att: Player, def: Player): void {
     [defBefore, res.def],
   ]);
   const carried = refCarried(f.cargo, res.att);
-  debris.m += f.cargo.m - carried.m;
-  debris.c += f.cargo.c - carried.c;
-  refLeaveDebris(ctx, f.toC, debris);
+  // With the round setting on, the cargo that no longer fits goes into the
+  // field (#520); off, it is lost (#95).
+  const cargo = refCargoDebris(ctx)
+    ? { m: f.cargo.m - carried.m, c: f.cargo.c - carried.c }
+    : { m: 0, c: 0 };
+  debris.m += cargo.m;
+  debris.c += cargo.c;
+  refLeaveDebris(ctx, f.toC, debris, cargo);
   const moon = refMoon(ctx, t, f.arr);
   const after = afterBattle(ctx, t, res.def);
   const free = capacity(res.att) - (f.cargo.m + f.cargo.c + f.cargo.d);
@@ -556,15 +583,18 @@ function attack(ctx: Ctx, f: Fleet, t: Planet, att: Player, def: Player): void {
     rebuilt: after.rebuilt,
     loot,
     debris,
+    cargo,
     moon,
   });
   if (!countUnits(res.att)) return ctx.fleets.delete(f.id);
-  const cargo = {
-    m: carried.m + loot.m,
-    c: carried.c + loot.c,
-    d: carried.d + loot.d,
-  };
-  turnBack(ctx, f, { ships: res.att, cargo });
+  turnBack(ctx, f, {
+    ships: res.att,
+    cargo: {
+      m: carried.m + loot.m,
+      c: carried.c + loot.c,
+      d: carried.d + loot.d,
+    },
+  });
 }
 
 function unsuitableTarget(ctx: Ctx, f: Fleet): void {
@@ -896,6 +926,13 @@ interface World {
   res: Resources;
 }
 
+/**
+ * The round setting „Verlorene Ladung ins Trümmerfeld“ of a world (#520): on
+ * for an odd seed. Read from the seed, not drawn, so the cases of the seeded
+ * runs below stay the ones they were.
+ */
+const cargoDebrisIn = (w: World): boolean => w.seed % 2 === 1;
+
 /** Where a fleet flies: a planet of Anna, Bert or Cora, or a free position. */
 const TARGETS = {
   own: { g: 1, s: 1, p: 7 },
@@ -909,6 +946,7 @@ type Target = keyof typeof TARGETS;
 
 function world(w: World): { ctx: TestCtx; anna: User } {
   const ctx = testCtx(NOW, w.seed, caseDb.open());
+  if (cargoDebrisIn(w)) ctx.admin.putSettings([['roundCargoDebris', 1]]);
   const anna = addUser(ctx, 'Anna', { research: w.annaTech });
   addUser(ctx, 'Bert', { research: w.defTech });
   addUser(ctx, 'Cora', { research: w.defTech });
@@ -1132,16 +1170,21 @@ const isDump = (x: unknown): x is Dump =>
 
 /**
  * The Trümmerfeld after a flight: the losses of its battle report, or none.
- * Whether the flight left a field.
+ * Whether the flight left a field, and whether a part of it is lost cargo
+ * (#520).
  */
-function checkDebris(x: Flight, r: ReturnType<typeof fly>): boolean {
+function checkDebris(
+  w: World,
+  x: Flight,
+  r: ReturnType<typeof fly>,
+): { field: boolean; cargo: boolean } {
   const last = r.steps.filter(isDump).at(-1)!;
   const battles = (last.reports as ReportRow[])
     .filter((row) => row.type === 'battle')
     .map((row) => JSON.parse(row.body) as Record<string, Levels | Debris>);
   if (!battles.length) {
     expect(last.debris).toEqual([]);
-    return false;
+    return { field: false, cargo: false };
   }
   expect(x.mission).toBe('attack');
   const b = battles[0]!;
@@ -1150,9 +1193,17 @@ function checkDebris(x: Flight, r: ReturnType<typeof fly>): boolean {
     { before: b.defBefore as Levels, after: b.defAfter as Levels },
   ]);
   const carried = refCarried(x.cargo, b.attAfter as Levels);
-  debris.m += x.cargo.m - carried.m;
-  debris.c += x.cargo.c - carried.c;
-  for (const report of battles) expect(report.debris).toEqual(debris);
+  // The cargo part only with the round setting on (#520).
+  const cargo = cargoDebrisIn(w)
+    ? { m: x.cargo.m - carried.m, c: x.cargo.c - carried.c }
+    : { m: 0, c: 0 };
+  debris.m += cargo.m;
+  debris.c += cargo.c;
+  for (const report of battles) {
+    expect(report.debris).toEqual(debris);
+    if (isEmpty(cargo)) expect(report).not.toHaveProperty('debrisCargo');
+    else expect(report.debrisCargo).toEqual(cargo);
+  }
   const { g, s, p } = TARGETS[x.target];
   expect(last.debris).toEqual(
     isEmpty(debris)
@@ -1165,15 +1216,17 @@ function checkDebris(x: Flight, r: ReturnType<typeof fly>): boolean {
             p,
             res_m: debris.m,
             res_c: debris.c,
+            cargo_m: cargo.m,
+            cargo_c: cargo.c,
           },
         ],
   );
-  return !isEmpty(debris);
+  return { field: !isEmpty(debris), cargo: !isEmpty(cargo) };
 }
 
 /**
  * The moon after a flight, checked once more on its own (#53): a rolled
- * chance in both reports is the one of the whole field, at most 20, and a
+ * chance in both reports is the one of the wreckage of the whole field (#520), at most 20, and a
  * moon row stands exactly when the reports say it formed. Whether the flight
  * rolled a chance, and whether a moon formed.
  */
@@ -1194,10 +1247,16 @@ function checkMoon(r: ReturnType<typeof fly>): {
     for (const report of battles) expect(report).not.toHaveProperty('moon');
     return { rolled: false, formed: false };
   }
-  const [field] = last.debris as { res_m: number; res_c: number }[];
-  expect(b.moonChance).toBe(
-    Math.min(Math.floor((field!.res_m + field!.res_c) / 100000), 20),
-  );
+  // Only the wreckage of ships counts, not the cargo part (#520).
+  const [field] = last.debris as {
+    res_m: number;
+    res_c: number;
+    cargo_m: number;
+    cargo_c: number;
+  }[];
+  const wreckage =
+    field!.res_m - field!.cargo_m + field!.res_c - field!.cargo_c;
+  expect(b.moonChance).toBe(Math.min(Math.floor(wreckage / 100000), 20));
   for (const report of battles) {
     expect(report.moonChance).toBe(b.moonChance);
     expect(report.moon).toBe(b.moon);
@@ -1216,13 +1275,16 @@ describe(
   () => {
     it('arrive and come home bit for bit, with the same random draws', () => {
       let fields = 0;
+      let cargoFields = 0;
       let rolled = 0;
       let formed = 0;
       fc.assert(
         fc.property(worlds, flights, (w, x) => {
           // N is today's code; arrive and comeHome are the reference above.
           const today = fly(w, x, N.arrive, N.comeHome);
-          if (checkDebris(x, today)) fields++;
+          const left = checkDebris(w, x, today);
+          if (left.field) fields++;
+          if (left.cargo) cargoFields++;
           const moon = checkMoon(today);
           if (moon.rolled) rolled++;
           if (moon.formed) formed++;
@@ -1234,6 +1296,8 @@ describe(
       // covers the debris rows and the report field with values; they roll
       // moon chances and form moons too (#53).
       expect(fields).toBeGreaterThan(0);
+      // Some fields hold lost cargo (#520): the setting is on in half the worlds.
+      expect(cargoFields).toBeGreaterThan(0);
       expect(rolled).toBeGreaterThan(formed);
       expect(formed).toBeGreaterThan(0);
     });

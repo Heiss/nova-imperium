@@ -148,7 +148,7 @@ CREATE TABLE debris (
     s INTEGER NOT NULL,
     p INTEGER NOT NULL,
     res_m REAL NOT NULL,
-    res_c REAL NOT NULL,
+    res_c REAL NOT NULL, cargo_m REAL NOT NULL DEFAULT 0, cargo_c REAL NOT NULL DEFAULT 0,
     UNIQUE (g, s, p)
   ) STRICT;
 

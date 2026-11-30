@@ -8,7 +8,12 @@
 // left, two independent rolls follow: the moon breaks, and the Weltenbrecher
 // are torn apart by their own shot; the other ships stay and bring home
 // what of the loot their holds take. A broken moon and lost Weltenbrecher
-// leave no Trümmerfeld.
+// leave no Trümmerfeld of wreckage; with the round setting „Verlorene
+// Ladung ins Trümmerfeld“ on, the cargo the fleet brought and no longer
+// carries without them goes into the field (owner, 2026-11-30, #520), off it
+// is lost (#95).
+import { cargoDebrisOn, lostCargo } from '../../../core/cargo-debris.ts';
+import { type Debris, isEmpty } from '../../../core/debris.ts';
 import { capacity } from '../../../core/flight.ts';
 import { type Moonbreak, moonbreak } from '../../../core/moonbreak.ts';
 import type { Fleet, Levels, Resources } from '../../../core/types.ts';
@@ -19,6 +24,7 @@ import {
   type ReportExtra,
   addResources,
   attackReports,
+  carriedAfterBattle,
   cutLoot,
   defenders,
   flyHome,
@@ -27,6 +33,7 @@ import {
 } from '../../../server/game/fight.ts';
 import type { Arrival } from '../../../server/game/missions.ts';
 import { destroyMoon } from '../../../server/game/moons.ts';
+import { roundRules } from '../../../server/game/round.ts';
 
 /** The rolls after the battle, or null when there are none. */
 function roll(ctx: Ctx, at: Arrival, x: Raid): Moonbreak | null {
@@ -43,6 +50,8 @@ const extra = (r: Moonbreak | null): ReportExtra =>
 interface Homeward {
   ships?: Levels;
   cargo?: Resources;
+  /** The Adamant and Psikristall of the cargo the fleet brought that the ships left no longer carry (#520). */
+  lost?: Debris;
 }
 
 /**
@@ -57,9 +66,22 @@ function homeward(f: Fleet, x: Raid, r: Moonbreak | null): Homeward {
   const ships = { ...x.res.att };
   delete ships.dstar;
   const room = capacity(ships);
-  const carried = cutLoot(f.cargo, room);
+  // What the battle left in the holds (#505), cut to the ships left.
+  const kept = carriedAfterBattle(f, x.res.att);
+  const carried = cutLoot(kept, room);
   const loot = cutLoot(x.loot, room - total(carried));
-  return { ships, cargo: addResources(carried, loot) };
+  return {
+    ships,
+    cargo: addResources(carried, loot),
+    lost: lostCargo(kept, carried),
+  };
+}
+
+/** With the round setting on, the cargo the lost Weltenbrecher leave goes into the field, kept apart as cargo (#520). */
+function leaveCargo(ctx: Ctx, f: Fleet, home: Homeward): void {
+  if (!home.lost || isEmpty(home.lost)) return;
+  if (cargoDebrisOn(roundRules(ctx)))
+    ctx.debris.add(f.toC, home.lost, home.lost);
 }
 
 export function onArrive(ctx: Ctx, f: Fleet, at: Arrival): void {
@@ -68,6 +90,7 @@ export function onArrive(ctx: Ctx, f: Fleet, at: Arrival): void {
   attackReports(ctx, f, at, x, extra(r));
   const home = homeward(f, x, r);
   flyHome(ctx, f, x, home.ships, home.cargo);
+  leaveCargo(ctx, f, home);
   if (!r) return;
   record(ctx, {
     category: 'system',

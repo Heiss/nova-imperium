@@ -66,12 +66,14 @@ export type MoonRoll = { moonChance: number; moon: boolean } | null;
  * The moon step after the debris step of a battle at `t` (okf/architecture/
  * patterns.md, section 5): at a planet without a moon, the chance from the
  * whole Trümmerfeld at the position is rolled once when it is above 0, and
- * on a hit the moon forms (owner, 2026-11-13 and 2026-11-14). A battle at a
- * moon rolls nothing.
+ * on a hit the moon forms (owner, 2026-11-13 and 2026-11-14). Only the
+ * wreckage of ships counts, not the cargo the field holds (owner,
+ * 2026-11-30, #520): lost loaded transports buy no moon. A battle at a moon
+ * rolls nothing.
  */
 export function rollMoon(ctx: Ctx, t: Planet, time: number): MoonRoll {
   if (t.kind !== 'planet' || moonAt(ctx, t)) return null;
-  const field = ctx.debris.get(
+  const field = ctx.debris.wreckage(
     placeId({ g: t.g, s: t.s, p: t.p, kind: 'debris' }),
   );
   const chance = field ? moonChance(field, roundRules(ctx)) : 0;
