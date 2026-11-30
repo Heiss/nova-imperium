@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { planet, roundDefaults, U } from '../../test/fixtures.ts';
 import type { ClientFleet, GameState } from '../logic/types.ts';
 import { fleetView as fleet } from '../../test/fleet-view.ts';
-import { realStay } from '../logic/fleet-time.ts';
+import { hoursLabel, realStay } from '../logic/fleet-time.ts';
 import { fleetForm } from '../logic/fleet-form.svelte.ts';
 import { forgetForms } from '../logic/form-state.svelte.ts';
 import type { Ui, V } from './common.ts';
@@ -130,6 +130,13 @@ describe('the fleet form', () => {
     const none = view({}, [], 'expedition');
     none.s.cfg = v.s.cfg;
     expect(fleet(none)).not.toContain('Expeditionen (');
+  });
+
+  // The holding times start at 2 hours since #506, so no form test shows the
+  // singular any more.
+  it('names one hour in the singular and more in the plural', () => {
+    expect(hoursLabel(1)).toBe('1 Stunde');
+    expect(hoursLabel(2)).toBe('2 Stunden');
   });
 
   it('says the real time of a stay beside it only when the speed divides it', () => {
