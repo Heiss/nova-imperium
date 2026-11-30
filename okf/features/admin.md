@@ -514,11 +514,11 @@ universe settings) and their ranges are not decided yet.
   It is computed at the time of the claim and credited on the home planet,
   above the storage too (no cap, as before). Achievements keep their fixed
   rewards.
-* **[E]** Decided for #479, not built yet (owner, 2026-11-28): the median is
-  computed once a day and fixed for that day, at 23:05 UTC, the first
-  highscore slot of #405, always, whatever the number of passes; the day of
-  the daily reward (change of the day, streak, claim, day of the round)
-  moves to 23:05 UTC; the weakest share of the players by total points is
+* **[E]** Decided for #479, not built yet (owner, 2026-11-28; the time
+  changed 2026-11-29 in the body of #479): the median is computed once a day
+  at 00:05 UTC and fixed for that day, independent of the highscore passes
+  of #405, also in live mode; the day of the daily reward (change of the
+  day, streak, claim, day of the round) moves to 00:05 UTC; the weakest share of the players by total points is
   left out of the median, rounded half up (9 players → 1, 4 → 0, 20 → 2), so
   the reward keeps working as a rubber band; the share is a round setting,
   10 % by default. The rest of #479 is proposals [V]. This replaces „computed
