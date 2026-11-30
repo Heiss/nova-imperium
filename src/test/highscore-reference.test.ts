@@ -134,8 +134,8 @@ function viewOf(
       me: { id: me },
       players: Object.fromEntries(players),
       galaxy: places.map((p, i) => ({
-        ...p,
         id: `x${i}`,
+        ...p,
         temp: 0,
       })),
     },
@@ -227,13 +227,23 @@ describe('Highscore against the view before #118, bundle 5', () => {
     const html = highscoreView(
       viewOf(
         [
-          ['u_a', { name: 'Anna', points: 7, mainPlanet: 'x1' }],
+          ['u_a', { name: 'Anna', points: 7, mainPlanet: 'p_colony' }],
           ['u_b', { name: 'Bert', points: 5, mainPlanet: null }],
         ],
         'u_b',
         [
-          { ...at, owner: 'u_a', kind: 'planet', name: 'Heimat' },
-          { ...at, g: 2, s: 8, owner: 'u_a', kind: 'planet', name: 'Kolonie' },
+          // Two ids of their own (#521 [V]): the choice finds its planet,
+          // not one that only shares an id.
+          { ...at, id: 'p_home', owner: 'u_a', kind: 'planet', name: 'Heimat' },
+          {
+            ...at,
+            id: 'p_colony',
+            g: 2,
+            s: 8,
+            owner: 'u_a',
+            kind: 'planet',
+            name: 'Kolonie',
+          },
         ],
       ),
     );

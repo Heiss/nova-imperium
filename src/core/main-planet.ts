@@ -1,7 +1,8 @@
 // The main planet („Hauptplanet“, #221, okf/features/main-planet.md): the
 // own planet a player chose in the options; without a choice the first
-// planet („Heimatplanet“). It is used for navigation, research and the
-// highscore display. Every switch starts a lock whose length the admin sets
+// planet („Heimatplanet“). It decides navigation and research (owner,
+// 2026-11-16, D1) and, since #521 (owner, 2026-11-30), is shown to every
+// player in the highscore, column „Hauptplanet“. Every switch starts a lock whose length the admin sets
 // per round, 7 days by default (D3 to D5); a chosen planet that is no
 // longer the player's falls back to the oldest planet left, without a lock
 // (D6). The server and the options view both ask these rules (patterns,
