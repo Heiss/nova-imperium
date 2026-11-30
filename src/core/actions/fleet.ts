@@ -26,9 +26,9 @@ export interface FleetOrder {
   union?: string;
   /**
    * The arrival X of the attack union the fleet plans (#466, owner,
-   * 2026-11-28, A1a): the leader's own Sturmangriff, which arrives at X.
+   * 2026-11-28, A1a), or 'now' to launch at the selected speed.
    */
-  plan?: number;
+  plan?: number | 'now';
 }
 
 export const actionInputs = {

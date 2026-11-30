@@ -19,6 +19,8 @@ import {
   type RoundRules,
   type RoundSetting,
   roundFieldId,
+  MARK_LABELS,
+  type RoundMark,
   roundConfirm,
   roundPreview,
   roundShown,
@@ -45,6 +47,8 @@ export const ADMIN_TABS = {
   reports: 'Gemeldete Nachrichten',
   invitations: 'Einladungen',
   universe: 'Universum',
+  // [V] The tab of the server-wide settings of the check (#468, B1).
+  automation: 'Automatisierung',
   announce: 'Servernachricht',
 } as const;
 
@@ -69,8 +73,24 @@ const choicesOf = (
   current: number,
 ): Choice[] => choices.map((c) => ({ ...c, selected: c.value === current }));
 
+/** The tag of a mark: its kind (the colour, #441) and its words. */
+interface MarkTag {
+  kind: RoundMark;
+  label: string;
+}
+
+const markTag = (kind: RoundMark): MarkTag => ({
+  kind,
+  label: MARK_LABELS[kind],
+});
+
 /** One row of the settings of the universe: a field with its name, a number or a choice. */
-type SettingRow = { key: string; label: string } & (
+type SettingRow = {
+  key: string;
+  label: string;
+  /** „klassisch“ or „neu“ next to the field, with its kind for its colour (#441, 235b); none without a mark. */
+  mark?: MarkTag;
+} & (
   | { choices: Choice[] }
   | {
       choices: null;
@@ -86,7 +106,11 @@ type SettingRow = { key: string; label: string } & (
 /** One row of the settings of the universe (the live ones of the round included). */
 function settingRow(s: GameState, x: AdminState['specs'][number]): SettingRow {
   const value = s.cfg[x.key];
-  const row = { key: x.key, label: x.label };
+  const row = {
+    key: x.key,
+    label: x.label,
+    ...(x.mark ? { mark: markTag(x.mark) } : {}),
+  };
   // A setting of the round with named choices is a selection (#283).
   if (x.choices)
     return { ...row, choices: choicesOf(x.choices, Number(value)) };
@@ -148,6 +172,8 @@ export interface AdminPage {
   players: Players;
   /** The cap of the moon chance in the round: „Mond anlegen“ takes up to it (#433, 210a). */
   moonCap: number;
+  /** The server-wide settings of the tab „Automatisierung“ (#468); null in a state without them. */
+  automation: GameState['botSettings'];
 }
 
 const settingsOf = (
@@ -183,6 +209,7 @@ export function adminPage(v: V): AdminPage | null {
     archive: archivePage(shownArchive(v.s), true),
     players: v.s.players,
     moonCap: v.s.round.moonChanceMax,
+    automation: v.s.botSettings,
   };
 }
 
@@ -203,10 +230,18 @@ export type RoundField = {
       step?: number;
       value: number;
     }
-);
+) & {
+    /** „klassisch“ or „neu“ next to the field, with its kind for its colour (#441, 235b); none without a mark. */
+    mark?: MarkTag;
+  };
 
 function roundField(s: RoundSetting, value: number | boolean): RoundField {
-  const field = { id: roundFieldId(s), label: s.label, key: s.key };
+  const field = {
+    id: roundFieldId(s),
+    label: s.label,
+    key: s.key,
+    ...(s.mark ? { mark: markTag(s.mark) } : {}),
+  };
   if (s.kind === 'switch')
     return { ...field, kind: 'switch', checked: !!value, note: s.note ?? null };
   if (s.choices)

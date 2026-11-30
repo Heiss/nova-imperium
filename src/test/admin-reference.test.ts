@@ -74,6 +74,13 @@ const choiceOptions = (
     )
     .join('');
 
+/**
+ * The row „Voreinstellung“ of the presets (#441), the only addition to the old
+ * view: a button per preset, the question closed.
+ */
+const presetRow = (place: string): string =>
+  `<div class="presets" data-presets="${place}"><h4 id="presets-${place}">Voreinstellung</h4><p class="flex" role="group" aria-labelledby="presets-${place}"><button type="button" data-act="askPreset" data-place="${place}" data-id="standard">Standard</button></p></div>`;
+
 function settingsForm(s: GameState, a: AdminState): string {
   const rows = a.specs
     .map((x) => {
@@ -93,7 +100,7 @@ function settingsForm(s: GameState, a: AdminState): string {
   const gain = warning
     ? `<p class="notice" role="alert">${esc(warning)}</p>`
     : '';
-  return `<table class="kv">${rows}</table>${gain}<p class="dim">Änderungen wirken sofort. Laufende Bauaufträge und Flüge behalten ihre Endzeit.</p><button data-act="saveSettings">Einstellungen speichern</button>`;
+  return `${presetRow('universe')}<table class="kv">${rows}</table>${gain}<p class="dim">Änderungen wirken sofort. Laufende Bauaufträge und Flüge behalten ihre Endzeit.</p><button data-act="saveSettings">Einstellungen speichern</button>`;
 }
 
 /**
@@ -220,7 +227,7 @@ export function roundDialog(
   fresh: Readonly<Record<string, number>> = {},
 ): string {
   return `<p><b>Wirklich eine neue Runde starten?</b><br>
-  Die laufende Runde wird vorher im Rundenarchiv gespeichert. Planeten, Flotten, Forschung, Nachrichten und Belohnungsfortschritt werden zurückgesetzt. Das kann nicht rückgängig gemacht werden.</p>
+  Die laufende Runde wird vorher im Rundenarchiv gespeichert. Planeten, Flotten, Forschung, Nachrichten und Belohnungsfortschritt werden zurückgesetzt. Das kann nicht rückgängig gemacht werden.</p>${presetRow('round')}
   ${roundRows(round, settings, fresh).join('\n  ')}${confirmLines(round, settings, fresh)}
   <p><button class="red" data-act="doReset">Ja, neue Runde</button> <button data-act="closeModal">Abbrechen</button></p>`;
 }
@@ -241,6 +248,21 @@ export function endzeitDialog(minutes: number): string {
   <p><button class="red" data-act="doEndzeit">Ja, Endzeit einläuten</button> <button data-act="closeModal">Abbrechen</button></p>`;
 }
 
+/** The tab „Automatisierung“ (#468): the server-wide settings, each with its explanation. */
+function automationPanel(s: V['s']): string {
+  const a = s.botSettings ?? { specs: [], values: {} };
+  const rows = a.specs
+    .map((x) => {
+      const value = String(a.values[x.key] ?? '');
+      const field = x.choices
+        ? `<select id="bot_${x.key}" aria-describedby="bot_${x.key}_explain">${x.choices.map((c) => `<option value="${c.value}"${String(c.value) === value ? ' selected' : ''}>${c.label}</option>`).join('')}</select>`
+        : `<input id="bot_${x.key}" type="number" min="${x.min}" max="${x.max}" aria-describedby="bot_${x.key}_explain" value="${value}">`;
+      return `<p class="setting" data-bot-setting="${x.key}"><label for="bot_${x.key}">${x.label}</label> ${field} <span class="dim" id="bot_${x.key}_explain">${x.explain}</span></p>`;
+    })
+    .join('');
+  return `<p class="dim">Diese Einstellungen gelten für den ganzen Server und über alle Runden.</p>${rows}<button data-act="saveBotSettings">Automatisierung speichern</button>`;
+}
+
 export const ADMIN_TABS = {
   events: 'Ereignisprotokoll',
   players: 'Spieler',
@@ -249,6 +271,7 @@ export const ADMIN_TABS = {
   reports: 'Gemeldete Nachrichten',
   invitations: 'Einladungen',
   universe: 'Universum',
+  automation: 'Automatisierung',
   announce: 'Servernachricht',
 } as const;
 
@@ -347,6 +370,7 @@ export function admin(v: V): string {
       ${box('Rundenberichte', adminArchiveHTML(shownArchive(v.s)))}
       ${box('Neue Runde', 'Alle Spieler behalten ihr Konto und bekommen einen frischen Planeten. <button class="red" data-act="reset">Neue Runde starten</button>')}
     </section>
+    <section id="admin-panel-automation" role="tabpanel" aria-labelledby="admin-tab-automation"${hide('automation')}>${box('Automatisierung', automationPanel(v.s))}</section>
     <section id="admin-panel-announce" role="tabpanel" aria-labelledby="admin-tab-announce"${hide('announce')}>${box(
       'Servernachricht',
       '<p>Die Nachricht geht an alle Spieler und per Push an Geräte mit aktivierten Benachrichtigungen.</p><form id="announceform"><label for="announce-text">Nachricht</label><br><textarea id="announce-text" maxlength="500" rows="4" required></textarea><p><button type="submit">An alle senden</button></p></form>',

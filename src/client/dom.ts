@@ -1,5 +1,7 @@
 // Small reads and writes of the page that main.ts and the client features
 // share (#322).
+import { atEnd } from './logic/chat-scroll.ts';
+
 /** The first element that matches. */
 export const $ = <T extends HTMLElement = HTMLElement>(sel: string): T | null =>
   document.querySelector<T>(sel);
@@ -41,12 +43,11 @@ export const setById = (id: string, value: string): void => {
  */
 export function keepChatScroll(root: ParentNode, end = false): () => void {
   const log = root.querySelector<HTMLElement>('.chat-log');
-  const atEnd =
-    end || !log || log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  const keepEnd = end || !log || atEnd(log);
   const top = log?.scrollTop ?? 0;
   return () => {
     const next = root.querySelector<HTMLElement>('.chat-log');
-    if (next) next.scrollTop = atEnd ? next.scrollHeight : top;
+    if (next) next.scrollTop = keepEnd ? next.scrollHeight : top;
   };
 }
 

@@ -22,12 +22,13 @@ import {
   splitLoot,
   UNION_RANGES,
   unionFlight,
+  unionTimingOn,
 } from '../../union.ts';
 import type { Universe } from '../../types.ts';
 import { facts, formulas, minutes, number, say, section } from '../say.ts';
 import type { Block, LexState, PageDef, PageSection } from '../types.ts';
 
-/** The number settings of the union in the order of the registry; the switch is the last. */
+/** The number settings of the union in the order of the registry, before the switches. */
 const UNION_KEYS = ['fleets', 'players', 'cutoff'] as const;
 
 /** The value of a live setting of the round, from the universe. */
@@ -158,13 +159,21 @@ const cutoffWords = (u: Universe): string => {
     : 'Eine Sperre kurz vor der Ankunft gibt es in dieser Runde nicht.';
 };
 
-const unionOpen = (): PageSection =>
+const unionOpen = (s: LexState): PageSection =>
   section(
     'union-open',
     'Verbandsangriff: planen, einladen, beitreten',
     say(
-      'Einen Angriffsverband planst du mit einem eigenen [[mission-attack|Sturmangriff]]: Im Flottenauftrag planst du in der Zeile Verband einen neuen Verband und wählst seine Ankunft. Deine Flotte fliegt mit der Geschwindigkeit los, die sie genau dann ans Ziel bringt, und führt den Verband an. Der Anführer lädt Verbündete mit Namen ein, nicht den Besitzer des Ziels; die Eingeladenen zählen schon gegen die Grenze der Spieler. Wer Verbündeter ist, bestimmt dieselbe Einstellung wie bei der Wache. Beitreten heißt, einen Sturmangriff auf dasselbe Ziel zu schicken, mit allen Prüfungen eines Angriffs: Schiffe, Treibstoff, Flottenslots, Urlaubsmodus und Schutz des Ziels. Der Anführer und wer schon im Verband ist, braucht keine Einladung, alle anderen schon; ein Spieler darf mehrere Flotten schicken. Ein Spieler im Urlaubsmodus kann nicht beitreten.',
+      'Einen Angriffsverband planst du mit einem eigenen [[mission-attack|Sturmangriff]]: Im Flottenauftrag wählst du in der Zeile Verband einen neuen Verband. Mit aktiviertem Timing kannst du seine Ankunft wählen. Die Flotte, mit der du den Verband gründest, führt ihn an. Der Anführer lädt Verbündete mit Namen ein, nicht den Besitzer des Ziels; die Eingeladenen zählen schon gegen die Grenze der Spieler. Wer Verbündeter ist, bestimmt dieselbe Einstellung wie bei der Wache. Beitreten heißt, einen Sturmangriff auf dasselbe Ziel zu schicken, mit allen Prüfungen eines Angriffs: Schiffe, Treibstoff, Flottenslots, Urlaubsmodus und Schutz des Ziels. Der Anführer und wer schon im Verband ist, braucht keine Einladung, alle anderen schon; ein Spieler darf mehrere Flotten schicken. Ein Spieler im Urlaubsmodus kann nicht beitreten. Bei deaktiviertem Timing startet deine Flotte sofort mit der gewählten Geschwindigkeit. Ihre Flugzeit bestimmt die Ankunft des Verbands.',
     ),
+    // The planned start of the leader's fleet (owner, 2026-11-28, #478) [V].
+    ...(unionTimingOn(s.round)
+      ? [
+          say(
+            'Liegt die Ankunft so spät, dass deine Flotte selbst mit der langsamsten Geschwindigkeit zu früh da wäre, startet sie später von selbst: zur Ankunft weniger ihrer Flugzeit mit der Geschwindigkeit, die du im Flottenauftrag wählst. Bis dahin bleiben die Schiffe auf dem Planeten, verteidigen ihn und können dort verloren gehen; kein anderer Auftrag nimmt sie, der Flottenslot zählt schon ab der Planung, und den Urlaubsmodus kannst du so lange nicht beginnen. Beim Start fliegt, was von den geplanten Schiffen noch da ist, und erst dann wird der Treibstoff bezahlt. Ist keines der Schiffe mehr da, reicht das Promethium nicht oder lässt das Ziel den Angriff nicht mehr zu, startet nichts, und der Verband ist aufgelöst: Alle beigetretenen Flotten kehren um. Den geplanten Start kannst du in den Flottenbewegungen abbrechen; auch das löst den Verband auf. Eine Flotte, die später startet, nimmt keine Ladung mit.',
+          ),
+        ]
+      : []),
   );
 
 const unionTiming = (s: LexState): PageSection =>
@@ -228,7 +237,7 @@ const page: PageDef = {
     guardWho(s),
     guardFights(),
     guardLeaves(),
-    unionOpen(),
+    unionOpen(s),
     unionTiming(s),
     unionLootRecall(),
   ],

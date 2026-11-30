@@ -364,7 +364,7 @@ describe('Wache stellen und Verbandsangriff say what the rules do', () => {
       'Verbündete für Halten und Verband: Gilde und Freunde',
     );
     expect(text).toContain(
-      'Die Haltezeit beträgt 0, 1, 2, 4, 8, 16 oder 32 Stunden.',
+      'Die Haltezeit beträgt 2, 4, 8, 16 oder 32 Stunden.',
     );
     expect(text).toContain(
       'höchstens 4 verschiedene Spieler mit zusammen höchstens 15 Flotten',

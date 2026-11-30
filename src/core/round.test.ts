@@ -27,6 +27,8 @@ const other = (s: RoundSetting): number | boolean =>
 const changed: Values = Object.fromEntries(
   settings.map((s) => [s.name, other(s)]),
 );
+// Two distinct hours keep the enabled window valid in the alternate fixture.
+changed.nightProtectionEnd = 22;
 /** The name under which a setting is sent: its group, else its own. */
 const sentAs = (s: RoundSetting): string => s.group?.name ?? s.name;
 /** What the admin sends to set one setting, the rest of a group as `current`. */
@@ -65,10 +67,7 @@ describe('the values stored by a round', () => {
       ),
     );
     const stored = Object.fromEntries(
-      settings.map((s) => [
-        s.key,
-        s.kind === 'switch' ? Number(other(s)) : (other(s) as number),
-      ]),
+      settings.map((s) => [s.key, Number(changed[s.name])]),
     );
     expect(storedValues((k) => stored[k])).toEqual(changed);
     for (const s of settings.filter((x) => x.kind === 'switch')) {

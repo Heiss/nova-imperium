@@ -176,6 +176,15 @@ describe('planning a union in the fleet form (#466, A1a)', () => {
     fleetForm.mission = 'attack';
     expect(fleet(attack())).toContain('id="t_plan_row"');
   });
+  it('keeps the option to found a union and hides the date when timing is off', () => {
+    const off = attack();
+    off.s.round = { ...off.s.round, unionTimingOn: 0 };
+    fleetForm.union = 'plan';
+    fleetForm.plan = '2026-11-28T12:30';
+    const html = fleet(off);
+    expect(html).toContain('<option selected value="plan">');
+    expect(html).not.toContain('id="t_plan_row"');
+  });
   it('asks for the arrival of the union, date and time, once it is chosen', () => {
     expect(fleet(attack())).not.toContain('id="t_plan_row"');
     fleetForm.union = 'plan';

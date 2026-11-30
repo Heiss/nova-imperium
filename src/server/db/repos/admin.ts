@@ -10,6 +10,12 @@ import { levels, type Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** The filter of the audit list (built by `auditFilter` in audit.ts). */
+/** A check of #181 that is on: since when, and its stage (#468: 1 to 3). */
+export interface BotCheckRow {
+  since: number;
+  stage: 1 | 2 | 3;
+}
+
 export interface AuditFilter {
   player: string;
   action: string;
@@ -59,10 +65,10 @@ export interface Admin {
   suspension(uid: string, now: number): Suspension | undefined;
   suspend(uid: string, reason: string, until: number | null): void;
   unsuspend(uid: string): void;
-  /** Since when the check of #181 is on for the player, or null (off, the default). */
-  botCheckSince(uid: string): number | null;
-  /** Switches the check on from `since`, or off with null (#181). */
-  setBotCheck(uid: string, since: number | null): void;
+  /** The check of #181 of the player, since when and its stage (#468), or null (off, the default). */
+  botCheck(uid: string): BotCheckRow | null;
+  /** Sets the check with its start and stage, or switches it off with null (#181, #468). */
+  setBotCheck(uid: string, check: BotCheckRow | null): void;
   /** The game actions of the audit log of `actor` from `from`, by time (#181). */
   gameActions(actor: string, from: number): { time: number; action: string }[];
 }
@@ -208,23 +214,24 @@ class SqliteAdmin implements Admin {
     this.db.prepare('DELETE FROM suspensions WHERE player = ?').run(uid);
   }
 
-  botCheckSince(uid: string): number | null {
+  botCheck(uid: string): BotCheckRow | null {
     const row = this.db
-      .prepare('SELECT since FROM bot_checks WHERE player = ?')
-      .get(uid) as { since: number } | undefined;
-    return row?.since ?? null;
+      .prepare('SELECT since, stage FROM bot_checks WHERE player = ?')
+      .get(uid) as BotCheckRow | undefined;
+    return row ?? null;
   }
 
-  setBotCheck(uid: string, since: number | null): void {
-    if (since === null)
+  setBotCheck(uid: string, check: BotCheckRow | null): void {
+    if (check === null)
       this.db.prepare('DELETE FROM bot_checks WHERE player = ?').run(uid);
     else
       this.db
         .prepare(
-          `INSERT INTO bot_checks (player, since) VALUES (?, ?)
-           ON CONFLICT(player) DO UPDATE SET since = excluded.since`,
+          `INSERT INTO bot_checks (player, since, stage) VALUES (?, ?, ?)
+           ON CONFLICT(player) DO UPDATE SET since = excluded.since,
+             stage = excluded.stage`,
         )
-        .run(uid, since);
+        .run(uid, check.since, check.stage);
   }
 
   gameActions(actor: string, from: number): { time: number; action: string }[] {

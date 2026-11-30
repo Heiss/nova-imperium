@@ -13,6 +13,10 @@ import {
   storedValues,
 } from '../../core/round.ts';
 import { type Ctx, fail } from './context.ts';
+import {
+  nightAttackRefusal,
+  roundSettings as nightSettings,
+} from '../../core/night-protection.ts';
 
 export function roundRules(
   ctx: Ctx,
@@ -23,6 +27,13 @@ export function roundRules(
     ...storedValues((key) => ctx.admin.setting(key), settings),
   } as RoundRules;
 }
+
+export const nightOrderRefusal = (
+  ctx: Ctx,
+  mission: string,
+  arrival: number,
+): string | null =>
+  nightAttackRefusal(roundRules(ctx, nightSettings), mission, arrival);
 
 /**
  * When the current round started (#220): set by every new round; the

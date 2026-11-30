@@ -23,6 +23,7 @@
   import { panels } from '../logic/admin-panels.svelte.ts';
   import AdminBotCheck from './AdminBotCheck.svelte';
   import AdminTotp from './AdminTotp.svelte';
+  import AdminAutomation from './AdminAutomation.svelte';
   import AdminDiagnostics from './AdminDiagnostics.svelte';
   import AdminErrors from './AdminErrors.svelte';
   import AdminInvitations from './AdminInvitations.svelte';
@@ -31,6 +32,7 @@
   import { adminExplain } from './admin-explain-state.svelte.ts';
   import AdminExplainPanel from './AdminExplainPanel.svelte';
   import Box from './Box.svelte';
+  import PresetRow from './PresetRow.svelte';
   import RoundArchive from './RoundArchive.svelte';
 
   let { page }: { page: AdminPage | null } = $props();
@@ -46,7 +48,9 @@
       {#each rows as row (`${page?.settings.owner}/${row.key}`)}
         <tr>
           <td>
-            <label for="set_{row.key}">{row.label}</label>
+            <label for="set_{row.key}">{row.label}</label>{#if row.mark}<span
+                class="mark mark-{row.mark.kind}">{row.mark.label}</span
+              >{/if}
             <button
               type="button"
               class="exq"
@@ -189,6 +193,7 @@
     hidden={shown !== 'universe'}
   >
     <Box title="Universum">
+      <PresetRow place="universe" />
       {#each page.settings.sections as section, i (section.heading ?? i)}
         {#if section.heading}
           <details
@@ -231,6 +236,20 @@
       Alle Spieler behalten ihr Konto und bekommen einen frischen Planeten.
       <button class="red" data-act="reset">Neue Runde starten</button>
     </Box>
+  </section>
+  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+  <section
+    id="admin-panel-automation"
+    role="tabpanel"
+    aria-labelledby="admin-tab-automation"
+    hidden={shown !== 'automation'}
+  >
+    <Box title="Automatisierung"
+      ><AdminAutomation
+        specs={page.automation?.specs ?? []}
+        values={page.automation?.values ?? {}}
+      /></Box
+    >
   </section>
   <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
   <section

@@ -422,7 +422,7 @@ describe('a Wache stellen and the vacation mode (#55, #223)', () => {
     return ctx;
   };
   const hold = (to = { g: 1, s: 1, p: 5 }, kind?: string) =>
-    ({ ...attack(to, 'hold', kind), hold: 1 }) as const;
+    ({ ...attack(to, 'hold', kind), hold: 2 }) as const;
 
   it('is refused like every action while the sender is in vacation mode, a launch and a recall, and works after the end', () => {
     const ctx = allies(world());
@@ -701,7 +701,7 @@ describe('a vacation and the fleets that hold at the host (#55, #223, owner, 202
     ctx.clock.t = START + 50 * HOUR_MS;
     stop(ctx);
     expect(
-      act(ctx, 'send', { ...attack(undefined, 'hold'), hold: 1 }, 'u_Bert'),
+      act(ctx, 'send', { ...attack(undefined, 'hold'), hold: 2 }, 'u_Bert'),
     ).toContain('unterwegs');
   });
 });

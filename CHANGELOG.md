@@ -1,5 +1,23 @@
 # Neuigkeiten
 
+## Version 26.11.32 – 29.11.2026
+
+### Neu
+
+- Admin: Die Voreinstellung „Standard“ setzt die Einstellungen in „Neue Runde“ und unter „Universum“ mit einem Klick auf die Standardwerte; erst „Speichern“ unten übernimmt sie.
+- Admin: „Automatisierung prüfen“ hat jetzt Stufen: „Prüfen“ und „Prüfen“ mit leichter oder starker Bremse, die die Aktionen eines Spielers verlangsamt. Die Werte der Bremsen und die „Nachricht bei Bremse“ stehen im neuen Reiter „Automatisierung“.
+- Chatfenster: Unten rechts öffnet „Chat“ ein Fenster mit Gilden-Chat und privaten Nachrichten, je mit der Zahl der ungelesenen; die Spielleitung schaltet es pro Runde. Auf dem Telefon gibt es kein Fenster. Der Gilden-Chat ist jetzt auch ein Reiter unter „Nachrichten“.
+- Die Spielleitung kann pro Runde eine Nachtruhe mit Beginn und Ende einschalten. Maßgeblich ist die Ankunftszeit in Berlin. Friedliche Flüge und bereits gestartete Angriffe laufen weiter.
+
+### Geändert
+
+- Gilden: Die Gildenübersicht und das Feld „Punkte“ einer Gilde nennen jetzt den „Stand“ der Punkte, wie die Highscore. Die Gildenpunkte ändern sich nur bei den Aktualisierungen der Highscore.
+- Verbandsangriff: Admins können das Timing pro Runde ein- und ausschalten. Mit Timing kann der Anführer eine spätere Ankunft wählen und seine Flotte automatisch starten lassen. Ohne Timing müssen neue Verbände sofort starten.
+
+### Behoben
+
+- Highscore: Ein Neustart des Servers, etwa bei einem Update, berechnet die Highscore nicht mehr außer der Reihe neu. Rangliste und „Stand“ bleiben bis zur nächsten planmäßigen Aktualisierung.
+
 ## Version 26.11.31 – 28.11.2026
 
 ### Neu

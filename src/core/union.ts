@@ -42,7 +42,7 @@ export const roundHeading = 'Verbandsangriff';
  * The settings of the attack union as entries of the registry of the round
  * settings (#283, #310): number fields of the dialog „Neue Runde“ and,
  * `live`, rows of the universe settings (owner, 2026-11-17, X1). The order
- * numbers 200 to 240 follow the 100 and 110 of holding by a gap; 220, the
+ * numbers 200 to 250 follow the 100 and 110 of holding by a gap; 220, the
  * delay, went with #466 (8a).
  */
 export const roundSettings = [
@@ -100,6 +100,21 @@ export const roundSettings = [
     order: 240,
     ...LIVE_SWITCH,
   },
+  {
+    kind: 'number',
+    key: 'roundUnionTimingOn',
+    name: 'unionTimingOn',
+    label: 'Timing für Verbandsangriffe aktiviert',
+    order: 250,
+    ...LIVE_SWITCH,
+    choices: [
+      { value: 1, label: 'Ja' },
+      { value: 0, label: 'Nein' },
+    ],
+    explain: {
+      text: 'Erlaubt den automatischen Spätstart der Anführerflotte. Bei Nein startet die Flotte sofort mit der gewählten Geschwindigkeit. Bereits geplante Starts laufen weiter.',
+    },
+  },
 ] as const satisfies readonly RoundSetting[];
 
 /**
@@ -109,6 +124,26 @@ export const roundSettings = [
  */
 export const unionOpen = (round: { unionOn?: number }): boolean =>
   round.unionOn !== 0;
+
+/** Whether a new union may schedule a later launch for its leader. */
+export const unionTimingOn = (
+  round: { unionTimingOn?: number } = {},
+): boolean => round.unionTimingOn !== 0;
+
+export const UNION_TIMING_OFF_REFUSAL =
+  'Das Timing für Verbandsangriffe ist ausgeschaltet. Starte den Verband mit der gewählten Geschwindigkeit.';
+
+/** The leader can start at the selected speed and use the resulting arrival. */
+export function immediateUnionFlight(at: {
+  dist: number;
+  speed: number;
+  pct: number;
+  universe: Universe;
+  now: number;
+}): { arr: number; pct: number; ms: number } {
+  const ms = flightMs(at.dist, at.speed, at.pct, at.universe);
+  return { arr: at.now + ms, pct: at.pct, ms };
+}
 
 /** The refusal while the switch is off [V], as the one of „Wache stellen“. */
 export const UNION_OFF_REFUSAL =
@@ -241,6 +276,9 @@ export const flightRefusal = (
     ? joinMessage('early', limits, `am ${when(flight.earliest)}`)
     : joinMessage('late', limits);
 
+/** The mission of every fleet of an attack union: the Sturmangriff (#225). */
+export const UNION_MISSION = 'attack';
+
 /** The slowest and the fastest speed of a fleet, in tenths (10 % and 100 %). */
 export const SLOWEST = 1;
 export const FASTEST = 10;
@@ -276,6 +314,20 @@ export function unionFlight(x: {
   const pct = drive / ((left * x.universe.speed) / 1000 - 10);
   return { pct: Math.min(FASTEST, Math.max(SLOWEST, pct)) };
 }
+
+/**
+ * When the leader's fleet starts by itself for a union arriving at `arr`
+ * that it cannot reach at once even at 10 % (owner, 2026-11-28, #478): its
+ * arrival minus its flight at the speed step `pct` the leader chose (tenths,
+ * 1 to 10) [V], so it arrives exactly at `arr`.
+ */
+export const plannedStart = (x: {
+  dist: number;
+  speed: number;
+  universe: Universe;
+  arr: number;
+  pct: number;
+}): number => x.arr - flightMs(x.dist, x.speed, x.pct, x.universe);
 
 /**
  * The loot of a won battle split between the fleets of the union by their

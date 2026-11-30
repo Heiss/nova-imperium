@@ -456,8 +456,10 @@ function actionRoute(
       user.id,
       keyOf(call.req),
       () => {
-        // Per account; every action counts, refused ones too (#328).
+        // Per account; every action counts, refused ones too (#328); a
+        // braked account is braked on top (#468).
         actions.check(user, call.requestId);
+        actions.brake(user, call.requestId, String(call.body.type));
         return actionReply(ctx, user, call);
       },
       (reply) => freshState(reply, () => actionState(ctx, user, call)),

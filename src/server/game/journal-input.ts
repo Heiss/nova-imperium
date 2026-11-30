@@ -66,6 +66,7 @@ export const INPUT: Readonly<Record<string, Spec>> = {
     price: 'keep',
   },
   inviteUnion: { id: 'keep', name: 'seatByName' },
+  cancelPlan: { id: 'keep' },
   // The account and its rewards.
   abandon: { target: 'keep', created: 'keep' },
   claimAchievement: { id: 'keep' },
@@ -119,6 +120,7 @@ export const INPUT: Readonly<Record<string, Spec>> = {
   roundRewind: { round: 'keep' },
   // The admin.
   settings: { settings: 'keep' },
+  botSettings: { settings: 'keep' },
   reset: 'scalars',
   endzeit: { minutes: 'keep' },
   closeRound: {},

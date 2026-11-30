@@ -7,6 +7,7 @@
 // logic/fleet-form.svelte.ts (#332), which the form binds; the handlers read
 // and write it, and logic/fleet-choice.ts works out what the form shows.
 import { settle } from '../../core/settle.ts';
+import { nightAttackRefusal } from '../../core/night-protection.ts';
 import type { Planet, Resources } from '../../core/types.ts';
 import { $, setField } from '../dom.ts';
 import { clampInt, dur, fmt } from '../logic/format.ts';
@@ -17,6 +18,7 @@ import {
   cargoPreview,
   cargoOne,
   type FleetForm,
+  type FleetPreview,
   fleetPreview,
 } from '../logic/game.ts';
 import { SPEEDS } from '../logic/fleet.ts';
@@ -26,6 +28,7 @@ import { targetInfo } from '../logic/fleet-target.ts';
 import { client } from '../logic/state.svelte.ts';
 import {
   PLAN,
+  freeShips,
   planJoin,
   type UnionJoin,
   unionArrivalLine,
@@ -55,7 +58,7 @@ const choiceOf = (): FleetChoice =>
 /** The ships typed, kept to the ones the planet has. */
 function shipsOf(): Record<string, number> {
   const ships: Record<string, number> = {};
-  const have = client.view!.P.ships;
+  const have = freeShips(client.game!, client.view!.P);
   for (const [k, typed] of Object.entries(fleetForm.ships)) {
     const n = clampInt(typed, 0, have[k] ?? 0);
     if (n > 0) ships[k] = n;
@@ -72,13 +75,14 @@ const cargoOf = (): FleetForm['cargo'] => ({
 
 /**
  * The union the fleet joins (#225), or the arrival of one it plans (#466):
- * the time of the field, 0 while it is empty, which the server refuses.
+ * the time of the field, 0 while it is empty, or 'now' when timing is off.
  */
 function unionFields(
   union: string,
-  plan: string,
+  plan: string | null,
 ): Pick<FleetForm, 'union' | 'plan'> {
   if (union !== PLAN) return union ? { union } : {};
+  if (plan === null) return { plan: 'now' };
   const arr = new Date(plan).getTime();
   return { plan: Number.isNaN(arr) ? 0 : arr };
 }
@@ -175,6 +179,7 @@ function formJoin(f: FleetForm): UnionJoin | null {
   const fleet = {
     dist: distance(view.P, f.to),
     speed: fleetSpeed(f.ships, view.R),
+    pct: f.pct,
   };
   // A plan of 0 is a field still empty.
   if (f.plan !== undefined)
@@ -187,6 +192,19 @@ const flying = (
   join: UnionJoin | null,
 ): Extract<UnionJoin, { pct: number }> | undefined =>
   join && 'pct' in join ? join : undefined;
+
+function flightArrival(
+  mission: string,
+  now: number,
+  preview: FleetPreview,
+  join: UnionJoin | null,
+): string {
+  if (join && 'refusal' in join) return unionArrivalLine(join);
+  const arrival = join?.arr ?? now + preview.ms + preview.stay;
+  const refused = nightAttackRefusal(client.game!.round, mission, arrival);
+  if (refused) return unionArrivalLine({ refusal: refused });
+  return join ? unionArrivalLine(join) : arrivalLine(mission, now, preview);
+}
 
 function fleetCalc(): void {
   if (!$('#t_g') || !client.view || !client.game) return;
@@ -213,7 +231,7 @@ function fleetCalc(): void {
   const now = client.now();
   set('i_dist', fmt(pv.dist));
   set('i_dur', dur(pv.ms));
-  set('i_arr', join ? unionArrivalLine(join) : arrivalLine(f.mission, now, pv));
+  set('i_arr', flightArrival(f.mission, now, pv, join));
   set(
     'i_fuel',
     `<span class="${pv.fuelShort ? 'bad' : ''}">${fmt(pv.fuel)}</span> Promethium`,
@@ -232,7 +250,8 @@ const shipKeys = (): string[] =>
   );
 
 /** All of the ship `k` on the shown planet, as the field shows it. */
-const allOf = (k: string): string => String(client.view!.P.ships[k] ?? 0);
+const allOf = (k: string): string =>
+  String(freeShips(client.game!, client.view!.P)[k] ?? 0);
 
 /** The ship selection: all, none, the most of one kind. */
 const selectionActs = (): Record<string, Handler> => ({

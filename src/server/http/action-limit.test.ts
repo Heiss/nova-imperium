@@ -8,6 +8,7 @@ import {
   ACTIONS_PER_MINUTE,
   actionLimit,
   type ActionLimit,
+  brakeCounter,
 } from './action-limit.ts';
 
 // The password check is the cost of every login here; the result of the same
@@ -381,5 +382,67 @@ describe('the audit entry of the limit (#328)', () => {
     const anna = ctx.players.byName('Anna')!;
     for (let i = 0; i < 120; i++) limit.check(anna, `req${i}`);
     expect(() => limit.check(anna, 'req120')).toThrow('disk full');
+  });
+});
+
+// The memory of the brake of #468: the sweep forgets a window and a last
+// action once they can no longer refuse, and the note of the brake after its
+// hour, as the note of the limit.
+describe('the sweep of the brake (#468)', () => {
+  function braked() {
+    const ctx = testCtx(START);
+    addUser(ctx, 'Anna');
+    const anna = ctx.players.byName('Anna')!;
+    ctx.admin.setBotCheck(anna.id, { since: START, stage: 3 });
+    let asked = 0;
+    const ask = ctx.admin.lastAuditTime.bind(ctx.admin);
+    ctx.admin.lastAuditTime = (id, action) => {
+      if (action === 'brake') asked++;
+      return ask(id, action);
+    };
+    const counter = brakeCounter(ctx.now);
+    const limit = actionLimit(ctx, counter);
+    const refused = (type = 'build'): boolean => {
+      try {
+        limit.brake(anna, 'req', type);
+        return false;
+      } catch (error) {
+        expect(error).toBeInstanceOf(GameError);
+        return true;
+      }
+    };
+    return { ctx, counter, limit, refused, asked: () => asked };
+  }
+
+  it('holds a window and a last action for a minute, not longer', () => {
+    const { ctx, counter, limit, refused } = braked();
+    expect(refused()).toBe(false);
+    expect(refused()).toBe(true);
+    // An action the page sends by itself holds nothing.
+    expect(refused('read')).toBe(false);
+    expect(counter.size).toBe(2);
+    ctx.clock.t = START + MINUTE - 1;
+    limit.sweep();
+    expect(counter.size).toBe(2);
+    ctx.clock.t = START + MINUTE;
+    limit.sweep();
+    expect(counter.size).toBe(0);
+  });
+
+  it('forgets the note of the brake in a sweep an hour after it, not before', () => {
+    const { ctx, limit, refused, asked } = braked();
+    refused();
+    expect(refused()).toBe(true);
+    expect(asked()).toBe(1);
+    ctx.clock.t = START + HOUR - 1;
+    limit.sweep();
+    refused();
+    expect(refused()).toBe(true);
+    expect(asked()).toBe(1);
+    ctx.clock.t = START + HOUR;
+    limit.sweep();
+    refused();
+    expect(refused()).toBe(true);
+    expect(asked()).toBe(2);
   });
 });

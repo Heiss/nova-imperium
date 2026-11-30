@@ -48,13 +48,12 @@ generated: { by: claude-code/web, at: 2026-11-25T09:30:00Z }
     (`ROUND_SETTINGS`, `live: true`, so also a row of the universe
     settings): „Highscore-Aktualisierungen pro Tag (0 = Echtzeit)“, 0 to
     24. N times a day means every 24/N hours.
-  * **[E]** The slots are UTC, independent of the time zone of the server
-    (owner, 2026-11-26, 149e): the first pass of a UTC day is at 23:05 UTC
-    of the day before, then every 24/N hours (N = 3: 23:05, 07:05 and
-    15:05 UTC, that is 00:05, 08:05 and 16:05 in German winter time and
-    01:05, 09:05 and 17:05 in summer time). Before the first slot of a day
-    the slots of the day before count. „Stand“ is shown on the clock of the
-    browser.
+  * **[E]** Scheduled daily game jobs start at 00:05 UTC (owner,
+    2026-11-29). The highscore runs its first pass at 00:05 UTC and then
+    every 24/N hours, independent of the server's time zone. With N = 3
+    the slots are 00:05, 08:05 and 16:05 UTC. Before the first slot of a
+    day, the last slot of the previous day still applies. „Stand“ is
+    shown on the clock of the browser.
   * **[E]** „Live“ (0) means one pass at most every 10 s, not one per call,
     as the requirement of weak hardware asks.
   * **[E]** The pass runs in the clock of the server at its time, so the
@@ -86,9 +85,9 @@ generated: { by: claude-code/web, at: 2026-11-25T09:30:00Z }
     highscore with the default can be up to 8 h old (owner, 2026-11-25).
     **[V]** As built: `server/game/scores.ts` makes one pass (`scorePass`:
     each planet settled once for the total and the categories) and keeps it
-    per database in the memory of the server (`storedScores`); a restart
-    makes a new pass at the first reader. A pass holds until the next slot
-    (`core/highscore-passes.ts`: `lastSlot` from 23:05 UTC on UTC
+    per database in the memory of the server (`storedScores`) and, since
+    #491, in the database. A pass holds until the next slot
+    (`core/highscore-passes.ts`: `lastSlot` from 00:05 UTC on UTC
     milliseconds only, every 24/N hours; a pass made between two slots, at a start,
     holds until the next) or, live, 10 s. The clock of the server makes the
     pass of a slot at its time (`scoreBeat` after the arrivals; live waits
@@ -102,6 +101,35 @@ generated: { by: claude-code/web, at: 2026-11-25T09:30:00Z }
     „Highscore“, the name of the view (the owner gave the label only). A
     property test holds the one pass equal to the two passes before it,
     frozen in `scores.test.ts`.
+  * **[E]** (owner, 2026-11-28, #491) The pass is stored in the SQLite
+    database, so a restart of the server (an update) does not make a new
+    one: the highscore and its „Stand“ stay, and the next pass comes at its
+    scheduled time.
+  * **[V]** Built (#491): the table `score_pass` (migration
+    `20261128T1300-score-pass`, repository `scorePasses`) holds one row,
+    the newest pass: the round it was made for (`roundOf`: the start of the
+    round, the revision of the scores and `PASS_VERSION`, a version of the
+    code raised with every change of the pass or its formula), its time and
+    the totals and categories as JSON. Every new pass is written with it,
+    whoever makes it: the clock, a reader, a live pass (at most every 10 s)
+    and „Neue Runde“ in its transaction. After a restart the memory is empty
+    and the stored row is taken while it is of the same round, revision and
+    version, has the shape of a pass and holds; else, and without a row (the
+    first start after #491), a new pass is made as before. The memory is
+    taken only while the database holds the same pass (round and time), so
+    a transaction that rolled back after a new pass leaves the older pass
+    of the database, which then wins. A new round empties the table (round
+    reset, order 130) and then stores its own pass at once. Nothing changes
+    for the players; the archive of a round still makes its own pass.
+    `src/server/game/scores-restart.test.ts` starts a second connection on
+    the same file database.
+* **[E]** 2026-11-28 (#494): the guild view shows the „Stand“ of its
+  points, as the highscore does. **[V]** As built: the words and format of
+  the highscore (`highscoreStand`, from the same `scoresAt`), a line
+  `.dim.stand` under the list of „Gildenübersicht“ and under the sums in the
+  box „Punkte“ of a guild; none while the guild points are hidden (182a) or
+  the state names no pass. No new text. `guild-points-stand.test.ts` holds
+  the guild points unchanged between two passes.
 * **[E]** The parts that are the same for every player are built once and
   sent to all (owner, 2026-11-25): `galaxy` (`state.ts`: its builder ignores
   the player), `players`, the universe and the rules of the round. Each is
