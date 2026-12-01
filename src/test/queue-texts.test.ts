@@ -10,7 +10,6 @@ import {
 import {
   BUILD_BUSY_NOTE,
   BUILD_BUSY_REFUSAL,
-  NEEDS_LAB_BUSY,
   RESEARCH_BUSY_NOTE,
   RESEARCH_BUSY_REFUSAL,
 } from '../core/queue-texts.ts';
@@ -46,11 +45,8 @@ describe('the texts of a busy queue (#581)', () => {
       RESEARCH_BUSY_NOTE,
     );
     expect(NEEDS_RESEARCH).toEqual(RESEARCH_BUSY_NOTE);
-    // The list of requirements says the lab with its article (open question).
-    expect(NEEDS_BUILD).toEqual({
-      ...BUILD_BUSY_NOTE,
-      labBusy: NEEDS_LAB_BUSY,
-    });
+    // Without the article, as the list of buildings (owner, 2026-12-01, #581).
+    expect(NEEDS_BUILD).toEqual(BUILD_BUSY_NOTE);
   });
 
   it('keeps the wordings the players know', () => {
@@ -72,6 +68,5 @@ describe('the texts of a busy queue (#581)', () => {
       busy: 'Es wird bereits geforscht',
       labUpgrading: 'Scholarium wird ausgebaut',
     });
-    expect(NEEDS_LAB_BUSY).toBe('Das Scholarium forscht gerade');
   });
 });

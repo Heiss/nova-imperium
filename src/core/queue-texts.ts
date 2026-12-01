@@ -33,10 +33,3 @@ export const RESEARCH_BUSY_NOTE: Readonly<Record<ResearchBusy, string>> = {
   busy: 'Es wird bereits geforscht',
   labUpgrading: 'Scholarium wird ausgebaut',
 };
-
-/**
- * The note of a busy lab in the list of requirements, which has said it
- * with the article since #64 while the list of buildings says it without;
- * kept until the owner chooses one wording (#581, open question).
- */
-export const NEEDS_LAB_BUSY = 'Das Scholarium forscht gerade';
