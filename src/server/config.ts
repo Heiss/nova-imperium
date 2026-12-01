@@ -12,6 +12,12 @@ export interface SmtpConfig {
   from: string;
 }
 
+/** The GitHub App of the error reports (#549); the owner creates it. */
+export interface GithubAppConfig {
+  clientId: string;
+  clientSecret: string;
+}
+
 export interface Config {
   host: string;
   port: number;
@@ -27,6 +33,8 @@ export interface Config {
   emailLoginCodes: boolean;
   webPush: boolean;
   smtp: SmtpConfig | null;
+  /** Null until both the client ID and the secret are set (#549). */
+  githubApp: GithubAppConfig | null;
 }
 
 type Env = Record<string, string | undefined>;
@@ -80,10 +88,16 @@ export const SETTINGS = [
   'SMTP_USERNAME',
   'SMTP_PASSWORD',
   'MAIL_FROM',
+  'GITHUB_APP_CLIENT_ID',
+  'GITHUB_APP_CLIENT_SECRET',
 ] as const;
 
 /** Variables that may come from a file through NAME_FILE. */
-export const SECRETS = ['SMTP_USERNAME', 'SMTP_PASSWORD'] as const;
+export const SECRETS = [
+  'SMTP_USERNAME',
+  'SMTP_PASSWORD',
+  'GITHUB_APP_CLIENT_SECRET',
+] as const;
 
 class Collector {
   errors: string[] = [];
@@ -193,6 +207,20 @@ function smtp(c: Collector): SmtpConfig | null {
   return { host, port, tls, username, password, from };
 }
 
+/** The GitHub App of the error reports: both values or none (#549). */
+function githubApp(c: Collector): GithubAppConfig | null {
+  const clientId = c.text('GITHUB_APP_CLIENT_ID');
+  const clientSecret = c.secret('GITHUB_APP_CLIENT_SECRET').trim();
+  if (!clientId && !clientSecret) return null;
+  if (!clientId || !clientSecret) {
+    c.errors.push(
+      'GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET are set together or not at all.',
+    );
+    return null;
+  }
+  return { clientId, clientSecret };
+}
+
 export function loadConfig(
   env: Env,
   readFile: ReadFile,
@@ -215,6 +243,7 @@ export function loadConfig(
     emailLoginCodes: c.flag('NOVA_EMAIL_LOGIN_CODES', true),
     webPush: c.flag('NOVA_WEB_PUSH'),
     smtp: smtp(c),
+    githubApp: githubApp(c),
   };
   if (config.emailLoginCodes && !config.smtp)
     c.errors.push(

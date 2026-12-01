@@ -58,7 +58,38 @@ describe('configuration', () => {
         password: '',
         from: 'game@example.org',
       },
+      githubApp: null,
     });
+  });
+
+  it('takes the GitHub App of the error reports with both values or none (#549)', () => {
+    const app = {
+      GITHUB_APP_CLIENT_ID: 'Iv1.abc',
+      GITHUB_APP_CLIENT_SECRET: ' s3cret ',
+    };
+    expect(ok({ ...url, ...mail, ...app }).githubApp).toEqual({
+      clientId: 'Iv1.abc',
+      clientSecret: 's3cret',
+    });
+    const both =
+      'GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET are set together or not at all.';
+    expect(
+      errors({ ...url, ...mail, GITHUB_APP_CLIENT_ID: 'Iv1.abc' }),
+    ).toEqual([both]);
+    expect(errors({ ...url, ...mail, GITHUB_APP_CLIENT_SECRET: 's' })).toEqual([
+      both,
+    ]);
+    expect(
+      ok(
+        {
+          ...url,
+          ...mail,
+          GITHUB_APP_CLIENT_ID: 'Iv1.abc',
+          GITHUB_APP_CLIENT_SECRET_FILE: '/run/s',
+        },
+        () => 'from-file\n',
+      ).githubApp,
+    ).toEqual({ clientId: 'Iv1.abc', clientSecret: 'from-file' });
   });
 
   it('asks for the mail code unless it is set to 0 (94b, #401)', () => {

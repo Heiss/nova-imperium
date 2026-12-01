@@ -250,6 +250,20 @@ export function errorKinds(ctx: Ctx): Map<string, Kind> {
   return kinds;
 }
 
+/** The fingerprint of the server or browser error `id` of the log; null for none or a problem report. */
+export function errorKindOf(ctx: Ctx, id: number): string | null {
+  const row = ctx.db
+    .prepare(
+      "SELECT message, detail FROM error_events WHERE id = ? AND kind IN ('server', 'client')",
+    )
+    .get(id) as { message: string; detail: string } | undefined;
+  if (!row) return null;
+  const words = names(ctx);
+  return fingerprintOf(
+    kindOf(publicText(row.message, words), publicText(row.detail, words)),
+  );
+}
+
 /** What one report did. */
 export interface ReportResult {
   created: number;

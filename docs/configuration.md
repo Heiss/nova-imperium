@@ -40,12 +40,24 @@ invitation link from the admin panel.
 | `SMTP_PASSWORD` | –       | text                        | Secret. With Compose only through the file `secrets/smtp_password` (`SMTP_PASSWORD_FILE`).                                                            |
 | `MAIL_FROM`     | –       | address                     | Sender of the invitations. Required with `SMTP_HOST`.                                                                                                 |
 
+## Error reports to GitHub
+
+Optional (#549). With both values an admin connects the GitHub App once in
+the tab „Fehler“ of the admin panel; the server then reports technical
+errors, without anything of a person, to the issues of the game's
+repository. Without them the panel offers no connection and nothing is sent.
+
+| Variable                   | Default | Range | Meaning                                                                                                     |
+| -------------------------- | ------- | ----- | ----------------------------------------------------------------------------------------------------------- |
+| `GITHUB_APP_CLIENT_ID`     | –       | text  | Client ID of the GitHub App of the error reports. Set together with the secret.                             |
+| `GITHUB_APP_CLIENT_SECRET` | –       | text  | Secret. Client secret of that App; also as `GITHUB_APP_CLIENT_SECRET_FILE`. It also seals the stored token. |
+
 ## Secrets from files
 
 Every secret can come from a file instead: `NAME_FILE=/path`. The file is read
 once at the start, a trailing line break is removed. Setting both `NAME` and
 `NAME_FILE` stops the start. Variables that support it: `SMTP_USERNAME`,
-`SMTP_PASSWORD`.
+`SMTP_PASSWORD`, `GITHUB_APP_CLIENT_SECRET`.
 
 `compose.yaml` mounts `secrets/smtp_password` as the Docker secret
 `/run/secrets/smtp_password`. The file must be readable for uid 1000 (the user

@@ -1,6 +1,7 @@
 // A real HTTP server around createApp for route tests: requests with
 // fetch, the session cookie kept between calls, the server closed after
 // each test.
+import type { GithubApi } from '../server/error-report/github.ts';
 import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { afterEach, expect } from 'vitest';
@@ -35,6 +36,8 @@ export async function start(
     logs?: string[];
     ctx?: TestCtx;
     news?: News;
+    /** A fake GitHub App of the error reports (#549). */
+    github?: GithubApi | null;
   } = {},
 ) {
   const ctx = over.ctx ?? testCtx();
@@ -46,6 +49,7 @@ export async function start(
     publicDir: PUBLIC,
     log: (m) => over.logs?.push(m),
     news: over.news,
+    ...(over.github !== undefined ? { github: over.github } : {}),
   });
   const server = createServer((req, res) => void app.handle(req, res));
   servers.push(server);

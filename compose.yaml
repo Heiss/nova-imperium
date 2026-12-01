@@ -36,6 +36,9 @@ services:
       SMTP_TLS: ${SMTP_TLS:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      # The GitHub App of the error reports (#549); empty: no reports.
+      GITHUB_APP_CLIENT_ID: ${GITHUB_APP_CLIENT_ID:-}
+      GITHUB_APP_CLIENT_SECRET: ${GITHUB_APP_CLIENT_SECRET:-}
       # The SMTP password comes only from the secret file, never from .env.
       SMTP_PASSWORD_FILE: /run/secrets/smtp_password
     secrets:

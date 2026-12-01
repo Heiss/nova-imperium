@@ -127,6 +127,7 @@ export const testConfig = (over: Partial<Config> = {}): Config => ({
   emailLoginCodes: false,
   webPush: false,
   smtp: null,
+  githubApp: null,
   ...over,
 });
 

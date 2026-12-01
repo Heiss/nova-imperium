@@ -1,4 +1,6 @@
 // The HTTP interface: a JSON API under /api, the client files, /healthz.
+import type { GithubApi } from '../error-report/github.ts';
+import { errorReportRoutes } from './error-report.ts';
 import { randomUUID } from 'node:crypto';
 import { audited, record, type AuditEntry } from '../audit.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -51,6 +53,8 @@ export interface AppDeps {
   log?: (msg: string, e?: unknown) => void;
   /** „Neuigkeiten“ from CHANGELOG.md (news.ts). */
   news?: News;
+  /** The GitHub App of the error reports, for the tests; else made from the settings (#549). */
+  github?: GithubApi | null;
 }
 
 export const COOKIE = 'nova_session';
@@ -711,12 +715,14 @@ export function createApp(d: AppDeps): {
   const actions = actionLimit(d.ctx);
   const keys = actionKeys(d.ctx.now);
   const errors = errorRoutes(d, (call) => sessionUserOf(d.ctx, call));
+  const reports = errorReportRoutes(d, (call) => sessionUserOf(d.ctx, call));
   const table = Object.entries({
     ...accountRoutes(d, guard),
     ...authenticatorRoutes(d, guard, (call) => sessionUserOf(d.ctx, call)),
     ...gameRoutes(d, guard, actions, keys),
     ...pushRoutes(d),
     ...errors.routes,
+    ...reports.routes,
     ...countedPlaytime(d, actions),
   });
   return {
@@ -725,6 +731,7 @@ export function createApp(d: AppDeps): {
       limiter.sweep();
       actions.sweep();
       errors.sweep();
+      reports.sweep();
       security.purgeAccountTokens(d.ctx);
       passkeys.purgePasskeyChallenges(d.ctx);
     },
