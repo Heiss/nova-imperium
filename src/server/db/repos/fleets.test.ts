@@ -105,8 +105,8 @@ describe('fleets repository', () => {
     expect(ctx.fleets.due(60).map((f) => f.id)).toEqual(['f2', 'f0', 'f1']);
     expect(ctx.fleets.due(39).map((f) => f.id)).toEqual([]);
     expect(ctx.fleets.due(40).map((f) => f.id)).toEqual(['f2', 'f0']);
-    expect(ctx.fleets.nextDue(60)?.id).toBe('f2');
-    expect(ctx.fleets.nextDue(39)).toBeNull();
+    expect(ctx.fleets.nextDue(60, [])?.id).toBe('f2');
+    expect(ctx.fleets.nextDue(39, [])).toBeNull();
     expect(ctx.fleets.count('u_Anna')).toBe(3);
     expect(ctx.fleets.count('u_Bert')).toBe(1);
     expect(ctx.fleets.count('nobody')).toBe(0);

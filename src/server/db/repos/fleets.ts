@@ -20,7 +20,7 @@ export interface Fleets {
   /** Fleets whose next event (arrival, end of holding or return) is due, the earliest first. */
   due(now: number): Fleet[];
   /** The first of `due` but the fleets of `skip`, or null when none is due (#556, 2). */
-  nextDue(now: number, skip?: readonly string[]): Fleet | null;
+  nextDue(now: number, skip: readonly string[]): Fleet | null;
   /** The fleets flying to a place or holding there (#55), by departure. */
   at(place: string): Fleet[];
   /**
@@ -168,7 +168,7 @@ class SqliteFleets implements Fleets {
     return rows.map((r) => this.fleetOf(r)!);
   }
 
-  nextDue(now: number, skip: readonly string[] = []): Fleet | null {
+  nextDue(now: number, skip: readonly string[]): Fleet | null {
     const row = this.db
       .prepare(
         `${DUE_FROM} AND id NOT IN (SELECT value FROM json_each(?)) ${DUE_ORDER} LIMIT 1`,
