@@ -43,7 +43,11 @@ notices when a wrong proxy setup hides the real addresses.
   `X-Real-IP` arrive while `NOVA_TRUST_PROXY` is off. It only warns, it never
   pauses the detection (owner, 2026-12-01, accepting the security review).
 * **[E]** The salt file stays in the data volume; D5 of #181 is adjusted:
-  players are told about the shared-connection check (owner, 2026-12-01).
+  players are told about the shared-connection check (owner, 2026-12-01):
+  the section „Ein Konto, eine Person“ of „Fair spielen“ says that the
+  Spielleitung can check shared connections and simultaneous sign-ins; the
+  D5 notes in [Lexicanum texts](/features/lexicanum-texts.md) and
+  [Bot check](/features/bot-check.md) say so.
 * **[E]** „Fair spielen“ gets the owner's section on accounts
   ([Lexicanum texts](/features/lexicanum-texts.md)).
 

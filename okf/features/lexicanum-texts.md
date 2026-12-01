@@ -947,7 +947,10 @@ code and here in the same pull request.
 
 The rule of #181 (owner, 2026-11-21, D5): the game must not be played by an
 AI or a program, and the Spielleitung can check it; no player is told when
-the check is on for them. The section on accounts is the owner's text of
+the check is on for them. D5 adjusted by #540 (owner, 2026-12-01): the
+players are told that the Spielleitung can check shared connections and
+simultaneous sign-ins (the section on accounts of this page); still no
+player is told when a check concerns them. The section on accounts is the owner's text of
 #540 (2026-11-30): one account per person, no sharing, a shared connection
 is reported in the options.
 

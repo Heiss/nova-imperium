@@ -16,6 +16,9 @@ description: „Automatisierung prüfen“ per player in the admin's player reco
   the browser sends no key, position or scroll data). D4: kept 30 days, like
   the audit log. D5: a general rule in the Lexicanum and one sentence in the
   changelog; no message to a player when the check is switched on for them.
+  Adjusted by #540 (owner, 2026-12-01): „Fair spielen“ also tells the
+  players that shared connections and simultaneous sign-ins can be checked
+  ([Account sharing](/features/account-watch.md)).
   Not retroactive: worked out only from the moment the switch is turned on.
   The switch stays on until the admin turns it off.
 * **[V]** (coordinator, 2026-11-21, Q37 to Q40) Raw facts only, no
