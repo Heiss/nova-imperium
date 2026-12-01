@@ -1,0 +1,28 @@
+// The token of the GitHub App at rest (#549): only the secret of the server
+// opens it; a wrong secret or a changed value opens nothing.
+import { describe, expect, it } from 'vitest';
+import { seal, unseal } from './token.ts';
+
+describe('the sealed token (#549)', () => {
+  it('opens with its secret only', () => {
+    const sealed = seal('ghu_secretToken123', 'client-secret');
+    expect(sealed).not.toContain('ghu_secretToken123');
+    expect(sealed.split('.')).toHaveLength(3);
+    expect(unseal(sealed, 'client-secret')).toBe('ghu_secretToken123');
+    expect(unseal(sealed, 'other-secret')).toBeNull();
+  });
+
+  it('differs each time, for the same text', () => {
+    expect(seal('x', 's')).not.toBe(seal('x', 's'));
+  });
+
+  it('opens nothing that was changed or is no sealed value', () => {
+    const [iv, tag, body] = seal('token', 's').split('.');
+    const flip = (b: string) => (b[0] === 'A' ? 'B' : 'A') + b.slice(1);
+    expect(unseal([iv, tag, flip(body!)].join('.'), 's')).toBeNull();
+    expect(unseal([iv, flip(tag!), body].join('.'), 's')).toBeNull();
+    expect(unseal('a.b', 's')).toBeNull();
+    expect(unseal('a.b.c.d', 's')).toBeNull();
+    expect(unseal('', 's')).toBeNull();
+  });
+});
