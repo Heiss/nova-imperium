@@ -1,0 +1,91 @@
+// The server side of a contract (#560): the strict check of the input, the
+// stripped answer, and the compile errors of answers that are no JSON.
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { describe, expect, it, vi } from 'vitest';
+import * as z from 'zod';
+import type { Call } from './app.ts';
+import { contract } from './contracts/contract.ts';
+import { REFUSAL, route } from './route.ts';
+
+/** A call with a body; the rest of the request is not read. */
+const call = (body: Record<string, unknown>): Call => ({
+  requestId: 'r1',
+  req: {} as IncomingMessage,
+  res: {} as ServerResponse,
+  body,
+  token: undefined,
+});
+
+const echo = contract({
+  method: 'POST',
+  path: '/api/echo',
+  input: z.strictObject({ n: z.number() }),
+  output: z.object({ twice: z.number() }),
+});
+
+describe('a route of a contract (#560)', () => {
+  it('is the entry of the method and path in the API table', () => {
+    const [key] = route(echo, () => ({ twice: 0 }));
+    expect(key).toBe('POST /api/echo');
+  });
+
+  it('hands the checked input to the handler and sends its answer', async () => {
+    const handler = vi.fn((_: Call, input: { n: number }) => ({
+      twice: input.n * 2,
+    }));
+    const [, handle] = route(echo, handler);
+    expect(await handle(call({ n: 21 }))).toEqual({ json: { twice: 42 } });
+    expect(handler).toHaveBeenCalledWith(expect.anything(), { n: 21 });
+  });
+
+  it('refuses an unknown field, a wrong one and a missing one with a 400, before the handler', async () => {
+    const handler = vi.fn(() => ({ twice: 0 }));
+    const [, handle] = route(echo, handler);
+    const refusal = { status: 400, json: { error: REFUSAL } };
+    expect(await handle(call({ n: 1, player: 'u_Bert' }))).toEqual(refusal);
+    expect(await handle(call({ n: '1' }))).toEqual(refusal);
+    expect(await handle(call({}))).toEqual(refusal);
+    expect(handler).not.toHaveBeenCalled();
+    expect(REFUSAL).toBe('Ungültige Anfrage.');
+  });
+
+  it('refuses with the contract’s own words when it has them', async () => {
+    const own = contract({ ...echo, refusal: 'Ungültige Meldung.' });
+    const [, handle] = route(own, () => ({ twice: 0 }));
+    expect(await handle(call({}))).toEqual({
+      status: 400,
+      json: { error: 'Ungültige Meldung.' },
+    });
+  });
+
+  it('sends only the fields of the answer’s schema', async () => {
+    const leaky = { twice: 2, password: 'secret', email: 'a@example.org' };
+    const [, handle] = route(echo, () => leaky);
+    expect(await handle(call({ n: 1 }))).toEqual({ json: { twice: 2 } });
+  });
+
+  it('fails on an answer that does not fit, an error of the server', async () => {
+    const [, handle] = route(echo, async () =>
+      // @ts-expect-error: a string is no number of the answer
+      Promise.resolve({ twice: 'zwei' }),
+    );
+    await expect(handle(call({ n: 1 }))).rejects.toThrow();
+  });
+
+  it('takes only answers that survive JSON unchanged (compile time)', () => {
+    const schemas = [
+      // @ts-expect-error: a Map is no JSON value
+      contract({ ...echo, output: z.map(z.string(), z.number()) }),
+      // @ts-expect-error: a Date arrives as a string
+      contract({ ...echo, output: z.object({ at: z.date() }) }),
+      // @ts-expect-error: undefined does not stringify
+      contract({ ...echo, output: z.object({ a: z.undefined() }) }),
+      // An optional field arrives missing, as its type says.
+      contract({ ...echo, output: z.object({ a: z.string().optional() }) }),
+      // @ts-expect-error: a bigint does not stringify
+      contract({ ...echo, output: z.object({ n: z.bigint() }) }),
+      contract({ ...echo, output: z.object({ a: z.string().nullable() }) }),
+    ];
+    expect(schemas).toHaveLength(6);
+  });
+});

@@ -250,7 +250,7 @@ jobs:
             esac
             # What can change the image, its start, the stack or the upgrade.
             case "$file" in
-              Dockerfile|.dockerignore|compose*.yaml|docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.node-version|scripts/gen-features.ts|scripts/static-qemu.sh) image=true ;;
+              Dockerfile|.dockerignore|compose*.yaml|docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.node-version|scripts/gen-features.ts|scripts/gen-sdk.ts|scripts/gen-write.ts|scripts/static-qemu.sh) image=true ;;
               src/server/db/*|src/server/main.ts|src/server/server.ts|src/server/config.ts|src/server/cli.ts|src/server/maintenance.ts) image=true ;;
               .github/workflows/ci.yml) image=true ;;
             esac
@@ -380,6 +380,10 @@ jobs:
       # commit of a pull request, and the commit before for a push. No file
       # holds the limit, so no pull request edits one for it.
       - run: pnpm lint:size HEAD^1
+      # No changed file of src/client, src/server or src/core may hold more
+      # type escapes (`as`, `!`, `any`, switched-off checks) than on its base
+      # (scripts/type-escapes.ts, #560), the same base as above.
+      - run: pnpm lint:escapes HEAD^1
       - run: pnpm format:check
       - run: pnpm typecheck
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
