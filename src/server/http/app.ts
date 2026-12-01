@@ -42,6 +42,7 @@ import { hasAuthenticator } from '../authenticator.ts';
 import { authenticatorRoutes } from './authenticator.ts';
 import { beginAppLogin, beginLogin, loginCodeRoutes } from './login-code.ts';
 import type { News } from '../news.ts';
+import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
 
 export interface AppDeps {
   ctx: Ctx;
@@ -333,7 +334,7 @@ function loginRoutes(
     },
     'POST /api/login': ({ req, body, requestId }) => {
       guard(req);
-      const actor = ctx.players.byName(str(body.name, 20))?.id;
+      const actor = ctx.players.byName(str(body.name, MAX_PLAYER_NAME))?.id;
       // An account with an authenticator app is asked for its code whatever
       // the setting says, and never for a mail code (102a, #401).
       const app = actor !== undefined && hasAuthenticator(ctx, actor);

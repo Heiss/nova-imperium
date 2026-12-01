@@ -15,6 +15,12 @@ import { type Ctx, fail, int, str } from './game/context.ts';
 import { recordActivity } from './game/activity.ts';
 import { ensureActive, suspension } from './game/moderation.ts';
 import { placePlanet } from './game/planets.ts';
+import { MAX_PLANET_NAME } from '../core/planet-name.ts';
+import {
+  MAX_PLAYER_NAME,
+  PLAYER_NAME_ERROR,
+  playerNameError,
+} from '../core/player-name.ts';
 
 const DAY = 86400000;
 
@@ -119,7 +125,8 @@ function checkAccount(
   pw: string,
   minimum: number,
 ): void {
-  if (name.length < 2) fail('Der Name braucht mindestens 2 Zeichen.');
+  const nameError = playerNameError(name);
+  if (nameError) fail(PLAYER_NAME_ERROR[nameError]);
   validatePassword(pw, minimum);
   if (ctx.players.byName(name)) fail('Der Name ist schon vergeben.');
 }
@@ -139,7 +146,7 @@ export function register(
   minimum: number = NUMBERS.passwordMinLength.def,
 ): User {
   const inv = openInvitation(ctx, d.token);
-  const name = str(d.name, 20);
+  const name = str(d.name, MAX_PLAYER_NAME);
   const pw = String(d.password ?? '');
   checkAccount(ctx, name, pw, minimum);
   if (ctx.players.byEmail(inv.email))
@@ -168,14 +175,14 @@ export function register(
   placePlanet(
     ctx,
     u.id,
-    str(d.planet, 20) || 'Heimatplanet',
+    str(d.planet, MAX_PLANET_NAME) || 'Heimatplanet',
     int(d.gal, 1, galaxies),
   );
   return u;
 }
 
 export function login(ctx: Ctx, name: unknown, password: unknown): User {
-  const u = ctx.players.byName(str(name, 20));
+  const u = ctx.players.byName(str(name, MAX_PLAYER_NAME));
   const pw = String(password ?? '');
   if (!u) {
     if (pw.length <= MAX_PASSWORD * 2) hashPassword(pw, 'unknown-account');

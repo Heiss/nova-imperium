@@ -4,6 +4,7 @@
 // ändern“ of the options (the same call as the new password). The screens are
 // views/Auth.svelte; what the steps remember between two screens is
 // logic/login.ts.
+import { PLAYER_NAME_ERROR, playerNameError } from '../../core/player-name.ts';
 import { $, val } from '../dom.ts';
 import { coords } from '../logic/format.ts';
 import { homeSystem, login } from '../logic/login.ts';
@@ -56,12 +57,16 @@ async function submitAuth(ctx: ClientCtx): Promise<void> {
     password: val('#a_pw'),
     remember: login.remember,
   };
-  if (registering)
+  if (registering) {
+    // The check of the server (#581): the same rule and words before sending.
+    const nameError = playerNameError(val('#a_name').trim());
+    if (nameError) return ctx.toast(PLAYER_NAME_ERROR[nameError]);
     Object.assign(body, {
       token: ui.invite!.token,
       planet: val('#a_planet'),
       gal: val('#a_gal'),
     });
+  }
   try {
     const j = await ctx.api(registering ? '/api/register' : '/api/login', body);
     if (continueLogin(ctx, j)) return;

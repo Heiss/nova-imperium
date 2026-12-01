@@ -35,6 +35,7 @@ import { isAllyOf } from './holding.ts';
 import { roundRules } from './round.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 import type { StateShape, UnionState } from '../../core/state/union.ts';
+import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
 
 /** The limits and the timing rules of the round (owner, 2026-11-16, D3; 2026-11-17). */
 export const limitsOf = (ctx: Ctx): UnionLimits => {
@@ -129,7 +130,7 @@ const inviteUnion: Handler<'inviteUnion'> = (ctx, u, d) => {
   const { row } = union;
   if (row.leader !== u.id)
     return fail('Nur der Anführer lädt zum Angriffsverband ein.');
-  const invitee = ctx.players.byName(str(d.name, 20));
+  const invitee = ctx.players.byName(str(d.name, MAX_PLAYER_NAME));
   if (!invitee) return fail('Spieler nicht gefunden.');
   if (invitee.id === u.id) return fail('Das bist du selbst.');
   if (ctx.planets.get(row.target)?.owner === invitee.id)

@@ -6,14 +6,16 @@ import {
   createGuildError,
   leaveError,
   manageMemberError,
+  PROFILE_ERROR,
   reviewError,
+  typedProfile,
   updateGuildError,
   type GuildProfile,
 } from '../../core/guild-checks.ts';
 import type { Wire } from '../../core/actions.ts';
 import type { Handler } from './actions.ts';
 import type { Guild, GuildPlayer } from '../db/repos/guilds.ts';
-import { fail, str, type Ctx } from './context.ts';
+import { clean, fail, str, type Ctx } from './context.ts';
 import { GUILDS_OFF } from './round.ts';
 import { chatState } from './guild-chat.ts';
 import { memberEvent, rankEvent } from './guild-events.ts';
@@ -39,21 +41,16 @@ const markdown = new MarkdownIt({ html: false, linkify: false }).disable(
 const JOINED = 'Du hast bereits eine Gilde oder eine offene Bewerbung.';
 const NO_GUILD = 'Diese Gilde gibt es nicht.';
 
-/** The refusals of a guild profile (#68), by the codes of `profileError` (#214). */
-const PROFILE_ERROR = {
-  tag: 'Das Kürzel braucht 2 bis 8 Buchstaben oder Ziffern.',
-  name: 'Der Gildenname braucht 3 bis 32 Zeichen.',
-  text: 'Der Gildentext darf höchstens 6.000 Zeichen haben.',
-  taken: 'Das Kürzel oder der Name ist schon vergeben.',
-};
-
-/** The profile as sent: the tag in upper case, all trimmed. */
+/**
+ * The profile as sent: the tag in upper case, all cleaned; not cut, so a
+ * too long tag or name is refused by `profileError` (#581).
+ */
 function profile(d: Wire<'createGuild' | 'updateGuild'>): GuildProfile {
-  return {
-    tag: str(d.tag, 30).toUpperCase(),
-    name: str(d.name, 100),
-    description: String(d.description ?? '').trim(),
-  };
+  return typedProfile({
+    tag: clean(d.tag),
+    name: clean(d.name),
+    description: d.description,
+  });
 }
 
 /** Whether a guild other than `except` has the tag or the name. */

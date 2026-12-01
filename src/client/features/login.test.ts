@@ -1,3 +1,4 @@
+import { PLAYER_NAME_ERROR } from '../../core/player-name.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '../logic/login.ts';
 import { client } from '../logic/state.svelte.ts';
@@ -185,12 +186,49 @@ describe('the registration', () => {
       auth: 'register',
       invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
     });
+    // A name the check of the server takes (#581).
+    fields['#a_name'] = { value: 'Anna' };
     const ctx = fakeCtx({ api: vi.fn(async () => ({ loginRequired: true })) });
     await forms(ctx).authform!();
     expect(client.ui.auth).toBe('login');
     expect(client.ui.invite).toBeNull();
     expect(ctx.toast).toHaveBeenCalledWith(
       'Konto erstellt. Melde dich jetzt an.',
+    );
+  });
+});
+
+describe('the name at the registration (#581)', () => {
+  it('is refused before sending when it is shorter than the server takes, with its words', async () => {
+    Object.assign(client.ui, {
+      auth: 'register',
+      invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
+    });
+    fields['#a_name'] = { value: ' A ' };
+    fields['#a_pw'] = { value: 'geheim' };
+    const ctx = fakeCtx();
+    await forms(ctx).authform!();
+    expect(ctx.api).not.toHaveBeenCalled();
+    expect(ctx.toast).toHaveBeenCalledWith(PLAYER_NAME_ERROR.short);
+    expect(client.ui.auth).toBe('register');
+  });
+
+  it('lets a name of the shortest length through, and a login is not checked', async () => {
+    Object.assign(client.ui, {
+      auth: 'register',
+      invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
+    });
+    fields['#a_name'] = { value: 'Ab' };
+    const ctx = fakeCtx({ api: vi.fn(async () => ({ loginRequired: true })) });
+    await forms(ctx).authform!();
+    expect(ctx.api).toHaveBeenCalledTimes(1);
+    Object.assign(client.ui, { auth: 'login', invite: null });
+    fields['#a_name'] = { value: 'A' };
+    const login = fakeCtx({ api: vi.fn(async () => ({})) });
+    await forms(login).authform!();
+    expect(login.api).toHaveBeenCalledWith(
+      '/api/login',
+      expect.objectContaining({ name: 'A' }),
     );
   });
 });

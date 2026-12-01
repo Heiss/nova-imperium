@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { MAX_PLANET_NAME } from '../../core/planet-name.ts';
+  import { MAX_PLAYER_NAME, MIN_PLAYER_NAME } from '../../core/player-name.ts';
   // The login, the registration with an invitation and the steps „Passwort
   // vergessen“, „Neues Passwort festlegen“ and „Anmeldecode“ (#118, bundle 7;
   // okf/architecture/patterns.md, section 9), from authPage() of
@@ -147,7 +149,8 @@
               <td
                 ><input
                   id="a_name"
-                  maxlength="20"
+                  maxlength={MAX_PLAYER_NAME}
+                  minlength={reg ? MIN_PLAYER_NAME : undefined}
                   autocomplete="username"
                   required
                 /></td
@@ -184,7 +187,7 @@
                 <td
                   ><input
                     id="a_planet"
-                    maxlength="20"
+                    maxlength={MAX_PLANET_NAME}
                     value="Heimatplanet"
                   /></td
                 >

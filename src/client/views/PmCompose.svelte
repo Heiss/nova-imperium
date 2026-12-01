@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
   // The form inside the dialog of a message (#226, #349 variant C): „Neue
   // Nachricht“ with the recipient by name, the quick choice below it and the
   // text, or „Antworten“ in an open conversation (`to` is then the recipient,
@@ -137,7 +138,7 @@
       <input
         id="pm-to"
         list="pm-names"
-        maxlength="20"
+        maxlength={MAX_PLAYER_NAME}
         required
         autocomplete="off"
         bind:this={toField}
