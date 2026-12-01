@@ -219,7 +219,11 @@ function accountRoutes(d: AppDeps, guard: Guard): Record<string, Handler> {
   const { ctx, cfg } = d;
   const enter = (u: User, remember = true): Reply => ({
     json: { ok: true, state: stateFor(ctx, u) },
-    cookie: sessionCookie(cfg, auth.startSession(ctx, cfg, u.id), remember),
+    cookie: sessionCookie(
+      cfg,
+      auth.startSession(ctx, cfg, u.id, remember),
+      remember,
+    ),
   });
   return {
     // Whether Web Push is on decides if the options show the push kinds (#192).
@@ -272,7 +276,7 @@ function passkeyRoutes(
     },
     'POST /api/passkeys/remove': (call) => {
       const user = sessionUserOf(ctx, call);
-      passkeys.removePasskey(ctx, user, call.body.id);
+      passkeys.removePasskey(ctx, user, call.body.id, call.body.password);
       return { json: { ok: true } };
     },
     'POST /api/passkeys/login/options': async ({ req }) => {

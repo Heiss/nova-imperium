@@ -2,7 +2,7 @@
 // node:crypto, no library [V]. HMAC-SHA-1, six digits, steps of 30 s; a code
 // is taken one step early or late (±1), and a step that signed in once is
 // refused again (the caller keeps the last step per account).
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const STEP = 30_000;
 const DIGITS = 6;
@@ -74,10 +74,17 @@ export function verifyTotp(
   const typed = String(code ?? '').trim();
   if (!key || !/^\d{6}$/.test(typed)) return null;
   const at = stepOf(now);
-  for (let step = at - WINDOW; step <= at + WINDOW; step++)
-    if ((lastStep === null || step > lastStep) && hotp(key, step) === typed)
-      return step;
-  return null;
+  // Every step of the window is compared, in constant time, whatever fits (#619).
+  let found: number | null = null;
+  for (let step = at - WINDOW; step <= at + WINDOW; step++) {
+    const fits = timingSafeEqual(
+      Buffer.from(hotp(key, step)),
+      Buffer.from(typed),
+    );
+    if (fits && (lastStep === null || step > lastStep) && found === null)
+      found = step;
+  }
+  return found;
 }
 
 /** The address an authenticator app reads from the QR code. */
