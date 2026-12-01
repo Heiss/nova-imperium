@@ -66,9 +66,7 @@ describe('the build check (#560)', () => {
       [BUILD_HEADER]: 'b1',
     });
     expect(ok.status).toBe(200);
-    expect(STALE_TEXT).toBe(
-      'Eine neue Version ist da – bitte die Seite neu laden.',
-    );
+    expect(STALE_TEXT).toBe('Eine neue Version ist da.');
   });
 
   it('checks no /healthz, no unknown path and no foreign call first', async () => {

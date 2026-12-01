@@ -76,17 +76,24 @@ the server's security depending on the client.
   with 409 and the code `STALE_BUILD`, after the 404 of an unknown path and
   the 403 of a foreign origin; `/healthz` is not checked. A correctness
   check, not a security measure: the header can be forged.
-* **[V]** The build id is a random id per `vite build` (`vite.config.ts`):
-  in the bundle as `__NOVA_BUILD__` and in `dist/build-id`, which
-  `src/server/main.ts` reads (`src/server/http/build.ts`). A server without
-  that file (the unit tests, a server without a built client) checks
-  nothing. Every build makes the open pages load again once, also a build
-  without a change of the client.
-* **[V]** The client loads the page once per build on that 409
-  (`src/client/network.ts`, `sessionStorage`); should the new page still be
-  refused, or the browser keep no storage, the call fails with the server's
-  text „Eine neue Version ist da – bitte die Seite neu laden.“ [V: the
-  text] instead of loading again and again.
+* **[E]** The build id is a hash over the client bundle and the SDK
+  (`src/client/sdk.gen.ts`) (owner, 2026-12-01; `vite.config.ts`): the same
+  code is the same build, so a release without a change of the client loads
+  no open page again. The bundle carries a placeholder of the same length,
+  which the hash replaces once the bundle is written; the id goes to
+  `dist/build-id`, which `src/server/main.ts` reads
+  (`src/server/http/build.ts`). A server without that file (the unit tests,
+  a server without a built client) checks nothing.
+* **[E]** On that 409 the page loads again by itself and keeps what was
+  typed: the forms (`formState`, now under a name) and the drafts go into
+  the storage of the tab and are put back as their modules start
+  (`src/client/logic/reload-keep.ts`); the refused action is not sent again
+  (owner, 2026-12-01). Once per build (`sessionStorage`): should the new page
+  still be refused, or the browser keep no storage, a note „Eine neue
+  Version ist da.“ with the button „Jetzt neu laden“ stays over the game
+  instead of a loop; the server's text of the 409 is the same words.
+* **[V]** The view the player was on is not kept: the page starts on its
+  first view.
 * **[E]** `src/client/network.ts` is the only module of the client that
   calls `fetch` (ESLint `no-restricted-globals` and
   `no-restricted-properties` for `fetch`, `XMLHttpRequest`, `EventSource`,

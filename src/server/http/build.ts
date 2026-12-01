@@ -15,9 +15,8 @@ export const BUILD_HEADER = 'x-nova-build';
 /** The code of the 409, by which the client knows to load again. */
 export const STALE_BUILD = 'STALE_BUILD';
 
-/** The text of the 409, shown should the page not load again [V]. */
-export const STALE_TEXT =
-  'Eine neue Version ist da – bitte die Seite neu laden.';
+/** The text of the 409, shown should the page not load again (owner, 2026-12-01). */
+export const STALE_TEXT = 'Eine neue Version ist da.';
 
 /** The build id of a built client in `root/dist`, or null without one. */
 export function readBuild(root: string): string | null {

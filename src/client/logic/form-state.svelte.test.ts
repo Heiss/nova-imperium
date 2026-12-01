@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { forgetForms, formState, isChosen } from './form-state.svelte.ts';
 
-const form = formState(() => ({ name: '', n: 1 }));
-const rows = formState((): Record<string, string> => ({}));
+const form = formState('test', () => ({ name: '', n: 1 }));
+const rows = formState('rows', (): Record<string, string> => ({}));
 
 afterEach(forgetForms);
 
@@ -23,7 +23,7 @@ describe('the state of a form', () => {
   });
 
   it('keeps every state apart: each is put back to its own start', () => {
-    const other = formState(() => ({ on: true }));
+    const other = formState('other', () => ({ on: true }));
     other.on = false;
     form.name = 'Berta';
     forgetForms();
