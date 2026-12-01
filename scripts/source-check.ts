@@ -262,8 +262,6 @@ export async function prFailure(
   return `None of the linked issues (${refs.map((n) => `#${n}`).join(', ')}) has a comment that starts with „Geklärt“.`;
 }
 
-const repoOfEnv = (): string => process.env.GITHUB_REPOSITORY || DEFAULT_REPO;
-
 function markdownFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
@@ -272,40 +270,60 @@ function markdownFiles(dir: string): string[] {
   });
 }
 
-function okf(base: string | undefined): number {
+/** Where the command line runs: its folder, its environment, its fetch and its output. */
+export interface Cli {
+  cwd: string;
+  env: Record<string, string | undefined>;
+  fetcher: Fetch;
+  out: (line: string) => void;
+}
+
+/** The repository of the check: GITHUB_REPOSITORY, else this one. */
+const repoOf = (cli: Cli): string => cli.env.GITHUB_REPOSITORY || DEFAULT_REPO;
+
+/** `okf <base>`: the new or changed [E] of okf/ since the base without a source. */
+export function okf(cli: Cli, base: string | undefined): number {
   if (!base) {
-    console.error('usage: source-check.ts okf <base-sha>');
+    cli.out('usage: source-check.ts okf <base-sha>');
     return 2;
   }
   const diff = execFileSync(
     'git',
     ['diff', '-U0', `${base}...HEAD`, '--', 'okf/'],
-    { encoding: 'utf8' },
+    { cwd: cli.cwd, encoding: 'utf8' },
   );
   const missing = [...changedLines(diff)]
     .filter(([file]) => file.endsWith('.md'))
     .flatMap(([file, lines]) =>
-      unsourced(file, readFileSync(file, 'utf8'), lines, repoOfEnv()),
+      unsourced(
+        file,
+        readFileSync(path.join(cli.cwd, file), 'utf8'),
+        lines,
+        repoOf(cli),
+      ),
     );
   for (const m of missing)
-    console.log(
+    cli.out(
       `::error::${m} — an [E] names its source (#N, or owner with a date)`,
     );
-  console.log(`${missing.length} new or changed [E] without a source.`);
+  cli.out(`${missing.length} new or changed [E] without a source.`);
   return missing.length ? 1 : 0;
 }
 
-function count(): number {
-  const missing = markdownFiles('okf').flatMap((file) =>
-    unsourced(file, readFileSync(file, 'utf8'), null, repoOfEnv()),
-  );
-  for (const m of missing) console.log(m);
-  console.log(`${missing.length} [E] in okf/ without a source today.`);
+/** `count`: every [E] of okf/ without a source today; a report, never a failure. */
+export function count(cli: Cli): number {
+  const missing = markdownFiles(path.join(cli.cwd, 'okf')).flatMap((file) => {
+    const name = path.relative(cli.cwd, file);
+    return unsourced(name, readFileSync(file, 'utf8'), null, repoOf(cli));
+  });
+  for (const m of missing) cli.out(m);
+  cli.out(`${missing.length} [E] in okf/ without a source today.`);
   return 0;
 }
 
-async function pr(): Promise<number> {
-  const env = process.env;
+/** `pr`: the pull request of the environment links a clarified issue. */
+export async function pr(cli: Cli): Promise<number> {
+  const env = cli.env;
   const failure = await prFailure(
     {
       number: Number(env.PR_NUMBER),
@@ -313,22 +331,34 @@ async function pr(): Promise<number> {
       author: env.PR_AUTHOR ?? '',
       head: env.PR_HEAD ?? '',
       labels: (env.PR_LABELS ?? '').split(',').filter(Boolean),
-      repo: repoOfEnv(),
+      repo: repoOf(cli),
     },
-    fetch,
+    cli.fetcher,
     env.GITHUB_TOKEN ?? '',
   );
-  if (failure) console.log(`::error::${failure}`);
+  if (failure) cli.out(`::error::${failure}`);
   return failure ? 1 : 0;
 }
 
-async function main(): Promise<number> {
-  const [command, arg] = process.argv.slice(2);
-  if (command === 'okf') return okf(arg);
-  if (command === 'pr') return pr();
-  if (command === 'count') return count();
-  console.error('usage: source-check.ts okf <base-sha> | pr | count');
+/** The command line: its exit code. */
+export async function main(cli: Cli, args: readonly string[]): Promise<number> {
+  const [command, arg] = args;
+  if (command === 'okf') return okf(cli, arg);
+  if (command === 'pr') return pr(cli);
+  if (command === 'count') return count(cli);
+  cli.out('usage: source-check.ts okf <base-sha> | pr | count');
   return 2;
 }
 
-if (import.meta.main) process.exit(await main());
+if (import.meta.main)
+  process.exit(
+    await main(
+      {
+        cwd: process.cwd(),
+        env: process.env,
+        fetcher: fetch,
+        out: (line) => console.log(line),
+      },
+      process.argv.slice(2),
+    ),
+  );

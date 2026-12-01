@@ -1,9 +1,14 @@
 // The check of #554: every new or changed [E] in okf/ names its source, every
 // pull request links an issue with a „Geklärt“ comment, with the exceptions.
-import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   blocksOf,
   changedLines,
+  type Cli,
   clarified,
   escapeRegExp,
   exemption,
@@ -11,6 +16,7 @@ import {
   hasSource,
   issueRefs,
   issueUrl,
+  main,
   type PullRequest,
   prFailure,
   unsourced,
@@ -338,5 +344,148 @@ describe('the clarified issue of a pull request (#554)', () => {
     );
     expect(await prFailure({ ...pr, body }, fetcher, 'tok')).toContain('#25');
     expect(asked).toHaveLength(20);
+  });
+});
+
+describe('the command line (#554; owner, 2026-12-01: mutated, with tests)', () => {
+  const made: string[] = [];
+  afterAll(() => {
+    for (const dir of made) rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** A git repository with okf/; `git` runs a command in it. */
+  function repo() {
+    const dir = mkdtempSync(path.join(tmpdir(), 'source-check-'));
+    made.push(dir);
+    const git = (...args: string[]): string =>
+      execFileSync('git', args, {
+        cwd: dir,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: {
+          PATH: process.env.PATH,
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_CONFIG_SYSTEM: '/dev/null',
+          GIT_AUTHOR_NAME: 't',
+          GIT_AUTHOR_EMAIL: 't@example.org',
+          GIT_COMMITTER_NAME: 't',
+          GIT_COMMITTER_EMAIL: 't@example.org',
+        },
+      });
+    const write = (file: string, text: string) => {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      writeFileSync(path.join(dir, file), text);
+    };
+    git('init', '-q', '-b', 'main');
+    return { dir, git, write };
+  }
+
+  const cli = (cwd: string, over: Partial<Cli> = {}) => {
+    const lines: string[] = [];
+    return {
+      lines,
+      cli: {
+        cwd,
+        env: {},
+        fetcher: async () => new Response('[]'),
+        out: (line: string) => lines.push(line),
+        ...over,
+      } as Cli,
+    };
+  };
+
+  it('checks the [E] the branch added or changed since its base', async () => {
+    const r = repo();
+    r.write('okf/a.md', '* **[E]** old, no source\n* **[E]** sourced #1\n');
+    r.write('README.md', '* **[E]** not in okf\n');
+    r.git('add', '.');
+    r.git('commit', '-qm', 'base');
+    const base = r.git('rev-parse', 'HEAD').trim();
+    r.write(
+      'okf/a.md',
+      '* **[E]** old, no source\n* **[E]** sourced #1\n* **[E]** new, no source\n',
+    );
+    r.write('okf/b/c.md', '* **[E]** https://github.com/a/b/issues/3\n');
+    r.write('okf/x.txt', '* **[E]** not markdown\n');
+    r.git('add', '.');
+    r.git('commit', '-qm', 'change');
+    const fail = cli(r.dir);
+    expect(await main(fail.cli, ['okf', base])).toBe(1);
+    expect(fail.lines).toEqual([
+      '::error::okf/a.md:3: * **[E]** new, no source — an [E] names its source (#N, or owner with a date)',
+      '::error::okf/b/c.md:1: * **[E]** https://github.com/a/b/issues/3 — an [E] names its source (#N, or owner with a date)',
+      '2 new or changed [E] without a source.',
+    ]);
+    // The repository of GITHUB_REPOSITORY is the one whose issues count.
+    const other = cli(r.dir, { env: { GITHUB_REPOSITORY: 'a/b' } });
+    expect(await main(other.cli, ['okf', base])).toBe(1);
+    expect(other.lines.at(-1)).toBe('1 new or changed [E] without a source.');
+    const head = cli(r.dir);
+    expect(await main(head.cli, ['okf', 'HEAD'])).toBe(0);
+    expect(head.lines).toEqual(['0 new or changed [E] without a source.']);
+  });
+
+  it('counts every [E] of okf/ without a source, as a report', async () => {
+    const r = repo();
+    r.write('okf/a.md', '* **[E]** no source\n* **[E]** owner, 2026-12-01\n');
+    r.write('okf/sub/b.md', '* **[E]** none either\n');
+    r.write('okf/sub/c.txt', '* **[E]** not markdown\n');
+    const c = cli(r.dir);
+    expect(await main(c.cli, ['count'])).toBe(0);
+    expect(c.lines).toEqual([
+      'okf/a.md:1: * **[E]** no source',
+      'okf/sub/b.md:1: * **[E]** none either',
+      '2 [E] in okf/ without a source today.',
+    ]);
+  });
+
+  it('checks the pull request of the environment', async () => {
+    const asked: string[] = [];
+    const env = {
+      PR_NUMBER: '9',
+      PR_BODY: 'Fixes #5',
+      PR_AUTHOR: 'someone',
+      PR_HEAD: 'claude/x',
+      PR_LABELS: 'a,,b',
+      GITHUB_REPOSITORY: 'Heiss/nova-imperium',
+      GITHUB_TOKEN: 'tok',
+    };
+    const answer = (body: string) =>
+      cli('.', {
+        env,
+        fetcher: async (url, init) => {
+          asked.push(url);
+          expect(init.headers).toMatchObject({ authorization: 'Bearer tok' });
+          return new Response(JSON.stringify([{ body }]));
+        },
+      });
+    const ok = answer('Geklärt: ja');
+    expect(await main(ok.cli, ['pr'])).toBe(0);
+    expect(ok.lines).toEqual([]);
+    expect(asked).toEqual([
+      'https://api.github.com/repos/Heiss/nova-imperium/issues/5/comments?per_page=100&page=1',
+    ]);
+    const no = answer('noch offen');
+    expect(await main(no.cli, ['pr'])).toBe(1);
+    expect(no.lines).toEqual([
+      '::error::None of the linked issues (#5) has a comment that starts with „Geklärt“.',
+    ]);
+    const free = cli('.', { env: { ...env, PR_LABELS: 'x,kein-issue' } });
+    expect(await main(free.cli, ['pr'])).toBe(0);
+    const empty = cli('.', { env: {} });
+    expect(await main(empty.cli, ['pr'])).toBe(1);
+    expect(empty.lines[0]).toMatch(/^::error::The pull request links no issue/);
+  });
+
+  it('names its commands without one or with an unknown one', async () => {
+    for (const args of [[], ['other'], ['okf']]) {
+      const c = cli('.');
+      expect(await main(c.cli, args)).toBe(2);
+      expect(c.lines).toEqual([
+        args[0] === 'okf'
+          ? 'usage: source-check.ts okf <base-sha>'
+          : 'usage: source-check.ts okf <base-sha> | pr | count',
+      ]);
+    }
   });
 });

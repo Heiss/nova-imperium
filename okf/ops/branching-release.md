@@ -138,9 +138,14 @@ bullets they replace below are marked.
 * **[E]** Every new or changed [E] in `okf/` names its source, and every
   pull request into `main` links an issue with a „Geklärt“ comment (#554,
   owner, 2026-12-01), after two pull requests recorded the owner's decisions
-  without either (#505, #512). [V] The exceptions: Renovate, the release
-  pull request (`release/…`) and the label `kein-issue` for CI and docs
-  only.
+  without either (#505, #512).
+* **[E]** The answers to the questions of the build (#554, owner,
+  2026-12-01): no new run when only the description of a pull request is
+  edited; a hotfix merge-back gets no exception, it links the issue of the
+  hotfix; „owner“ with a date counts as a source; the exceptions Renovate,
+  the release pull request (`release/…`) and the label `kein-issue` (CI and
+  docs only) stay; `scripts/source-check.ts` is mutated with a floor of
+  80 %, with tests of its command line.
 * **[V]** Built (#554): the CI check „Sources of decisions“
   (`scripts/source-check.ts`, part of the CI Gate for pull requests). Its
   step `okf <base>` reads the diff of `okf/` and checks every list item,
@@ -154,6 +159,11 @@ bullets they replace below are marked.
   label: an edit starts no run, because it would repeat every job.
   `node scripts/source-check.ts count` lists the [E] without a source today
   (336 on 2026-12-01); they are not checked until they change.
+  The script is in the mutation scope of `stryker.config.json` (its tests
+  `src/test/source-check.test.ts`, the command line against a temporary
+  git repository and a fake GitHub); an issue address counts only for this
+  repository (`https://github.com/<GITHUB_REPOSITORY>/issues|pull/N`), and
+  the repository is escaped as a whole in the expression (CodeQL).
 * **[E]** New admin settings and admin actions are new features: the
   fragment of their feature names them briefly, saying what the admin can
   now do (owner, 2026-11-17, after the fragments of 26.11.23 lacked „Mond anlegen“, the
