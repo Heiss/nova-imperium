@@ -12,7 +12,8 @@ import {
 } from './round-rewind.ts';
 
 const DAY = 86_400_000;
-const START = Date.UTC(2026, 9, 1, 12);
+// A time of the local day: the cards show the browser's dates (#552).
+const START = new Date(2026, 9, 1, 12).getTime();
 const MIN = 60_000;
 
 const rewind = (

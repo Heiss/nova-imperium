@@ -445,3 +445,15 @@ export function upgradeTestViolations(
     }
   return violations;
 }
+
+/**
+ * The clock of SQLite in milliseconds, whole seconds, as a migration reads it
+ * (`strftime('%s', 'now')`): the clock of the database, not of the test, which
+ * the run of #552 fixes to another date.
+ */
+export const sqliteNow = (db: Db): number =>
+  (
+    db
+      .prepare("SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000 AS t")
+      .get() as { t: number }
+  ).t;

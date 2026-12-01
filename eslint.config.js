@@ -55,5 +55,30 @@ export default defineConfig(
     files: ['**/*.test.ts', 'e2e/**'],
     rules: { 'max-lines-per-function': 'off' },
   },
+  // Tests do not read the real clock (owner, 2026-12-01, #552): the time
+  // comes through the injected clock or a fixed value. The E2E server runs on
+  // the real clock; its tests read it through `wallClock` and
+  // `browserClock` of e2e/helpers.ts, the one place allowed to. e2e/seed/ is
+  // no test: the command writes the database of the running server, on its
+  // clock [V].
+  {
+    files: ['**/*.test.ts', 'e2e/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+          message:
+            'Tests take the time from the injected clock or a fixed value (#552): no new Date() without an argument.',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+          message:
+            'Tests take the time from the injected clock or a fixed value (#552): no Date.now().',
+        },
+      ],
+    },
+  },
   prettier,
 );

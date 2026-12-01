@@ -817,7 +817,7 @@ const HAND_BUILT: [string, V][] = [
     'a member in vacation reads the page as any other',
     (() => {
       const v = ownGuild('u_d', 'r3', ['chat-read']);
-      (v.s.me as unknown as Record<string, unknown>).vacation = Date.now();
+      (v.s.me as unknown as Record<string, unknown>).vacation = BASE;
       return v;
     })(),
   ],
