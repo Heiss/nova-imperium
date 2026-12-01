@@ -192,6 +192,35 @@ function runFleet(
 /** What a due fleet is about to do: the same twice means it did not move on. */
 const stepOf = (f: Fleet): string => `${f.id} ${f.state} ${dueAt(f)}`;
 
+/** The next due event of a tick: its name, how it runs and how it goes when it cannot move on. */
+interface DueEvent {
+  key: string;
+  run(): Run;
+  remove(): void;
+}
+
+/** The earliest due event; a planned start after the fleets of the same second (#556, 3). */
+function nextEvent(
+  ctx: Ctx,
+  now: number,
+  log: (msg: string, e: unknown) => void,
+): DueEvent | null {
+  const f = ctx.fleets.nextDue(now);
+  const start = ctx.unions.dueStarts(now)[0];
+  if (start && (!f || start.start!.at < dueAt(f)))
+    return {
+      key: `union ${start.id} start`,
+      run: () => runStart(ctx, start.id, now, log),
+      remove: () => failedStart(ctx, start.id, log),
+    };
+  if (!f) return null;
+  return {
+    key: `fleet ${stepOf(f)}`,
+    run: () => runFleet(ctx, f, now, log),
+    remove: () => ctx.fleets.delete(f.id),
+  };
+}
+
 /**
  * Processes everything due by now in time order, one event at a time: after
  * each, the earliest due event is read again, so an event that one creates
@@ -199,7 +228,7 @@ const stepOf = (f: Fleet): string => `${f.id} ${f.state} ${dueAt(f)}`;
  * (#556, 2). The planned starts of attack unions (#478) go in the order of
  * time with the fleets, after the fleets of the same second (#556, 3). A
  * broken fleet is logged and removed; one that would run twice without
- * moving on is too. Answers the number of events.
+ * moving on is too. Answers the number of events that ran.
  */
 export function tick(
   ctx: Ctx,
@@ -208,30 +237,23 @@ export function tick(
   const now = ctx.now();
   const seen = new Map<string, Run>();
   let done = 0;
-  for (;;) {
-    const f = ctx.fleets.nextDue(now);
-    const start = ctx.unions.dueStarts(now)[0];
-    const first = start && (!f || start.start!.at < dueAt(f));
-    if (!first && !f) return done;
-    const key = first ? `union ${start.id} start` : `fleet ${stepOf(f!)}`;
-    const before = seen.get(key);
+  for (let e = nextEvent(ctx, now, log); e; e = nextEvent(ctx, now, log)) {
+    const before = seen.get(e.key);
     // Listed again after it was no longer due: the list is behind, stop.
     if (before === 'skipped' || before === 'busy') return done;
     if (before === 'ran') {
       // It ran and is due again unchanged: it would never move on.
-      seen.set(key, 'busy');
-      log(`The ${key} did not move on and was removed`, null);
-      if (first) failedStart(ctx, start.id, log);
-      else ctx.fleets.delete(f!.id);
+      seen.set(e.key, 'busy');
+      log(`The ${e.key} did not move on and was removed`, null);
+      e.remove();
       continue;
     }
-    const run = first
-      ? runStart(ctx, start.id, now, log)
-      : runFleet(ctx, f!, now, log);
+    const run = e.run();
     if (run === 'busy') return done;
-    seen.set(key, run);
+    seen.set(e.key, run);
     if (run === 'ran') done++;
   }
+  return done;
 }
 
 /**
