@@ -215,6 +215,16 @@ const holdBox = (refused: boolean): string =>
     HOLD_OPTION_TITLE,
     `<label class="switch"><input type="checkbox" id="o_holds" data-chg="holdOption" ${refused ? 'checked' : ''}> Keine Wachen annehmen</label>`,
   );
+/**
+ * Changed on purpose since #118: the box „Gemeinsamer Internetanschluss“
+ * (owner, 2026-11-30, #540), without a reported connection.
+ */
+const sharedConnectionBox = (): string =>
+  sbox(
+    'account',
+    'Gemeinsamer Internetanschluss',
+    '<p>Teilst du einen Internetanschluss mit anderen Spielern, melde das hier. Der andere Spieler bestätigt es, danach prüft die Spielleitung.</p><p><label for="shared_name">Spielername</label> <input id="shared_name" maxlength="20" autocomplete="off"> <button data-act="askSharedConnection">Melden</button></p>',
+  );
 const notificationBoxes = (
   s: Pick<GameState, 'me' | 'round'>,
   ui: Ui,
@@ -259,6 +269,7 @@ const help = (
      requestId: v.ui.lastRequestId ?? null,
    }),
  )}
+ ${sharedConnectionBox()}
  ${deleteAccountBox(v.s.round)}
  <p data-sec="other">Tempo, Größe und alle Einstellungen dieser Runde stehen im Lexicanum: <a class="lx-a" href="${esc(articleHref(UNIVERSE_ARTICLE))}" data-act="lex" data-a="${UNIVERSE_ARTICLE}">Dieses Universum</a>.</p></div>`;
 

@@ -263,6 +263,13 @@ function automationPanel(s: V['s']): string {
   return `<p class="dim">Diese Einstellungen gelten für den ganzen Server und über alle Runden.</p>${rows}<button data-act="saveBotSettings">Automatisierung speichern</button>`;
 }
 
+/**
+ * Changed on purpose since #118: the tab „Mehrfachkonten“ (owner,
+ * 2026-11-30, #540), without a case, a pair or a warning.
+ */
+const ACCOUNTS_PANEL =
+  '<p class="dim">Die Erkennung und das automatische Sperren schaltest du im Bereich „Automatisierung“. Adressen und Geräte speichert der Server nur als gesalzene Prüfsummen, 30 Tage lang.</p><h3>Verdachtsfälle</h3><p>Keine Verdachtsfälle.</p><h3>Gemeinsame Internetanschlüsse</h3><p>Keine gemeldeten Anschlüsse.</p>';
+
 export const ADMIN_TABS = {
   events: 'Ereignisprotokoll',
   players: 'Spieler',
@@ -272,6 +279,8 @@ export const ADMIN_TABS = {
   invitations: 'Einladungen',
   universe: 'Universum',
   automation: 'Automatisierung',
+  // Changed on purpose since #118: the tab „Mehrfachkonten“ (#540).
+  accounts: 'Mehrfachkonten',
   announce: 'Servernachricht',
 } as const;
 
@@ -371,6 +380,7 @@ export function admin(v: V): string {
       ${box('Neue Runde', 'Alle Spieler behalten ihr Konto und bekommen einen frischen Planeten. <button class="red" data-act="reset">Neue Runde starten</button>')}
     </section>
     <section id="admin-panel-automation" role="tabpanel" aria-labelledby="admin-tab-automation"${hide('automation')}>${box('Automatisierung', automationPanel(v.s))}</section>
+    <section id="admin-panel-accounts" role="tabpanel" aria-labelledby="admin-tab-accounts"${hide('accounts')}>${box('Mehrfachkonten', ACCOUNTS_PANEL)}</section>
     <section id="admin-panel-announce" role="tabpanel" aria-labelledby="admin-tab-announce"${hide('announce')}>${box(
       'Servernachricht',
       '<p>Die Nachricht geht an alle Spieler und per Push an Geräte mit aktivierten Benachrichtigungen.</p><form id="announceform"><label for="announce-text">Nachricht</label><br><textarea id="announce-text" maxlength="500" rows="4" required></textarea><p><button type="submit">An alle senden</button></p></form>',
