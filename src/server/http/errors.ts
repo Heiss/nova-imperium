@@ -27,8 +27,7 @@ export function errorRoutes(
   const version = d.news?.version ?? '';
   const routes: Record<string, Handler> = {
     ...Object.fromEntries([
-      route(contracts.record, (call, body) => {
-        const u = sessionUser(call);
+      route(contracts.record, sessionUser, (_call, body, u) => {
         // A day is only counted while the minute has room.
         if (minute.limited(u.id) || day.limited(u.id))
           return new Refusal(429, 'Zu viele Fehlermeldungen.');

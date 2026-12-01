@@ -29,10 +29,14 @@ the server's security depending on the client.
   path, input and output schema and an optional refusal text. The output
   schema's type is a JSON value: `Map`, `Date`, `bigint` and `undefined` are
   compile errors; an optional field arrives missing, as its type says.
-* **[E]** `route(contract, handler)` (`src/server/http/route.ts`) gives the
-  entry of the API table. The input is checked strictly before the handler:
-  an unknown, wrong or missing field is a 400 with „Ungültige Anfrage.“
-  [V: the text] or the contract's own refusal. The answer is parsed with the
+* **[E]** `route(contract, sessionUser, handler)` (`src/server/http/route.ts`)
+  gives the entry of the API table. The session is checked first: a request
+  without one is a 401 before its input is read (owner, 2026-12-01). Only a
+  public contract (`publicContract`: sign-in, registration, password reset,
+  the check of an invitation) goes through `publicRoute`, without a session;
+  the compiler keeps the two apart. Then the input is checked strictly: an
+  unknown, wrong or missing field is a 400 with „Ungültige Anfrage.“ (owner,
+  2026-12-01) or the contract's own refusal. The answer is parsed with the
   output schema, which drops every field it does not name (against leaks like
   #513); an answer that does not fit is a 500 in the error log.
 * **[E]** The contracts of one area live in one file of
@@ -108,10 +112,11 @@ the server's security depending on the client.
   `eslint-disable`). A changed file may not have more than on the base; a new
   file starts at none; a renamed file keeps its count. Tests and generated
   files are not counted.
-* **[V]** Of a `.svelte` file only the `<script>` blocks are counted; the
-  markup comes with the type-aware lint of the last part.
-* **[M]** On 2026-12-01: 1398 escapes in 687 files (client 342, its
-  components 28, core 511, server 517).
+* **[E]** A `.svelte` file is counted whole, its scripts and the
+  expressions of its markup (owner, 2026-12-01), through the parser of
+  Svelte; the `as` of an `{#each}` block is no assertion.
+* **[M]** On 2026-12-01: 1398 escapes in 687 files (client 342, core 511,
+  server 517; the components 28 in their scripts, 38 with their markup).
 * **[V]** A ratchet, not a ban at once: the coordinator asked for the bans
   as ratchets where the issue allows; #580 and #587 unify the ratchets later.
 

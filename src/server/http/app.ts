@@ -506,10 +506,14 @@ function gameRoutes(
     // An interaction and an action are manual actions in the account (#229).
     // The play time of #232 has its own route (http/playtime.ts).
     ...Object.fromEntries([
-      route(activity.sample, (call) => {
-        recordActivity(ctx, sessionUserOf(ctx, call), 'action');
-        return { ok: true };
-      }),
+      route(
+        activity.sample,
+        (call) => sessionUserOf(ctx, call),
+        (_call, _input, user) => {
+          recordActivity(ctx, user, 'action');
+          return { ok: true };
+        },
+      ),
     ]),
     'POST /api/action': actionRoute(ctx, guard, actions, keys),
     ...adminRoutes(

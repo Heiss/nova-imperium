@@ -12,14 +12,16 @@
 //
 // Tests are not counted (`*.test.ts`, src/test/, test-helpers.ts, generated
 // files). A file with fewer escapes than on its base lowers its own limit
-// once it is on main; a new file starts at none. Of a .svelte file only the
-// <script> blocks are counted; the markup comes with the lint of part 6 [V].
+// once it is on main; a new file starts at none. A .svelte file is counted
+// whole, its scripts and the expressions of its markup (owner, 2026-12-01),
+// through the parser of Svelte.
 //
 //   node scripts/type-escapes.ts <base>   the CI: the base of the pull request
 //   node scripts/type-escapes.ts          the merge base with origin/main
 //                                         (pnpm lint:escapes, pnpm check)
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'svelte/compiler';
 import ts from 'typescript';
 import { runCli } from './cli.ts';
 import { baseOf, git, ratchetMain } from './size-ratchet.ts';
@@ -40,20 +42,6 @@ export function counted(file: string): boolean {
     !file.startsWith('src/test/') &&
     !file.endsWith('/test-helpers.ts')
   );
-}
-
-/** The content of the <script> blocks of a Svelte component, one after the other. */
-export function scriptsOf(svelte: string): string {
-  const parts: string[] = [];
-  let at = svelte.indexOf('<script');
-  while (at !== -1) {
-    const open = svelte.indexOf('>', at);
-    const close = svelte.indexOf('</script>', open);
-    if (open === -1 || close === -1) break;
-    parts.push(svelte.slice(open + 1, close));
-    at = svelte.indexOf('<script', close);
-  }
-  return parts.join('\n');
 }
 
 /** Whether a node of the syntax tree is an escape. */
@@ -89,9 +77,46 @@ export function countCode(code: string): number {
   return n + (code.match(SWITCHED_OFF)?.length ?? 0);
 }
 
+/** A node of the syntax tree of Svelte: its type and its parts. */
+type SvelteNode = { readonly type?: unknown } & Readonly<
+  Record<string, unknown>
+>;
+
+const isNode = (v: unknown): v is SvelteNode =>
+  typeof v === 'object' && v !== null;
+
+/** Whether a node of the tree of Svelte (ESTree with TypeScript) is an escape. */
+function isSvelteEscape(node: SvelteNode): boolean {
+  if (node.type === 'TSAsExpression') {
+    const annotation = node.typeAnnotation;
+    const name = isNode(annotation) ? annotation.typeName : undefined;
+    return !(isNode(name) && name.name === 'const');
+  }
+  return (
+    node.type === 'TSTypeAssertion' ||
+    node.type === 'TSNonNullExpression' ||
+    node.type === 'TSAnyKeyword'
+  );
+}
+
+/** The escapes of a Svelte component: its scripts and the expressions of its markup. */
+export function countSvelte(text: string): number {
+  const seen = new Set<object>();
+  let n = 0;
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!isNode(value) || seen.has(value)) return;
+    seen.add(value);
+    if (isSvelteEscape(value)) n++;
+    Object.values(value).forEach(visit);
+  };
+  visit(parse(text, { modern: true }));
+  return n + (text.match(SWITCHED_OFF)?.length ?? 0);
+}
+
 /** The escapes of a file of the repository, by its name and content. */
 export const countFile = (file: string, text: string): number =>
-  countCode(file.endsWith('.svelte') ? scriptsOf(text) : text);
+  file.endsWith('.svelte') ? countSvelte(text) : countCode(text);
 
 /** A counted file that differs from the base, with its name on the base. */
 export interface Changed {

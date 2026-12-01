@@ -42,17 +42,33 @@ export interface Contract<
   readonly output: O;
   /** The error text of an input that does not fit; else the general one. */
   readonly refusal?: string;
+  /**
+   * A route without a session (sign-in, registration, password reset, the
+   * check of an invitation; owner, 2026-12-01); every other one checks the
+   * session first, before its input.
+   */
+  readonly public?: true;
 }
 
-/** A contract, with its method and path kept as literal types. */
+/** A contract of a route with a session, its method and path kept as literal types. */
 export const contract = <
   const M extends Method,
   const P extends ApiPath,
   I extends z.ZodType,
   O extends z.ZodType<Json>,
 >(
+  c: Contract<M, P, I, O> & { readonly public?: never },
+): Contract<M, P, I, O> & { readonly public?: never } => c;
+
+/** A contract of a public route, without a session: it fits only `publicRoute`. */
+export const publicContract = <
+  const M extends Method,
+  const P extends ApiPath,
+  I extends z.ZodType,
+  O extends z.ZodType<Json>,
+>(
   c: Contract<M, P, I, O>,
-): Contract<M, P, I, O> => c;
+): Contract<M, P, I, O> & { readonly public: true } => ({ ...c, public: true });
 
 /** What the client sends: the input of the route's schema. */
 export type InputOf<C extends Contract> = z.input<C['input']>;
