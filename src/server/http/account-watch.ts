@@ -7,12 +7,13 @@
 //   The proxy check counts only signed-in actions, never other requests (no
 //   health check, nothing before a sign-in), and warns when (a) 90 % of the
 //   actions of the last 12 hours come from one address, or (b) from private
-//   addresses (owner, 2026-12-01; the 12 hours are the UTC halves of the
-//   day, [V]), once the day has MIN_ACTIONS actions of two accounts, or (c)
+//   addresses (owner, 2026-12-01; the 12 hours are a sliding window, owner,
+//   2026-12-01, Q12), once the day has MIN_ACTIONS actions of two accounts, or (c)
 //   at least HEADER_ACTIONS actions of at least two accounts carried
 //   X-Forwarded-For or X-Real-IP while NOVA_TRUST_PROXY is off. It only
 //   warns (owner, 2026-12-01). The counts are kept in memory: a restart
-//   counts anew; at most MAX_ADDRESSES addresses a half day are told apart.
+//   counts anew; at most MAX_ADDRESSES addresses of the window are told
+//   apart.
 import type { IncomingMessage } from 'node:http';
 import {
   dayOf,
@@ -31,21 +32,30 @@ import { clientIp } from './request.ts';
 /** A day needs this many actions of two accounts before it can warn (owner, 2026-12-01). */
 export const MIN_ACTIONS = 200;
 
-/** „Almost all“: this share of the actions of the half day (owner, 2026-12-01). */
+/** „Almost all“: this share of the actions of the window (owner, 2026-12-01). */
 export const ALMOST_ALL = 0.9;
 
-/** The span the share is measured over: 12 hours, the UTC halves of a day (owner, 2026-12-01; the halves [V]). */
+/** The span the share is measured over: the last 12 hours, a sliding window (owner, 2026-12-01, Q12). */
 export const SHARE_SPAN = 12 * 60 * 60_000;
 
 /** Actions with an untrusted forwarding header that warn, from two accounts or more ([V]). */
 export const HEADER_ACTIONS = 10;
 
-/** The addresses of a half day told apart; more count only in the total ([V]). */
+/** The addresses of the window told apart; more count only in the total ([V]). */
 export const MAX_ADDRESSES = 10_000;
 
-/** The actions of one half day, the span of the share. */
-export interface HalfCount {
-  start: number;
+/** One action in the window: when, from which keyed address (null: not told apart), private or not. */
+interface WindowAction {
+  at: number;
+  address: string | null;
+  hidden: boolean;
+}
+
+/** The actions of the last SHARE_SPAN, the span of the share. */
+export interface ShareWindow {
+  /** The actions in the window, oldest first, from `head` on. */
+  actions: WindowAction[];
+  head: number;
   total: number;
   /** Actions from private addresses. */
   hidden: number;
@@ -64,48 +74,79 @@ export interface DayCount {
   /** Actions with an untrusted forwarding header, and their accounts. */
   forwarded: number;
   forwarders: Set<string>;
-  /** The current half day. */
-  half: HalfCount;
+  /** The last 12 hours; it slides on over the end of the day. */
+  window: ShareWindow;
 }
 
-const freshHalf = (start: number): HalfCount => ({
-  start,
+export const freshWindow = (): ShareWindow => ({
+  actions: [],
+  head: 0,
   total: 0,
   hidden: 0,
   addresses: new Map(),
   top: 0,
 });
 
-export const freshDay = (day: number): DayCount => ({
+export const freshDay = (
+  day: number,
+  window: ShareWindow = freshWindow(),
+): DayCount => ({
   day,
   total: 0,
   accounts: new Set(),
   forwarded: 0,
   forwarders: new Set(),
-  half: freshHalf(day),
+  window,
 });
 
-/** The start of the half day of a time. */
-export const halfOf = (time: number): number => time - (time % SHARE_SPAN);
+/** The most actions of one address in the window. */
+const topOf = (addresses: ReadonlyMap<string, number>): number =>
+  Math.max(0, ...addresses.values());
 
-/** The warning of the counts of a day and its half, or null. */
+/** Drops the actions older than SHARE_SPAN before <now> from the window. */
+export function slide(window: ShareWindow, now: number): void {
+  const { actions } = window;
+  let recount = false;
+  while (
+    window.head < actions.length &&
+    actions[window.head]!.at <= now - SHARE_SPAN
+  ) {
+    const old = actions[window.head++]!;
+    window.total--;
+    if (old.hidden) window.hidden--;
+    if (old.address === null) continue;
+    const left = window.addresses.get(old.address)! - 1;
+    if (left) window.addresses.set(old.address, left);
+    else window.addresses.delete(old.address);
+    recount ||= left + 1 === window.top;
+  }
+  if (recount) window.top = topOf(window.addresses);
+  // The dropped actions go once they are half the list.
+  if (window.head * 2 > actions.length) {
+    window.actions = actions.slice(window.head);
+    window.head = 0;
+  }
+}
+
+/** The warning of the counts of a day and its window, or null. */
 export function warningOf(count: DayCount): WarningCode | null {
   if (count.forwarded >= HEADER_ACTIONS && count.forwarders.size >= 2) return 3;
   if (count.total < MIN_ACTIONS || count.accounts.size < 2) return null;
-  const { half } = count;
-  const share = (part: number): boolean => part >= half.total * ALMOST_ALL;
-  if (share(half.hidden)) return 2;
-  if (share(half.top)) return 1;
+  const { window } = count;
+  const share = (part: number): boolean => part >= window.total * ALMOST_ALL;
+  if (share(window.hidden)) return 2;
+  if (share(window.top)) return 1;
   return null;
 }
 
-/** Counts an action of <account> from the keyed <address> into the day and its half. */
+/** Counts an action of <account> from the keyed <address> at <now> into the day and its window. */
 export function countAction(
   count: DayCount,
   account: string,
   address: string,
   hidden: boolean,
   forwarded: boolean,
+  now: number,
 ): void {
   count.total++;
   count.accounts.add(account);
@@ -113,14 +154,17 @@ export function countAction(
     count.forwarded++;
     count.forwarders.add(account);
   }
-  const { half } = count;
-  half.total++;
-  if (hidden) half.hidden++;
-  const known = half.addresses.get(address);
-  if (known === undefined && half.addresses.size >= MAX_ADDRESSES) return;
-  const now = (known ?? 0) + 1;
-  half.addresses.set(address, now);
-  half.top = Math.max(half.top, now);
+  const { window } = count;
+  slide(window, now);
+  window.total++;
+  if (hidden) window.hidden++;
+  const known = window.addresses.get(address);
+  const told = known !== undefined || window.addresses.size < MAX_ADDRESSES;
+  window.actions.push({ at: now, address: told ? address : null, hidden });
+  if (!told) return;
+  const actions = (known ?? 0) + 1;
+  window.addresses.set(address, actions);
+  window.top = Math.max(window.top, actions);
 }
 
 /** Whether a request carries the forwarding headers of a proxy that is not trusted. */
@@ -163,12 +207,10 @@ export function requestWatch(d: WatchDeps): RequestWatch {
       failed('accountWatch')(error);
     }
   };
+  // A new day counts anew; the window of the last 12 hours slides on.
   const today = (): DayCount => {
-    const now = ctx.now();
-    const day = dayOf(now);
-    if (count.day !== day) count = freshDay(day);
-    const half = halfOf(now);
-    if (count.half.start !== half) count.half = freshHalf(half);
+    const day = dayOf(ctx.now());
+    if (count.day !== day) count = freshDay(day, count.window);
     return count;
   };
   return {
@@ -183,6 +225,7 @@ export function requestWatch(d: WatchDeps): RequestWatch {
           keyed(salt, `address:${address}`),
           isPrivateAddress(address),
           forwardedUntrusted(req, trustProxy),
+          ctx.now(),
         );
         const code = warningOf(day);
         if (code !== null) raiseWarning(ctx, code, note);

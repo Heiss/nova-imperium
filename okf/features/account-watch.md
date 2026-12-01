@@ -108,10 +108,11 @@ notices when a wrong proxy setup hides the real addresses.
   actions of signed-in accounts count, within the limit of actions, never
   another request (no health check, nothing without a sign-in); in memory (a
   restart counts anew). A day (UTC) with at least 200 actions and two
-  accounts that acted warns when 90 % of the actions of the current half day
-  (the 12 hours from 00:00 or 12:00 UTC, [V]) come from one address or from
-  private addresses (at most 10,000 addresses a half day are told apart, the
-  most actions of one address are kept as they come); at least 10
+  accounts that acted warns when 90 % of the actions of the last 12 hours (a
+  sliding window, owner, 2026-12-01, Q12; it goes on over the end of the
+  day) come from one address or from private addresses (at most 10,000
+  addresses of the window are told apart; an action leaves the window 12
+  hours after it came); at least 10
   actions of at least two accounts with a forwarding header while the proxy
   is not trusted warn too. The warning stands until a day after it was last
   seen and is one entry in the error log (`proxyCheck`). It only warns: the

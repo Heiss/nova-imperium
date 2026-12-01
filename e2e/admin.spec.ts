@@ -289,6 +289,7 @@ test.describe('admin (#68)', () => {
       'Einladungen',
       'Universum',
       'Automatisierung',
+      'Mehrfachkonten',
       'Servernachricht',
     ];
     /** Only the shown tab is selected and in the tab order, and it has the focus. */

@@ -18,7 +18,7 @@ import {
   countAction,
   forwardedUntrusted,
   freshDay,
-  halfOf,
+  slide,
   HEADER_ACTIONS,
   MAX_ADDRESSES,
   MIN_ACTIONS,
@@ -63,8 +63,8 @@ const errors = (ctx: TestCtx) =>
 
 describe('the warning of a day', () => {
   /**
-   * A day of <total> actions of <accounts> accounts, whose half day has
-   * <half> actions, <hidden> private, <top> of one address.
+   * A day of <total> actions of <accounts> accounts, whose window of 12
+   * hours has <half> actions, <hidden> private, <top> of one address.
    */
   const day = (
     total: number,
@@ -80,11 +80,11 @@ describe('the warning of a day', () => {
       accounts: new Set(
         Array.from({ length: accounts }, (_, index) => `u_${index}`),
       ),
-      half: { ...count.half, total: half, hidden, top },
+      window: { ...count.window, total: half, hidden, top },
     };
   };
 
-  it('warns for 90 % of the half day from one address or from private ones (owner, 2026-12-01)', () => {
+  it('warns for 90 % of the last 12 hours from one address or from private ones (owner, 2026-12-01)', () => {
     expect([
       MIN_ACTIONS,
       ALMOST_ALL,
@@ -95,7 +95,7 @@ describe('the warning of a day', () => {
     expect(warningOf(day(200, 0, 180, 2))).toBe(1);
     expect(warningOf(day(200, 180, 10, 2))).toBe(2);
     expect(warningOf(day(200, 180, 180, 2))).toBe(2);
-    // The share is of the half day: 90 of its 100, in a day of 200.
+    // The share is of the window: 90 of its 100, in a day of 200.
     expect(warningOf(day(200, 0, 90, 2, 100))).toBe(1);
     expect(warningOf(day(200, 0, 89, 2, 100))).toBeNull();
   });
@@ -109,17 +109,17 @@ describe('the warning of a day', () => {
   it('warns for forwarding headers only from 10 actions of at least two accounts', () => {
     const count = freshDay(0);
     for (let index = 0; index < 9; index++)
-      countAction(count, 'u_A', 'a', false, true);
-    countAction(count, 'u_B', 'b', false, false);
+      countAction(count, 'u_A', 'a', false, true, 0);
+    countAction(count, 'u_B', 'b', false, false, 0);
     expect(warningOf(count)).toBeNull();
-    countAction(count, 'u_A', 'a', false, true);
+    countAction(count, 'u_A', 'a', false, true, 0);
     expect(warningOf(count)).toBeNull();
-    countAction(count, 'u_B', 'b', false, true);
+    countAction(count, 'u_B', 'b', false, true, 0);
     expect(warningOf(count)).toBe(3);
     // Two accounts alone are not enough: 10 actions.
     const few = freshDay(0);
-    countAction(few, 'u_A', 'a', false, true);
-    countAction(few, 'u_B', 'b', false, true);
+    countAction(few, 'u_A', 'a', false, true, 0);
+    countAction(few, 'u_B', 'b', false, true, 0);
     expect(warningOf(few)).toBeNull();
   });
 });
@@ -127,15 +127,13 @@ describe('the warning of a day', () => {
 describe('the counts of a day', () => {
   it('keep the most actions of one address, private ones and accounts apart', () => {
     const count = freshDay(0);
-    countAction(count, 'u_A', 'one', true, false);
-    countAction(count, 'u_A', 'one', false, false);
-    countAction(count, 'u_B', 'two', false, false);
+    countAction(count, 'u_A', 'one', true, false, 0);
+    countAction(count, 'u_A', 'one', false, false, 0);
+    countAction(count, 'u_B', 'two', false, false, 0);
     expect(count.total).toBe(3);
-    expect(count.half).toMatchObject({ total: 3, hidden: 1, top: 2 });
-    expect(halfOf(12 * 60 * 60_000 + 5)).toBe(12 * 60 * 60_000);
-    expect(halfOf(5)).toBe(0);
+    expect(count.window).toMatchObject({ total: 3, hidden: 1, top: 2 });
     expect(count.accounts).toEqual(new Set(['u_A', 'u_B']));
-    expect(count.half.addresses).toEqual(
+    expect(count.window.addresses).toEqual(
       new Map([
         ['one', 2],
         ['two', 1],
@@ -146,16 +144,87 @@ describe('the counts of a day', () => {
   it('tell at most 10 000 addresses apart: more count only in the total', () => {
     const count = freshDay(0);
     for (let index = 0; index < MAX_ADDRESSES; index++)
-      count.half.addresses.set(`a${index}`, 1);
-    countAction(count, 'u_A', 'new', false, false);
-    expect(count.half.addresses.size).toBe(MAX_ADDRESSES);
-    expect(count.half.addresses.has('new')).toBe(false);
+      count.window.addresses.set(`a${index}`, 1);
+    countAction(count, 'u_A', 'new', false, false, 0);
+    expect(count.window.addresses.size).toBe(MAX_ADDRESSES);
+    expect(count.window.addresses.has('new')).toBe(false);
     expect(count.total).toBe(1);
-    expect(count.half.total).toBe(1);
+    expect(count.window.total).toBe(1);
     // A known address still counts.
-    countAction(count, 'u_A', 'a7', false, false);
-    expect(count.half.addresses.get('a7')).toBe(2);
-    expect(count.half.top).toBe(2);
+    countAction(count, 'u_A', 'a7', false, false, 0);
+    expect(count.window.addresses.get('a7')).toBe(2);
+    expect(count.window.top).toBe(2);
+  });
+});
+
+describe('the window of 12 hours (owner, 2026-12-01, Q12: sliding)', () => {
+  const HOUR = 60 * 60_000;
+
+  it('drops an action once it is 12 hours old, and the count of its address', () => {
+    const count = freshDay(0);
+    countAction(count, 'u_A', 'one', true, false, 0);
+    countAction(count, 'u_A', 'one', false, false, HOUR);
+    countAction(count, 'u_B', 'two', false, false, 2 * HOUR);
+    expect(count.window).toMatchObject({ total: 3, hidden: 1, top: 2 });
+    // Just under 12 hours after the first: all three still count.
+    slide(count.window, SHARE_SPAN - 1);
+    expect(count.window.total).toBe(3);
+    slide(count.window, SHARE_SPAN);
+    expect(count.window).toMatchObject({ total: 2, hidden: 0, top: 1 });
+    expect(count.window.addresses).toEqual(
+      new Map([
+        ['one', 1],
+        ['two', 1],
+      ]),
+    );
+    slide(count.window, SHARE_SPAN + 2 * HOUR);
+    expect(count.window).toMatchObject({ total: 0, hidden: 0, top: 0 });
+    expect(count.window.addresses.size).toBe(0);
+    // The day keeps its count: only the window slides.
+    expect(count.total).toBe(3);
+  });
+
+  it('keeps the top of another address when a smaller one leaves, and frees the list', () => {
+    const count = freshDay(0);
+    countAction(count, 'u_A', 'small', false, false, 0);
+    for (let index = 0; index < 3; index++)
+      countAction(count, 'u_A', 'big', false, false, HOUR);
+    slide(count.window, SHARE_SPAN);
+    expect(count.window.top).toBe(3);
+    // One of four dropped: the list is kept until half of it is dropped.
+    expect(count.window.head).toBe(1);
+    expect(count.window.actions).toHaveLength(4);
+    slide(count.window, SHARE_SPAN + HOUR);
+    expect(count.window.top).toBe(0);
+    expect(count.window.actions).toEqual([]);
+  });
+
+  it('counts an address that was not told apart only in the total and drops it so', () => {
+    const count = freshDay(0);
+    for (let index = 0; index < MAX_ADDRESSES; index++)
+      count.window.addresses.set(`a${index}`, 1);
+    countAction(count, 'u_A', 'new', true, false, 0);
+    expect(count.window.actions).toEqual([
+      { at: 0, address: null, hidden: true },
+    ]);
+    slide(count.window, SHARE_SPAN);
+    expect(count.window).toMatchObject({ total: 0, hidden: 0 });
+    expect(count.window.addresses.size).toBe(MAX_ADDRESSES);
+  });
+
+  it('warns for 90 % of the last 12 hours across the end of the day', () => {
+    const count = freshDay(0);
+    // 20 actions of another address in the morning, then 180 of one.
+    for (let index = 0; index < 20; index++)
+      countAction(count, 'u_B', 'other', false, false, 0);
+    for (let index = 0; index < 180; index++)
+      countAction(count, 'u_A', 'one', false, false, 6 * HOUR);
+    expect(warningOf(count)).toBe(1);
+    // 12 hours on, the morning has left the window, the day count stays.
+    const next = freshDay(1, count.window);
+    countAction(next, 'u_A', 'one', false, false, SHARE_SPAN + HOUR);
+    expect(next.window.total).toBe(181);
+    expect(next.total).toBe(1);
   });
 });
 
@@ -218,17 +287,18 @@ describe('the watch of the actions', () => {
     expect(proxyWarning(ctx)?.code).toBe(1);
   });
 
-  it('measures the share over the half day, the 200 actions over the day (owner, 2026-12-01)', () => {
+  it('measures the share over the last 12 hours, the 200 actions over the day (owner, 2026-12-01)', () => {
     const { ctx, watch } = world();
-    // The morning: 150 actions from many addresses.
-    ctx.clock.t = NOON - 2 * 60 * 60_000;
+    // Half past midnight: 150 actions from many addresses, more than 12
+    // hours before the afternoon, so they leave the window (Q12).
+    ctx.clock.t = NOON - 11.5 * 60 * 60_000;
     for (let index = 0; index < 150; index++)
       watch.action(
         user(ctx, 'Anna'),
         request(`203.0.113.${index % 200}`),
         undefined,
       );
-    // The afternoon: 60 actions of two accounts from one address.
+    // One in the afternoon: 50 actions of two accounts from one address.
     ctx.clock.t = NOON + 60 * 60_000;
     for (let index = 0; index < 49; index++)
       watch.action(
@@ -239,6 +309,27 @@ describe('the watch of the actions', () => {
     expect(proxyWarning(ctx)).toBeNull();
     watch.action(user(ctx, 'Bert'), request('198.51.100.1'), undefined);
     expect(proxyWarning(ctx)?.code).toBe(1);
+  });
+
+  it('keeps the morning in the window within 12 hours: no fixed halves of the day (Q12)', () => {
+    const { ctx, watch } = world();
+    // Two hours before noon: 150 actions from many addresses.
+    ctx.clock.t = NOON - 2 * 60 * 60_000;
+    for (let index = 0; index < 150; index++)
+      watch.action(
+        user(ctx, 'Anna'),
+        request(`203.0.113.${index % 200}`),
+        undefined,
+      );
+    // An hour after noon: 50 of one address are a quarter of the window.
+    ctx.clock.t = NOON + 60 * 60_000;
+    for (let index = 0; index < 50; index++)
+      watch.action(
+        user(ctx, index % 2 ? 'Anna' : 'Bert'),
+        request('198.51.100.1'),
+        undefined,
+      );
+    expect(proxyWarning(ctx)).toBeNull();
   });
 
   it('warns for private addresses, and counts a new day anew', () => {

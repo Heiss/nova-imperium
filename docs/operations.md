@@ -54,7 +54,7 @@ front of Caddy must pass the client address on:
 
 The game warns in the admin tab „Mehrfachkonten“ and in the error log when,
 on a day with 200 actions of at least two accounts, 90 % of the actions of
-half a day (12 hours from 00:00 or 12:00 UTC) come from one address or from
+the last 12 hours (a sliding window) come from one address or from
 private addresses, or when actions of several accounts carry `X-Forwarded-For`/`X-Real-IP` while
 `NOVA_TRUST_PROXY` is off. Only actions of signed-in players count, not the
 health check. The warning stands until a day after it was last seen; it only
