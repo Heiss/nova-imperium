@@ -3,6 +3,7 @@
 // src/server/http/action-keys.ts keeps them in memory as a cache in front of
 // this table and reads it after a restart.
 import type { Db } from '../database.ts';
+import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
 
 export interface ActionKeyRows {
@@ -55,3 +56,12 @@ export const repository = {
   key: 'actionKeys',
   make: (db: Db): ActionKeyRows => new SqliteActionKeys(db),
 } as const satisfies RepositoryModule;
+
+/**
+ * The keys live through a new round (#551 [V]): a repeat of the action that
+ * started it gets its outcome and does not start a second one. They go after
+ * their 10 minutes anyway.
+ */
+export const roundReset = [
+  { keeps: ['action_keys'] },
+] satisfies readonly RoundReset[];
