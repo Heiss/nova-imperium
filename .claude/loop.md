@@ -239,8 +239,8 @@ interface is German.
    `Geklärt`. Do not start while anything is unclear. For an issue with
    the label `pilot-fog` (a larger feature: several game rules, or the
    interface and the server together), map it first as
-   `okf/ops/fog-pilot.md` part A says (Belegt, Zu entscheiden,
-   Wechselwirkungen und Altzustände; two screenshots for a question of
+   `okf/ops/fog-pilot.md` part A says (Settled, To decide,
+   Interactions and old states; two screenshots for a question of
    the interface); a clear bug fix keeps the short way. Red-team your
    recommendation first; take it as [V] without asking where it is
    consistent with earlier decisions. Ask the owner with 3 to 5 options when

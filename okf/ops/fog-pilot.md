@@ -34,13 +34,13 @@ generated: { by: claude-code/web, at: 2026-12-01T23:30:00Z }
 ## A. Map before „Geklärt“
 
 * **[E]** For a `pilot-fog` issue the loop first checks OKF, code and
-  tests, then writes one section „Karte“ into the body of the issue, short:
-  * **Belegt** – what the code, the tests and OKF already settle, each
+  tests, then writes one section `Map` into the body of the issue, short:
+  * **Settled** – what the code, the tests and OKF already settle, each
     with its source (`file:line`, OKF page, issue);
-  * **Zu entscheiden** – the questions only the owner can decide, each
+  * **To decide** – the questions only the owner can decide, each
     with 3 to 5 options, the recommendation first (they also go to
     „Offene Fragen“ with `frage-owner`, [Release loop](/ops/loop.md));
-  * **Wechselwirkungen und Altzustände** – interactions with other rules
+  * **Interactions and old states** – interactions with other rules
     or features, old states (data, open tabs, running fleets, earlier
     decisions that were replaced).
 * **[E]** For a question about the interface the loop shows two concrete
@@ -69,7 +69,7 @@ generated: { by: claude-code/web, at: 2026-12-01T23:30:00Z }
   read-only review pass (a subagent that changes no code) compares the
   issue, the diff and the test evidence and lists the decisions the
   specification left open. The pull request gets a section
-  „Entscheidungen beim Bauen“ with the consequential ones only: decision,
+  `Decisions made while building` with the consequential ones only: decision,
   reason, evidence and, where needed, the open question; the least certain
   first. Confirmed rules go into OKF with their source. The code review
   with the code-review skill and the CI gates stay as they are.
@@ -99,7 +99,7 @@ on 2026-12-01; the questions are examples, not decisions.
 
 ### A. Map
 
-**Belegt**
+**Settled**
 * With timing off, a union order with a date is refused before anything
   else: `planLaunch` in `src/server/game/union.ts:228` fails with
   `UNION_TIMING_OFF_REFUSAL` („Das Timing für Verbandsangriffe ist
@@ -115,7 +115,7 @@ on 2026-12-01; the questions are examples, not decisions.
 * The night window is computed in the fixed zone `Europe/Berlin`
   (`src/core/night-protection.ts:7`).
 
-**Wechselwirkungen und Altzustände**
+**Interactions and old states**
 * A player with an old tab gets two refusals in a row: first the timing
   text, then, after sending again without a date, the night protection.
   Two round trips for one wish.
@@ -129,7 +129,7 @@ on 2026-12-01; the questions are examples, not decisions.
   switched off live (#504 „existing scheduled unions retain their previous
   behavior“).
 
-**Zu entscheiden** (examples)
+**To decide** (examples)
 1. An old tab sends a date while timing is off: a) refuse as today;
    b) treat it as „now“ and say so; c) leave it to the reload of #560.
 2. The derived arrival falls into the night: a) refuse at sending as
