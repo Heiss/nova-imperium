@@ -3,8 +3,13 @@
 // the bases the rules raise to a whole level are a fixed table here, written
 // once from Math.pow on Node (v22), the values the server used before. Every
 // engine reads the same numbers. Above the table the power goes on by exact
-// repeated multiplication. Do not edit by hand: power.test.ts holds the
+// repeated multiplication. Do not edit by hand: determinism.test.ts holds the
 // table equal to those values.
+
+// The literals are the shortest texts that read back as the doubles of
+// Math.pow (JSON.stringify); the rule misreads two of them as imprecise, and
+// determinism.test.ts proves every value equal.
+/* eslint-disable no-loss-of-precision */
 
 /** The highest exponent of the table. */
 export const TABLE_TOP = 100;
