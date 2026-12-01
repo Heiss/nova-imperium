@@ -141,6 +141,7 @@ export function destroyMoon(
         time,
         type: 'info',
         title: `Wache wechselt zum Planeten ${where}`,
+        participants: [],
         text: `Der Mond ${where} wurde zerstört; deine Wache hält jetzt am Planeten.`,
       },
       { topic: 'fleet' },

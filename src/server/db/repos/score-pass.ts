@@ -2,6 +2,7 @@
 // 20261128T1300-score-pass, one row at most. The pass of the clock and of a
 // reader is written here with each new pass (src/server/game/scores.ts), so
 // a restart reads it instead of making a new one outside the schedule.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -72,3 +73,13 @@ export const repository = {
 export const roundReset = [
   { order: 130, clears: ['score_pass'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'score_pass',
+    how: 'keepUntilRoundEnd',
+    holds: { pass: 'id' },
+    why: 'the points of the last pass until the next one replaces it',
+  },
+] satisfies readonly AccountDeletion[];

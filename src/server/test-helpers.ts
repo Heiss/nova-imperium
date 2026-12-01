@@ -92,6 +92,40 @@ export function caseDatabase(): CaseDb {
 export const loose = <K extends ActionName>(input: object): Wire<K> =>
   input as Wire<K>;
 
+/** A name as a whole word, its letters escaped. */
+const wholeWord = (name: string): RegExp =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}_])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`,
+    'u',
+  );
+
+/**
+ * Every report a test writes is checked (#578): a player other than its
+ * recipient whose name stands in the report must be among its
+ * `participants`, so the deletion of that account finds the report. A
+ * producer that forgets one fails its own tests.
+ */
+function guardParticipants(store: Store): void {
+  const reports = store.repos.reports;
+  const add = reports.add.bind(reports);
+  reports.add = (uid, report, keep) => {
+    const { participants = [], ...rest } = report as typeof report & {
+      participants?: readonly string[];
+    };
+    const words = JSON.stringify(rest);
+    for (const player of store.repos.players.all())
+      if (
+        player.id !== uid &&
+        !participants.includes(player.id) &&
+        wholeWord(player.name).test(words)
+      )
+        throw new Error(
+          `The report „${report.title}“ to ${uid} names ${player.name} (${player.id}) without them in participants (#578).`,
+        );
+    add(uid, report, keep);
+  };
+}
+
 export function testCtx(start = 1_000_000, seed = 42, db?: Db): TestCtx {
   const clock = { t: start };
   let n = 0;
@@ -100,6 +134,7 @@ export function testCtx(start = 1_000_000, seed = 42, db?: Db): TestCtx {
   const statements = statementCache(db);
   if (own) statements.on();
   const store = new Store(db);
+  guardParticipants(store);
   return {
     ...createCtx(store, {
       now: () => clock.t,

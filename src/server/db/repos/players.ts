@@ -2,6 +2,7 @@
 // login tokens moderation revokes. Passkeys, passkey challenges and the other
 // account tokens belong here too; they still run as raw SQL in passkeys.ts
 // and account-security.ts until a follow-up moves them.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Levels, ResearchQueue } from '../../../core/types.ts';
 import {
   DEFAULT_EXPLAIN,
@@ -58,6 +59,8 @@ export interface Players {
   deleteLoginTokens(uid: string): void;
   /** Ends every session of a player; returns how many there were. */
   deleteSessions(uid: string): number;
+  /** Deletes the account; its tables follow their declarations (#578). */
+  delete(uid: string): void;
   /** Sets the time of the last login or manual action of an account (#229). */
   markActive(uid: string, at: number): void;
   /**
@@ -191,6 +194,10 @@ class SqlitePlayers implements Players {
       .changes;
   }
 
+  delete(uid: string): void {
+    this.db.prepare('DELETE FROM users WHERE id = ?').run(uid);
+  }
+
   markActive(uid: string, at: number): void {
     this.db.prepare('UPDATE users SET active_at = ? WHERE id = ?').run(at, uid);
   }
@@ -213,3 +220,13 @@ export const repository = {
 export const roundReset = [
   { keeps: ['users', 'sessions'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  { table: 'sessions', how: 'cascade', why: 'the sessions of the account' },
+  {
+    table: 'user_research',
+    how: 'cascade',
+    why: 'the research of the account',
+  },
+] satisfies readonly AccountDeletion[];

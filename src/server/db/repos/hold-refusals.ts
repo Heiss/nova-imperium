@@ -1,6 +1,7 @@
 // The players who take no holds (#440, 230b: „Keine Wachen annehmen“): the
 // table `hold_refusals` of migration 20261127T1800-hold-refusals, one row per
 // player who switched the option on. Off is no row.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -46,3 +47,12 @@ export const repository = {
 export const roundReset = [
   { keeps: ['hold_refusals'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'hold_refusals',
+    how: 'cascade',
+    why: 'the refusal of holds of the account',
+  },
+] satisfies readonly AccountDeletion[];

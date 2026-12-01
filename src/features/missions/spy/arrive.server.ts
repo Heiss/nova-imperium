@@ -19,7 +19,7 @@ import type { Fleet, Levels, Planet } from '../../../core/types.ts';
 import { activityLimits } from '../../../core/activity.ts';
 import { placeActivity } from '../../../server/game/activity.ts';
 import { type Ctx, addReport, coords } from '../../../server/game/context.ts';
-import { withHeldFleets } from '../../../server/game/holding.ts';
+import { heldAt, withHeldFleets } from '../../../server/game/holding.ts';
 import {
   type Fight,
   WON,
@@ -100,6 +100,15 @@ function warn(
   );
 }
 
+/**
+ * The players a spy report names (#578): the spy, the owner and the owners
+ * of the fleets it shows apart, taken before a battle can destroy them.
+ */
+function namedBy(ctx: Ctx, f: Fleet, t: Planet, shown: object): string[] {
+  const held = 'held' in shown ? heldAt(ctx, t.id).map((h) => h.owner) : [];
+  return [...new Set([f.owner, t.owner, ...held])];
+}
+
 export function onArrive(ctx: Ctx, f: Fleet, at: Arrival): void {
   const { t, def } = at;
   const { attR, defR } = researchAt(at, f.arr);
@@ -110,6 +119,7 @@ export function onArrive(ctx: Ctx, f: Fleet, at: Arrival): void {
   const details = { ships: t.ships, def: t.def, b: t.b, r: defR };
   const parts = Object.fromEntries(spyParts(score).map((k) => [k, details[k]]));
   const shown = withHeldFleets(ctx, t, attR.spy ?? 0, parts);
+  const participants = namedBy(ctx, f, t, shown);
   const fought = seen ? spyBattle(ctx, f, at) : null;
   // Only probes that survive deliver the report (D3; owner, 2026-11-17).
   const lost = fought !== null && !countUnits(fought.res.att);
@@ -128,7 +138,7 @@ export function onArrive(ctx: Ctx, f: Fleet, at: Arrival): void {
         time: f.arr,
         type: 'spy',
         title: `Auspex-Bericht von ${placeName(t)} ${coords(f.toC)}`,
-        participants: [f.owner, t.owner],
+        participants,
         name: placeName(t),
         defName: def.name,
         coords: f.toC,

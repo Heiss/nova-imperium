@@ -85,6 +85,7 @@ const info = (ctx: Ctx, f: Fleet, subject: string, body: string): void =>
       time: f.arr,
       type: 'info',
       title: `Expedition ${coords(f.toC)} – ${subject}`,
+      participants: [],
       text: body,
     },
     { topic: 'fleet' },

@@ -5,6 +5,7 @@
 // planned for later (#478). The
 // fleets of a union carry its ID (`fleets.union_id`) and its invitations are
 // rows of `attack_union_invites`, both in the fleets repository.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Coords, Levels } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
@@ -169,3 +170,12 @@ export const repository = {
 export const roundReset = [
   { order: 105, clears: ['attack_unions'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'attack_unions',
+    how: 'cascade',
+    why: 'the attack unions the account leads',
+  },
+] satisfies readonly AccountDeletion[];

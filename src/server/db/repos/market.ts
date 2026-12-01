@@ -1,6 +1,7 @@
 // The state of the marketplace (#171, okf/features/marketplace.md): the
 // price of each pair after its last exchange and the amount each player gave
 // on each UTC day, in the tables of migration 20261118T2324-marketplace.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Pair, PriceState } from '../../../core/market.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -82,3 +83,13 @@ export const repository = {
 export const roundReset = [
   { order: 80, clears: ['market_prices', 'market_usage'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'market_prices',
+    how: 'keepAnonymised',
+    why: 'the prices of the market, no account in them',
+  },
+  { table: 'market_usage', how: 'cascade', why: 'the trades of the account' },
+] satisfies readonly AccountDeletion[];

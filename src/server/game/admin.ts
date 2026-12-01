@@ -125,7 +125,14 @@ export function announce(ctx: Ctx, input: unknown): number {
     addReport(
       ctx,
       player.id,
-      { time, type: 'info', title: 'Servernachricht', text: message },
+      // The admin's own words: no player id is known in them [V] (#578).
+      {
+        time,
+        type: 'info',
+        title: 'Servernachricht',
+        text: message,
+        participants: [],
+      },
       { topic: 'announcement', body: `Servernachricht: ${message}` },
     );
   }

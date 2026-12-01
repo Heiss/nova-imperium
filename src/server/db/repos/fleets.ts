@@ -1,4 +1,5 @@
 // Fleets (#117): a fleet in flight with its ships and cargo.
+import type { AccountDeletion } from '../account-deletion.ts';
 import { missionRules } from '../../../core/missions.ts';
 import type { Coords, Fleet } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
@@ -36,6 +37,8 @@ export interface Fleets {
   /** Puts a fleet into an attack union, or takes it out with `null` (#225). */
   setUnion(id: string, union: string | null): void;
   save(f: Fleet): void;
+  /** Points the target of a fleet at the place it came from: its target is gone (#578). */
+  pointHome(id: string): void;
   delete(id: string): void;
   deleteAll(): void;
   /**
@@ -249,6 +252,15 @@ class SqliteFleets implements Fleets {
       if (n > 0) put.run(f.id, k, n);
   }
 
+  pointHome(id: string): void {
+    this.db
+      .prepare(
+        `UPDATE fleets SET to_planet = from_planet, to_g = from_g, to_s = from_s,
+           to_p = from_p WHERE id = ?`,
+      )
+      .run(id);
+  }
+
   delete(id: string): void {
     this.db.prepare('DELETE FROM fleets WHERE id = ?').run(id);
   }
@@ -281,3 +293,18 @@ export const roundReset = [
   { order: 40, clears: ['fleets'] },
   { order: 100, clears: ['attack_union_invites'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'fleets',
+    how: 'cascade',
+    why: 'the fleets of the account; fleets of others to its planets turn home first (delete-account.ts)',
+  },
+  { table: 'fleet_ships', how: 'cascade', why: 'the ships of those fleets' },
+  {
+    table: 'attack_union_invites',
+    how: 'cascade',
+    why: 'the invitations of the account to attack unions',
+  },
+] satisfies readonly AccountDeletion[];

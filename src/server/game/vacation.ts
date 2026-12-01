@@ -114,7 +114,7 @@ export function vacationNotice(ctx: Ctx, uid: string): void {
   addReport(
     ctx,
     uid,
-    { time: ctx.now(), type: 'info', ...VACATION_NOTICE },
+    { time: ctx.now(), type: 'info', participants: [], ...VACATION_NOTICE },
     { topic: 'announcement' },
   );
 }

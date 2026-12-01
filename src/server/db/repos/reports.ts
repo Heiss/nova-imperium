@@ -1,4 +1,5 @@
 // Reports (#117): the messages of a player, kept up to a limit.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { Row } from './rows.ts';
@@ -84,3 +85,16 @@ export const repository = {
   key: 'reports',
   make: (db: Db): Reports => new SqliteReports(db),
 } as const satisfies RepositoryModule;
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'reports',
+    how: 'deleteWhere',
+    order: 10,
+    where: `EXISTS
+  (SELECT 1 FROM json_each(CASE WHEN json_valid(body) THEN body END, '$.participants') WHERE value = @id)`,
+    holds: { body: 'participants' },
+    why: 'the reports of the account go by cascade; a report of another player that names it, by its participants only (owner, 2026-12-01)',
+  },
+] satisfies readonly AccountDeletion[];

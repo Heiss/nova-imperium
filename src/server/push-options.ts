@@ -1,6 +1,7 @@
 // The push kinds a player switched off (issue #192). The switches belong to
 // the account and apply to all of its devices; a kind not in `push_off` is
 // on. Delivery drops a due push of a kind that is off (web-push.ts).
+import type { AccountDeletion } from './db/account-deletion.ts';
 import { isPushTopic, PUSH_TOPICS, type PushTopic } from '../core/push.ts';
 import type { Handler } from './game/actions.ts';
 import { type Ctx, fail } from './game/context.ts';
@@ -38,3 +39,8 @@ export const serverFeature = {
 export const roundReset = [
   { keeps: ['push_off'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  { table: 'push_off', how: 'cascade', why: 'the push options of the account' },
+] satisfies readonly AccountDeletion[];

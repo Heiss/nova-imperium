@@ -101,7 +101,13 @@ function reports(
 ): void {
   const where = coords(f.toC);
   const body = `${fmt(n - s.intercepted)} Orbitalraketen trafen ${where}; ${fmt(s.intercepted)} wurden abgefangen. ${destroyedLine(s.destroyed)}`;
-  const report = { time: f.arr, type: 'info' as const, text: body };
+  // Both players, like a battle (#578): the defender's report names the attacker.
+  const report = {
+    time: f.arr,
+    type: 'info' as const,
+    text: body,
+    participants: [f.owner, t.owner],
+  };
   addReport(
     ctx,
     f.owner,

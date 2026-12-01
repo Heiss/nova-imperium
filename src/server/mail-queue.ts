@@ -4,6 +4,7 @@
 // like the push queue, for at most a week [V]. What becomes of it is an
 // audit entry `system` / `<purpose>Mail`: `ok` when it was sent, `error`
 // when it was given up; never the address or the text.
+import type { AccountDeletion } from './db/account-deletion.ts';
 import { DAY, record } from './audit.ts';
 import type { Ctx } from './game/context.ts';
 import type { Mail, Mailer } from './mail.ts';
@@ -92,3 +93,15 @@ async function sent(mailer: Mailer | null, r: Row): Promise<boolean> {
 
 /** The queue outlives a round: a mail of the round before is still owed. */
 export const roundReset: readonly RoundReset[] = [{ keeps: ['mail_queue'] }];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'mail_queue',
+    how: 'deleteWhere',
+    order: 60,
+    where: 'recipient = @email',
+    holds: { recipient: 'email' },
+    why: "mails not yet sent to the account; the mail of an admin's deletion is queued after it (#541)",
+  },
+] satisfies readonly AccountDeletion[];

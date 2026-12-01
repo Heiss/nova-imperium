@@ -53,6 +53,7 @@ function lostMissiles(ctx: Ctx, f: Fleet): void {
       time: f.arr,
       type: 'info',
       title: `${MISSION[f.mission]} ${coords(f.toC)}`,
+      participants: [],
       text: `An ${coords(f.toC)} wurde kein passendes Ziel gefunden. Deine Orbitalraketen sind verloren.`,
     },
     { topic: 'fleet' },
@@ -69,6 +70,7 @@ function unsuitableTarget(ctx: Ctx, f: Fleet, kind: TargetKind): void {
       time: f.arr,
       type: 'info',
       title: 'Flotte kehrt um',
+      participants: [],
       text:
         kind === 'debris'
           ? 'An der Position war kein Trümmerfeld mehr.'
@@ -130,6 +132,7 @@ export function comeHome(ctx: Ctx, f: Fleet): void {
           time: f.ret,
           type: 'info',
           title: `Rückkehr zu ${placeName(o)} ${coords(f.fromC)}`,
+          participants: [],
           text: `Deine Flotte ist zurück${sum ? ' und bringt ' + resLine(f.cargo) + ' mit' : ''}.`,
         },
         { topic: 'fleet', kind: 'fleet' },

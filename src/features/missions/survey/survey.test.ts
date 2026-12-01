@@ -176,6 +176,7 @@ describe('survey', () => {
       time: f.arr,
       type: 'survey',
       title: 'Vermessungsbericht [1:42:9]',
+      participants: [],
       coords: FREE,
       survey: stored.id,
       tier: 'rough',

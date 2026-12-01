@@ -31,6 +31,7 @@ export function onArrive(ctx: Ctx, f: Fleet): void {
       time: f.arr,
       type: 'info',
       title: `Bergung erreicht ${coords(f.toC)}`,
+      participants: [],
       text: `Deine Bergungsbarken haben ${fmt(take.m)} Adamant und ${fmt(take.c)} Psikristall geborgen.`,
     },
     { topic: 'fleet' },
