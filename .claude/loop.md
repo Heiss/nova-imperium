@@ -45,9 +45,21 @@ interface is German.
      release does not stop it [V]. Open details: O25 in
      `okf/open-points.md`.
      Then do the first step below that applies, and only that one.
-3. When a step needs the owner, ask with the question tool inside the
-   iteration: the iteration waits for the answer and goes on with it, so
-   the loop never waits without a question on screen. A step that needs no
+3. When a step needs the owner, do not wait (owner, 2026-11-30, #547):
+   write the questions into the body of the issue as a section „Offene
+   Fragen“ (numbered, 3 to 5 options each, the recommended one first and
+   marked), set the label `frage-owner`, remove `ready`, and go on with
+   the next step that needs no answer. The owner answers in another
+   session, which writes the decisions into the body, adds the comment
+   „Geklärt“ and sets `ready` again. An issue with `frage-owner` blocks
+   nothing else. The owner reviews no pull request (2026-12-01, replaces
+   `owner-review`): the loop merges a pull request itself once its own
+   review with the code-review skill found nothing open and the CI Gate is
+   green. Every finding of that review is first caught by a deterministic
+   test or gate that fails (generic where it can be: one check that finds
+   the pattern everywhere, not one case), then fixed. The loop never
+   loosens a ratchet or budget; if one is in the way, it improves the code
+   or asks the owner with `frage-owner`. A step that needs no
    decision, or only recommendations taken as [V] (step 4), asks nothing.
 4. End the iteration: when the next step can start at once, wake up again
    in one to two minutes; while you wait on CI or a review, do not poll:
@@ -225,7 +237,12 @@ interface is German.
    OKF and docs, the article in the Lexicanum when it changes a rule or
    adds a catalog entry or a mission (`src/features/<key>/lexicon.de.ts`,
    #285), the rule page or question that states the rule
-   (`src/core/lexicon/pages/`, #288), and the log entry as a new file
+   (`src/core/lexicon/pages/`, #288), and every article whose
+   „Zusammenspiel“ names the changed mechanic, checked against the changed
+   code and written in the structure and tone of #545 („Was ist das?“,
+   „So funktioniert es“, „Zusammenspiel“, „Zahlen“; loose, „du“, short
+   sentences); a skipped article needs the label `lexicon-unchanged` with a
+   reason, and the log entry as a new file
    `okf/log/<date>-<short-name>.md` with the UTC time in `date` (never an
    edit of another entry; the format is in `okf/ops/website.md`). Run the cheap local checks above
    before the push after which you mark it ready, and after a merge of
