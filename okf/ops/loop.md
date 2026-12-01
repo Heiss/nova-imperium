@@ -44,9 +44,10 @@ tasks).
 * **[E]** Decided for #547 and #548, not built yet (owner, 2026-11-30): the
   loop releases by itself once the CI Gate of the release pull request is
   green, with the tags of the version and `latest` (no `stable` any more),
-  `nightly` from `main` and `v3` from `develop/v3`; one release per day
-  from the state that passed the night run, with every complete topic and
-  no limit, none on a day without a complete topic, parts of an incomplete
+  `nightly` from `main` and `v3` from `develop/v3`; a release when about 5
+  topics are complete, at the latest 7 days after the last one with what is
+  complete then, independent of the night run, none without a complete
+  topic, parts of an incomplete
   topic on `main` with their switch off and hidden, and a release at once
   for an error in the live game, a balance change, a security hole or a
   risk of lost data (owner, 2026-12-01); the loop sets the topics itself
