@@ -10,6 +10,8 @@ describe('nameKey (#618)', () => {
     ['ÉMILE', 'émile'],
     ['Straße', 'STRASSE'],
     ['ΟΔΥΣΣΕΥΣ', 'οδυσσευς'],
+    ['Strasse', 'STRAẞE'],
+    ['straße', 'STRAẞE'],
     ['Ａｎｎａ', 'anna'],
     ['An​na', 'anna'],
     ['An‮na', 'anna'],

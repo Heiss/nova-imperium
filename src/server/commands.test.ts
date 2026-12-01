@@ -56,9 +56,22 @@ describe('operator commands', () => {
     ]);
     expect(
       r.ctx.db
-        .prepare("SELECT action FROM audit_events WHERE action = 'names'")
+        .prepare(
+          "SELECT category, action, detail FROM audit_events WHERE action = 'names'",
+        )
         .all(),
-    ).toHaveLength(2);
+    ).toEqual([
+      {
+        category: 'admin.read',
+        action: 'names',
+        detail: '{"source":"operator"}',
+      },
+      {
+        category: 'admin.read',
+        action: 'names',
+        detail: '{"source":"operator"}',
+      },
+    ]);
   });
 
   it('name an unknown player', async () => {
