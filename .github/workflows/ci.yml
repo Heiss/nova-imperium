@@ -385,6 +385,17 @@ jobs:
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
       - run: pnpm test:coverage
       - run: pnpm build
+      # The budgets of speed and size (#555, scripts/budgets.ts, budgets.json):
+      # the cost of a state build is checked by the unit test
+      # state-budget.test.ts above; here the gzip size of every file of the
+      # build, +2 %. On a pull request no budget may rise above its value on
+      # the base (HEAD^1, as for the size ratchet) without the label
+      # owner-review; the label reruns this workflow.
+      - run: node scripts/budgets.ts bundle
+      - if: github.event_name == 'pull_request'
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: node scripts/budgets.ts ratchet HEAD^1
 
   # The E2E suite in several jobs (#372; owner, 2026-11-23, #387): each
   # part starts its own servers with their own data and runs its share of

@@ -1,0 +1,17 @@
+{
+  "state": {
+    "plain": { "prepares": 1834, "statements": 1833, "settles": 381 },
+    "shown": { "prepares": 2652, "statements": 2651, "settles": 401 },
+    "ms": 40
+  },
+  "bundle": {
+    "app.js": 179555,
+    "assets/LevelOverview.js": 726,
+    "assets/LevelTable.js": 53914,
+    "assets/LexicanumArticle.js": 2195,
+    "assets/LexicanumPage.js": 2675,
+    "assets/LexicanumPanel.js": 815,
+    "push-worker.js": 387,
+    "style.css": 15375
+  }
+}
