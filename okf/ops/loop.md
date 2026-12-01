@@ -445,3 +445,12 @@ tasks).
 * **[E]** Labels are set with the GitHub tools of the session (issue
   update with the full list of labels, so the other labels stay); a label
   that does not exist yet is created by GitHub on first use.
+
+* **[E]** Work while waiting on CI (owner, 2026-12-01): the loop uses the
+  time for reviews with the code-review skill, cleanup and structure,
+  gaps and new questions, ideas that fit the features, research on
+  technologies for the game and the loop, and the preparation of the next
+  issues. It produces only issues (`idea`, `frage-owner`, `ready` after
+  clarification), no extra pull requests; superfluous tests are only
+  proposed, never removed by the loop; security findings go only into
+  private security advisories.
