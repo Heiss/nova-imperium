@@ -466,3 +466,9 @@ tasks).
   causes of red runs, the slowest tests, the Lexicanum and the operator
   docs against the code, a balance simulation (values stay the owner's),
   the backlog and the updates waiting for the owner.
+* **[E]** Bundling (owner, 2026-12-01): before the loop starts an issue it
+  looks for other `ready` issues on the same files or area and builds them
+  in one pull request when that is cheaper (e.g. #594 with #484 and the
+  pinning of #622). A migration stays alone (#606); issues waiting for the
+  owner and parts that make the pull request hard to review are not
+  bundled; the pull request closes every issue it finishes.

@@ -255,6 +255,14 @@ interface is German.
    it ends this step for the issue.
 5. **Build the next open issue** with the label `ready` that has a
    `Geklärt` comment, in one pull request from `main` (branch `claude/…`).
+   Before you start an issue, look for other `ready` issues that touch the
+   same files or the same area and bundle them into this one pull request
+   when that is cheaper than two (owner, 2026-12-01): e.g. the scratch image
+   (#594) together with #484 and the image pinning of #622. Not bundled: a
+   migration (it stays alone, #606), parts that would make the pull request
+   hard to review, and issues still waiting for the owner. The pull request
+   names every issue it closes (`Closes #a`, `Closes #b`); a bundled issue
+   that is only partly done stays open with what remains.
    When you start it (also in a subagent), replace `ready` by
    `in progress`; when its pull request is marked ready and waits for CI
    or review, replace `in progress` by `in review`. A red CI or a review
