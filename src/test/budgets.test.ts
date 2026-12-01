@@ -118,6 +118,10 @@ describe('the ratchet of the budgets (#555)', () => {
       'bundle app.js rises from 1000 to 1001. A budget may only fall; raising it needs the owner (label owner-review).',
     );
     expect(ratchetFailure(up, budgets(), ['x', OWNER_LABEL])).toBeNull();
+    const two = budgets({ bundle: { 'app.js': 1001, 'assets/A.js': 101 } });
+    expect(ratchetFailure(two, budgets(), [])).toMatch(
+      /^bundle app\.js rises from 1000 to 1001\. bundle assets\/A\.js rises from 100 to 101\. A budget/,
+    );
     expect(ratchetFailure(up, undefined, [])).toBeNull();
     expect(ratchetFailure(budgets(), budgets(), [])).toBeNull();
   });
