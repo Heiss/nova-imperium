@@ -5,6 +5,8 @@
 // ran before (settings key "version"). See okf/features/changelog.md.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { SETTINGS } from './db/repos/admin.ts';
+import { upsert } from './db/repos/column-map.ts';
 import { addReport, type Ctx } from './game/context.ts';
 
 type Kind = 'neu' | 'geändert' | 'behoben';
@@ -145,11 +147,7 @@ export function announceUpdate(ctx: Ctx, news: News): number {
     // The highest version that ever ran: rolling back and forward again does
     // not repeat the message.
     if (row && row.value >= current) return 0;
-    ctx.db
-      .prepare(
-        'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-      )
-      .run(SETTING, current);
+    upsert(ctx.db, SETTINGS, { key: SETTING, value: current });
     const text = updateText(
       version,
       entriesSince(news.versions, row ? row.value : current - 1, current),

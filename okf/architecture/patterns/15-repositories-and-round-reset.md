@@ -80,4 +80,23 @@ description: 'A repository exports repository, the tables a new round empties or
   the schema; `fleets.recalled` is a flag without a CHECK and has one too.
   With them the casts of a text to a union of the game
   (`r.state as Fleet['state']`) are gone.
+* **[V]** Part 2, the column maps (`src/server/db/repos/column-map.ts`): a
+  `ColumnMap` names the table, the key of the upsert and the value each
+  written column takes from the object of the game; it builds the INSERT
+  with its column list and the upsert whose SET is every written column
+  that is no key. `kept` columns are written by the insert and kept by an
+  update (the creation, the place of a planet, the route of a fleet),
+  `optional` ones only while the object has a value (the aim of a
+  missile), `merge` gives an update of its own (debris and the daily
+  amount of the marketplace add up), and `read` turns the row back into the
+  object. `rowMap` is the map of a table whose object is its row. The maps
+  of users, planets, fleets, attack unions, the score pass, the last
+  targets, the market prices and amounts, debris, jump gates, position
+  locks, message options, settings, suspensions and bot checks replace
+  their hand-written upserts. `column-map.test.ts` checks every map
+  against `PRAGMA table_info`: each column is written or named in
+  `elsewhere` (`active_at` of users and planets, written by `markActive`),
+  never both. The upserts with a condition stay written by hand: the
+  devices of Web Push (only the own account), the login codes (a partial
+  index), the progress and the streak of the rewards, the authenticator.
 

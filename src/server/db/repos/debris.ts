@@ -8,6 +8,7 @@ import type { Coords } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { DebrisRow } from '../schema.gen.ts';
+import { columnMap, type ColumnMap, upsert } from './column-map.ts';
 import { allRows, getRow } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
@@ -24,14 +25,27 @@ export interface DebrisFields {
   deleteAll(): void;
 }
 
-const fieldOf = (r: DebrisRow): DebrisField => ({
-  id: r.id,
-  g: r.g,
-  s: r.s,
-  p: r.p,
-  m: r.res_m,
-  c: r.res_c,
+/**
+ * The table `debris` and a field (#45, #583): new debris at a place with a
+ * field adds to it.
+ */
+const DEBRIS: ColumnMap<'debris', DebrisField> = columnMap({
+  table: 'debris',
+  key: ['id'],
+  write: {
+    id: (f) => f.id,
+    g: (f) => f.g,
+    s: (f) => f.s,
+    p: (f) => f.p,
+    res_m: (f) => f.m,
+    res_c: (f) => f.c,
+  },
+  kept: ['g', 's', 'p'],
+  merge: { res_m: 'res_m + excluded.res_m', res_c: 'res_c + excluded.res_c' },
+  read: (r) => ({ id: r.id, g: r.g, s: r.s, p: r.p, m: r.res_m, c: r.res_c }),
 });
+
+const fieldOf = DEBRIS.read!;
 
 class SqliteDebris implements DebrisFields {
   private readonly db: Db;
@@ -55,13 +69,14 @@ class SqliteDebris implements DebrisFields {
 
   add(at: Coords, d: Debris): void {
     const { g, s, p } = at;
-    this.db
-      .prepare(
-        `INSERT INTO debris (id, g, s, p, res_m, res_c) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET res_m = res_m + excluded.res_m,
-           res_c = res_c + excluded.res_c`,
-      )
-      .run(placeId({ g, s, p, kind: 'debris' }), g, s, p, d.m, d.c);
+    upsert(this.db, DEBRIS, {
+      id: placeId({ g, s, p, kind: 'debris' }),
+      g,
+      s,
+      p,
+      m: d.m,
+      c: d.c,
+    });
   }
 
   save(f: DebrisField): void {

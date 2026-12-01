@@ -12,13 +12,8 @@ import { levelMode, type LevelMode } from '../../../core/level-overview.ts';
 import type { Db } from '../database.ts';
 import type { SessionsRow, UserResearchRow, UsersRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import {
-  allRows,
-  getRow,
-  levels,
-  queueParams,
-  researchQueueOf,
-} from './rows.ts';
+import { columnMap, type ColumnMap, upsert } from './column-map.ts';
+import { allRows, getRow, levels, researchQueueOf } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface User {
@@ -74,6 +69,62 @@ export interface Players {
   lastActive(): Record<string, number>;
 }
 
+/**
+ * The table `users` and an account (#583): the research levels are rows of
+ * `user_research`, written with the account; `active_at` is written by
+ * `markActive` only.
+ */
+const USERS: ColumnMap<'users', User, Omit<User, 'research'>> = columnMap({
+  table: 'users',
+  key: ['id'],
+  write: {
+    id: (u) => u.id,
+    name: (u) => u.name,
+    email: (u) => u.email,
+    salt: (u) => u.salt,
+    pw_hash: (u) => u.pw,
+    admin: (u) => (u.admin ? 1 : 0),
+    probes: (u) => u.probes,
+    explain_mode: (u) => u.explain,
+    level_table: (u) => u.levelTable,
+    read_at: (u) => u.readAt,
+    created: (u) => u.created,
+    rq_key: (u) => u.rq?.key ?? null,
+    rq_lvl: (u) => u.rq?.lvl ?? null,
+    rq_start: (u) => u.rq?.start ?? null,
+    rq_end: (u) => u.rq?.end ?? null,
+    rq_cost_m: (u) => u.rq?.cost[0] ?? null,
+    rq_cost_c: (u) => u.rq?.cost[1] ?? null,
+    rq_cost_d: (u) => u.rq?.cost[2] ?? null,
+    rq_planet: (u) => u.rq?.planet ?? null,
+    main_planet: (u) => u.mainPlanet,
+    main_switched: (u) => u.mainSwitched,
+    main_lock_end: (u) => u.mainLockEnd,
+    vacation: (u) => u.vacation,
+  },
+  kept: ['created'],
+  elsewhere: ['active_at'],
+  read: (r) => ({
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    salt: r.salt,
+    pw: r.pw_hash,
+    admin: r.admin === 1,
+    probes: r.probes,
+    // A stored „Immer anzeigen“ of #63 reads as the „?“ (#285 B2).
+    explain: storedMode(r.explain_mode) ?? DEFAULT_EXPLAIN,
+    levelTable: levelMode(r.level_table),
+    readAt: r.read_at,
+    created: r.created,
+    rq: researchQueueOf(r),
+    mainPlanet: r.main_planet,
+    mainSwitched: r.main_switched,
+    mainLockEnd: r.main_lock_end,
+    vacation: r.vacation,
+  }),
+});
+
 class SqlitePlayers implements Players {
   private readonly db: Db;
   constructor(db: Db) {
@@ -86,26 +137,7 @@ class SqlitePlayers implements Players {
       this.db.prepare('SELECT key, level FROM user_research WHERE user_id = ?'),
       r.id,
     );
-    return {
-      id: r.id,
-      name: r.name,
-      email: r.email ?? null,
-      salt: r.salt,
-      pw: r.pw_hash,
-      admin: r.admin === 1,
-      probes: r.probes,
-      // A stored „Immer anzeigen“ of #63 reads as the „?“ (#285 B2).
-      explain: storedMode(r.explain_mode) ?? DEFAULT_EXPLAIN,
-      levelTable: levelMode(r.level_table),
-      readAt: r.read_at,
-      created: r.created,
-      research: levels(research, 'key', 'level'),
-      rq: researchQueueOf(r),
-      mainPlanet: r.main_planet,
-      mainSwitched: r.main_switched,
-      mainLockEnd: r.main_lock_end,
-      vacation: r.vacation,
-    };
+    return { ...USERS.read!(r), research: levels(research, 'key', 'level') };
   }
 
   get(id: string): User | null {
@@ -140,27 +172,7 @@ class SqlitePlayers implements Players {
   }
 
   save(u: User): void {
-    this.db
-      .prepare(
-        `INSERT INTO users (id, name, email, salt, pw_hash, admin, probes, explain_mode, level_table, read_at, created,
-           rq_key, rq_lvl, rq_start, rq_end, rq_cost_m, rq_cost_c, rq_cost_d, rq_planet, main_planet, main_switched, main_lock_end, vacation)
-         VALUES (@id, @name, @email, @salt, @pw, @admin, @probes, @explain, @levelTable, @readAt, @created,
-           @rq_key, @rq_lvl, @rq_start, @rq_end, @rq_cost_m, @rq_cost_c, @rq_cost_d, @rq_planet, @mainPlanet, @mainSwitched, @mainLockEnd, @vacation)
-         ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email,
-           salt = excluded.salt, pw_hash = excluded.pw_hash, admin = excluded.admin,
-           probes = excluded.probes, explain_mode = excluded.explain_mode, level_table = excluded.level_table, read_at = excluded.read_at, rq_key = excluded.rq_key,
-           rq_lvl = excluded.rq_lvl, rq_start = excluded.rq_start, rq_end = excluded.rq_end,
-           rq_cost_m = excluded.rq_cost_m, rq_cost_c = excluded.rq_cost_c, rq_cost_d = excluded.rq_cost_d,
-           rq_planet = excluded.rq_planet, main_planet = excluded.main_planet,
-           main_switched = excluded.main_switched, main_lock_end = excluded.main_lock_end,
-           vacation = excluded.vacation`,
-      )
-      .run({
-        ...u,
-        admin: u.admin ? 1 : 0,
-        ...queueParams(u.rq, 'rq'),
-        rq_planet: u.rq?.planet ?? null,
-      });
+    upsert(this.db, USERS, u);
     this.db.prepare('DELETE FROM user_research WHERE user_id = ?').run(u.id);
     const put = this.db.prepare(
       'INSERT INTO user_research (user_id, key, level) VALUES (?, ?, ?)',

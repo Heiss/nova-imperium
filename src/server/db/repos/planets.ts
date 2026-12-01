@@ -14,13 +14,8 @@ import type {
   ShipyardQueueRow,
 } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import {
-  allRows,
-  buildQueueOf,
-  buildQueueParams,
-  getRow,
-  levels,
-} from './rows.ts';
+import { columnMap, type ColumnMap, rowMap, upsert } from './column-map.ts';
+import { allRows, buildQueueOf, getRow, levels } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** A position locked after its colony was given up, until `until` (#224, D2). */
@@ -64,6 +59,78 @@ export interface Planets {
   activeAt(id: string): number | null;
 }
 
+/** The children of a planet: rows of their own tables, written with it. */
+type Children = 'b' | 'ships' | 'def' | 'sq' | 'pct';
+
+/**
+ * The table `planets` and a planet (#583): its place, its kind and its
+ * creation stay as the insert wrote them; `active_at` is written by
+ * `markActive` only.
+ */
+const PLANETS: ColumnMap<'planets', Planet, Omit<Planet, Children>> = columnMap(
+  {
+    table: 'planets',
+    key: ['id'],
+    write: {
+      id: (p) => p.id,
+      kind: (p) => p.kind,
+      owner: (p) => p.owner,
+      name: (p) => p.name,
+      g: (p) => p.g,
+      s: (p) => p.s,
+      p: (p) => p.p,
+      temp: (p) => p.temp,
+      diameter: (p) => p.diameter,
+      unlimited: (p) => (p.unlimited ? 1 : 0),
+      res_m: (p) => p.res.m,
+      res_c: (p) => p.res.c,
+      res_d: (p) => p.res.d,
+      t: (p) => p.t,
+      created: (p) => p.created,
+      sq_t: (p) => p.sqT,
+      bq_key: (p) => p.bq?.key ?? null,
+      bq_lvl: (p) => p.bq?.lvl ?? null,
+      bq_start: (p) => p.bq?.start ?? null,
+      bq_end: (p) => p.bq?.end ?? null,
+      bq_cost_m: (p) => p.bq?.cost[0] ?? null,
+      bq_cost_c: (p) => p.bq?.cost[1] ?? null,
+      bq_cost_d: (p) => p.bq?.cost[2] ?? null,
+      bq_back_m: (p) => p.bq?.back?.[0] ?? null,
+      bq_back_c: (p) => p.bq?.back?.[1] ?? null,
+      bq_back_d: (p) => p.bq?.back?.[2] ?? null,
+    },
+    kept: ['kind', 'g', 's', 'p', 'created'],
+    elsewhere: ['active_at'],
+    read: (r) => ({
+      id: r.id,
+      kind: r.kind,
+      owner: r.owner,
+      name: r.name,
+      g: r.g,
+      s: r.s,
+      p: r.p,
+      temp: r.temp,
+      diameter: r.diameter,
+      unlimited: r.unlimited === 1,
+      res: { m: r.res_m, c: r.res_c, d: r.res_d },
+      bq: buildQueueOf(r),
+      sqT: r.sq_t,
+      t: r.t,
+      created: r.created,
+    }),
+  },
+);
+
+/** The table `jump_gates`: when the gate of a moon is ready again (#583). */
+const JUMP_GATES = rowMap('jump_gates', ['moon_id'], ['moon_id', 'ready']);
+
+/** The table `position_locks`: a place locked until a time (#224, #583). */
+const POSITION_LOCKS = rowMap(
+  'position_locks',
+  ['g', 's', 'p'],
+  ['g', 's', 'p', 'until'],
+);
+
 class SqlitePlanets implements Planets {
   private readonly db: Db;
   constructor(db: Db) {
@@ -83,17 +150,7 @@ class SqlitePlanets implements Planets {
         'count',
       );
     return {
-      id: r.id,
-      kind: r.kind,
-      owner: r.owner,
-      name: r.name,
-      g: r.g,
-      s: r.s,
-      p: r.p,
-      temp: r.temp,
-      diameter: r.diameter,
-      unlimited: r.unlimited === 1,
-      res: { m: r.res_m, c: r.res_c, d: r.res_d },
+      ...PLANETS.read!(r),
       b: levels(
         q<Pick<PlanetBuildingsRow, 'key' | 'level'>>(
           'SELECT key, level FROM planet_buildings WHERE planet_id = ?',
@@ -103,11 +160,9 @@ class SqlitePlanets implements Planets {
       ),
       ships: unitsOf('ship'),
       def: unitsOf('defense'),
-      bq: buildQueueOf(r),
       sq: q<Pick<ShipyardQueueRow, 'key' | 'n' | 'unit_ms'>>(
         'SELECT key, n, unit_ms FROM shipyard_queue WHERE planet_id = ? ORDER BY pos',
       ).map((x) => ({ key: x.key, n: x.n, unit: Math.ceil(x.unit_ms) })),
-      sqT: r.sq_t ?? null,
       pct: levels(
         q<Pick<PlanetProductionRow, 'key' | 'pct'>>(
           'SELECT key, pct FROM planet_production WHERE planet_id = ?',
@@ -115,8 +170,6 @@ class SqlitePlanets implements Planets {
         'key',
         'pct',
       ),
-      t: r.t,
-      created: r.created,
     };
   }
 
@@ -159,40 +212,7 @@ class SqlitePlanets implements Planets {
   }
 
   save(p: Planet): void {
-    this.db
-      .prepare(
-        `INSERT INTO planets (id, kind, owner, name, g, s, p, temp, diameter, unlimited, res_m, res_c, res_d,
-           t, created, sq_t, bq_key, bq_lvl, bq_start, bq_end, bq_cost_m, bq_cost_c, bq_cost_d,
-           bq_back_m, bq_back_c, bq_back_d)
-         VALUES (@id, @kind, @owner, @name, @g, @s, @p, @temp, @diameter, @unlimited, @res_m, @res_c, @res_d,
-           @t, @created, @sq_t, @bq_key, @bq_lvl, @bq_start, @bq_end, @bq_cost_m, @bq_cost_c, @bq_cost_d,
-           @bq_back_m, @bq_back_c, @bq_back_d)
-         ON CONFLICT(id) DO UPDATE SET owner = excluded.owner, name = excluded.name,
-           temp = excluded.temp, diameter = excluded.diameter, unlimited = excluded.unlimited, res_m = excluded.res_m, res_c = excluded.res_c, res_d = excluded.res_d,
-           t = excluded.t, sq_t = excluded.sq_t, bq_key = excluded.bq_key, bq_lvl = excluded.bq_lvl,
-           bq_start = excluded.bq_start, bq_end = excluded.bq_end, bq_cost_m = excluded.bq_cost_m,
-           bq_cost_c = excluded.bq_cost_c, bq_cost_d = excluded.bq_cost_d,
-           bq_back_m = excluded.bq_back_m, bq_back_c = excluded.bq_back_c, bq_back_d = excluded.bq_back_d`,
-      )
-      .run({
-        id: p.id,
-        kind: p.kind,
-        owner: p.owner,
-        name: p.name,
-        g: p.g,
-        s: p.s,
-        p: p.p,
-        temp: p.temp,
-        diameter: p.diameter,
-        unlimited: Number(p.unlimited),
-        res_m: p.res.m,
-        res_c: p.res.c,
-        res_d: p.res.d,
-        t: p.t,
-        created: p.created,
-        sq_t: p.sqT,
-        ...buildQueueParams(p.bq),
-      });
+    upsert(this.db, PLANETS, p);
     this.replaceChildren(p);
   }
 
@@ -228,12 +248,7 @@ class SqlitePlanets implements Planets {
   }
 
   setGateReady(id: string, ready: number): void {
-    this.db
-      .prepare(
-        `INSERT INTO jump_gates (moon_id, ready) VALUES (?, ?)
-         ON CONFLICT(moon_id) DO UPDATE SET ready = excluded.ready`,
-      )
-      .run(id, ready);
+    upsert(this.db, JUMP_GATES, { moon_id: id, ready });
   }
 
   delete(id: string): void {
@@ -247,12 +262,7 @@ class SqlitePlanets implements Planets {
   }
 
   lockPosition(c: Coords, until: number): void {
-    this.db
-      .prepare(
-        `INSERT INTO position_locks (g, s, p, until) VALUES (?, ?, ?, ?)
-         ON CONFLICT(g, s, p) DO UPDATE SET until = excluded.until`,
-      )
-      .run(c.g, c.s, c.p, until);
+    upsert(this.db, POSITION_LOCKS, { g: c.g, s: c.s, p: c.p, until });
   }
 
   locks(now: number): PositionLock[] {

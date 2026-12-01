@@ -10,6 +10,7 @@ import type { Db } from '../database.ts';
 import type { AttackUnionsRow } from '../schema.gen.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
+import { columnMap, type ColumnMap, upsert } from './column-map.ts';
 import { allRows, getRow } from './rows.ts';
 
 /** An attack union as its row holds it. */
@@ -59,22 +60,48 @@ export interface Unions {
   purge(now: number): number;
 }
 
-const unionOf = (r: AttackUnionsRow): Union => ({
-  id: r.id,
-  leader: r.leader,
-  ...(typeof r.lead === 'string' && { lead: r.lead }),
-  target: r.target,
-  toC: { g: r.to_g, s: r.to_s, p: r.to_p },
-  arr: r.arr,
-  ...(typeof r.start_at === 'number' && {
-    start: {
-      at: r.start_at,
-      from: r.start_from as string,
-      ships: JSON.parse(r.start_ships as string) as Levels,
-      pct: r.start_pct as number,
-    },
+/**
+ * The table `attack_unions` and a union (#225, #583): its leader, target and
+ * arrival stay as the insert wrote them; a save changes the leading fleet
+ * and the planned start (#466).
+ */
+const UNIONS: ColumnMap<'attack_unions', Union> = columnMap({
+  table: 'attack_unions',
+  key: ['id'],
+  write: {
+    id: (u) => u.id,
+    leader: (u) => u.leader,
+    lead: (u) => u.lead ?? null,
+    target: (u) => u.target,
+    to_g: (u) => u.toC.g,
+    to_s: (u) => u.toC.s,
+    to_p: (u) => u.toC.p,
+    arr: (u) => u.arr,
+    start_at: (u) => u.start?.at ?? null,
+    start_from: (u) => u.start?.from ?? null,
+    start_ships: (u) => (u.start ? JSON.stringify(u.start.ships) : null),
+    start_pct: (u) => u.start?.pct ?? null,
+  },
+  kept: ['leader', 'target', 'to_g', 'to_s', 'to_p', 'arr'],
+  read: (r) => ({
+    id: r.id,
+    leader: r.leader,
+    ...(typeof r.lead === 'string' && { lead: r.lead }),
+    target: r.target,
+    toC: { g: r.to_g, s: r.to_s, p: r.to_p },
+    arr: r.arr,
+    ...(typeof r.start_at === 'number' && {
+      start: {
+        at: r.start_at,
+        from: r.start_from as string,
+        ships: JSON.parse(r.start_ships as string) as Levels,
+        pct: r.start_pct as number,
+      },
+    }),
   }),
 });
+
+const unionOf = UNIONS.read!;
 
 class SqliteUnions implements Unions {
   private readonly db: Db;
@@ -91,29 +118,7 @@ class SqliteUnions implements Unions {
   }
 
   save(u: Union): void {
-    this.db
-      .prepare(
-        `INSERT INTO attack_unions (id, leader, lead, target, to_g, to_s, to_p, arr,
-           start_at, start_from, start_ships, start_pct)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET lead = excluded.lead,
-           start_at = excluded.start_at, start_from = excluded.start_from,
-           start_ships = excluded.start_ships, start_pct = excluded.start_pct`,
-      )
-      .run(
-        u.id,
-        u.leader,
-        u.lead ?? null,
-        u.target,
-        u.toC.g,
-        u.toC.s,
-        u.toC.p,
-        u.arr,
-        u.start?.at ?? null,
-        u.start?.from ?? null,
-        u.start ? JSON.stringify(u.start.ships) : null,
-        u.start?.pct ?? null,
-      );
+    upsert(this.db, UNIONS, u);
   }
 
   dueStarts(now: number): Union[] {

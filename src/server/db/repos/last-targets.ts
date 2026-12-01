@@ -3,6 +3,7 @@
 import type { Db } from '../database.ts';
 import type { LastTargetsRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
+import { columnMap, type ColumnMap, upsert } from './column-map.ts';
 import { allRows } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
@@ -23,6 +24,19 @@ export interface LastTargets {
   record(uid: string, target: LastTarget): void;
   deleteAll(): void;
 }
+
+/** The table `last_targets` and a target of a player (#583). */
+const LAST_TARGETS: ColumnMap<'last_targets', LastTarget & { uid: string }> =
+  columnMap({
+    table: 'last_targets',
+    key: ['user_id', 'place'],
+    write: {
+      user_id: (t) => t.uid,
+      place: (t) => t.place,
+      owner: (t) => t.owner,
+      at: (t) => t.at,
+    },
+  });
 
 class SqliteLastTargets implements LastTargets {
   private readonly db: Db;
@@ -45,12 +59,7 @@ class SqliteLastTargets implements LastTargets {
   }
 
   record(uid: string, t: LastTarget): void {
-    this.db
-      .prepare(
-        `INSERT INTO last_targets (user_id, place, owner, at) VALUES (?, ?, ?, ?)
-         ON CONFLICT (user_id, place) DO UPDATE SET owner = excluded.owner, at = excluded.at`,
-      )
-      .run(uid, t.place, t.owner, t.at);
+    upsert(this.db, LAST_TARGETS, { uid, ...t });
     this.db
       .prepare(
         `DELETE FROM last_targets WHERE user_id = ? AND place NOT IN (

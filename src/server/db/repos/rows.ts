@@ -4,9 +4,6 @@ import type { Statement } from 'better-sqlite3';
 import type { Levels, Queue, ResearchQueue } from '../../../core/types.ts';
 import type { PlanetsRow, UsersRow } from '../schema.gen.ts';
 
-/** The parameters of a statement by their names. */
-export type Params = Record<string, unknown>;
-
 /**
  * One row of a statement, or undefined (#583): its type is a row of the
  * schema (src/server/db/schema.gen.ts), a part of one (`Pick`) or a shape
@@ -25,20 +22,14 @@ export const countOf = (stmt: Statement, ...params: unknown[]): number =>
 export const allRows = <R>(stmt: Statement, ...params: unknown[]): R[] =>
   stmt.all(...params) as R[];
 
-const QUEUE_FIELDS = [
-  'key',
-  'lvl',
-  'start',
-  'end',
-  'cost_m',
-  'cost_c',
-  'cost_d',
-] as const;
+/** The fields of a queue, as the end of the names of its columns. */
+type QueueField =
+  'key' | 'lvl' | 'start' | 'end' | 'cost_m' | 'cost_c' | 'cost_d';
 
 /** The columns of the build queue (bq, planets) or the research (rq, users). */
 type QueueColumns<P extends 'bq' | 'rq'> = Pick<
   PlanetsRow & UsersRow,
-  `${P}_${(typeof QUEUE_FIELDS)[number]}`
+  `${P}_${QueueField}`
 >;
 
 /** A queue from its columns; the key empty: none. A running queue has every column. */
@@ -46,7 +37,7 @@ function queueOf<P extends 'bq' | 'rq'>(
   r: QueueColumns<P>,
   p: P,
 ): Queue | null {
-  const at = (field: (typeof QUEUE_FIELDS)[number]) =>
+  const at = (field: QueueField) =>
     (r as Record<string, string | number | null>)[`${p}_${field}`];
   return at('key') == null
     ? null
@@ -68,13 +59,6 @@ export function researchQueueOf(r: UsersRow): ResearchQueue | null {
   const q = queueOf(r, 'rq');
   return q && r.rq_planet != null ? { ...q, planet: r.rq_planet } : q;
 }
-
-export const queueParams = (q: Queue | null, p: 'bq' | 'rq'): Params => {
-  const values = q ? [q.key, q.lvl, q.start, q.end, ...q.cost] : [];
-  return Object.fromEntries(
-    QUEUE_FIELDS.map((f, i) => [`${p}_${f}`, values[i] ?? null]),
-  );
-};
 
 /** The levels of rows that name a key and its level, such as `key, level`. */
 export const levels = <
@@ -98,11 +82,3 @@ export const buildQueueOf = (r: PlanetsRow): Queue | null => {
       }
     : q;
 };
-
-/** The columns of the build queue, with what a demolition gives back (#202). */
-export const buildQueueParams = (q: Queue | null): Params => ({
-  ...queueParams(q, 'bq'),
-  bq_back_m: q?.back?.[0] ?? null,
-  bq_back_c: q?.back?.[1] ?? null,
-  bq_back_d: q?.back?.[2] ?? null,
-});

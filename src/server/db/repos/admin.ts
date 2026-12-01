@@ -7,6 +7,7 @@ import type { Universe } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { SettingsRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
+import { rowMap, upsert } from './column-map.ts';
 import { allRows, levels } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
@@ -85,6 +86,23 @@ const EVENT_WHERE = `
       AND (@outcome = '' OR e.outcome = @outcome)
 `;
 
+/** The table `settings`: a number by its key (#583). */
+export const SETTINGS = rowMap('settings', ['key'], ['key', 'value']);
+
+/** The table `suspensions`: a suspended player, with the reason and the end (#583). */
+const SUSPENSIONS = rowMap(
+  'suspensions',
+  ['player'],
+  ['player', 'reason', 'until'],
+);
+
+/** The table `bot_checks`: the check of a player and its stage (#583). */
+const BOT_CHECKS = rowMap(
+  'bot_checks',
+  ['player'],
+  ['player', 'since', 'stage'],
+);
+
 class SqliteAdmin implements Admin {
   private readonly db: Db;
   constructor(db: Db) {
@@ -102,10 +120,8 @@ class SqliteAdmin implements Admin {
   }
 
   saveUniverse(u: Universe): void {
-    const put = this.db.prepare(
-      'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-    );
-    for (const s of UNIVERSE_SPECS) put.run(s.key, u[s.key]);
+    for (const s of UNIVERSE_SPECS)
+      upsert(this.db, SETTINGS, { key: s.key, value: u[s.key] as number });
   }
 
   setting(key: string): number | undefined {
@@ -116,10 +132,8 @@ class SqliteAdmin implements Admin {
   }
 
   putSettings(entries: [key: string, value: number][]): void {
-    const put = this.db.prepare(
-      'INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-    );
-    for (const [key, value] of entries) put.run(key, value);
+    for (const [key, value] of entries)
+      upsert(this.db, SETTINGS, { key, value });
   }
 
   addAuditEvent(e: AuditEvent): void {
@@ -201,14 +215,7 @@ class SqliteAdmin implements Admin {
   }
 
   suspend(uid: string, reason: string, until: number | null): void {
-    this.db
-      .prepare(
-        `
-      INSERT INTO suspensions VALUES (?, ?, ?)
-      ON CONFLICT(player) DO UPDATE SET reason = excluded.reason, until = excluded.until
-    `,
-      )
-      .run(uid, reason, until);
+    upsert(this.db, SUSPENSIONS, { player: uid, reason, until });
   }
 
   unsuspend(uid: string): void {
@@ -225,14 +232,7 @@ class SqliteAdmin implements Admin {
   setBotCheck(uid: string, check: BotCheckRow | null): void {
     if (check === null)
       this.db.prepare('DELETE FROM bot_checks WHERE player = ?').run(uid);
-    else
-      this.db
-        .prepare(
-          `INSERT INTO bot_checks (player, since, stage) VALUES (?, ?, ?)
-           ON CONFLICT(player) DO UPDATE SET since = excluded.since,
-             stage = excluded.stage`,
-        )
-        .run(uid, check.since, check.stage);
+    else upsert(this.db, BOT_CHECKS, { ...check, player: uid });
   }
 
   gameActions(actor: string, from: number): { time: number; action: string }[] {

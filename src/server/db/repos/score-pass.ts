@@ -5,6 +5,7 @@
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
+import { columnMap, type ColumnMap, upsert } from './column-map.ts';
 
 /** A stored pass: the round it was made for, when, and its scores as stored. */
 interface StoredPass<P> {
@@ -24,6 +25,18 @@ export interface ScorePasses {
   /** Replaces the stored pass. */
   save<P>(stored: StoredPass<P>): void;
 }
+
+/** The table `score_pass`, one row (#491, #583): the newest stored pass. */
+const SCORE_PASS: ColumnMap<'score_pass', StoredPass<unknown>> = columnMap({
+  table: 'score_pass',
+  key: ['id'],
+  write: {
+    id: () => 1,
+    round: (p) => p.round,
+    at: (p) => p.at,
+    pass: (p) => JSON.stringify(p.pass),
+  },
+});
 
 class SqliteScorePasses implements ScorePasses {
   private readonly db: Db;
@@ -52,13 +65,7 @@ class SqliteScorePasses implements ScorePasses {
   }
 
   save<P>(stored: StoredPass<P>): void {
-    this.db
-      .prepare(
-        `INSERT INTO score_pass (id, round, at, pass) VALUES (1, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET round = excluded.round, at = excluded.at,
-           pass = excluded.pass`,
-      )
-      .run(stored.round, stored.at, JSON.stringify(stored.pass));
+    upsert(this.db, SCORE_PASS, stored);
   }
 }
 

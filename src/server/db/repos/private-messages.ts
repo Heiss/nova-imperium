@@ -9,6 +9,7 @@ import { PM_HISTORY, PM_PAGE } from '../../../core/private-messages.ts';
 import type { Db } from '../database.ts';
 import type { MessageReportsRow, PrivateMessagesRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
+import { rowMap, upsert } from './column-map.ts';
 import { allRows, getRow } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
@@ -131,6 +132,13 @@ const messageOf = (r: PrivateMessagesRow): PrivateMessage => ({
   hiddenSender: r.hidden_sender === 1,
   hiddenRecipient: r.hidden_recipient === 1,
 });
+
+/** The table `message_options`: whether a player takes messages from friends only (#583). */
+const MESSAGE_OPTIONS = rowMap(
+  'message_options',
+  ['user_id'],
+  ['user_id', 'friends_only'],
+);
 
 class SqlitePrivateMessages implements PrivateMessages {
   private readonly db: Db;
@@ -406,12 +414,10 @@ class SqlitePrivateMessages implements PrivateMessages {
   }
 
   setFriendsOnly(uid: string, on: boolean): void {
-    this.db
-      .prepare(
-        `INSERT INTO message_options (user_id, friends_only) VALUES (?, ?)
-         ON CONFLICT (user_id) DO UPDATE SET friends_only = excluded.friends_only`,
-      )
-      .run(uid, on ? 1 : 0);
+    upsert(this.db, MESSAGE_OPTIONS, {
+      user_id: uid,
+      friends_only: on ? 1 : 0,
+    });
   }
 }
 

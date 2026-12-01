@@ -5,6 +5,7 @@ import type { Pair, PriceState } from '../../../core/market.ts';
 import type { Db } from '../database.ts';
 import type { MarketPricesRow, MarketUsageRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
+import { columnMap, type ColumnMap, upsert } from './column-map.ts';
 import { allRows, getRow } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
@@ -20,6 +21,33 @@ export interface MarketStore {
   /** Forgets every price and every amount, for a new round. */
   clear(): void;
 }
+
+/** The table `market_prices` and the price of a pair (#171, #583). */
+const PRICES: ColumnMap<'market_prices', PriceState & { pair: Pair }> =
+  columnMap({
+    table: 'market_prices',
+    key: ['pair'],
+    write: {
+      pair: (p) => p.pair,
+      price: (p) => p.price,
+      changed: (p) => p.at,
+    },
+  });
+
+/** The table `market_usage`: the amount of a player and day adds up (#171, #583). */
+const USAGE: ColumnMap<
+  'market_usage',
+  { uid: string; day: number; amount: number }
+> = columnMap({
+  table: 'market_usage',
+  key: ['user_id', 'day'],
+  write: {
+    user_id: (u) => u.uid,
+    day: (u) => u.day,
+    amount: (u) => u.amount,
+  },
+  merge: { amount: 'amount + excluded.amount' },
+});
 
 class SqliteMarket implements MarketStore {
   private readonly db: Db;
@@ -42,13 +70,7 @@ class SqliteMarket implements MarketStore {
   }
 
   savePrice(pair: Pair, state: PriceState): void {
-    this.db
-      .prepare(
-        `INSERT INTO market_prices (pair, price, changed) VALUES (?, ?, ?)
-         ON CONFLICT(pair) DO UPDATE SET price = excluded.price,
-           changed = excluded.changed`,
-      )
-      .run(pair, state.price, state.at);
+    upsert(this.db, PRICES, { pair, ...state });
   }
 
   used(uid: string, day: number): number {
@@ -64,12 +86,7 @@ class SqliteMarket implements MarketStore {
 
   addUsed(uid: string, day: number, amount: number): void {
     this.db.prepare('DELETE FROM market_usage WHERE day < ?').run(day);
-    this.db
-      .prepare(
-        `INSERT INTO market_usage (user_id, day, amount) VALUES (?, ?, ?)
-         ON CONFLICT(user_id, day) DO UPDATE SET amount = amount + excluded.amount`,
-      )
-      .run(uid, day, amount);
+    upsert(this.db, USAGE, { uid, day, amount });
   }
 
   clear(): void {

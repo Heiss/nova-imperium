@@ -8,6 +8,7 @@ import type {
   FleetsRow,
 } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
+import { columnMap, type ColumnMap, upsert } from './column-map.ts';
 import { allRows, countOf, getRow, levels } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
@@ -62,18 +63,86 @@ const coordsOf = (r: FleetsRow, p: 'from' | 'to'): Coords => ({
 });
 
 /**
- * The columns only some fleets write: only a gift writes `gift` (#161), so
- * every other fleet keeps the default 0, and a fleet never changes whether
- * it is a gift; only missiles with a main target write `aim` (#54), only a
- * Halten writes `hold`, set once at the launch (#55), and only a fleet of an
- * attack union writes `union_id` (#225), so the upgrade tests of the
- * migrations before them still save fleets.
+ * The table `fleets` and a fleet (#583). A fleet keeps its route, its
+ * mission and its times; a save changes only the cargo, the return, the
+ * state and the recall. The columns only some fleets write: only a gift
+ * writes `gift` (#161), so every other fleet keeps the default 0; only
+ * missiles with a main target write `aim` (#54), only a Halten writes
+ * `hold`, set once at the launch (#55), and only a fleet of an attack union
+ * writes `union_id` (#225, then `setUnion`), so the upgrade tests of the
+ * migrations before them still save fleets. The ships are rows of
+ * `fleet_ships`, written with the fleet.
  */
-const extraColumns = (f: Fleet): Record<string, string | number> => ({
-  ...(f.hold !== undefined && { hold: f.hold }),
-  ...(f.gift && { gift: 1 }),
-  ...(f.aim !== undefined && { aim: f.aim }),
-  ...(f.union !== undefined && { union_id: f.union }),
+const FLEETS: ColumnMap<'fleets', Fleet, Omit<Fleet, 'ships'>> = columnMap({
+  table: 'fleets',
+  key: ['id'],
+  write: {
+    id: (f) => f.id,
+    owner: (f) => f.owner,
+    from_planet: (f) => f.from,
+    from_g: (f) => f.fromC.g,
+    from_s: (f) => f.fromC.s,
+    from_p: (f) => f.fromC.p,
+    to_planet: (f) => f.to,
+    to_g: (f) => f.toC.g,
+    to_s: (f) => f.toC.s,
+    to_p: (f) => f.toC.p,
+    mission: (f) => f.mission,
+    cargo_m: (f) => f.cargo.m,
+    cargo_c: (f) => f.cargo.c,
+    cargo_d: (f) => f.cargo.d,
+    dep: (f) => f.dep,
+    arr: (f) => f.arr,
+    ret: (f) => f.ret,
+    state: (f) => f.state,
+    recalled: (f) => (f.recalled ? 1 : 0),
+    fuel: (f) => f.fuel,
+    hold: (f) => f.hold,
+    gift: (f) => (f.gift ? 1 : undefined),
+    aim: (f) => f.aim,
+    union_id: (f) => f.union,
+  },
+  optional: ['hold', 'gift', 'aim', 'union_id'],
+  kept: [
+    'owner',
+    'from_planet',
+    'from_g',
+    'from_s',
+    'from_p',
+    'to_planet',
+    'to_g',
+    'to_s',
+    'to_p',
+    'mission',
+    'dep',
+    'arr',
+    'fuel',
+    'hold',
+    'gift',
+    'aim',
+    'union_id',
+  ],
+  read: (r) => ({
+    id: r.id,
+    owner: r.owner,
+    from: r.from_planet,
+    fromC: coordsOf(r, 'from'),
+    to: r.to_planet,
+    toC: coordsOf(r, 'to'),
+    mission: r.mission,
+    cargo: { m: r.cargo_m, c: r.cargo_c, d: r.cargo_d },
+    dep: r.dep,
+    arr: r.arr,
+    ret: r.ret,
+    state: r.state,
+    recalled: r.recalled === 1,
+    fuel: r.fuel,
+    ...(r.gift === 1 && { gift: true as const }),
+    ...(typeof r.aim === 'string' && { aim: r.aim }),
+    ...(typeof r.union_id === 'string' && { union: r.union_id }),
+    // Only a fleet that holds has a holding time (#55).
+    ...(missionRules(r.mission)?.holds && { hold: r.hold }),
+  }),
 });
 
 /** A list for `json_each(?)`; without one, `json_each(NULL)` has no rows. */
@@ -92,34 +161,7 @@ class SqliteFleets implements Fleets {
       this.db.prepare('SELECT key, count FROM fleet_ships WHERE fleet_id = ?'),
       r.id,
     );
-    return {
-      id: r.id,
-      owner: r.owner,
-      from: r.from_planet,
-      fromC: coordsOf(r, 'from'),
-      to: r.to_planet,
-      toC: coordsOf(r, 'to'),
-      mission: r.mission,
-      ships: levels(ships, 'key', 'count'),
-      cargo: {
-        m: r.cargo_m,
-        c: r.cargo_c,
-        d: r.cargo_d,
-      },
-      dep: r.dep,
-      arr: r.arr,
-      ret: r.ret,
-      state: r.state,
-      recalled: r.recalled === 1,
-      fuel: r.fuel,
-      ...(r.gift === 1 && { gift: true as const }),
-      ...(typeof r.aim === 'string' && { aim: r.aim }),
-      ...(typeof r.union_id === 'string' && { union: r.union_id }),
-      // Only a fleet that holds has a holding time (#55).
-      ...(missionRules(r.mission)?.holds && {
-        hold: r.hold,
-      }),
-    };
+    return { ...FLEETS.read!(r), ships: levels(ships, 'key', 'count') };
   }
 
   get(id: string): Fleet | null {
@@ -225,40 +267,7 @@ class SqliteFleets implements Fleets {
   }
 
   save(f: Fleet): void {
-    const extra = extraColumns(f);
-    const names = Object.keys(extra);
-    this.db
-      .prepare(
-        `INSERT INTO fleets (id, owner, from_planet, from_g, from_s, from_p, to_planet, to_g, to_s, to_p,
-           mission, cargo_m, cargo_c, cargo_d, dep, arr, ret, state, recalled, fuel${names.map((k) => `, ${k}`).join('')})
-         VALUES (@id, @owner, @from, @from_g, @from_s, @from_p, @to, @to_g, @to_s, @to_p,
-           @mission, @cargo_m, @cargo_c, @cargo_d, @dep, @arr, @ret, @state, @recalled, @fuel${names.map((k) => `, @${k}`).join('')})
-         ON CONFLICT(id) DO UPDATE SET cargo_m = excluded.cargo_m, cargo_c = excluded.cargo_c,
-           cargo_d = excluded.cargo_d, ret = excluded.ret, state = excluded.state, recalled = excluded.recalled`,
-      )
-      .run({
-        id: f.id,
-        owner: f.owner,
-        from: f.from,
-        from_g: f.fromC.g,
-        from_s: f.fromC.s,
-        from_p: f.fromC.p,
-        to: f.to,
-        to_g: f.toC.g,
-        to_s: f.toC.s,
-        to_p: f.toC.p,
-        mission: f.mission,
-        cargo_m: f.cargo.m,
-        cargo_c: f.cargo.c,
-        cargo_d: f.cargo.d,
-        dep: f.dep,
-        arr: f.arr,
-        ret: f.ret,
-        state: f.state,
-        recalled: f.recalled ? 1 : 0,
-        fuel: f.fuel,
-        ...extra,
-      });
+    upsert(this.db, FLEETS, f);
     this.db.prepare('DELETE FROM fleet_ships WHERE fleet_id = ?').run(f.id);
     const put = this.db.prepare('INSERT INTO fleet_ships VALUES (?, ?, ?)');
     for (const [k, n] of Object.entries(f.ships))
