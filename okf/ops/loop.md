@@ -268,10 +268,13 @@ tasks).
   turns; the time to merge stays about the same, because each merge still
   waits for one full run of the next pull request, and the median gap of
   58 minutes between merges shows that merging is not the bottleneck.
-  **[V]** Once the merge queue of `main` is on (O33, owner, 2026-12-01,
-  #553), the first case falls away: the next pull request goes into the
-  queue when its CI Gate is green and every finding is answered, and the
-  queue tests it merged into the current `main`; a pull request takes
+  **[E]** Once the merge queue of `main` is on (O33, owner, 2026-12-01,
+  #553), the loop puts the next pull request into the queue through the
+  auto-merge of the REST API when its CI Gate is green and every finding is
+  answered, and the queue tests it merged into the current `main`. While
+  the check of the head of #431 stays (until a follow-up after the switch),
+  a pull request still takes `main` in before it goes into the queue; after
+  that a pull request takes
   `main` in only on a conflict or when it needs code from `main`. The same
   holds for every rule here that asks for a head up to date with `main`
   before a merge (Renovate's patch and minor updates included)

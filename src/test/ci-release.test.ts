@@ -274,7 +274,7 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
       vcs('checkout', '-q', 'main');
     };
 
-  it('runs a pull request into main whose head lacks main as any other: the merge queue tests the merged result (#553, replaces #431)', () => {
+  it('fails a pull request into main whose head lacks main, and says how to fix it (#431)', () => {
     const env: Record<string, string> = {};
     const { code, out, written } = detectIn(
       ['src/core/economy.ts'],
@@ -282,11 +282,12 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
       undefined,
       mainMoved(env),
     );
-    expect(code, out).toBe(0);
-    expect(out).not.toContain('::error::');
-    expect(field(written, 'code')).toBe('true');
-    expect(field(written, 'mutation')).toBe('partial');
-    expect(field(written, 'mutation-files')).toBe('["src/core/economy.ts"]');
+    expect(code).toBe(1);
+    expect(out).toMatch(
+      /::error::The head [0-9a-f]{40} does not contain the current main [0-9a-f]{40}\. Run: git fetch origin && git merge origin\/main, then push \(#431\)\./,
+    );
+    expect(out).toContain(env.PR_BASE);
+    expect(written).toBe('');
   });
 
   it('runs the image checks when the helper of the static QEMU changes, not for the release script (#449, #456)', () => {
@@ -298,15 +299,17 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
     );
   });
 
-  it('fails closed on a base it cannot compare with', () => {
-    const { code, written } = detectIn(['src/core/economy.ts'], {
+  it('fails closed when the check itself fails (#431)', () => {
+    const { code, out, written } = detectIn(['src/core/economy.ts'], {
       PR_BASE: '0123456789abcdef0123456789abcdef01234567',
     });
-    expect(code).not.toBe(0);
+    expect(code).toBe(1);
+    expect(out).toContain('::error::Cannot check whether the head');
+    expect(out).toContain('run the job again (#431).');
     expect(written).toBe('');
   });
 
-  it('runs as before when the head contains main, and leaves hotfix and release pull requests to their rules after main moved', () => {
+  it('runs as before when the head contains main, and leaves hotfix and release pull requests to their rules (#431)', () => {
     const fine = detectIn(['src/core/economy.ts']);
     expect(fine.code).toBe(0);
     expect(fine.out).not.toContain('#431');

@@ -46,12 +46,15 @@ it is that night, not necessarily the tree of that push, #370); a
 job that already succeeded on the same content is skipped with its proof
 (next section). The
 nightly run sets everything to true except the mutation jobs, which
-`mutation.yml` runs the same night. A pull request into `main` need not
-contain the current `main` (#553, it replaces the check of #431): the merge
-queue tests the merged result. A group of the merge queue decides as a pull
-request into `main`, against the base of the group; it checks no fragment
-and no release head and takes over no mutation result. A pull request
-compares its changes with its base:
+`mutation.yml` runs the same night. A pull request into `main` whose head
+does not contain the base commit of its event fails at once, before any
+expensive job, with the fix in its message (`git fetch origin && git merge
+origin/main`, then push; #431); a pull request into `hotfix/**` and a release
+pull request are left out. This check stays until the merge queue of `main`
+is on (#553). A group of the merge queue decides as a pull request into
+`main`, against the base of the group; it checks no fragment and no release
+head and takes over no mutation result. A pull request compares its changes
+with its base:
 
 - **code** is true when a file outside `okf/`, `docs/`, `changes/` and
   `website/` changes, except Markdown files at the top level. A pull request

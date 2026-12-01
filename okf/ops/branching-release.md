@@ -41,10 +41,11 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   migration check compares with the base of the group. A release pull
   request has no release head in the queue: its group runs the code checks
   (`VERSION` is not documentation).
-* **[V]** A pull request into `main` no longer has to contain the current
-  `main`: „Detect changes“ no longer refuses such a head (the check of
-  #431 is gone), the queue tests the merged result. A branch takes `main`
-  in only on a conflict or when it needs code from `main`.
+* **[E]** „Require branches to be up to date before merging“ stays on, and
+  the check of the head of #431 in „Detect changes“ stays until the owner
+  has switched the queue on (owner, 2026-12-01); a follow-up then removes
+  it, so that a branch takes `main` in only on a conflict or when it needs
+  code from `main`.
 * **[V]** The push to `main` that the queue lands takes its proofs (#342)
   from the green run of its group, which tested that very commit
   ([Proofs of a push run](/ops/testing/push-proofs.md)); the run of the
@@ -66,19 +67,18 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
      default); Status check timeout 360 minutes, the maximum: the longest
      of the last 30 green CI runs of pull requests took 228 minutes with
      the wait for runners (2026-12-01).
-  2. Under „Require status checks to pass“: keep „CI Gate“ as the
-     required check, and switch „Require branches to be up to date before
-     merging“ off; the queue replaces it (O9).
+  2. Under „Require status checks to pass“: keep „CI Gate“ and CodeQL as
+     the required checks, and „Require branches to be up to date before
+     merging“ on (owner, 2026-12-01).
   3. Save. Then the acceptance of #553: one test pull request goes through
      the queue with a green CI Gate of its group and lands on `main`
      without an update.
-* **[U]** Not yet seen on this repository: that the CI Gate of the
-  `merge_group` run satisfies the required check; that the ruleset's wait
-  for a CodeQL result of the exact commit accepts the CodeQL result of the
-  group; that Renovate, which merges itself (`platformAutomerge: false`),
-  can still merge its patch updates once the queue is required; how the
-  release loop puts a pull request into the queue through the REST API
-  (its tools refuse GraphQL).
+* **[E]** Confirmed by the owner (2026-12-01): the release loop puts a pull
+  request into the queue through the auto-merge of the REST API; CodeQL and
+  the CI Gate of the merge group are the required checks; Renovate merges
+  by itself only security updates of high or critical severity, through the
+  same queue (#572). The owner switches the queue on right after this pull
+  request (#565) is merged.
 
 ## Release pull request (owner, 2026-11-12)
 

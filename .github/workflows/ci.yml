@@ -41,11 +41,13 @@ name: CI
 # requests, with the same change detection as a pull request into main,
 # against the base of the group; the changelog fragments and the release
 # head are checked in the pull request only, and a group takes over no
-# mutation result (#167). A pull request no longer needs to contain the
-# current main: the queue tests the merged result, which replaces the
-# check of the head of #431 (#553, [V]).
-# Only the gate job "CI Gate" is the required check of main, in the pull
-# request and in the merge queue.
+# mutation result (#167). The check of the head of #431 stays until the
+# owner has switched the queue on (#553, owner, 2026-12-01); then a
+# follow-up removes it, since the queue tests the merged result.
+# A pull request into main whose head lacks the base of its event fails in
+# "Detect changes" before any expensive job (#431).
+# The gate job "CI Gate" is the required check of main, in the pull request
+# and in the merge queue, with CodeQL (#553).
 on:
   pull_request:
     # labeled/unlabeled: the label "kein-changelog" changes the fragment
@@ -205,12 +207,35 @@ jobs:
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # A pull request into main whose head lacks the current main runs
-          # as any other: the merge queue tests the merged result before it
-          # lands, so main no longer wants an up-to-date branch (#553, [V];
-          # it replaces the check of the head of #431). The pull request is
-          # tested as merged into main at its event, the group of the queue
-          # as it would land.
+          # A pull request into main whose head does not contain the base of
+          # its event fails here, before any expensive job (owner, 2026-11-27,
+          # #431, 203b and 205a): the strict ruleset of main needs an
+          # up-to-date branch, so such a head would run again after the
+          # update. Head and base are commits of the event, not the merge
+          # commit; the checkout has the whole history, and an error of the
+          # check fails it too. Pull requests into hotfix/** and release
+          # pull requests keep their own rules. A group of the merge queue
+          # always contains its base. The guard stays until the owner has
+          # switched the merge queue on (#553, owner, 2026-12-01); then a
+          # follow-up removes it.
+          case "$PR_BASE_REF:$PR_HEAD_REF" in
+            main:release/*) ;;
+            main:*)
+              status=0
+              git merge-base --is-ancestor "$PR_BASE" "$PR_HEAD" || status=$?
+              case "$status" in
+                0) ;;
+                1)
+                  echo "::error::The head $PR_HEAD does not contain the current main $PR_BASE. Run: git fetch origin && git merge origin/main, then push (#431)."
+                  exit 1
+                  ;;
+                *)
+                  echo "::error::Cannot check whether the head $PR_HEAD contains main $PR_BASE (git exit $status); run the job again (#431)."
+                  exit 1
+                  ;;
+              esac
+              ;;
+          esac
           files=$(git diff --name-only --no-renames "$PR_BASE" "$HEAD_SHA")
           # A release pull request (of main or of a hotfix branch) changes
           # only the metadata files and runs no expensive job; any other
