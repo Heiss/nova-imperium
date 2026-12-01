@@ -39,7 +39,11 @@ describe(`upgrade to migration ${ID}`, () => {
     expect(migrate(db, through)).toBe(1);
     expect(all(db, 'fleet_ships')).toEqual(ships);
     const after = all(db, 'fleets');
-    expect(after.map(({ seq, ...rest }) => rest)).toEqual(before);
+    expect(
+      after.map((row) =>
+        Object.fromEntries(Object.entries(row).filter(([k]) => k !== 'seq')),
+      ),
+    ).toEqual(before);
     expect(
       db.prepare('SELECT id FROM fleets ORDER BY seq').pluck().all(),
     ).toEqual(['zz', 'mm', 'aa']);
