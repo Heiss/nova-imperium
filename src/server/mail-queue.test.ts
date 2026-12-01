@@ -105,6 +105,13 @@ describe('the mail queue (#541)', () => {
     expect(rows(ctx)).toEqual([]);
   });
 
+  it('gives a mail up at exactly a week', async () => {
+    const ctx = testCtx(1_000_000);
+    queueMail(ctx, MAIL, 'deleteAccount');
+    ctx.clock.t += GIVE_UP_MS;
+    expect((await sendQueued(ctx, null)).given).toBe(1);
+  });
+
   it('gives a mail up after a week, audited as an error', async () => {
     const ctx = testCtx(1_000_000);
     queueMail(ctx, MAIL, 'deleteAccount');
