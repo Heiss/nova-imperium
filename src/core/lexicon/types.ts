@@ -101,18 +101,9 @@ export interface PageDef {
   /** Further articles for „Siehe auch“. */
   seeAlso?: readonly string[];
   /**
-   * Whether the page is offered in the round (default: always): the page of
-   * a feature that the round can switch off takes the rule of the feature's
-   * view, the same function (`offered` of its `ClientView`), and is hidden
-   * with it, for every player and the admin (#404; owner, 2026-11-25, 113a,
-   * 114a). src/client/views/round-switches.test.ts checks it.
-   */
-  offered?: (round: RoundRules) => boolean;
-  /**
    * The switches of the round the page belongs to (owner, 2026-12-01, #579):
    * offered while one of them is on, like the view of the feature. A page
-   * has this or `offered`; one with neither is core or waits for its switch
-   * (src/core/core-features.ts).
+   * without it is core or waits for its switch (src/core/core-features.ts).
    */
   switch?: string | readonly string[];
   /**

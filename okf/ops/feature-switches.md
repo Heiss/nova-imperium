@@ -84,8 +84,9 @@ was wir bauen, auch einen an und aus Schalter … Sodass man ein klassisches
     core action `send`.
   * The mission rules carry `switch` (`{ name, off, isOn }`, exported as
     `switch`) instead of `offered`: Wache stellen.
-  * `ClientView.switch` and the `switch` of a Lexicanum page: offered while
-    one of the switches is on; a view with `switch` and `offered` stops the
+  * `ClientView.switch` and the `switch` of a Lexicanum page (which replaces
+    its `offered`): offered while one of the switches is on; a view with
+    `switch` and `offered` stops the
     start. Marketplace, guilds and rewards (view and page), and the page
     „Wache stellen und Verbandsangriff“ (holds or unions).
   * A switch that gates no action and no view says in its setting which
