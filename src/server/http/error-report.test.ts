@@ -1,7 +1,7 @@
 // The admin routes of the error reports to GitHub (#549): admins only, the
 // connection with its state, the switch, a report by hand, the sweep, every
 // write in the audit log, and never a token in an answer or a state.
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -310,7 +310,7 @@ describe('the parts of the routes (#549)', () => {
     await made.github!.start();
     expect(urls).toEqual(['https://web.test/login/device/code']);
     const file = path.join(settings.dataDir, 'github-token.key');
-    expect(existsSync(file)).toBe(false);
+    expect(() => readFileSync(file)).toThrow(/ENOENT/);
     const key = made.key();
     expect(key).toMatch(/^[\w-]{43}$/);
     expect(made.key()).toBe(key);

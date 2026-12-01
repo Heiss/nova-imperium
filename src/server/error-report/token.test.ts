@@ -2,12 +2,14 @@
 // opens it; a wrong secret or a changed value opens nothing.
 import { createCipheriv, hkdfSync } from 'node:crypto';
 import {
+  closeSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -72,7 +74,13 @@ describe('the key of the data folder (#549; owner, 2026-12-01)', () => {
     expect(key).toMatch(/^[\w-]{43}$/);
     expect(tokenKey(dir)).toBe(key);
     const file = path.join(dir, KEY_FILE);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    // The mode of the file that was read, by its descriptor (no second look by name).
+    const fd = openSync(file, 'r');
+    try {
+      expect(fstatSync(fd).mode & 0o777).toBe(0o600);
+    } finally {
+      closeSync(fd);
+    }
     expect(tokenKey(folder())).not.toBe(key);
     // The folder is made when it is missing.
     const deeper = path.join(folder(), 'a', 'b');
