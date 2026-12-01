@@ -43,6 +43,9 @@ describe('documentation', () => {
       'NOVA_DATA_DIR',
       'NOVA_TRUST_PROXY',
       'SMTP_PASSWORD',
+      // Only the E2E tests point the error reports at a fake GitHub (#549).
+      'NOVA_GITHUB_API_URL',
+      'NOVA_GITHUB_WEB_URL',
     ];
     for (const name of SETTINGS) {
       if (local.includes(name)) continue;
