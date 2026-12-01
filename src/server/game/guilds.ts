@@ -1,4 +1,7 @@
-import type { Guild as PublicGuild } from '../../core/state/guilds.ts';
+import type {
+  Guild as PublicGuild,
+  StateShape,
+} from '../../core/state/guilds.ts';
 import { highscoreShows, SHOWS } from '../../core/highscore-categories.ts';
 import MarkdownIt from 'markdown-it';
 import {
@@ -30,7 +33,6 @@ import {
   type Actor,
 } from './guild-ranks.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
-import type { StateShape } from '../../core/state/guilds.ts';
 
 const markdown = new MarkdownIt({ html: false, linkify: false }).disable(
   'image',
