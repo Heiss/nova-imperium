@@ -294,7 +294,13 @@ describe('the table of the actions', () => {
         }),
       ]),
     ).toThrow(
-      'src/server/game/one.ts: "mainLock" is no switch of the round settings (#579).',
+      expect.objectContaining({
+        message:
+          'src/server/game/one.ts: "mainLock" is no switch of the round settings (#579).',
+        cause: new Error(
+          '"mainLock" is no switch of the round settings (#579).',
+        ),
+      }),
     );
   });
 
