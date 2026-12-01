@@ -236,7 +236,7 @@ export async function runRatchet(
     lines: [
       count
         ? `${ratchet.file}: ${count} ${ratchet.what}, as the ratchet allows${base === undefined ? ' (no base to compare with)' : ''}.`
-        : `${ratchet.file}: no ${ratchet.what} left; make the rule a hard error (#546).`,
+        : `${ratchet.file}: no ${ratchet.what} left: every new one fails (#546).`,
     ],
   };
 }

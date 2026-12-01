@@ -261,7 +261,7 @@ describe('a ratchet check in a repository', () => {
     ).toEqual({
       code: 0,
       lines: [
-        'floors.txt: no findings left; make the rule a hard error (#546).',
+        'floors.txt: no findings left: every new one fails (#546).',
       ],
     });
   });

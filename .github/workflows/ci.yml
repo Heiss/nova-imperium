@@ -398,6 +398,10 @@ jobs:
       # (scripts/core-single-use.ts, #546): core-single-use.txt may only
       # shrink, against the base HEAD^1.
       - run: pnpm lint:core HEAD^1
+      # The older patterns (scripts/pattern-checks.ts, #546): the findings
+      # of patterns 2, 3, 4, 5, 6 and 8 per file in ratchets/ may only
+      # shrink, against the base HEAD^1.
+      - run: pnpm lint:patterns HEAD^1
       - run: pnpm format:check
       - run: pnpm typecheck
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
