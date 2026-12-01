@@ -167,8 +167,23 @@ function rewardNow(ctx: Ctx): {
   };
 }
 
-/** The clock fixes the median at its first beat of the day (#479), with daily rewards on. */
+/** The last try of the clock to fix a median, per database. */
+const tried = new WeakMap<object, number>();
+
+/** While a day is not fixed (nobody owns a planet), the clock tries at most this often ([V]). */
+const RETRY_MS = 60_000;
+
+/**
+ * The clock fixes the median at its first beat of the day (#479), with daily
+ * rewards on. A beat of a fixed day reads one row; an unfixed day is tried
+ * at most once a minute, so a beat every second stays cheap.
+ */
 export function dailyBeat(ctx: Ctx): void {
+  const now = ctx.now();
+  if (ctx.rewardDays.get(rewardDayOf(now))) return;
+  const last = tried.get(ctx.db);
+  if (last !== undefined && now - last < RETRY_MS && now >= last) return;
+  tried.set(ctx.db, now);
   if (roundRules(ctx).daily) ctx.tx(() => fixedMedian(ctx));
 }
 

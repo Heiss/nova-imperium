@@ -359,6 +359,10 @@ describe('daily reward scaled by the production of all players (#220)', () => {
     expect(ctx.rewardDays.get(day)).toBeNull();
     const anna = addUser(ctx, 'Anna');
     const home = addPlanet(ctx, anna.id, { b: { metal: 4, solar: 6 } });
+    // The clock tries an unfixed day again after a minute.
+    dailyBeat(ctx);
+    expect(ctx.rewardDays.get(day)).toBeNull();
+    ctx.clock.t += 60_000;
     dailyBeat(ctx);
     expect(ctx.rewardDays.get(day)).toMatchObject({ counted: 1 });
     expect(achievementState(ctx, anna).daily!.reward).toEqual(

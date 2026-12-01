@@ -532,7 +532,8 @@ universe settings) and their ranges are not decided yet.
   UTC or the first reader, whichever comes first; a later fix changes
   nothing. A universe in which no account owns a planet fixes nothing, so
   the first players of a new server do not get a median of nothing for the
-  whole day. The points are the exact points of a fresh pass at that moment,
+  whole day; the clock then tries again at most once a minute, a reader at
+  once. A beat of a fixed day reads one row. The points are the exact points of a fresh pass at that moment,
   not the stored highscore pass; equal points at the cut are ordered by the
   account id; counted are the accounts that own a planet; players left out
   still get the reward. The state reads the fixed value and no longer
