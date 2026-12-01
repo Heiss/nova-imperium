@@ -67,16 +67,11 @@ export default defineConfig(
       },
     },
     rules: {
-      // A `default` covers the rest of a union, as before.
+      // Every case of a union is listed; a `default` does not cover the rest
+      // (owner, 2026-12-01, #580).
       '@typescript-eslint/switch-exhaustiveness-check': [
         'error',
-        { considerDefaultExhaustiveForUnions: true },
-      ],
-      // A parameter the type asks for but the function does not read starts
-      // with `_`, as `noUnusedParameters` of tsconfig.json allows.
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        { argsIgnorePattern: '^_' },
+        { considerDefaultExhaustiveForUnions: false },
       ],
       '@typescript-eslint/prefer-readonly': 'error',
       '@typescript-eslint/no-misused-promises': 'error',

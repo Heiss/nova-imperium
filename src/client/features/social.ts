@@ -43,7 +43,9 @@ function sendFriend(act: Act, call: FriendCall): Promise<boolean> {
       return act(call[0], call[1]);
     case 'answerFriend':
       return act(call[0], call[1]);
-    default:
+    case 'cancelFriend':
+      return act(call[0], call[1]);
+    case 'removeFriend':
       return act(call[0], call[1]);
   }
 }

@@ -71,12 +71,17 @@ description: 'Mutation standard per file, coverage, ESLint complexity, the ReDoS
   and `no-floating-promises`. `no-unnecessary-condition`,
   `exactOptionalPropertyTypes` and `strict-boolean-expressions` follow as
   ratchets per directory (part 2); `noPropertyAccessFromIndexSignature`
-  stays off. **[V]** How it is built: `pnpm lint` runs `gen-features`
-  first, so the types come from current `.gen.ts` files; a `default`
-  covers the rest of a union in a `switch`; a parameter the type asks for
-  but the function does not read starts with `_`, in TypeScript and in
-  ESLint alike; a promise a test leaves running on purpose (a lock, a
-  race) is marked with `void`, a promise of the client is awaited.
+  stays off. **[E]** (owner, 2026-12-01, the questions of #600): a
+  `switch` lists every case of a union, a `default` does not cover the
+  rest (`considerDefaultExhaustiveForUnions: false`); a parameter the type
+  asks for but the function does not read is removed and its callers and
+  tests are changed; a promise a test leaves running on purpose (a lock, a
+  race) is marked with `void`; the type-aware lint runs in the existing CI
+  job. **[V]** How it is built: `pnpm lint` runs `gen-features` first, so
+  the types come from current `.gen.ts` files; an optional string lists
+  `case undefined:` before its `default`; a parameter before one the
+  function reads keeps its place, as ESLint allows (`after-used`); a
+  promise of the client is awaited.
 
 * **[E]** ReDoS lint (owner, 2026-11-25, 80a/81a, #367): the rule
   `redos/no-vulnerable` of `eslint-plugin-redos` (recheck, MIT, pinned
