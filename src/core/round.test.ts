@@ -272,6 +272,51 @@ describe('the default of a new round where the running round has no value (#237)
   });
 });
 
+describe('a switch only a new round sets (`kind: switch`)', () => {
+  // Since #579 every real switch is live (0/1); the registry still takes a
+  // switch of a new round, so the test makes one.
+  const box = {
+    kind: 'switch',
+    key: 'roundBox',
+    name: 'box',
+    label: 'Schalter',
+    order: 1,
+    def: true,
+  } as RoundSetting;
+  const count = {
+    kind: 'number',
+    key: 'roundCount',
+    name: 'count',
+    label: 'Zahl',
+    order: 2,
+    min: 0,
+    max: 9,
+    def: 3,
+  } as RoundSetting;
+
+  it('reads a stored 0 as no and any other number as yes, a number as stored', () => {
+    const stored: Record<string, number> = { roundBox: 0, roundCount: 0 };
+    expect(storedValues((k) => stored[k], [box, count])).toEqual({
+      box: false,
+      count: 0,
+    });
+    stored.roundBox = 2;
+    stored.roundCount = 2;
+    expect(storedValues((k) => stored[k], [box, count])).toEqual({
+      box: true,
+      count: 2,
+    });
+  });
+
+  it('takes only yes or no for it', () => {
+    const current = { box: true, count: 3 };
+    expect(roundRefused(current, { box: false }, [box, count])).toEqual([]);
+    expect(names(roundRefused(current, { box: 1 }, [box, count]))).toEqual([
+      'box',
+    ]);
+  });
+});
+
 describe('switchOn (#579)', () => {
   it('reads the value of the round, or the default when the round has none', () => {
     // Night protection is off by default: a value of 1 turns it on.
