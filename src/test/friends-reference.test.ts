@@ -160,11 +160,13 @@ function viewOf(x: Shape): V {
 }
 
 const at = { g: 1, s: 2, p: 5 };
+// The main planet of a friend is the id the state gives (#550): Dora's is
+// the first place of her case, Cora's the planet after her moon.
 const PLAYERS: Shape['players'] = [
   ['u_a', { name: 'Anna' }],
   ['u_b', { name: 'Bert <b>' }],
-  ['u_c', { name: 'NamevonzwanzigZeiche' }],
-  ['u_d', { name: 'Dora', vacation: true }],
+  ['u_c', { name: 'NamevonzwanzigZeiche', mainPlanet: 'x1' }],
+  ['u_d', { name: 'Dora', vacation: true, mainPlanet: 'x0' }],
 ];
 
 /** The cases the sample reaches rarely. */

@@ -15,7 +15,8 @@ function view(friendState: GameState['friends']): string {
     me: { id: 'u_Anna' },
     players: {
       u_Anna: { name: 'Anna', points: 1 },
-      u_Bert: { name: 'Bert', points: 2 },
+      // The main planet the state gives (#550).
+      u_Bert: { name: 'Bert', points: 2, mainPlanet: 'p1_2_4' },
       u_Cora: { name: 'Cora', points: 3 },
       u_Dora: { name: '<i>Dora</i>', points: 4 },
     },

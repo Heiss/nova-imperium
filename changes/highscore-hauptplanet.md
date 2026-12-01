@@ -2,4 +2,4 @@
 art: geändert
 ---
 
-Die Highscore zeigt bei jedem Spieler den in „Hilfe & Optionen“ gewählten Hauptplaneten und verlinkt sein System auf der Sternenkarte.
+Die Highscore und die Liste „Freunde“ zeigen bei jedem Spieler den in „Hilfe & Optionen“ gewählten Hauptplaneten und verlinken sein System auf der Sternenkarte.

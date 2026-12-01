@@ -226,17 +226,31 @@ describe('the page of the highscore', () => {
     expect(page.rows[0]!.points).toBe('1.234.567');
   });
 
-  it('names a planet of the player, never a moon, even when the moon is listed first (#53)', () => {
+  it('names the main planet the state gives, not a moon listed first (#53, #550)', () => {
     const at = { g: 1, s: 2, p: 5, temp: 20, owner: 'u_Anna' };
-    const page = highscorePage(
-      view([
-        { ...at, id: 'm1_2_5', kind: 'moon', name: 'Mond' },
-        { ...at, id: 'p1_2_5', kind: 'planet', name: 'Heimat' },
-      ]),
-    );
+    const v = view([
+      { ...at, id: 'm1_2_5', kind: 'moon', name: 'Mond' },
+      { ...at, id: 'p1_2_5', kind: 'planet', name: 'Heimat' },
+    ]);
+    v.s.players = {
+      ...v.s.players,
+      u_Anna: { ...v.s.players.u_Anna!, mainPlanet: 'p1_2_5' },
+    };
+    const page = highscorePage(v);
     const anna = page.rows.find((r) => r.id === 'u_Anna')!;
     expect(anna.home).toEqual({ name: 'Heimat', g: 1, s: 2, at: '[1:2:5]' });
     expect(JSON.stringify(page)).not.toContain('Mond');
+  });
+
+  it('names no other planet for a player whose main planet the state does not give (#550)', () => {
+    const at = { g: 1, s: 2, temp: 20, owner: 'u_Anna', kind: 'planet' };
+    const page = highscorePage(
+      view([
+        { ...at, p: 1, id: 'p1_2_1', name: 'Tief' },
+        { ...at, p: 5, id: 'p1_2_5', name: 'Heimat' },
+      ]),
+    );
+    expect(page.rows.find((r) => r.id === 'u_Anna')!.home).toBeNull();
   });
 
   it('has no home for a player with a moon only', () => {

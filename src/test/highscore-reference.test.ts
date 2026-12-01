@@ -11,7 +11,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { coords, esc, fmt } from '../client/logic/format.ts';
-import { homePlanetOf } from '../client/logic/friends.ts';
+import { mainPlanetOf } from '../client/logic/friends.ts';
 import {
   categoryModes,
   HIGHSCORE_CATEGORIES,
@@ -62,7 +62,7 @@ function highscore(v: V): string {
   const cat = highscoreCategory(v.ui.highscore);
   const list = highscoreRanking(v.s.players, cat);
   const rows = list.map(([id, x], i) => {
-    const home = homeCell(homePlanetOf(v.s.galaxy, id));
+    const home = homeCell(mainPlanetOf(v.s, id));
     return `<tr class="${id === v.s.me.id ? 'me' : ''}"><td class="n">${i + 1}</td><td>${esc(x.name)}</td><td>${home}</td><td class="n">${fmt(x.points)}</td></tr>`;
   });
   return `<h2 id="highscore-h">Highscore</h2>${highscoreButtonsHTML(cat)}<div class="scores-wrap"><div class="box"><table class="scores"><tr><th class="n">Platz</th><th>Spieler</th><th>Hauptplanet</th><th class="n">Punkte</th></tr>${rows.join('')}</table></div>${stand(v)}</div><div class="dim">${highscoreNote(cat, categoryModes(v.s.round))}</div>`;
@@ -155,7 +155,7 @@ const HAND_BUILT: [string, V][] = [
   ],
   [
     'a planet after its moon',
-    viewOf([['u_a', { name: 'Anna', points: 7 }]], 'u_b', [
+    viewOf([['u_a', { name: 'Anna', points: 7, mainPlanet: 'x1' }]], 'u_b', [
       { ...at, owner: 'u_a', kind: 'moon', name: 'Mond' },
       { ...at, owner: 'u_a', kind: 'planet', name: 'Heimat' },
     ]),

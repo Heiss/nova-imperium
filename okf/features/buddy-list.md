@@ -68,9 +68,11 @@ request and its acceptance. The owner's answers of 2026-11-16 to D1 to D3.
   with its fixed 15 minutes. The activity time of the admin's play time
   estimate (`player_activity`) is no longer read, so friendship touches no
   private play time. Open requests show no status.
-* **[V]** The contact's planet is the one the Highscore names (a planet of
-  the player, never a moon); its coordinates open its system on the
-  Sternenkarte, as on the Highscore.
+* **[E]** (#550, owner, 2026-11-30) The contact's planet is the friend's
+  main planet, as the Highscore names it (never a moon, see
+  [Main planet](/features/main-planet.md)); its coordinates open its
+  system on the Sternenkarte, as on the Highscore. The state sends a
+  friend's main planet also while „Highscore zeigt“ shows nothing.
 * **[V]** The view „Freunde“ in the menu after „Gilden“ (on a phone under
   „Mehr“): a table of the friends („Spieler“, „Gilde“, „Heimatplanet“,
   „Status“ with „online“ or „offline“, „Freundschaft beenden“ after the

@@ -1,6 +1,6 @@
 // The buddy list in the browser („Freunde“, #227,
 // okf/features/buddy-list.md): each friend with the name, the guild tag and
-// a planet on the Sternenkarte as the contact, and online or offline (owner,
+// the main planet on the Sternenkarte as the contact (#550), and online or offline (owner,
 // 2026-11-16, D1); the open requests both ways; the mark on „Freunde“; and
 // which action each button sends. The server checks every action
 // (src/core/friends.ts).
@@ -24,12 +24,19 @@ export interface Contact extends Named {
   online: boolean;
 }
 
-/** The first planet of `owner` in the galaxy list, excluding moons (#53). */
-export const homePlanetOf = (
-  galaxy: readonly GalaxyPlanet[],
+/**
+ * The main planet of `owner` (#521, #550; owner, 2026-11-30): the planet of
+ * the id the state names, found in the list of the Sternenkarte; null when
+ * the state names none (no planet, or not shown to this player) or the list
+ * does not hold it. No other planet stands in for it.
+ */
+export const mainPlanetOf = (
+  s: Pick<GameState, 'galaxy' | 'players'>,
   owner: string,
-): GalaxyPlanet | null =>
-  galaxy.find((p) => p.owner === owner && p.kind === 'planet') ?? null;
+): GalaxyPlanet | null => {
+  const id = s.players[owner]?.mainPlanet;
+  return id ? (s.galaxy.find((p) => p.id === id) ?? null) : null;
+};
 
 /** A planet with the link to its system on the Sternenkarte: its name, the system and the place as text. */
 export interface HomeLink {
@@ -61,7 +68,7 @@ export function buddyList(s: GameState): {
     list: (friends?.list ?? []).map((f) => ({
       ...named(f.id),
       tag: tag(f.id),
-      home: homePlanetOf(s.galaxy, f.id),
+      home: mainPlanetOf(s, f.id),
       online: f.online,
     })),
     incoming: (friends?.incoming ?? []).map(named),

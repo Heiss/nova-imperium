@@ -201,6 +201,17 @@ const playersOf: Build<'players'> = (ctx, u, view) => {
   const pts = pass.total;
   const scores = pass.categories;
   const idle = inactivities(ctx, limits);
+  // The main planet is shown everywhere (#521, #550; owner, 2026-11-30):
+  // to everyone while the highscore shows something, and always the own one
+  // and those of the friends, for the own row and the buddy list.
+  const friends = new Set(
+    ctx.friends
+      .links(u.id)
+      .filter((l) => l.status === 'friend')
+      .map((l) => (l.from === u.id ? l.to : l.from)),
+  );
+  const mainShown = (id: string): boolean =>
+    showHighscore || id === u.id || friends.has(id);
   return Object.fromEntries(
     ctx.players.all().map((x) => [
       x.id,
@@ -209,7 +220,7 @@ const playersOf: Build<'players'> = (ctx, u, view) => {
         // What „Highscore zeigt“ lets through (#422, 175a to 177a, 182a):
         // the own points always, another's only while the highscore shows
         // something, Wirtschaft and Militär only with every category.
-        ...(showHighscore && { mainPlanet: mainPlanetId(x) }),
+        ...(mainShown(x.id) && { mainPlanet: mainPlanetId(x) }),
         ...(x.id === u.id || showHighscore ? { points: pts[x.id] ?? 0 } : {}),
         ...(shows === SHOWS.all
           ? { scores: shownScores(scores[x.id], modes) }
