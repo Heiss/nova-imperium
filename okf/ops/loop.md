@@ -456,3 +456,12 @@ tasks).
   clarification), no extra pull requests; superfluous tests are only
   proposed, never removed by the loop; security findings go only into
   private security advisories.
+* **[E]** The loop's main goals (owner, 2026-12-01): a shorter time
+  between releases, fewer tokens, higher code quality and a test pipeline
+  that lets ever fewer errors through, measured with the DORA metrics
+  (deployment frequency, lead time for changes, change failure rate, time
+  to restore) and the loop's own metrics, reported weekly. The waiting time
+  also covers these metrics, OKF hygiene, surviving mutants, recurring
+  causes of red runs, the slowest tests, the Lexicanum and the operator
+  docs against the code, a balance simulation (values stay the owner's),
+  the backlog and the updates waiting for the owner.
