@@ -71,7 +71,7 @@ const LIMIT_ROWS: SettingExplain['rows'] = LIMIT_LEVELS.map((level) => ({
 }));
 
 /** The switch of the research Kolonialverwaltung (#237; switchSetting, #579): „An“/„Aus“, before „Ja“/„Nein“ [V]. */
-export const colonySwitch = switchSetting({
+const colonySwitch = switchSetting({
   group: COLONIES,
   key: 'roundColonyResearch',
   explain: {
@@ -82,6 +82,7 @@ export const colonySwitch = switchSetting({
   label: 'Kolonieforschung aktivieren',
   order: 450,
   def: 0,
+  rule: 'offers the research Kolonialverwaltung, a catalog entry (#237, #375)',
   refusal: NEEDS_BASE,
   agrees: (value, round) => value === 0 || round.roundColonyBase! > 0,
 });

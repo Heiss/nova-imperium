@@ -222,6 +222,8 @@ const unionLootRecall = (): PageSection =>
 const page: PageDef = {
   id: 'rule-allies',
   kind: 'rule',
+  // Holds and unions: offered while one of them is on (#579) [V].
+  switch: ['holdOn', 'unionOn'],
   title: 'Wache stellen und Verbandsangriff',
   line: 'Wer an einem fremden Planeten Wache halten darf, was die Wache tut und wie mehrere Spieler gemeinsam angreifen.',
   keywords: ['Wache', 'verteidigen', 'Verband', 'gemeinsam', 'Beute'],

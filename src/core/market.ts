@@ -214,7 +214,7 @@ const ratio = (pair: Pair) =>
 export const roundHeading = 'Marktplatz';
 
 /** The switch of the marketplace (#404; switchSetting, #579): „An“/„Aus“, before „Ja“/„Nein“ [V]. */
-export const marketSwitch = switchSetting({
+const marketSwitch = switchSetting({
   group: MARKET_GROUP,
   key: 'roundMarketOn',
   explain: {

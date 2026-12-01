@@ -86,6 +86,13 @@ export interface ClientView {
    */
   offered?: Offered;
   /**
+   * The switches of the round the view belongs to (owner, 2026-12-01, #579):
+   * it is offered while one of them is on, the same rule as `offered`; a view
+   * has one or the other. A view without either is core or waits for its
+   * switch (src/core/core-features.ts).
+   */
+  switch?: string | readonly string[];
+  /**
    * The parameters of its address (`&name=…`, #379), in the order `go` takes
    * their values: kept on its own address only, dropped on every other.
    */

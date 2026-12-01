@@ -42,7 +42,7 @@ export const roundHeading = 'Verbandsangriff';
  * The switch of the attack union (#466, owner, 2026-11-28, 4; switchSetting,
  * #579): „An“ in a universe without the key (261a).
  */
-export const unionSwitch = switchSetting({
+const unionSwitch = switchSetting({
   key: 'roundUnionOn',
   explain: {
     text: 'Schaltet den Verbandsangriff für die Runde ein oder aus. Aus: Niemand plant, lädt ein oder tritt bei; Verbände, die schon fliegen, kommen an, und jeder kann seine eigene Flotte zurückrufen.',
@@ -53,11 +53,12 @@ export const unionSwitch = switchSetting({
 });
 
 /** The switch of the timing of a union (#478; switchSetting, #579): „An“/„Aus“, before „Ja“/„Nein“ [V]. */
-export const unionTimingSwitch = switchSetting({
+const unionTimingSwitch = switchSetting({
   key: 'roundUnionTimingOn',
   name: 'unionTimingOn',
   label: 'Timing für Verbandsangriffe aktiviert',
   order: 250,
+  rule: 'offers the delayed start of the leader in the plan of a union, part of the send',
   explain: {
     text: 'Erlaubt den automatischen Spätstart der Anführerflotte. Aus: Die Flotte startet sofort mit der gewählten Geschwindigkeit. Bereits geplante Starts laufen weiter.',
   },

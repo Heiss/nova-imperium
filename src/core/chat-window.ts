@@ -12,7 +12,7 @@ export const roundHeading = 'Chatfenster';
 
 /** The switch as an entry of the registry of the round settings (#283, #310). */
 /** The switch of the chat window (#579, switchSetting). */
-export const chatWindowSwitch = switchSetting({
+const chatWindowSwitch = switchSetting({
   key: 'roundChatWindowOn',
   explain: {
     text: 'Blendet unten rechts ein Chatfenster mit dem Gilden-Chat und den privaten Nachrichten ein, nicht auf dem Telefon. Aus: kein Fenster; Gilden-Chat und Nachrichten bleiben unter „Gilden“ und „Nachrichten“.',
@@ -20,6 +20,7 @@ export const chatWindowSwitch = switchSetting({
   name: 'chatWindowOn',
   label: 'Chatfenster',
   order: 530,
+  rule: 'shows the chat window, a frame of its own and no view (#496)',
 });
 
 export const roundSettings = [

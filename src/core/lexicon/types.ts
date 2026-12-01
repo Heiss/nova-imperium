@@ -109,6 +109,13 @@ export interface PageDef {
    */
   offered?: (round: RoundRules) => boolean;
   /**
+   * The switches of the round the page belongs to (owner, 2026-12-01, #579):
+   * offered while one of them is on, like the view of the feature. A page
+   * has this or `offered`; one with neither is core or waits for its switch
+   * (src/core/core-features.ts).
+   */
+  switch?: string | readonly string[];
+  /**
    * The states the review list shows the page in, where the page changes
    * with the player's own state (#289): together they show every text the
    * page can hold. Without them the default state of a new player.

@@ -4,6 +4,7 @@
 // side panel draw the same article (views/LexicanumArticle.svelte). Its
 // tables are computed from the rules: the level table of #187, the values
 // of a unit as in the lists, the requirements in both directions.
+import { anySwitchOn } from '../../core/round.ts';
 import { BUILD, DEF, RES, SHIPS, STORAGE } from '../../core/catalog.ts';
 import { SPY_MIN_TECH } from '../../core/espionage.ts';
 import {
@@ -165,7 +166,16 @@ export const opens =
   (id) =>
     // The Handelsposten follows the page „Marktplatz“ [V] (#442, 226b).
     (id !== TRADING_POST || tradingPostOffered(v.s.round)) &&
-    (article(id)?.offered?.(v.s.round) ?? true);
+    articleOffered(article(id), v.s.round);
+
+/** Whether the round offers an article: one of its switches on, or its rule (#404, #579). */
+const articleOffered = (
+  meta: ReturnType<typeof article>,
+  round: V['s']['round'],
+): boolean =>
+  meta?.switch
+    ? anySwitchOn(round as unknown as Record<string, unknown>, meta.switch)
+    : (meta?.offered?.(round) ?? true);
 
 /** The pieces of a text; a link to an article the player does not see is plain words. */
 const textParts = (text: string, open: Open): Segment[] =>

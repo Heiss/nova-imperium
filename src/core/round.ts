@@ -198,6 +198,12 @@ export interface RoundNumber<N extends string = string> extends Common<N> {
    */
   onOff?: true;
   /**
+   * A switch that changes a rule of its feature and gates no action and no
+   * view (#579) [V]: what it switches, in a few words, next to the setting;
+   * the test of the switches accepts it instead of a gate.
+   */
+  rule?: string;
+  /**
    * Whether the value agrees with the other values of the round, a rule
    * between settings (#237); asked only once every value is in its range.
    * `round` holds every value by its stored key. The entry's `refusal` words
@@ -223,13 +229,25 @@ export const ROUND_SETTINGS: readonly RoundSetting[] = byOrder(ROUND_ENTRIES);
  * Whether a setting is a switch of a feature (#579): a switch of the
  * registry (on at the start of a round) or a live one of `switchSetting`.
  */
-export const isSwitchSetting = (s: RoundSetting): boolean =>
+const isSwitchSetting = (s: RoundSetting): boolean =>
   s.kind === 'switch' || s.onOff === true;
 
 /** The names of the switches of the registry (#579). */
 export const SWITCH_NAMES: readonly string[] = ROUND_SETTINGS.filter(
   isSwitchSetting,
 ).map((s) => s.name);
+
+/**
+ * Whether any of the switches `names` is on in `round` (#579): a view or a
+ * page bound to several is offered while one of them is on.
+ */
+export const anySwitchOn = (
+  round: Readonly<Record<string, unknown>>,
+  names: string | readonly string[],
+): boolean =>
+  (typeof names === 'string' ? [names] : names).some((name) =>
+    switchOn(round, name),
+  );
 
 /**
  * Whether the switch `name` is on in `round` (#579): its value, or its

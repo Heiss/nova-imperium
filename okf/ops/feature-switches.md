@@ -51,3 +51,53 @@ was wir bauen, auch einen an und aus Schalter … Sodass man ein klassisches
 * **[V]** A feature that needs another feature, such as an interception
   that needs the Auspex-Phalanx on a moon, is not offered while the other
   one is off.
+
+# Enforced (#579)
+
+* **[E]** (owner, 2026-12-01, review of the code) A field `switch` on every
+  server feature, and on the mission rules, whose actions are not core;
+  the dispatcher refuses its actions while the switch is off. A test over
+  every switch of the round settings: each gates at least one action or
+  view („switch X gates no action and no view“).
+* **[E]** One helper `switchSetting` gives the entry of the registry and
+  its `isOn(round)`; every switch uses it, „An“/„Aus“.
+* **[E]** Every non-core view and Lexicanum page is bound to a switch or
+  stands on a core list („view X: no switch (feature-switches.md)“).
+* **[V]** As built:
+  * `switchSetting` (`src/core/live-switch.ts`): live, 0/1, „An“/„Aus“,
+    marked `onOff`, „An“ by default unless the switch says otherwise. The
+    switches of holds, unions, union timing, marketplace, chat window,
+    night protection, the stay of expeditions by the speed and the colony
+    research use it; the four that read „Ja“/„Nein“ read „An“/„Aus“ now
+    (the explanations say „An:“/„Aus:“). The stored values stay 0 and 1,
+    so no migration is needed. The three switches of the registry
+    (achievements, daily reward, guilds) stay switches of a new round.
+  * `switchOn(round, name)` and `anySwitchOn` (`src/core/round.ts`) read
+    any switch; a name that is no switch throws, so a wrong binding stops
+    the start.
+  * `ServerFeature.switch`: `{ name, off, actions? }` or a list; one
+    switch for all actions also empties the state of the feature (#374).
+    Guilds (3 modules), achievements and the daily reward (one switch
+    each), the trade of the marketplace, the actions of the holds and the
+    invitation to a union are gated; their hand checks are gone. The plan
+    and the joining of a union inside a send keep theirs: parts of the
+    core action `send`.
+  * The mission rules carry `switch` (`{ name, off, isOn }`, exported as
+    `switch`) instead of `offered`: Wache stellen.
+  * `ClientView.switch` and the `switch` of a Lexicanum page: offered while
+    one of the switches is on; a view with `switch` and `offered` stops the
+    start. Marketplace, guilds and rewards (view and page), and the page
+    „Wache stellen und Verbandsangriff“ (holds or unions).
+  * A switch that gates no action and no view says in its setting which
+    rule it switches (`rule`): night protection, the stay by the speed,
+    the colony research, the union timing, the chat window. This is the
+    proposal (a) of the open question on #579.
+  * The lists (`src/core/core-features.ts`): the core views and pages
+    (263a) and the views and pages of features without a switch yet
+    (260a: friends, highscore, Lexicanum, news; the pages of moons, jump
+    gates, missiles, survey, expeditions, vacation, vision, highscore,
+    Endzeit).
+  * `src/test/feature-switches.test.ts`: every switch gates something or
+    names its rule, never both; every switch is of `switchSetting` or of
+    the registry; every view and page is bound or listed, and the lists
+    name existing views and pages once.

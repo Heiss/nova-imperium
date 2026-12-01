@@ -18,12 +18,13 @@ const hours = Array.from({ length: 24 }, (_, value) => ({
 }));
 
 /** The switch of the night protection (#579, switchSetting). */
-export const nightSwitch = switchSetting({
+const nightSwitch = switchSetting({
   key: 'roundNightProtectionOn',
   name: 'nightProtectionOn',
   label: 'Nachtruhe aktiviert',
   order: 540,
   def: 0,
+  rule: 'refuses hostile launches arriving in the night; no action of its own',
   explain: {
     text: 'Sperrt neue Sturmangriffe, Verbandsangriffe, Mondbrüche, Auspex-Erkundungen und Orbitalraketen mit Ankunft in der Nachtruhe. Friedliche Flüge und bereits gestartete Angriffe laufen weiter.',
   },

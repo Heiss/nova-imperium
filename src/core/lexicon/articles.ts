@@ -63,6 +63,8 @@ export interface ArticleMeta {
    * always.
    */
   offered?: (round: RoundRules) => boolean;
+  /** The switches of its page (#579): offered while one of them is on. */
+  switch?: string | readonly string[];
 }
 
 type Index = readonly (readonly [string, { lexicon: EntryLexicon }])[];
@@ -128,6 +130,7 @@ export const ARTICLES: readonly ArticleMeta[] = [
     },
     page: p,
     ...(p.offered && { offered: p.offered }),
+    ...(p.switch && { switch: p.switch }),
   })),
 ];
 

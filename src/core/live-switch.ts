@@ -9,7 +9,7 @@
 import type { RoundNumber, SettingExplain } from './round.ts';
 
 /** The range, the default, the choices and `live` of a live on/off switch. */
-export const LIVE_SWITCH = {
+const LIVE_SWITCH = {
   min: 0,
   max: 1,
   def: 1,
@@ -39,6 +39,8 @@ interface SwitchSpec<N extends string> extends Pick<
   explain: SettingExplain;
   /** Shown in „Neue Runde“ only while another entry has this value (#237). */
   shownWhen?: { name: string; value: number };
+  /** What it switches when it gates no action and no view (#579) [V]. */
+  rule?: string;
 }
 
 /**

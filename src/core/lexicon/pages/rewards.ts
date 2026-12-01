@@ -7,7 +7,6 @@ import {
   CATEGORIES,
   LEVEL_REWARD,
   REWARD_CAP,
-  rewardsOn,
   UNIT_REWARD,
 } from '../../achievements.ts';
 import {
@@ -143,7 +142,7 @@ const roundSection = (s: LexState): PageSection =>
 const page: PageDef = {
   id: 'rule-rewards',
   // Hidden in a round without achievements and daily rewards, as its view (#404).
-  offered: rewardsOn,
+  switch: ['achievements', 'daily'],
   kind: 'rule',
   title: 'Tagesbelohnung und Erfolge',
   line: 'Wie die Tagesbelohnung wächst und was die Erfolge auszahlen.',

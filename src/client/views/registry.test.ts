@@ -4,7 +4,7 @@
 // tables together are tested here too.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { RoundRules } from '../../core/round.ts';
+import { anySwitchOn, type RoundRules } from '../../core/round.ts';
 import {
   assembleGlyphs,
   assembleHtml,
@@ -49,6 +49,7 @@ const MEMBERS = [
   'hint',
   'tab',
   'offered',
+  'switch',
   'address',
 ];
 const round = { guilds: true, achievements: true, daily: false } as RoundRules;
@@ -313,7 +314,11 @@ describe('whether a view is offered (#373)', () => {
     const state = { round, me: { admin } } as unknown as GameState;
     for (const [, view] of views) {
       const on = offered(view.key, round, admin);
-      expect(on, view.key).toBe(view.offered?.(round, admin) ?? true);
+      // Its rule: `offered`, or one of its switches on (#579).
+      const rule = view.switch
+        ? anySwitchOn(round as unknown as Record<string, unknown>, view.switch)
+        : (view.offered?.(round, admin) ?? true);
+      expect(on, view.key).toBe(rule);
       if (view.menu) expect(shown(items).includes(view.key), view.key).toBe(on);
       if (view.tab) expect(tabs.includes(view.key), view.key).toBe(on);
       expect(hiddenView(view.key, state), view.key).toBe(!on);

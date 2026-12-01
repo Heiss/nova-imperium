@@ -91,7 +91,7 @@ const STAY_ROWS: SettingExplain['rows'] = EXPO_LEVELS.map((level) => ({
 }));
 
 /** The switch of the stay by the speed of the universe (switchSetting, #579): „An“/„Aus“, before „Ja“/„Nein“ [V]. */
-export const speedSwitch = switchSetting({
+const speedSwitch = switchSetting({
   group: EXPEDITIONS,
   key: 'roundExpeditionSpeed',
   explain: {
@@ -102,6 +102,7 @@ export const speedSwitch = switchSetting({
   label: 'Haltezeit durch das Universums-Tempo teilen',
   order: 315,
   def: 0,
+  rule: 'divides the stay of an expedition by the speed of the universe',
 });
 
 /**
