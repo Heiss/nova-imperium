@@ -2,7 +2,7 @@
 // folds ASCII case only, so „Émile“ and „émile“, „Straße“ and „STRASSE“, or a
 // name in full-width letters would all pass as new names. The key below is
 // what two names must differ by: Unicode compatibility form (NFKC), the
-// invisible characters of `clean` removed, lower, upper and lower case again
+// invisible characters of `clean` removed, lower and then upper case
 // (full case folding: „ß“ and „ẞ“ are „ss“, a final „ς“ is „σ“). A look-alike
 // of another script (Cyrillic „а“ for Latin „a“) still differs [V]: that needs
 // a table of confusables, which is not built.
@@ -10,11 +10,7 @@ import { clean } from './game/context.ts';
 
 /** The key two names of one player share. */
 export const nameKey = (name: string): string =>
-  clean(name.normalize('NFKC'))
-    .toLowerCase()
-    .toUpperCase()
-    .toLowerCase()
-    .normalize('NFKC');
+  clean(name.normalize('NFKC')).toLowerCase().toUpperCase().normalize('NFKC');
 
 /** Whether `name` is the name of one of `players`, by `nameKey`. */
 export function nameTaken(
