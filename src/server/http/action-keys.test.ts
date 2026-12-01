@@ -368,6 +368,14 @@ describe('the stored keys (#551)', () => {
     expect(s.rows.rows.size).toBe(0);
   });
 
+  it('stores an answer without a state as it is', () => {
+    const s = stored();
+    s.boot().once('p', K, () => ok(1));
+    expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
+      reply: { json: { ok: true, n: 1 } },
+    });
+  });
+
   it('stores the final answer of a run that awaits, once it ends', async () => {
     const s = stored();
     await s.boot().once('p', K, () => Promise.resolve(ok(1)));
@@ -392,9 +400,12 @@ describe('the stored keys (#551)', () => {
     s.later(STORED_MS);
     expect(s.boot().once('p', K, run)).toEqual(ok(1));
     s.later(1);
+    // A key of now stays through the sweep.
+    s.boot().once('r', K, () => ok(5));
     const keys = s.boot();
     keys.sweep();
-    expect(s.rows.rows.size).toBe(0);
+    expect([...s.rows.rows.keys()]).toEqual(['r|/api/action|k1']);
+    s.rows.rows.clear();
     expect(keys.once('p', K, run)).toEqual(ok(2));
     expect(s.rows.rows.size).toBe(1);
   });

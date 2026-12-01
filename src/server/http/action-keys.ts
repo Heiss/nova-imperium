@@ -131,9 +131,12 @@ function encode(o: Outcome): string | null {
   if ('error' in o)
     return JSON.stringify({ refused: (o.error as Error).message });
   if (o.reply.file) return null;
-  return JSON.stringify({ reply: o.reply }, (k, v: unknown) =>
-    k === 'state' && v === undefined ? null : v,
-  );
+  const json = o.reply.json as Record<string, unknown> | undefined;
+  const reply =
+    json && 'state' in json
+      ? { ...o.reply, json: { ...json, state: null } }
+      : o.reply;
+  return JSON.stringify({ reply });
 }
 
 /** An outcome of the table, or null for a row that cannot be read. */
