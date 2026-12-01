@@ -9,12 +9,14 @@
 //   access_marks         an action of a player in one minute: the hashes of
 //                        the session, the address, the device and its version
 //   account_contacts     a fleet of one player that reached the planet of
-//                        another (a transport, an attack, a missile attack)
+//                        another (a transport, an attack, a missile attack),
+//                        kept when it happened; `reported` once a case holds it
 //   account_cases        a detection for the admin: the kind, the accounts
 //                        (`members`, the ids sorted and joined by a space),
 //                        the first and the last time, how often, the details
 //   shared_connections   two players who share a connection: asked by one,
-//                        agreed by the other, confirmed by the admin
+//                        agreed by the other, confirmed by the admin, or
+//                        refused by the other (a new request after 24 hours)
 import type { Migration } from '../../migration-files.ts';
 
 const migrations: Migration[] = [
@@ -37,6 +39,7 @@ const migrations: Migration[] = [
       receiver TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       kind TEXT NOT NULL,
       at INTEGER NOT NULL,
+      reported INTEGER,
       CHECK (sender <> receiver)
     ) STRICT;
     CREATE INDEX account_contacts_at ON account_contacts (at);
@@ -59,6 +62,7 @@ const migrations: Migration[] = [
       asked INTEGER NOT NULL,
       agreed INTEGER,
       confirmed INTEGER,
+      refused INTEGER,
       PRIMARY KEY (low, high),
       CHECK (low < high),
       CHECK (asker IN (low, high))

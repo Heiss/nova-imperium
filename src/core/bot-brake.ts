@@ -120,7 +120,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     def: 0,
     choices: SWITCH,
     explain:
-      'An: Bei einem neuen Verdachtsfall werden die beteiligten Konten gesperrt, bis die Spielleitung entscheidet. Wirkt nur, wenn die Erkennung an ist.',
+      'An: Bei einem neuen Verdacht auf ein geteiltes Konto und bei Mehrfachkonten mit einem Transport untereinander werden die beteiligten Konten gesperrt, bis die Spielleitung entscheidet. Ein Angriff sperrt nie. Wirkt nur, wenn die Erkennung an ist.',
   },
 ];
 

@@ -112,6 +112,8 @@ describe('a shared connection', () => {
       }),
     ).toBe('Gemeinsamen Anschluss abgelehnt.');
     expect(connectionsOf(ctx, 'u_Anna')).toEqual([]);
+    // A day later Anna may ask again (the lock of a refusal).
+    ctx.clock.t = NOON + 86_400_000;
     act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Bert' });
     expect(
       act(ctx, 'Bert', { type: 'endSharedConnection', uid: 'u_Anna' }),
@@ -138,6 +140,61 @@ describe('a shared connection', () => {
   });
 });
 
+describe('a refused request and the open requests (#540, review)', () => {
+  it('locks a new request of the refused asker for 24 hours, then lets it through', () => {
+    const ctx = world();
+    act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Bert' });
+    act(ctx, 'Bert', {
+      type: 'answerSharedConnection',
+      uid: 'u_Anna',
+      accept: false,
+    });
+    expect(connectionsOf(ctx, 'u_Anna')).toEqual([]);
+    expect(connectionsOf(ctx, 'u_Bert')).toEqual([]);
+    expect(() =>
+      act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Bert' }),
+    ).toThrow(CONNECTION_ERROR.refused);
+    // The refused one may ask himself.
+    ctx.clock.t = NOON + 1;
+    expect(
+      act(ctx, 'Bert', { type: 'askSharedConnection', name: 'Anna' }),
+    ).toContain('Gemeinsamer Anschluss mit Anna gemeldet.');
+    act(ctx, 'Anna', {
+      type: 'answerSharedConnection',
+      uid: 'u_Bert',
+      accept: false,
+    });
+    ctx.clock.t = NOON + 1 + 86_400_000 - 1;
+    expect(() =>
+      act(ctx, 'Bert', { type: 'askSharedConnection', name: 'Anna' }),
+    ).toThrow(CONNECTION_ERROR.refused);
+    ctx.clock.t += 1;
+    act(ctx, 'Bert', { type: 'askSharedConnection', name: 'Anna' });
+    expect(connectionsOf(ctx, 'u_Bert')).toEqual([
+      { uid: 'u_Anna', asker: true, agreed: false, confirmed: false },
+    ]);
+  });
+
+  it('allows at most 5 open requests', () => {
+    const ctx = world();
+    for (const name of ['Carl', 'Dora', 'Emil', 'Fred', 'Gert', 'Hans'])
+      addUser(ctx, name);
+    for (const name of ['Carl', 'Dora', 'Emil', 'Fred', 'Gert'])
+      act(ctx, 'Anna', { type: 'askSharedConnection', name });
+    expect(() =>
+      act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Hans' }),
+    ).toThrow(CONNECTION_ERROR.tooMany);
+    act(ctx, 'Carl', {
+      type: 'answerSharedConnection',
+      uid: 'u_Anna',
+      accept: true,
+    });
+    expect(
+      act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Hans' }),
+    ).toContain('Hans');
+  });
+});
+
 describe('the words and the plain calls (#540)', () => {
   it('pin every refusal', () => {
     expect(CONNECTION_ERROR).toEqual({
@@ -150,6 +207,10 @@ describe('the words and the plain calls (#540)', () => {
       notAgreed:
         'Beide Spieler müssen den gemeinsamen Anschluss erst bestätigen.',
       confirmed: 'Dieser gemeinsame Anschluss ist bereits bestätigt.',
+      refused:
+        'Dieser Spieler hat deine Anfrage abgelehnt. Eine neue Anfrage ist erst nach 24 Stunden möglich.',
+      tooMany:
+        'Du hast schon 5 offene Anfragen. Warte, bis sie beantwortet sind.',
     });
   });
 

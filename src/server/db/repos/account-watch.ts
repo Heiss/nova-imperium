@@ -16,6 +16,8 @@ export interface Mark {
 
 /** A fleet of one player that reached the planet of another. */
 export interface Contact {
+  /** The row; none before it is stored. */
+  id?: number;
   sender: string;
   receiver: string;
   kind: string;
@@ -47,6 +49,8 @@ export interface SharedConnection {
   asked: number;
   agreed: number | null;
   confirmed: number | null;
+  /** When the other refused it; such a row is no connection, only a lock. */
+  refused: number | null;
 }
 
 export interface AccountWatch {
@@ -56,10 +60,17 @@ export interface AccountWatch {
   marksAt(player: string, minute: number): Mark[];
   /** Whether the player used the device in a minute before <before>. */
   knows(player: string, device: string, before: number): boolean;
+  /** On how many UTC days before <before> the player left marks. */
+  daysBefore(player: string, before: number): number;
   /** Keeps a contact between two players. */
   contact(contact: Contact): void;
-  /** The contacts since <since> between two players who used one address since then. */
+  /**
+   * The contacts not yet in a case, since <since>, between two players who
+   * used one address since then, in any order of the two facts.
+   */
   sharedContacts(since: number): Contact[];
+  /** Marks the contacts as held by a case. */
+  reported(ids: readonly number[], at: number): void;
   /**
    * Opens a case, or counts the open one of the same kind and accounts
    * again; true when it is new.
@@ -91,13 +102,18 @@ export interface AccountWatch {
   ): void;
   /** Ends a shared connection; false when there is none. */
   end(one: string, other: string): boolean;
+  /** The other refused the request: the row stays as a lock on a new request. */
+  refuse(one: string, other: string, at: number): void;
+  /** The open requests a player asked for (neither agreed nor refused). */
+  openAsks(player: string): number;
   /** Deletes the marks and contacts before <before>, and the cases closed before it. */
   purge(before: number): void;
-  /** Deletes the marks from <since> on: they were taken behind a proxy that hid the addresses. */
-  forget(since: number): void;
 }
 
 /** The two players of a pair in their stored order. */
+/** A day in milliseconds, for the days of the marks. */
+const DAY_MS = 86_400_000;
+
 const pair = (one: string, other: string): [string, string] =>
   one < other ? [one, other] : [other, one];
 
@@ -151,17 +167,29 @@ class SqliteAccountWatch implements AccountWatch {
     );
   }
 
+  daysBefore(player: string, before: number): number {
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(DISTINCT minute / ${DAY_MS}) AS days FROM access_marks
+         WHERE player = ? AND minute < ?`,
+      )
+      .get(player, before) as { days: number };
+    return row.days;
+  }
+
   contact(contact: Contact): void {
     this.db
-      .prepare('INSERT INTO account_contacts VALUES (?, ?, ?, ?)')
+      .prepare(
+        'INSERT INTO account_contacts (sender, receiver, kind, at) VALUES (?, ?, ?, ?)',
+      )
       .run(contact.sender, contact.receiver, contact.kind, contact.at);
   }
 
   sharedContacts(since: number): Contact[] {
     return this.db
       .prepare(
-        `SELECT sender, receiver, kind, at FROM account_contacts AS contact
-         WHERE at >= ? AND EXISTS (
+        `SELECT rowid AS id, sender, receiver, kind, at FROM account_contacts AS contact
+         WHERE reported IS NULL AND at >= ? AND EXISTS (
            SELECT 1 FROM access_marks AS one
            JOIN access_marks AS other ON other.address = one.address
            WHERE one.player = contact.sender AND other.player = contact.receiver
@@ -169,6 +197,13 @@ class SqliteAccountWatch implements AccountWatch {
          ORDER BY at, sender, receiver, kind`,
       )
       .all(since, since, since) as Contact[];
+  }
+
+  reported(ids: readonly number[], at: number): void {
+    const mark = this.db.prepare(
+      'UPDATE account_contacts SET reported = ? WHERE rowid = ?',
+    );
+    for (const id of ids) mark.run(at, id);
   }
 
   report(
@@ -226,7 +261,7 @@ class SqliteAccountWatch implements AccountWatch {
   connectionsOf(player: string): SharedConnection[] {
     return this.db
       .prepare(
-        'SELECT * FROM shared_connections WHERE low = ? OR high = ? ORDER BY asked, low, high',
+        'SELECT * FROM shared_connections WHERE (low = ? OR high = ?) AND refused IS NULL ORDER BY asked, low, high',
       )
       .all(player, player) as SharedConnection[];
   }
@@ -234,7 +269,7 @@ class SqliteAccountWatch implements AccountWatch {
   agreedConnections(): SharedConnection[] {
     return this.db
       .prepare(
-        'SELECT * FROM shared_connections WHERE agreed IS NOT NULL ORDER BY confirmed IS NOT NULL, agreed, low, high',
+        'SELECT * FROM shared_connections WHERE agreed IS NOT NULL AND refused IS NULL ORDER BY confirmed IS NOT NULL, agreed, low, high',
       )
       .all() as SharedConnection[];
   }
@@ -272,8 +307,22 @@ class SqliteAccountWatch implements AccountWatch {
     );
   }
 
-  forget(since: number): void {
-    this.db.prepare('DELETE FROM access_marks WHERE minute >= ?').run(since);
+  refuse(one: string, other: string, at: number): void {
+    this.db
+      .prepare(
+        'UPDATE shared_connections SET refused = ? WHERE low = ? AND high = ?',
+      )
+      .run(at, ...pair(one, other));
+  }
+
+  openAsks(player: string): number {
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS open FROM shared_connections
+         WHERE asker = ? AND agreed IS NULL AND refused IS NULL`,
+      )
+      .get(player) as { open: number };
+    return row.open;
   }
 
   purge(before: number): void {
@@ -282,6 +331,11 @@ class SqliteAccountWatch implements AccountWatch {
     this.db
       .prepare(
         'DELETE FROM account_cases WHERE closed IS NOT NULL AND closed < ?',
+      )
+      .run(before);
+    this.db
+      .prepare(
+        'DELETE FROM shared_connections WHERE refused IS NOT NULL AND refused < ?',
       )
       .run(before);
   }

@@ -51,7 +51,7 @@ describe(`upgrade to migration ${ID}`, () => {
     const refused = (sql: string): void =>
       expect(() => db.exec(sql), sql).toThrow();
     refused(
-      "INSERT INTO account_contacts VALUES ('u_Anna', 'u_Anna', 'transport', 1)",
+      "INSERT INTO account_contacts (sender, receiver, kind, at) VALUES ('u_Anna', 'u_Anna', 'transport', 1)",
     );
     refused(
       "INSERT INTO shared_connections (low, high, asker, asked) VALUES ('u_Bert', 'u_Anna', 'u_Bert', 1)",
@@ -83,7 +83,7 @@ describe(`upgrade to migration ${ID}`, () => {
     migrate(db, through);
     db.exec(`
       INSERT INTO access_marks VALUES ('u_Anna', 60000, 's', 'a', 'd', 'v');
-      INSERT INTO account_contacts VALUES ('u_Bert', 'u_Anna', 'attack', 5);
+      INSERT INTO account_contacts (sender, receiver, kind, at) VALUES ('u_Bert', 'u_Anna', 'attack', 5);
       INSERT INTO shared_connections (low, high, asker, asked) VALUES ('u_Anna', 'u_Bert', 'u_Anna', 1);
       DELETE FROM sessions;
       DELETE FROM users WHERE id = 'u_Anna';

@@ -455,8 +455,6 @@ function actionRoute(
     // String() like runAction, so `["abandon"]` is limited too.
     if (PASSWORD_ACTIONS.has(String(call.body.type))) guard(call.req);
     const user = sessionUserOf(ctx, call);
-    // The marks of the account watch, refused actions too (#540).
-    watch.action(user, call.req, call.token);
     // A repeat of a kept key runs nothing and is not counted (#450, 6A).
     return keys.once(
       user.id,
@@ -465,6 +463,9 @@ function actionRoute(
         // Per account; every action counts, refused ones too (#328); a
         // braked account is braked on top (#468).
         actions.check(user, call.requestId);
+        // The account watch counts each action within the limit, refused
+        // ones too (#540).
+        watch.action(user, call.req, call.token);
         actions.brake(user, call.requestId, String(call.body.type));
         return actionReply(ctx, user, call);
       },
@@ -666,7 +667,6 @@ function recordFault(
 function requestHandler(
   d: AppDeps,
   table: readonly [string, Handler][],
-  watch: RequestWatch,
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const path = (req.url ?? '/').split('?')[0]!;
@@ -674,8 +674,6 @@ function requestHandler(
     try {
       if (path.startsWith('/api/') || path === '/healthz') {
         res.setHeader('x-request-id', requestId);
-        // The proxy check of the account watch counts every API request (#540).
-        watch.request(req);
         return await handleApi(table, d, req, res, path, requestId);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD')
@@ -736,7 +734,7 @@ export function createApp(d: AppDeps): {
     ...countedPlaytime(d, actions),
   });
   return {
-    handle: requestHandler(d, table, watch),
+    handle: requestHandler(d, table),
     sweep: () => {
       limiter.sweep();
       actions.sweep();

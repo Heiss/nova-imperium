@@ -114,6 +114,7 @@ CREATE TABLE account_contacts (
       receiver TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       kind TEXT NOT NULL,
       at INTEGER NOT NULL,
+      reported INTEGER,
       CHECK (sender <> receiver)
     ) STRICT;
 
@@ -560,6 +561,7 @@ CREATE TABLE shared_connections (
       asked INTEGER NOT NULL,
       agreed INTEGER,
       confirmed INTEGER,
+      refused INTEGER,
       PRIMARY KEY (low, high),
       CHECK (low < high),
       CHECK (asker IN (low, high))

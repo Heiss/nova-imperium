@@ -1,5 +1,7 @@
-// The request side of the account watch (#540): the proxy check of a day,
-// the marks of the actions, never a failed request.
+// The request side of the account watch (#540; the security review of the
+// coordinator): only signed-in actions count, nothing at all while the
+// detection is off, the proxy check only warns, the counts of a day stay
+// bounded, and nothing here fails a request.
 import type { IncomingMessage } from 'node:http';
 import { describe, expect, it, vi } from 'vitest';
 import { DAY } from '../audit.ts';
@@ -13,9 +15,12 @@ import {
 import { addUser, testCtx, type TestCtx } from '../test-helpers.ts';
 import {
   ALMOST_ALL,
+  countAction,
   forwardedUntrusted,
   freshDay,
-  MIN_REQUESTS,
+  HEADER_ACTIONS,
+  MAX_ADDRESSES,
+  MIN_ACTIONS,
   requestWatch,
   warningOf,
 } from './account-watch.ts';
@@ -35,16 +40,18 @@ const request = (
     socket: { remoteAddress: address },
   }) as unknown as IncomingMessage;
 
-function world(trustProxy = false): {
-  ctx: TestCtx;
-  watch: ReturnType<typeof requestWatch>;
-} {
+function world(
+  trustProxy = false,
+  detect = 1,
+): { ctx: TestCtx; watch: ReturnType<typeof requestWatch> } {
   const ctx = testCtx(NOON);
   addUser(ctx, 'Anna');
   addUser(ctx, 'Bert');
-  ctx.admin.putSettings([[DETECT, 1]]);
+  ctx.admin.putSettings([[DETECT, detect]]);
   return { ctx, watch: requestWatch({ ctx, trustProxy, salt: SALT }) };
 }
+
+const user = (ctx: TestCtx, name: string) => ctx.players.get(`u_${name}`)!;
 
 const errors = (ctx: TestCtx) =>
   ctx.db.prepare('SELECT action, message FROM error_events').all() as {
@@ -53,34 +60,78 @@ const errors = (ctx: TestCtx) =>
   }[];
 
 describe('the warning of a day', () => {
+  /** A day of <total> actions, <hidden> private, <top> of one address, <accounts> accounts. */
   const day = (
     total: number,
     hidden: number,
     top: number,
     accounts: number,
-  ) => {
-    const count = freshDay(0);
-    count.total = total;
-    count.hidden = hidden;
-    count.addresses.set('top', top);
-    count.addresses.set('rest', total - top);
-    for (let index = 0; index < accounts; index++)
-      count.accounts.add(`u_${index}`);
-    return count;
-  };
+  ) => ({
+    ...freshDay(0),
+    total,
+    hidden,
+    top,
+    accounts: new Set(
+      Array.from({ length: accounts }, (_, index) => `u_${index}`),
+    ),
+  });
 
-  it('warns for almost all requests from one address or from private ones', () => {
-    expect(MIN_REQUESTS).toBe(200);
-    expect(ALMOST_ALL).toBe(0.95);
+  it('warns for almost all actions from one address or from private ones', () => {
+    expect([MIN_ACTIONS, ALMOST_ALL, HEADER_ACTIONS, MAX_ADDRESSES]).toEqual([
+      200, 0.95, 10, 10_000,
+    ]);
     expect(warningOf(day(200, 0, 190, 2))).toBe(1);
     expect(warningOf(day(200, 190, 10, 2))).toBe(2);
     expect(warningOf(day(200, 190, 190, 2))).toBe(2);
   });
 
-  it('does not warn below the share, below 200 requests or with one account', () => {
+  it('does not warn below the share, below 200 actions or with one account', () => {
     expect(warningOf(day(200, 189, 189, 2))).toBeNull();
     expect(warningOf(day(199, 199, 199, 2))).toBeNull();
     expect(warningOf(day(1000, 1000, 1000, 1))).toBeNull();
+  });
+
+  it('warns for forwarding headers only from 10 actions of at least two accounts', () => {
+    const count = freshDay(0);
+    for (let index = 0; index < 9; index++)
+      countAction(count, 'u_A', 'a', false, true);
+    countAction(count, 'u_B', 'b', false, false);
+    expect(warningOf(count)).toBeNull();
+    countAction(count, 'u_A', 'a', false, true);
+    expect(warningOf(count)).toBeNull();
+    countAction(count, 'u_B', 'b', false, true);
+    expect(warningOf(count)).toBe(3);
+  });
+});
+
+describe('the counts of a day', () => {
+  it('keep the most actions of one address, private ones and accounts apart', () => {
+    const count = freshDay(0);
+    countAction(count, 'u_A', 'one', true, false);
+    countAction(count, 'u_A', 'one', false, false);
+    countAction(count, 'u_B', 'two', false, false);
+    expect(count).toMatchObject({ total: 3, hidden: 1, top: 2 });
+    expect(count.accounts).toEqual(new Set(['u_A', 'u_B']));
+    expect(count.addresses).toEqual(
+      new Map([
+        ['one', 2],
+        ['two', 1],
+      ]),
+    );
+  });
+
+  it('tell at most 10 000 addresses apart: more count only in the total', () => {
+    const count = freshDay(0);
+    for (let index = 0; index < MAX_ADDRESSES; index++)
+      count.addresses.set(`a${index}`, 1);
+    countAction(count, 'u_A', 'new', false, false);
+    expect(count.addresses.size).toBe(MAX_ADDRESSES);
+    expect(count.addresses.has('new')).toBe(false);
+    expect(count.total).toBe(1);
+    // A known address still counts.
+    countAction(count, 'u_A', 'a7', false, false);
+    expect(count.addresses.get('a7')).toBe(2);
+    expect(count.top).toBe(2);
   });
 });
 
@@ -102,162 +153,121 @@ describe('the forwarding headers', () => {
   });
 });
 
-describe('the watch of the requests', () => {
-  it('warns and pauses for untrusted forwarding headers, once in the error log', () => {
+describe('the watch of the actions', () => {
+  it('computes, counts and keeps nothing while the detection is off', () => {
+    const { ctx, watch } = world(false, 0);
+    const settings = vi.spyOn(ctx.admin, 'putSettings');
+    for (let index = 0; index < 20; index++)
+      watch.action(
+        user(ctx, index % 2 ? 'Anna' : 'Bert'),
+        request('10.0.0.1', { 'x-real-ip': '1.2.3.4' }),
+        't',
+      );
+    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toEqual([]);
+    expect(proxyWarning(ctx)).toBeNull();
+    expect(settings).not.toHaveBeenCalled();
+  });
+
+  it('warns for untrusted forwarding headers of two accounts, once in the error log, and keeps the marks', () => {
     const { ctx, watch } = world();
-    watch.request(
-      request('203.0.113.1', { 'x-forwarded-for': '198.51.100.7' }),
-    );
-    watch.request(request('203.0.113.1', { 'x-real-ip': '198.51.100.7' }));
+    for (let index = 0; index < 10; index++)
+      watch.action(
+        user(ctx, index % 2 ? 'Anna' : 'Bert'),
+        request('203.0.113.1', { 'x-forwarded-for': '198.51.100.7' }),
+        `t${index % 2}`,
+      );
     expect(proxyWarning(ctx)?.code).toBe(3);
     expect(errors(ctx)).toEqual([
       { action: 'proxyCheck', message: `Proxy-Prüfung: ${WARNINGS[3]}` },
     ]);
-    // Paused: the action leaves no mark.
-    watch.action(ctx.players.get('u_Anna')!, request('203.0.113.1'), 'token');
-    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toEqual([]);
+    // It only warns: the marks stay and the watch goes on.
+    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toHaveLength(1);
   });
 
-  it('warns for a day of almost all requests from one address once two accounts acted', () => {
+  it('warns for a day of almost all actions from one address once two accounts acted', () => {
     const { ctx, watch } = world();
     for (let index = 0; index < 199; index++)
-      watch.request(request('203.0.113.1'));
-    watch.request(request('198.51.100.9'));
+      watch.action(user(ctx, 'Anna'), request('203.0.113.1'), undefined);
+    watch.action(user(ctx, 'Anna'), request('198.51.100.9'), undefined);
     expect(proxyWarning(ctx)).toBeNull();
-    watch.action(ctx.players.get('u_Anna')!, request('203.0.113.1'), undefined);
-    expect(proxyWarning(ctx)).toBeNull();
-    watch.action(ctx.players.get('u_Bert')!, request('203.0.113.1'), undefined);
+    watch.action(user(ctx, 'Bert'), request('203.0.113.1'), undefined);
     expect(proxyWarning(ctx)?.code).toBe(1);
   });
 
   it('warns for private addresses, and counts a new day anew', () => {
     const { ctx, watch } = world();
-    watch.action(ctx.players.get('u_Anna')!, request('10.0.0.2'), undefined);
-    watch.action(ctx.players.get('u_Bert')!, request('10.0.0.3'), undefined);
     for (let index = 0; index < 199; index++)
-      watch.request(request(`192.168.0.${index % 250}`));
+      watch.action(
+        user(ctx, index % 2 ? 'Anna' : 'Bert'),
+        request(`192.168.0.${index % 250}`),
+        undefined,
+      );
     expect(proxyWarning(ctx)).toBeNull();
     ctx.clock.t = NOON + DAY;
-    watch.request(request('192.168.0.1'));
+    watch.action(user(ctx, 'Anna'), request('192.168.0.1'), undefined);
     expect(proxyWarning(ctx)).toBeNull();
-    ctx.clock.t = NOON;
     const fresh = world();
-    fresh.watch.action(
-      fresh.ctx.players.get('u_Anna')!,
-      request('10.0.0.2'),
-      undefined,
-    );
-    fresh.watch.action(
-      fresh.ctx.players.get('u_Bert')!,
-      request('10.0.0.3'),
-      undefined,
-    );
     for (let index = 0; index < 200; index++)
-      fresh.watch.request(request(`192.168.0.${index % 250}`));
+      fresh.watch.action(
+        user(fresh.ctx, index % 2 ? 'Anna' : 'Bert'),
+        request(`192.168.0.${index % 250}`),
+        undefined,
+      );
     expect(proxyWarning(fresh.ctx)?.code).toBe(2);
   });
 
-  it('keeps the keyed marks of an action, never the address, and reports two sessions from two addresses', () => {
-    const { ctx, watch } = world(true);
-    const anna = ctx.players.get('u_Anna')!;
-    watch.action(
-      anna,
-      request('10.0.0.1', { 'x-real-ip': '203.0.113.5' }),
-      'token-1',
-    );
-    watch.action(
-      anna,
-      request('10.0.0.1', { 'x-real-ip': '198.51.100.6', 'user-agent': PHONE }),
-      'token-2',
-    );
-    const marks = ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON));
-    expect(marks.map((found) => found.address).sort()).toEqual(
-      [
-        keyed(SALT, 'address:203.0.113.5'),
-        keyed(SALT, 'address:198.51.100.6'),
-      ].sort(),
-    );
-    expect(JSON.stringify(marks)).not.toMatch(/203\.0\.113|198\.51|token-/);
-    expect(ctx.accountWatch.cases()).toMatchObject([
-      { kind: 'sharing', members: ['u_Anna'] },
-    ]);
-  });
-
-  it('reads the device from the User-Agent', () => {
+  it('counts the actions of each address apart', () => {
     const { ctx, watch } = world();
-    watch.action(
-      ctx.players.get('u_Anna')!,
-      request('203.0.113.5', { 'user-agent': PHONE }),
-      't',
-    );
-    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))[0]!.device).toBe(
-      keyed(SALT, 'device:mobile:safari'),
-    );
-  });
-
-  it('counts the requests of each address apart', () => {
-    const { ctx, watch } = world();
-    watch.action(ctx.players.get('u_Anna')!, request('203.0.113.1'), undefined);
-    watch.action(ctx.players.get('u_Bert')!, request('203.0.113.2'), undefined);
     for (let index = 0; index < 220; index++)
-      watch.request(request(`198.51.100.${index % 200}`));
+      watch.action(
+        user(ctx, index % 2 ? 'Anna' : 'Bert'),
+        request(`198.51.100.${index % 200}`),
+        undefined,
+      );
     expect(proxyWarning(ctx)).toBeNull();
   });
 
-  it('sweeps nothing while the warning stands', () => {
-    const { ctx, watch } = world();
-    const anna = ctx.players.get('u_Anna')!;
-    const bert = ctx.players.get('u_Bert')!;
-    watch.action(anna, request('203.0.113.9'), 'a');
-    watch.action(bert, request('203.0.113.9'), 'b');
-    ctx.accountWatch.contact({
-      sender: 'u_Anna',
-      receiver: 'u_Bert',
-      kind: 'attack',
-      at: NOON,
-    });
-    // A warning that stands, raised after the marks (they stay here).
-    ctx.admin.putSettings([
-      ['proxyWarning', 1],
-      ['proxyWarningAt', NOON],
+  it('keeps the keyed marks of an action with its device, never the address or the token', () => {
+    const { ctx, watch } = world(true);
+    watch.action(
+      user(ctx, 'Anna'),
+      request('10.0.0.1', { 'x-real-ip': '203.0.113.5', 'user-agent': PHONE }),
+      'token-1',
+    );
+    const marks = ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON));
+    expect(marks).toEqual([
+      {
+        session: keyed(SALT, 'session:token-1'),
+        address: keyed(SALT, 'address:203.0.113.5'),
+        device: keyed(SALT, 'device:mobile:safari'),
+        version: keyed(SALT, 'version:mobile:safari:18'),
+      },
     ]);
-    watch.sweep();
-    expect(ctx.accountWatch.cases()).toEqual([]);
-    ctx.clock.t = NOON + DAY + 1;
-    watch.sweep();
-    expect(ctx.accountWatch.cases()).toHaveLength(1);
+    expect(JSON.stringify(marks)).not.toMatch(/203\.0\.113|token-/);
   });
 
   it('keeps no mark without a session token', () => {
     const { ctx, watch } = world();
-    watch.action(ctx.players.get('u_Anna')!, request('203.0.113.5'), undefined);
+    watch.action(user(ctx, 'Anna'), request('203.0.113.5'), undefined);
     expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toEqual([]);
   });
 
   it('never fails a request: an error goes into the error log', () => {
     const { ctx, watch } = world();
-    const broken = vi.spyOn(ctx.accountWatch, 'mark').mockImplementation(() => {
+    vi.spyOn(ctx.accountWatch, 'mark').mockImplementation(() => {
       throw new Error('disk full');
     });
     expect(() =>
-      watch.action(ctx.players.get('u_Anna')!, request('203.0.113.5'), 't'),
+      watch.action(user(ctx, 'Anna'), request('203.0.113.5'), 't'),
     ).not.toThrow();
     vi.spyOn(ctx.accountWatch, 'purge').mockImplementation(() => {
       throw new Error('locked');
     });
     expect(() => watch.sweep()).not.toThrow();
-    vi.spyOn(ctx.admin, 'putSettings').mockImplementation(() => {
-      throw new Error('busy');
-    });
-    expect(() =>
-      watch.request(request('1.2.3.4', { 'x-real-ip': '5.6.7.8' })),
-    ).not.toThrow();
     expect(errors(ctx).map((found) => [found.action, found.message])).toEqual([
       ['accountWatch', 'Error: disk full'],
       ['accountWatch', 'Error: locked'],
-      ['accountWatch', 'Error: busy'],
     ]);
-    broken.mockRestore();
   });
 
   it('sweeps for multiple accounts and purges', () => {

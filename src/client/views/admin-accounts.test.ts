@@ -55,7 +55,7 @@ describe('the tab „Mehrfachkonten“ (#540)', () => {
     expect(html).toContain(
       'Fast alle Anfragen eines Tages kamen von einer einzigen Adresse.',
     );
-    expect(html).toContain('Die Erkennung pausiert, solange die Warnung steht');
+    expect(html).toContain('Die Erkennung läuft weiter');
     expect(html).toContain('<b>Mehrfachkonten</b>');
     expect(html).toContain('Anna, Bert');
     expect(html).toContain('3-mal');

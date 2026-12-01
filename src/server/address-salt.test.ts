@@ -2,6 +2,7 @@
 // readable only by the user of the server, refused when it is broken.
 import {
   mkdirSync,
+  readdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -11,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { addressSalt, SALT_FILE } from './address-salt.ts';
+import { addressSalt, createSalt, SALT_FILE } from './address-salt.ts';
 
 let folder: string;
 beforeEach(() => {
@@ -52,5 +53,21 @@ describe('the salt of the account watch', () => {
     rmSync(path.join(folder, SALT_FILE));
     mkdirSync(path.join(folder, SALT_FILE));
     expect(() => addressSalt(folder)).toThrow(/EISDIR/);
+  });
+
+  it('keeps the salt of a start that came first, and leaves no draft behind (#540, review)', () => {
+    const file = path.join(folder, SALT_FILE);
+    writeFileSync(file, `${'cd'.repeat(32)}\n`);
+    createSalt(folder, file);
+    expect(readFileSync(file, 'utf8')).toBe(`${'cd'.repeat(32)}\n`);
+    expect(readdirSync(folder)).toEqual([SALT_FILE]);
+    createSalt(path.join(folder, 'new'), path.join(folder, 'new', SALT_FILE));
+    expect(readdirSync(path.join(folder, 'new'))).toEqual([SALT_FILE]);
+  });
+
+  it('refuses an empty salt file, as a crash could leave it, instead of writing a new one', () => {
+    writeFileSync(path.join(folder, SALT_FILE), '');
+    expect(() => addressSalt(folder)).toThrow('64 hexadecimal characters');
+    expect(readFileSync(path.join(folder, SALT_FILE), 'utf8')).toBe('');
   });
 });

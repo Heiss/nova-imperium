@@ -1,20 +1,21 @@
 // The detection of account sharing and multiple accounts (#540, owner,
-// 2026-11-30 and 2026-12-01): two sessions from two addresses in one
-// minute, judged by the known devices; one address and a contact; a
-// confirmed pair; the automatic suspension on and off; the pause behind a
-// proxy; nothing kept while the detection is off; 30 days.
+// 2026-11-30 and 2026-12-01; the security review of the coordinator): two
+// sessions from two addresses in one minute, judged by the known devices
+// after a learning period; one address and a contact in any order; a
+// confirmed pair; the automatic suspension, only for a transport; the proxy
+// warning that only warns; 30 days.
 import { describe, expect, it, vi } from 'vitest';
+import type { Fleet } from '../../core/types.ts';
 import { DAY } from '../audit.ts';
 import type { Mark } from '../db/repos/account-watch.ts';
-import type { Fleet } from '../../core/types.ts';
 import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
-import { arrive } from './arrival.ts';
 import {
   byPair,
   CONTACTS,
   DETECT,
   isSharing,
   KEEP,
+  LEARN_DAYS,
   MINUTE,
   minuteOf,
   noteAction,
@@ -24,7 +25,7 @@ import {
   REASONS,
   reportCase,
   SUSPEND,
-  SWEPT,
+  SUSPENDING,
   sweepWatch,
   WARNING,
   WARNING_AT,
@@ -32,6 +33,7 @@ import {
   WARNINGS,
   watchSwitches,
 } from './account-watch.ts';
+import { arrive } from './arrival.ts';
 
 /** A moment of 2026-12-01 in UTC. */
 const NOON = Date.UTC(2026, 11, 1, 12, 0, 30);
@@ -43,7 +45,7 @@ const mark = (
   version = 'pc-1',
 ): Mark => ({ session, address, device, version });
 
-/** A world with Anna, Bert and the admin Ada, the detection as given. */
+/** A world with Anna, Bert and the admin Ada, the switches as given. */
 function world(detect = 1, suspend = 0): TestCtx {
   const ctx = testCtx(NOON);
   addUser(ctx, 'Anna');
@@ -58,16 +60,21 @@ function world(detect = 1, suspend = 0): TestCtx {
 
 const player = (ctx: TestCtx, name: string) => ctx.players.get(`u_${name}`)!;
 
-/** Anna acts at <time> with <mark>. */
-function acts(
-  ctx: TestCtx,
-  time: number,
-  given: Mark,
-  name = 'Anna',
-  paused = false,
-): void {
+/** <name> acts at <time> with <given>. */
+function acts(ctx: TestCtx, time: number, given: Mark, name = 'Anna'): void {
   ctx.clock.t = time;
-  noteAction(ctx, player(ctx, name), given, paused);
+  noteAction(ctx, player(ctx, name), given);
+}
+
+/** <name> used <given> on each of the <days> days before NOON: the learning period. */
+function learned(
+  ctx: TestCtx,
+  given: Mark,
+  days = LEARN_DAYS,
+  name = 'Anna',
+): void {
+  for (let back = days; back >= 1; back--)
+    ctx.accountWatch.mark(`u_${name}`, minuteOf(NOON - back * DAY), given);
 }
 
 const audits = (ctx: TestCtx, action: string) =>
@@ -166,9 +173,10 @@ describe('sharing in one minute', () => {
 describe('the actions of an account', () => {
   it('report sharing for two sessions from two addresses in one minute, once a case', () => {
     const ctx = world();
-    acts(ctx, NOON, mark('s1', 'a1'));
+    learned(ctx, mark('s0', 'home'));
+    acts(ctx, NOON, mark('s1', 'a1', 'tablet', 'tablet-1'));
     expect(ctx.accountWatch.cases()).toEqual([]);
-    acts(ctx, NOON + 20_000, mark('s2', 'a2'));
+    acts(ctx, NOON + 20_000, mark('s2', 'a2', 'tablet', 'tablet-1'));
     const [found] = ctx.accountWatch.cases();
     expect(found).toMatchObject({
       kind: 'sharing',
@@ -178,7 +186,7 @@ describe('the actions of an account', () => {
       detail: { minute: minuteOf(NOON) },
       closed: null,
     });
-    acts(ctx, NOON + 25_000, mark('s2', 'a2'));
+    acts(ctx, NOON + 25_000, mark('s2', 'a2', 'tablet', 'tablet-1'));
     expect(ctx.accountWatch.cases()).toMatchObject([
       { times: 2, last: NOON + 25_000 },
     ]);
@@ -191,51 +199,56 @@ describe('the actions of an account', () => {
     ]);
   });
 
-  it('report nothing for the same sessions in two different minutes', () => {
+  it('report nothing in the learning period: fewer than 7 days with marks before the day', () => {
+    expect(LEARN_DAYS).toBe(7);
     const ctx = world();
-    acts(ctx, NOON, mark('s1', 'a1'));
-    acts(ctx, NOON + MINUTE, mark('s2', 'a2'));
+    learned(ctx, mark('s0', 'home'), LEARN_DAYS - 1);
+    // A second mark on one of those days adds no day.
+    ctx.accountWatch.mark(
+      'u_Anna',
+      minuteOf(NOON - DAY) + MINUTE,
+      mark('s0', 'home'),
+    );
+    acts(ctx, NOON, mark('s1', 'a1', 'tablet'));
+    acts(ctx, NOON + 1000, mark('s2', 'a2', 'tablet'));
     expect(ctx.accountWatch.cases()).toEqual([]);
+    // Today's marks count only from tomorrow on.
+    expect(ctx.accountWatch.daysBefore('u_Anna', NOON + DAY)).toBe(LEARN_DAYS);
   });
 
-  it('report nothing for a PC and a phone the account used on an earlier day', () => {
+  it('report nothing for a PC and a phone the account learned, but a device first seen today', () => {
     const ctx = world();
-    acts(ctx, NOON - DAY, mark('s0', 'home', 'pc', 'pc-1'));
-    acts(ctx, NOON - DAY + MINUTE, mark('s9', 'mobile', 'phone', 'phone-1'));
+    learned(ctx, mark('s0', 'home', 'pc', 'pc-1'));
+    learned(ctx, mark('s9', 'mobile', 'phone', 'phone-1'));
     acts(ctx, NOON, mark('s1', 'home', 'pc', 'pc-1'));
     acts(ctx, NOON + 1000, mark('s2', 'mobile', 'phone', 'phone-1'));
     expect(ctx.accountWatch.cases()).toEqual([]);
-    // A device first seen today is not known yet ([V]).
     acts(ctx, NOON + 2000, mark('s3', 'other', 'tablet', 'tablet-1'));
     expect(ctx.accountWatch.cases()).toMatchObject([{ kind: 'sharing' }]);
   });
 
   it('report the known PC whose browser version differs between two sessions at once', () => {
     const ctx = world();
-    acts(ctx, NOON - DAY, mark('s0', 'home', 'pc', 'pc-1'));
+    learned(ctx, mark('s0', 'home', 'pc', 'pc-1'));
     acts(ctx, NOON, mark('s1', 'home', 'pc', 'pc-1'));
     acts(ctx, NOON + 1000, mark('s2', 'far', 'pc', 'pc-2'));
     expect(ctx.accountWatch.cases()).toMatchObject([{ kind: 'sharing' }]);
   });
 
-  it('keep nothing while the detection is off, and nothing while paused', () => {
-    for (const [detect, paused] of [
-      [0, false],
-      [1, true],
-    ] as const) {
-      const ctx = world(detect);
-      acts(ctx, NOON, mark('s1', 'a1'), 'Anna', paused);
-      acts(ctx, NOON + 1000, mark('s2', 'a2'), 'Anna', paused);
-      expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toEqual([]);
-      expect(ctx.accountWatch.cases()).toEqual([]);
-    }
+  it('report nothing for the same sessions in two different minutes', () => {
+    const ctx = world();
+    learned(ctx, mark('s0', 'home'));
+    acts(ctx, NOON, mark('s1', 'a1', 'tablet'));
+    acts(ctx, NOON + MINUTE, mark('s2', 'a2', 'tablet'));
+    expect(ctx.accountWatch.cases()).toEqual([]);
   });
 });
 
 describe('the automatic suspension', () => {
-  it('suspends the accounts of a new case until the admin decides, and ends their sessions', () => {
+  it('suspends the accounts of a new case until the admin decides, and ends their sessions and codes', () => {
     const ctx = world(1, 1);
     ctx.players.addSession('h1', 'u_Anna', NOON + DAY);
+    const tokens = vi.spyOn(ctx.players, 'deleteLoginTokens');
     reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {});
     for (const id of ['u_Anna', 'u_Bert'])
       expect(ctx.admin.suspension(id, NOON + 365 * DAY)).toEqual({
@@ -243,18 +256,20 @@ describe('the automatic suspension', () => {
         until: null,
       });
     expect(ctx.players.sessionUser('h1', NOON)).toBeNull();
+    expect(tokens.mock.calls).toEqual([['u_Anna'], ['u_Bert']]);
     expect(
       audits(ctx, 'accountSuspend').map((event) => [
+        event.category,
         event.target,
         event.detail,
       ]),
     ).toEqual([
-      ['u_Bert', JSON.stringify({ kind: 'multiple', sessions: 0 })],
-      ['u_Anna', JSON.stringify({ kind: 'multiple', sessions: 1 })],
+      ['system', 'u_Bert', JSON.stringify({ kind: 'multiple', sessions: 0 })],
+      ['system', 'u_Anna', JSON.stringify({ kind: 'multiple', sessions: 1 })],
     ]);
   });
 
-  it('suspends nobody when it is off, no admin, nobody twice and nobody for a case counted again', () => {
+  it('suspends nobody when it is off, no admin, nobody twice, and not for a case counted again', () => {
     const off = world(1, 0);
     reportCase(off, 'sharing', ['u_Anna'], {});
     expect(off.admin.suspension('u_Anna', NOON)).toBeUndefined();
@@ -273,13 +288,30 @@ describe('the automatic suspension', () => {
     expect(audits(on, 'accountSuspend').map((event) => event.target)).toEqual([
       'u_Anna',
     ]);
-    expect(REASONS.sharing).toContain('geteiltes Konto');
+  });
+
+  it('suspends on every report with „always“, never with „never“', () => {
+    const ctx = world(1, 1);
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, 'never');
+    expect(ctx.admin.suspension('u_Anna', NOON)).toBeUndefined();
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, 'always');
+    expect(ctx.admin.suspension('u_Anna', NOON)?.reason).toBe(REASONS.multiple);
+    ctx.admin.unsuspend('u_Anna');
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, 'always');
+    expect(ctx.admin.suspension('u_Anna', NOON)?.reason).toBe(REASONS.multiple);
   });
 });
 
 describe('multiple accounts', () => {
-  it('are kept as contacts only for a transport, an attack or a missile attack between two accounts', () => {
+  /** Anna and Bert acted from one address at <time>. */
+  const oneAddress = (ctx: TestCtx, time = NOON): void => {
+    acts(ctx, time, mark('s1', 'same'));
+    acts(ctx, time, mark('s2', 'same'), 'Bert');
+  };
+
+  it('are kept as contacts only for a transport, an attack or a missile attack between two accounts, at the time they happen', () => {
     const ctx = world();
+    ctx.clock.t = NOON + 7;
     for (const mission of [
       'transport',
       'attack',
@@ -288,26 +320,29 @@ describe('multiple accounts', () => {
       'deploy',
       'hold',
     ])
-      noteContact(ctx, 'u_Anna', 'u_Bert', mission, NOON);
-    noteContact(ctx, 'u_Anna', 'u_Anna', 'attack', NOON);
+      noteContact(ctx, 'u_Anna', 'u_Bert', mission);
+    noteContact(ctx, 'u_Anna', 'u_Anna', 'attack');
     expect([...CONTACTS]).toEqual(['transport', 'attack', 'missile']);
-    acts(ctx, NOON, mark('s1', 'same'));
-    acts(ctx, NOON, mark('s2', 'same'), 'Bert');
+    expect([...SUSPENDING]).toEqual(['transport']);
+    oneAddress(ctx);
     expect(
-      ctx.accountWatch.sharedContacts(0).map((contact) => contact.kind),
-    ).toEqual(['attack', 'missile', 'transport']);
+      ctx.accountWatch.sharedContacts(0).map(({ kind, at }) => [kind, at]),
+    ).toEqual([
+      ['attack', NOON + 7],
+      ['missile', NOON + 7],
+      ['transport', NOON + 7],
+    ]);
     const off = world(0);
-    noteContact(off, 'u_Anna', 'u_Bert', 'attack', NOON);
+    noteContact(off, 'u_Anna', 'u_Bert', 'attack');
     expect(off.accountWatch.sharedContacts(0)).toEqual([]);
   });
 
-  it('are reported by the sweep for one address and a contact, with the contacts', () => {
-    const ctx = world();
-    acts(ctx, NOON, mark('s1', 'same'));
-    acts(ctx, NOON + 1000, mark('s2', 'same'), 'Bert');
-    noteContact(ctx, 'u_Bert', 'u_Anna', 'transport', NOON + 2000);
-    ctx.clock.t = NOON + 3000;
-    sweepWatch(ctx, false);
+  it('are reported by the sweep for one address and a transport, which suspends both', () => {
+    const ctx = world(1, 1);
+    oneAddress(ctx);
+    ctx.clock.t = NOON + 2000;
+    noteContact(ctx, 'u_Bert', 'u_Anna', 'transport');
+    sweepWatch(ctx);
     expect(ctx.accountWatch.cases()).toMatchObject([
       {
         kind: 'multiple',
@@ -317,67 +352,69 @@ describe('multiple accounts', () => {
         },
       },
     ]);
-    expect(ctx.admin.setting(SWEPT)).toBe(NOON + 3001);
-    // The next sweep looks only at newer contacts.
-    ctx.clock.t = NOON + 4000;
-    sweepWatch(ctx, false);
+    expect(ctx.admin.suspension('u_Anna', NOON)).toBeDefined();
+    expect(ctx.admin.suspension('u_Bert', NOON)).toBeDefined();
+    // A reported contact is not reported again.
+    sweepWatch(ctx);
     expect(ctx.accountWatch.cases()).toMatchObject([{ times: 1 }]);
-    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack', NOON + 4500);
-    ctx.clock.t = NOON + 5000;
-    sweepWatch(ctx, false);
-    expect(ctx.accountWatch.cases()).toMatchObject([
-      {
-        times: 2,
-        detail: {
-          contacts: [{ sender: 'u_Anna', kind: 'attack', at: NOON + 4500 }],
-        },
-      },
-    ]);
   });
 
-  it('are no case without a shared address, for a confirmed pair, while paused or off', () => {
+  it('are a case for an attack, but never suspend: not the attacker, not the defender', () => {
+    const ctx = world(1, 1);
+    oneAddress(ctx);
+    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack');
+    noteContact(ctx, 'u_Anna', 'u_Bert', 'missile');
+    sweepWatch(ctx);
+    expect(ctx.accountWatch.cases()).toMatchObject([{ kind: 'multiple' }]);
+    expect(ctx.admin.suspension('u_Anna', NOON)).toBeUndefined();
+    expect(ctx.admin.suspension('u_Bert', NOON)).toBeUndefined();
+    // A later transport of the pair is new evidence: it suspends.
+    noteContact(ctx, 'u_Bert', 'u_Anna', 'transport');
+    sweepWatch(ctx);
+    expect(ctx.accountWatch.cases()).toMatchObject([{ times: 2 }]);
+    expect(ctx.admin.suspension('u_Bert', NOON)).toBeDefined();
+  });
+
+  it('are found in either order: a contact first, the shared address later', () => {
+    const ctx = world();
+    noteContact(ctx, 'u_Anna', 'u_Bert', 'transport');
+    sweepWatch(ctx);
+    expect(ctx.accountWatch.cases()).toEqual([]);
+    ctx.clock.t = NOON + DAY;
+    oneAddress(ctx, NOON + DAY);
+    sweepWatch(ctx);
+    expect(ctx.accountWatch.cases()).toHaveLength(1);
+  });
+
+  it('are no case without a shared address, for a confirmed pair, or while off', () => {
     const apart = world();
     acts(apart, NOON, mark('s1', 'one'));
     acts(apart, NOON, mark('s2', 'two'), 'Bert');
-    noteContact(apart, 'u_Anna', 'u_Bert', 'attack', NOON);
-    sweepWatch(apart, false);
+    noteContact(apart, 'u_Anna', 'u_Bert', 'attack');
+    sweepWatch(apart);
     expect(apart.accountWatch.cases()).toEqual([]);
 
     const paired = world();
-    acts(paired, NOON, mark('s1', 'same'));
-    acts(paired, NOON, mark('s2', 'same'), 'Bert');
-    noteContact(paired, 'u_Anna', 'u_Bert', 'attack', NOON);
+    oneAddress(paired);
+    noteContact(paired, 'u_Anna', 'u_Bert', 'attack');
     paired.accountWatch.ask('u_Bert', 'u_Anna', NOON);
     paired.accountWatch.stamp('u_Anna', 'u_Bert', 'agreed', NOON);
-    sweepWatch(paired, false);
+    sweepWatch(paired);
     // Agreed by both is not enough: the admin confirms.
     expect(paired.accountWatch.cases()).toHaveLength(1);
     paired.accountWatch.close(paired.accountWatch.cases()[0]!.id, NOON);
     paired.accountWatch.stamp('u_Anna', 'u_Bert', 'confirmed', NOON);
-    noteContact(paired, 'u_Anna', 'u_Bert', 'attack', NOON + 10);
-    paired.clock.t = NOON + 20;
-    sweepWatch(paired, false);
+    noteContact(paired, 'u_Anna', 'u_Bert', 'attack');
+    sweepWatch(paired);
     expect(
       paired.accountWatch.cases().filter((found) => found.closed === null),
     ).toEqual([]);
 
-    const paused = world();
-    acts(paused, NOON, mark('s1', 'same'));
-    acts(paused, NOON, mark('s2', 'same'), 'Bert');
-    noteContact(paused, 'u_Anna', 'u_Bert', 'attack', NOON);
-    sweepWatch(paused, true);
-    expect(paused.accountWatch.cases()).toEqual([]);
-    expect(paused.admin.setting(SWEPT)).toBeUndefined();
-    // After the pause the contact still counts.
-    sweepWatch(paused, false);
-    expect(paused.accountWatch.cases()).toHaveLength(1);
-
     const off = world();
-    acts(off, NOON, mark('s1', 'same'));
-    acts(off, NOON, mark('s2', 'same'), 'Bert');
-    noteContact(off, 'u_Anna', 'u_Bert', 'attack', NOON);
+    oneAddress(off);
+    noteContact(off, 'u_Anna', 'u_Bert', 'attack');
     off.admin.putSettings([[DETECT, 0]]);
-    sweepWatch(off, false);
+    sweepWatch(off);
     expect(off.accountWatch.cases()).toEqual([]);
   });
 
@@ -397,21 +434,24 @@ describe('multiple accounts', () => {
 });
 
 describe('30 days', () => {
-  it('after them the marks and contacts are gone, and the closed cases', () => {
+  it('after them the marks, contacts and refusals are gone, and the closed cases', () => {
     const ctx = world();
     acts(ctx, NOON, mark('s1', 'same'));
-    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack', NOON);
+    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack');
+    ctx.accountWatch.ask('u_Anna', 'u_Bert', NOON);
+    ctx.accountWatch.refuse('u_Bert', 'u_Anna', NOON);
     reportCase(ctx, 'sharing', ['u_Anna'], {});
     reportCase(ctx, 'sharing', ['u_Bert'], {});
     ctx.accountWatch.close(ctx.accountWatch.cases()[1]!.id, NOON);
     // Kept to the minute: the mark is of the minute of NOON.
     ctx.clock.t = minuteOf(NOON) + KEEP;
-    sweepWatch(ctx, false);
+    sweepWatch(ctx);
     expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toHaveLength(1);
     ctx.clock.t = NOON + KEEP + MINUTE;
-    sweepWatch(ctx, false);
+    sweepWatch(ctx);
     expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toEqual([]);
-    expect(ctx.accountWatch.sharedContacts(0)).toEqual([]);
+    expect(ctx.db.prepare('SELECT * FROM account_contacts').all()).toEqual([]);
+    expect(ctx.accountWatch.connection('u_Anna', 'u_Bert')).toBeUndefined();
     // The open case stays until the admin closes it.
     expect(ctx.accountWatch.cases().map((found) => found.members)).toEqual([
       ['u_Bert'],
@@ -421,14 +461,13 @@ describe('30 days', () => {
 });
 
 describe('the proxy warning', () => {
-  it('stands for a day after it was last seen, and pauses the watch meanwhile', () => {
+  it('stands for a day after it was last seen, and only warns: the marks stay', () => {
     const ctx = world();
     const notes: string[] = [];
     expect(proxyWarning(ctx)).toBeNull();
     acts(ctx, NOON, mark('s1', 'proxy'));
     expect(raiseWarning(ctx, 1, (text) => notes.push(text))).toBe(true);
-    // The marks of the day were taken behind the proxy: gone.
-    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toEqual([]);
+    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toHaveLength(1);
     expect(notes).toEqual([WARNINGS[1]]);
     expect(proxyWarning(ctx)).toEqual({ code: 1, text: WARNINGS[1], at: NOON });
     ctx.clock.t = NOON + 30_000;
@@ -454,8 +493,65 @@ describe('the proxy warning', () => {
     expect(notes).toEqual([WARNINGS[1], WARNINGS[3]]);
     ctx.admin.putSettings([[WARNING, 9]]);
     expect(proxyWarning(ctx)).toBeNull();
-    for (const text of Object.values(WARNINGS))
-      expect(text).toMatch(/Proxy|NOVA_TRUST_PROXY/);
+  });
+});
+
+describe('the fixed words and keys (#540)', () => {
+  it('pin the reasons, the warnings and the keys of the settings', () => {
+    expect(REASONS).toEqual({
+      sharing:
+        'Automatisch gesperrt: Verdacht auf ein geteiltes Konto. Die Spielleitung prüft den Fall.',
+      multiple:
+        'Automatisch gesperrt: Verdacht auf Mehrfachkonten. Die Spielleitung prüft den Fall.',
+    });
+    expect(WARNINGS).toEqual({
+      1: 'Fast alle Aktionen eines Tages kamen von einer einzigen Adresse. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
+      2: 'Fast alle Aktionen eines Tages kamen von privaten Adressen. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
+      3: 'Aktionen tragen X-Forwarded-For oder X-Real-IP, aber NOVA_TRUST_PROXY ist aus: Der Server sieht nur die Adresse des Proxys.',
+    });
+    expect([DETECT, SUSPEND, WARNING, WARNING_AT]).toEqual([
+      'accountDetect',
+      'accountSuspend',
+      'proxyWarning',
+      'proxyWarningAt',
+    ]);
+  });
+});
+
+describe('the repository of the watch (#540)', () => {
+  it('keeps the accounts of a case sorted, one open case for either order', () => {
+    const ctx = world();
+    expect(
+      ctx.accountWatch.report('multiple', ['u_Bert', 'u_Anna'], NOON, {}),
+    ).toBe(true);
+    expect(
+      ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 1, {}),
+    ).toBe(false);
+    expect(ctx.accountWatch.cases()).toMatchObject([
+      { members: ['u_Anna', 'u_Bert'], times: 2, last: NOON + 1 },
+    ]);
+  });
+
+  it('asks, refuses, counts the open requests and ends a shared connection', () => {
+    const ctx = world();
+    expect(ctx.accountWatch.ask('u_Bert', 'u_Anna', NOON)).toBe(true);
+    expect(ctx.accountWatch.ask('u_Anna', 'u_Bert', NOON)).toBe(false);
+    expect(ctx.accountWatch.openAsks('u_Bert')).toBe(1);
+    expect(ctx.accountWatch.openAsks('u_Anna')).toBe(0);
+    expect(ctx.accountWatch.connection('u_Anna', 'u_Bert')).toMatchObject({
+      low: 'u_Anna',
+      high: 'u_Bert',
+      asker: 'u_Bert',
+      refused: null,
+    });
+    ctx.accountWatch.refuse('u_Anna', 'u_Bert', NOON + 5);
+    expect(ctx.accountWatch.openAsks('u_Bert')).toBe(0);
+    expect(ctx.accountWatch.connectionsOf('u_Anna')).toEqual([]);
+    expect(ctx.accountWatch.connection('u_Bert', 'u_Anna')?.refused).toBe(
+      NOON + 5,
+    );
+    expect(ctx.accountWatch.end('u_Bert', 'u_Anna')).toBe(true);
+    expect(ctx.accountWatch.end('u_Bert', 'u_Anna')).toBe(false);
   });
 });
 
@@ -490,79 +586,11 @@ describe('a fleet that arrives (#540)', () => {
     acts(ctx, NOON, mark('s1', 'same'));
     acts(ctx, NOON, mark('s2', 'same'), 'Bert');
     transportTo(ctx, 'u_Bert');
-    expect(ctx.accountWatch.sharedContacts(0)).toEqual([
+    expect(ctx.accountWatch.sharedContacts(0)).toMatchObject([
       { sender: 'u_Anna', receiver: 'u_Bert', kind: 'transport', at: NOON },
     ]);
     const own = world();
-    acts(own, NOON, mark('s1', 'same'));
     transportTo(own, 'u_Anna');
     expect(own.db.prepare('SELECT * FROM account_contacts').all()).toEqual([]);
-  });
-});
-
-describe('the fixed words and keys (#540)', () => {
-  it('pin the reasons of a suspension and the keys of the settings', () => {
-    expect(REASONS).toEqual({
-      sharing:
-        'Automatisch gesperrt: Verdacht auf ein geteiltes Konto. Die Spielleitung prüft den Fall.',
-      multiple:
-        'Automatisch gesperrt: Verdacht auf Mehrfachkonten. Die Spielleitung prüft den Fall.',
-    });
-    expect([DETECT, SUSPEND, SWEPT, WARNING, WARNING_AT]).toEqual([
-      'accountDetect',
-      'accountSuspend',
-      'accountSwept',
-      'proxyWarning',
-      'proxyWarningAt',
-    ]);
-  });
-
-  it('audit a suspension as a system event and end the login codes too', () => {
-    const ctx = world(1, 1);
-    const tokens = vi.spyOn(ctx.players, 'deleteLoginTokens');
-    reportCase(ctx, 'sharing', ['u_Anna'], {});
-    expect(tokens).toHaveBeenCalledWith('u_Anna');
-    expect(audits(ctx, 'accountSuspend')).toMatchObject([
-      { category: 'system', target: 'u_Anna' },
-    ]);
-  });
-
-  it('takes a contact at the very time of the last sweep', () => {
-    const ctx = world();
-    acts(ctx, NOON, mark('s1', 'same'));
-    acts(ctx, NOON, mark('s2', 'same'), 'Bert');
-    sweepWatch(ctx, false);
-    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack', NOON + 1);
-    ctx.clock.t = NOON + 2;
-    sweepWatch(ctx, false);
-    expect(ctx.accountWatch.cases()).toHaveLength(1);
-  });
-});
-
-describe('the repository of the watch (#540)', () => {
-  it('keeps the accounts of a case sorted, one open case for either order', () => {
-    const ctx = world();
-    expect(
-      ctx.accountWatch.report('multiple', ['u_Bert', 'u_Anna'], NOON, {}),
-    ).toBe(true);
-    expect(
-      ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 1, {}),
-    ).toBe(false);
-    expect(ctx.accountWatch.cases()).toMatchObject([
-      { members: ['u_Anna', 'u_Bert'], times: 2, last: NOON + 1 },
-    ]);
-  });
-
-  it('says whether it asked or ended a shared connection', () => {
-    const ctx = world();
-    expect(ctx.accountWatch.ask('u_Bert', 'u_Anna', NOON)).toBe(true);
-    expect(ctx.accountWatch.ask('u_Anna', 'u_Bert', NOON)).toBe(false);
-    expect(ctx.accountWatch.connection('u_Anna', 'u_Bert')).toMatchObject({
-      low: 'u_Anna',
-      high: 'u_Bert',
-      asker: 'u_Bert',
-    });
-    expect(ctx.accountWatch.end('u_Bert', 'u_Anna')).toBe(true);
-    expect(ctx.accountWatch.end('u_Bert', 'u_Anna')).toBe(false);
   });
 });

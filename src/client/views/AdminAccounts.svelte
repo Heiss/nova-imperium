@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The tab „Mehrfachkonten“ (#540): the proxy warning while it stands (the
-  // watch pauses meanwhile), the cases of sharing and multiple accounts with
+  // The tab „Mehrfachkonten“ (#540): the proxy warning while it stands (it
+  // only warns; the watch goes on), the cases of sharing and multiple accounts with
   // their accounts, times and contacts, and the shared connections both
   // players agreed to. „Erledigt“ closes a case, „Bestätigen“ confirms a pair;
   // a suspension is lifted in the tab „Spieler“.
@@ -24,8 +24,8 @@
 </p>
 {#if watch?.warning}
   <p class="red" id="account_watch_warning">
-    {watch.warning.text} Die Erkennung pausiert, solange die Warnung steht (zuletzt
-    {dt(watch.warning.at)}).
+    {watch.warning.text} Die Erkennung läuft weiter: Prüfe die Einrichtung des Proxys,
+    bevor du einen Fall entscheidest (zuletzt {dt(watch.warning.at)}).
   </p>
 {/if}
 <h3>Verdachtsfälle</h3>
