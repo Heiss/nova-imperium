@@ -105,14 +105,15 @@ export const ARTICLES: readonly ArticleMeta[] = [
     Object.keys(defs).map((key) => entryArticle(kind, key)),
   ),
   ...Object.keys(MISSION).map((m): ArticleMeta => {
-    const offered = missionRules(m)!.offered;
+    const own = missionRules(m)!.switch;
     return {
       id: missionArticle(m),
       kind: 'mission',
       title: missionText(m)!.n,
       key: m,
       lexicon: MISSION_PARTS.get(m) ?? {},
-      ...(offered && { offered: offered.open }),
+      // The article of a mission behind a switch follows it (#440, #579).
+      ...(own && { offered: own.isOn }),
     };
   }),
   ...PAGES.map((p): ArticleMeta => ({

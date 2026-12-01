@@ -224,18 +224,12 @@ export function holdArrived(ctx: Ctx, f: Fleet, host: string): void {
   );
 }
 
-/** While „Wache stellen“ is off, its actions are refused (okf/ops/feature-switches.md). */
-const switchedOn = (ctx: Ctx): void => {
-  if (!holdOpen(roundRules(ctx))) fail(HOLD_OFF_REFUSAL);
-};
-
 /**
  * „Wegschicken“ (#440, 230b and 231a): the host sends a hold away, one that
  * holds at its place or flies there to hold. It turns home at once from
  * where it is, and its owner gets the report.
  */
 const sendAway: Handler<'sendAway'> = (ctx, u, d) => {
-  switchedOn(ctx);
   const found = ctx.fleets.get(String(d.id));
   const f =
     found && runningHold(found) && ctx.planets.get(found.to)?.owner === u.id
@@ -259,7 +253,6 @@ const sendAway: Handler<'sendAway'> = (ctx, u, d) => {
  * once (282a).
  */
 const holdOption: Handler<'holdOption'> = (ctx, u, d) => {
-  switchedOn(ctx);
   ctx.holdRefusals.set(u.id, d.on === true);
   if (d.on === true) recheckHolds(ctx);
   return 'Gespeichert.';
@@ -267,6 +260,8 @@ const holdOption: Handler<'holdOption'> = (ctx, u, d) => {
 
 export const serverFeature = {
   actions: { sendAway, holdOption },
+  // While „Wache stellen“ is off, its actions are refused (#440; #579).
+  switch: { name: 'holdOn', off: HOLD_OFF_REFUSAL },
   state: {
     // The next free ten above the highest (230).
     order: 240,

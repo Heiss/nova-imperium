@@ -159,9 +159,12 @@ function credit(ctx: Ctx, p: Planet, reward: Cost): void {
   ctx.planets.save(p);
 }
 
+/** The refusals of the switches (#214; the dispatcher, #579). */
+const ACHIEVEMENTS_OFF = 'Achievements sind in dieser Runde deaktiviert.';
+const DAILY_OFF = 'Tagesbelohnungen sind in dieser Runde deaktiviert.';
+
 /** The refusals of `claimError` (#214). */
 const CLAIM_ERROR: Readonly<Record<ClaimError, string>> = {
-  off: 'Achievements sind in dieser Runde deaktiviert.',
   unknown: 'Unbekanntes Achievement.',
   planet: 'Du brauchst einen Planeten.',
   open: 'Dieses Achievement ist noch offen.',
@@ -169,18 +172,16 @@ const CLAIM_ERROR: Readonly<Record<ClaimError, string>> = {
 
 /** The refusals of `dailyError` (#214). */
 const DAILY_ERROR: Readonly<Record<DailyError, string>> = {
-  off: 'Tagesbelohnungen sind in dieser Runde deaktiviert.',
   planet: 'Du brauchst einen Planeten.',
 };
 
 const claimAchievement: Handler<'claimAchievement'> = (ctx, u, data) => {
   // Gathered in the order of the checks: the planet only for a known
-  // achievement in a round with achievements, the progress only with it.
-  const on = roundRules(ctx).achievements;
-  const achievement = on ? achievementOf(data.id) : undefined;
+  // achievement, the progress only with it; the switch came first (#579).
+  const achievement = achievementOf(data.id);
   const p = achievement ? settledPlanet(ctx, u.id) : null;
   const progress = p ? recordProgress(ctx, u, p) : {};
-  const error = claimError(on, achievement, p !== null, progress);
+  const error = claimError(achievement, p !== null, progress);
   if (error) fail(CLAIM_ERROR[error]);
   const insert = ctx.db
     .prepare('INSERT OR IGNORE INTO achievement_claims VALUES (?, ?)')
@@ -195,9 +196,8 @@ export const claimDailyReward: Handler<'claimDailyReward'> = (live, u) => {
   // midnight does not record one day and credit the next one's reward.
   const at = live.now();
   const ctx: Ctx = { ...live, now: () => at };
-  const on = roundRules(ctx).daily;
-  const p = on ? settledPlanet(ctx, u.id) : null;
-  const error = dailyError(on, p !== null);
+  const p = settledPlanet(ctx, u.id);
+  const error = dailyError(p !== null);
   if (error) fail(DAILY_ERROR[error]);
   const day = dayOf(ctx);
   recordDay(ctx, u.id, day);
@@ -235,6 +235,15 @@ export function recordAchievementAction(
 
 export const serverFeature = {
   actions: { claimAchievement, claimDailyReward },
+  // Two switches of the round, one for each action (#214, #579).
+  switch: [
+    {
+      name: 'achievements',
+      off: ACHIEVEMENTS_OFF,
+      actions: ['claimAchievement'],
+    },
+    { name: 'daily', off: DAILY_OFF, actions: ['claimDailyReward'] },
+  ],
   state: {
     order: 130,
     keys: ['achievements'],

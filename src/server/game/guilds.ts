@@ -242,8 +242,8 @@ export function guildState(
 
 export const serverFeature = {
   // Guilds, with their chat and ranks, are one switch of the round (#191, #374).
-  enabled: (round) => round.guilds,
-  off: GUILDS_OFF,
+  // The switch of the round (#191, #374; #579).
+  switch: { name: 'guilds', off: GUILDS_OFF },
   actions: {
     createGuild,
     updateGuild,
@@ -255,7 +255,7 @@ export const serverFeature = {
   state: {
     order: 110,
     keys: ['guilds'],
-    // No guild data while guilds are off: `enabled` above (#191, #374).
+    // No guild data while guilds are off: `switch` above (#191, #374).
     // No points of the members while the highscore shows nothing (182a).
     build: (ctx, u, view) => ({
       guilds: guildState(

@@ -220,6 +220,34 @@ const byOrder = <S extends RoundSetting>(settings: readonly S[]): S[] =>
 export const ROUND_SETTINGS: readonly RoundSetting[] = byOrder(ROUND_ENTRIES);
 
 /**
+ * Whether a setting is a switch of a feature (#579): a switch of the
+ * registry (on at the start of a round) or a live one of `switchSetting`.
+ */
+export const isSwitchSetting = (s: RoundSetting): boolean =>
+  s.kind === 'switch' || s.onOff === true;
+
+/** The names of the switches of the registry (#579). */
+export const SWITCH_NAMES: readonly string[] = ROUND_SETTINGS.filter(
+  isSwitchSetting,
+).map((s) => s.name);
+
+/**
+ * Whether the switch `name` is on in `round` (#579): its value, or its
+ * default when the round has none; a name that is no switch throws, so a
+ * wrong binding stops the start.
+ */
+export function switchOn(
+  round: Readonly<Record<string, unknown>>,
+  name: string,
+): boolean {
+  const setting = ROUND_SETTINGS.find((s) => s.name === name);
+  if (!setting || !isSwitchSetting(setting))
+    throw new Error(`"${name}" is no switch of the round settings (#579).`);
+  const value = round[name] ?? setting.def;
+  return value === true || value === 1;
+}
+
+/**
  * The settings of one feature under its heading in the admin panel (#357):
  * the heading comes from the feature's file (`roundHeading`), so a new
  * feature gets its section without a change of the views.

@@ -4,7 +4,14 @@
 // so no feature silently replaces another by the order of a spread.
 import { claim } from '../claim.ts';
 import type { Action } from './actions.ts';
-import type { Gate, Handlers, ServerFeature, StatePart } from './feature.ts';
+import { switchOn } from '../../core/round.ts';
+import type {
+  FeatureSwitch,
+  Gate,
+  Handlers,
+  ServerFeature,
+  StatePart,
+} from './feature.ts';
 
 /** The modules as the generated list gives them: `[path in src/server, serverFeature]`. */
 export type Listed = readonly (readonly [string, ServerFeature])[];
@@ -22,12 +29,34 @@ export interface ActionTables {
   admin: ReadonlySet<string>;
 }
 
-/** The switch of a feature that can be off, if it is one; `enabled` without `off` stops the start. */
-function gateOf(name: string, feature: ServerFeature): Gate | undefined {
-  if (!feature.enabled) return undefined;
-  if (!feature.off)
-    throw new Error(`${fileOf(name)} has enabled but no refusal (off).`);
-  return { enabled: feature.enabled, off: feature.off };
+/** The switches of a feature as a list (#579). */
+const switchesOf = (feature: ServerFeature): readonly FeatureSwitch[] =>
+  feature.switch === undefined
+    ? []
+    : 'name' in feature.switch
+      ? [feature.switch]
+      : feature.switch;
+
+/** The gate of a switch; a name that is no switch stops the start (#579). */
+function gateOf(name: string, one: FeatureSwitch): Gate {
+  const enabled = (round: Parameters<Gate['enabled']>[0]): boolean =>
+    switchOn(round as unknown as Record<string, unknown>, one.name);
+  try {
+    enabled({} as Parameters<Gate['enabled']>[0]);
+  } catch (error) {
+    throw new Error(`${fileOf(name)}: ${(error as Error).message}`);
+  }
+  return { enabled, off: one.off, name: one.name };
+}
+
+/** The gate of the action `type` of a feature: the switch that names it, or its only switch for all. */
+function gateFor(
+  type: string,
+  gates: readonly (readonly [FeatureSwitch, Gate])[],
+): Gate | undefined {
+  return gates.find(
+    ([one]) => one.actions === undefined || one.actions.includes(type as never),
+  )?.[1];
 }
 
 /** The actions of the frame and of all `features`, each name once. */
@@ -42,7 +71,9 @@ export function assembleActions(
   const gates = new Map<string, Gate>();
   const admin = new Set<string>();
   for (const [name, feature] of features) {
-    const gate = gateOf(name, feature);
+    const own = switchesOf(feature).map(
+      (one) => [one, gateOf(name, one)] as const,
+    );
     const groups = [
       [feature.actions, undefined],
       [feature.adminActions, admin],
@@ -54,6 +85,7 @@ export function assembleActions(
         // the map of its name (feature.ts), here the type is erased.
         actions[type] = action as unknown as Action;
         group?.add(type);
+        const gate = gateFor(type, own);
         if (gate) gates.set(type, gate);
       }
   }
@@ -69,7 +101,12 @@ export function assembleState(
     ...frame.map((part) => [FRAME_STATE, part] as const),
     ...features.flatMap(([name, feature]) =>
       feature.state
-        ? [[fileOf(name), switched(feature.state, feature.enabled)] as const]
+        ? [
+            [
+              fileOf(name),
+              switched(feature.state, stateSwitch(feature)),
+            ] as const,
+          ]
         : [],
     ),
   ];
@@ -82,10 +119,18 @@ export function assembleState(
   return parts.map(([, part]) => part).sort((a, b) => a.order - b.order);
 }
 
+/** The switch of the state of a feature: its one switch for all its actions (#374, #579). */
+function stateSwitch(feature: ServerFeature): Gate['enabled'] | undefined {
+  const [one, ...more] = switchesOf(feature);
+  if (!one || more.length || one.actions) return undefined;
+  return (round) =>
+    switchOn(round as unknown as Record<string, unknown>, one.name);
+}
+
 /** The part of a feature that can be off: every key null while it is off in the round (#374). */
 function switched(
   part: StatePart,
-  enabled: ServerFeature['enabled'],
+  enabled: Gate['enabled'] | undefined,
 ): StatePart {
   if (!enabled) return part;
   const off = Object.fromEntries(part.keys.map((key) => [key, null]));

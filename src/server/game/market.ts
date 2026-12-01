@@ -4,6 +4,7 @@
 // (patterns, section 7); this file gathers the values, runs the exchange in
 // the transaction of the action and says what happened. The price of a pair
 // is shared by all players; what a player gave today is theirs.
+import { CLOSED } from '../../core/market-text.ts';
 import { caps } from '../../core/economy.ts';
 import {
   type Market,
@@ -120,6 +121,9 @@ const exchange: Handler<'trade'> = (ctx, u, d, event) => {
 
 export const serverFeature = {
   actions: { trade: exchange },
+  // The switch of the marketplace (#404; #579): the trade only, the state
+  // stays for the Handelsposten.
+  switch: { name: 'marketOn', off: CLOSED, actions: ['trade'] },
   state: {
     order: 180,
     keys: ['market'],

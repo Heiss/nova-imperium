@@ -3,7 +3,7 @@
 // its own module (`serverFeature`), and each feature tests its own behaviour in
 // its own test. The functions that put the tables together are tested here too.
 import { describe, expect, it } from 'vitest';
-import { ROUND_SETTINGS } from '../../core/round.ts';
+import { ROUND_SETTINGS, switchOn } from '../../core/round.ts';
 import { SERVER_FEATURES } from '../features.gen.ts';
 import { addPlanet, addUser, testCtx } from '../test-helpers.ts';
 import {
@@ -18,13 +18,30 @@ import {
   GUILD_ACTIONS,
   runAction,
 } from './dispatch.ts';
-import type { ServerFeature, StatePart } from './feature.ts';
+import type { FeatureSwitch, ServerFeature, StatePart } from './feature.ts';
+
+/** The switches of a feature as a list (#579). */
+const listOf = (feature: ServerFeature): readonly FeatureSwitch[] =>
+  feature.switch === undefined
+    ? []
+    : 'name' in feature.switch
+      ? [feature.switch]
+      : feature.switch;
+
+/** The switch that gates the action `type` of a feature, if any. */
+const switchOf = (
+  feature: ServerFeature,
+  type: string,
+): FeatureSwitch | undefined =>
+  listOf(feature).find(
+    (one) => !one.actions || one.actions.includes(type as never),
+  );
 import { GUILDS_OFF, roundRules } from './round.ts';
 import { STATE_PARTS, stateFor } from './state.ts';
 
 const features: Listed = SERVER_FEATURES;
 const GROUPS = ['actions', 'adminActions'] as const;
-const MEMBERS = [...GROUPS, 'state', 'enabled', 'off'];
+const MEMBERS = [...GROUPS, 'state', 'switch'];
 const PLAIN = /^[a-z][a-zA-Z0-9]*$/;
 
 /** The action names of one group of every feature. */
@@ -64,14 +81,14 @@ describe('the list of the server features', () => {
     expect(() => assembleActions({}, features)).not.toThrow();
   });
 
-  it('puts every action into the table of dispatch.ts, in its group, behind the switch of its feature (#374)', () => {
+  it('puts every action into the table of dispatch.ts, in its group, behind the switch of its feature (#374, #579)', () => {
     const { gates } = assembleActions({}, features);
     for (const [name, feature] of features)
       for (const type of Object.keys(feature.actions ?? {})) {
         expect(Object.hasOwn(ACTIONS, type), type).toBe(true);
         expect(ADMIN_ACTIONS.has(type), type).toBe(false);
         expect(gates.get(type)?.off, `${name}: ${type}`).toBe(
-          feature.enabled ? feature.off : undefined,
+          switchOf(feature, type)?.off,
         );
       }
     expect([...ADMIN_ACTIONS].sort()).toEqual(namesOf('adminActions').sort());
@@ -85,32 +102,35 @@ describe('the list of the server features', () => {
     expect([...GUILD_ACTIONS].sort()).toEqual(guild.sort());
   });
 
-  it('refuses every action of a feature that is off with its refusal, and leaves every key of its part null (#374)', () => {
-    const switched = features.filter(([, f]) => f.enabled);
+  it('refuses every action of a switch that is off with its refusal, and leaves every key of a feature behind one switch null (#374, #579)', () => {
+    const switched = features.filter(([, f]) => f.switch !== undefined);
     expect(switched.length).toBeGreaterThan(0);
-    /** A world with Anna where the setting <key> of the round is 0. */
-    const world = (key?: string) => {
+    /** A world with Anna where the switch <name> of the round is off. */
+    const world = (name?: string) => {
       const ctx = testCtx();
       const anna = addUser(ctx, 'Anna');
       addPlanet(ctx, anna.id);
-      if (key) ctx.admin.putSettings([[key, 0]]);
+      const setting = ROUND_SETTINGS.find((x) => x.name === name);
+      if (setting) ctx.admin.putSettings([[setting.key, 0]]);
       return { ctx, anna };
     };
     for (const [name, feature] of switched) {
-      expect(feature.enabled!(roundRules(world().ctx)), name).toBe(true);
-      // Some setting of the round turns it off.
-      const key = ROUND_SETTINGS.map((setting) => setting.key).find(
-        (k) => !feature.enabled!(roundRules(world(k).ctx)),
-      );
-      expect(key, name).toBeDefined();
-      const { ctx, anna } = world(key);
-      for (const type of Object.keys(feature.actions ?? {}))
-        expect(() => runAction(ctx, anna.id, { type }), type).toThrow(
-          feature.off!,
-        );
-      const state = stateFor(ctx, anna);
-      for (const key of feature.state?.keys ?? [])
-        expect(state[key], `${name}: ${key}`).toBeNull();
+      const all = listOf(feature);
+      for (const one of all) {
+        expect(switchOn(roundRules(world().ctx), one.name), name).toBe(true);
+        const { ctx, anna } = world(one.name);
+        const types = one.actions ?? Object.keys(feature.actions ?? {});
+        expect(types.length, name).toBeGreaterThan(0);
+        for (const type of types)
+          expect(() => runAction(ctx, anna.id, { type }), type).toThrow(
+            one.off,
+          );
+        if (all.length === 1 && !one.actions) {
+          const state = stateFor(ctx, anna);
+          for (const key of feature.state?.keys ?? [])
+            expect(state[key], `${name}: ${key}`).toBeNull();
+        }
+      }
     }
   });
 
@@ -170,10 +190,15 @@ describe('the table of the actions', () => {
   const feature = (f: ServerFeature): Listed[number] => ['game/one', f];
 
   it('holds the frame and the actions of every module, each in its group', () => {
-    const on = () => true;
     const { actions, gates, admin } = assembleActions({ build: a }, [
       feature({ actions: { send: b } }),
-      ['game/two', { actions: { createGuild: c }, enabled: on, off: 'Aus.' }],
+      [
+        'game/two',
+        {
+          actions: { createGuild: c },
+          switch: { name: 'guilds', off: 'Aus.' },
+        },
+      ],
       ['push-options', { adminActions: { settings: a }, actions: { pct: c } }],
       ['game/empty', {}],
     ]);
@@ -187,8 +212,16 @@ describe('the table of the actions', () => {
     expect(actions.build).toBe(a);
     expect(actions.send).toBe(b);
     expect(actions.createGuild).toBe(c);
-    expect(gates).toEqual(
-      new Map([['createGuild', { enabled: on, off: 'Aus.' }]]),
+    expect([...gates.keys()]).toEqual(['createGuild']);
+    expect(gates.get('createGuild')).toMatchObject({
+      off: 'Aus.',
+      name: 'guilds',
+    });
+    expect(gates.get('createGuild')!.enabled({ guilds: false } as never)).toBe(
+      false,
+    );
+    expect(gates.get('createGuild')!.enabled({ guilds: true } as never)).toBe(
+      true,
     );
     expect([...admin]).toEqual(['settings']);
   });
@@ -221,27 +254,45 @@ describe('the table of the actions', () => {
     expect(gates.get('constructor')).toBeUndefined();
   });
 
-  it('names the actions behind one switch by its refusal (#374)', () => {
-    const on = () => true;
+  it('names the actions behind one switch by its refusal, and a list gates each action by its own (#374, #579)', () => {
     const { gates } = assembleActions({}, [
-      ['game/one', { actions: { send: a }, enabled: on, off: 'Eins aus.' }],
+      [
+        'game/one',
+        {
+          actions: { send: a },
+          switch: { name: 'marketOn', off: 'Eins aus.' },
+        },
+      ],
       [
         'game/two',
-        { actions: { build: b, pct: c }, enabled: on, off: 'Zwei aus.' },
+        {
+          actions: { build: b, pct: c, rename: a },
+          switch: [
+            { name: 'holdOn', off: 'Zwei aus.', actions: ['build', 'pct'] },
+            { name: 'unionOn', off: 'Drei aus.', actions: ['rename'] },
+          ],
+        },
       ],
-      ['game/three', { actions: { rename: a } }],
+      ['game/three', { actions: { createGuild: a } }],
     ]);
     expect([...gatedBy(gates, 'Zwei aus.')].sort()).toEqual(['build', 'pct']);
+    expect([...gatedBy(gates, 'Drei aus.')]).toEqual(['rename']);
     expect([...gatedBy(gates, 'Eins aus.')]).toEqual(['send']);
     expect([...gatedBy(gates, 'Keiner.')]).toEqual([]);
+    expect(gates.has('createGuild')).toBe(false);
   });
 
-  it('throws when a feature has a switch but no refusal (#374)', () => {
+  it('throws at the start for a switch name that is no switch of the round, naming the file (#579)', () => {
     expect(() =>
       assembleActions({}, [
-        feature({ actions: { send: a }, enabled: () => true }),
+        feature({
+          actions: { send: a },
+          switch: { name: 'mainLock', off: 'x' },
+        }),
       ]),
-    ).toThrow('src/server/game/one.ts has enabled but no refusal (off).');
+    ).toThrow(
+      'src/server/game/one.ts: "mainLock" is no switch of the round settings (#579).',
+    );
   });
 
   it('throws when a name is in two groups of one module, or in the frame', () => {
@@ -282,7 +333,7 @@ describe('the parts of the state', () => {
     const built = { ...part(20, 'a', 'b'), build: () => ({ a: 1, b: 2 }) };
     const [only] = assembleState(
       [],
-      [['game/one', { state: built, enabled: (r) => r.guilds, off: 'Aus.' }]],
+      [['game/one', { state: built, switch: { name: 'guilds', off: 'Aus.' } }]],
     );
     const view = (guilds: boolean) =>
       ({ round: { guilds } }) as unknown as Parameters<StatePart['build']>[2];
