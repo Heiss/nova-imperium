@@ -101,8 +101,11 @@ function settledPlanet(ctx: Ctx, uid: string): Planet | null {
  */
 function medianProduction(ctx: Ctx, weakest: number): Omit<RewardDay, 'day'> {
   const now = ctx.now();
-  const u = universe(ctx);
   const planets = ctx.planets.all();
+  // Nobody owns a planet: nothing to count, and nothing to fix.
+  if (!planets.length)
+    return { median: [0, 0, 0], at: now, counted: 0, leftOut: 0, weakest };
+  const u = universe(ctx);
   const owners = new Map(ctx.players.all().map((x) => [x.id, x]));
   // Counted are the accounts that own a planet (every planet has an owner,
   // the foreign key of the database).
