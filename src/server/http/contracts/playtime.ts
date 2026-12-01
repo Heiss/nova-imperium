@@ -1,8 +1,12 @@
-// The contracts of the play time routes (#232, #231, #560). The report of a
-// page (POST /api/playtime) follows when the client's raw `fetch` of it goes
-// (#560, part 2).
+// The contracts of the play time routes (#232, #231, #560): the report of a
+// page and the player's own statistics. The rules of a report (the id of the
+// page, a start only when active) stay in src/core/playtime.ts.
 import * as z from 'zod';
-import type { OwnActivity } from '../../../core/playtime.ts';
+import {
+  PLAYTIME_STATES,
+  type OwnActivity,
+  type Report,
+} from '../../../core/playtime.ts';
 import { contract } from './contract.ts';
 
 /** The player's own statistics, shown in „Optionen“ (#231). */
@@ -19,7 +23,22 @@ const ownActivity = z.object({
   ),
 }) satisfies z.ZodType<OwnActivity>;
 
+/** The report of a page (logic/playtime.ts). */
+const report = z.strictObject({
+  instance: z.string(),
+  seq: z.number(),
+  state: z.enum(PLAYTIME_STATES),
+  since: z.number().nullable(),
+}) satisfies z.ZodType<Report>;
+
 export const contracts = {
+  report: contract({
+    method: 'POST',
+    path: '/api/playtime',
+    input: report,
+    output: z.object({ ok: z.boolean() }),
+    refusal: 'Ungültige Meldung.',
+  }),
   ownActivity: contract({
     method: 'GET',
     path: '/api/own-activity',

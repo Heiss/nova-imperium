@@ -8,7 +8,8 @@ import type { OwnActivity, Report } from '../../core/playtime.ts';
 import { $ } from '../dom.ts';
 import { OWN_ACTIVITY_FAILED, ownActivityHTML } from '../logic/own-activity.ts';
 import { createTracker, type Env, type Tracker } from '../logic/playtime.ts';
-import { endpoints, type Result } from '../logic/sdk.ts';
+import { endpoints, type Result, type Send } from '../logic/sdk.ts';
+import { lasting } from '../network.ts';
 import { client } from '../logic/state.svelte.ts';
 import { sdk } from '../sdk.gen.ts';
 import type { ClientFeature } from './contract.ts';
@@ -54,25 +55,16 @@ export function attach(doc: PageDoc, win: PageWin, tracker: Tracker): void {
 }
 
 /**
- * Sends a report and reads the answer to its end. `keepalive` lets the last
- * report of a closing page still leave; a lost one only shortens the
- * estimate, so nothing is retried. The body is read because a response whose
- * body nobody reads keeps its request open in the browser (until a garbage
- * collection): every heartbeat then stood as a request that never ends, and a
- * test that waits for „networkidle“ waited for ever.
+ * Sends a report over a transport that outlives the page (`lasting` of
+ * network.ts, with `keepalive`): the last report of a closing page still
+ * leaves. A lost one only shortens the estimate, so nothing is retried and
+ * nothing is shown. The transport reads the answer to its end: a response
+ * whose body nobody reads keeps its request open in the browser, and a test
+ * that waits for „networkidle“ waited for ever.
  */
-export function sendReport(
-  doFetch: (url: string, init: RequestInit) => Promise<Response>,
-  report: Report,
-): Promise<void> {
-  return doFetch('/api/playtime', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(report),
-    credentials: 'same-origin',
-    keepalive: true,
-  })
-    .then((response) => response.text())
+export function sendReport(send: Send, report: Report): Promise<void> {
+  return sdk(endpoints(send))
+    .playtime.report(report)
     .then(
       () => undefined,
       () => undefined,
@@ -85,7 +77,7 @@ const pageEnv: Env = {
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   send: (report) => {
-    void sendReport((url, init) => fetch(url, init), report);
+    void sendReport(lasting, report);
   },
   // Signed out, and in vacation mode, where nothing is recorded (#223).
   enabled: () => !!client.game && client.game.me.vacation === null,

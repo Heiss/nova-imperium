@@ -10,7 +10,9 @@ import type { User } from '../db/repos/players.ts';
 import { readReport, recordClientError, recordReport } from '../error-log.ts';
 import { fail } from '../game/context.ts';
 import type { AppDeps, Call, Handler } from './app.ts';
+import { contracts } from './contracts/errors.ts';
 import { RateLimiter } from './rate-limit.ts';
+import { Refusal, route } from './route.ts';
 
 const REPORT_THANKS = 'Danke, die Meldung ist angekommen.';
 
@@ -24,14 +26,16 @@ export function errorRoutes(
   const hour = new RateLimiter(REPORTS_PER_HOUR, 3600000, ctx.now);
   const version = d.news?.version ?? '';
   const routes: Record<string, Handler> = {
-    'POST /api/errors': (call) => {
-      const u = sessionUser(call);
-      // A day is only counted while the minute has room.
-      if (minute.limited(u.id) || day.limited(u.id))
-        return { status: 429, json: { error: 'Zu viele Fehlermeldungen.' } };
-      recordClientError(ctx, u, call.body, version);
-      return { json: { ok: true } };
-    },
+    ...Object.fromEntries([
+      route(contracts.record, (call, body) => {
+        const u = sessionUser(call);
+        // A day is only counted while the minute has room.
+        if (minute.limited(u.id) || day.limited(u.id))
+          return new Refusal(429, 'Zu viele Fehlermeldungen.');
+        recordClientError(ctx, u, body, version);
+        return { ok: true };
+      }),
+    ]),
     'POST /api/report': (call) => {
       const u = sessionUser(call);
       const report = readReport(call.body, version);

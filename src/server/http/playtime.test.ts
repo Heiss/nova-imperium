@@ -51,13 +51,17 @@ describe('POST /api/playtime and GET /api/own-activity', () => {
     );
     ctx.clock.t += 30_000;
     await call('POST', '/api/playtime', report(1, 30_000));
-    // A body naming another player changes nothing: the account is the session's.
+    // A body naming another player is refused by the contract (#560) and
+    // stores nothing; the account is the session's.
     ctx.clock.t += 10_000;
-    await call('POST', '/api/playtime', {
+    const forged = await call('POST', '/api/playtime', {
       ...report(2, 10_000, 'inactive'),
       player: 'u_Bert',
       user_id: 'u_Bert',
     });
+    expect(forged.status).toBe(400);
+    expect(forged.json).toEqual({ error: 'Ungültige Meldung.' });
+    await call('POST', '/api/playtime', report(2, 10_000, 'inactive'));
     const own = (await call('GET', '/api/own-activity?player=u_Bert')).json!;
     expect(own).toMatchObject({
       method: 1,

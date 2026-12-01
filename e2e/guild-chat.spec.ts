@@ -51,7 +51,10 @@ async function action(page: Page, data: object): Promise<string | undefined> {
   return page.evaluate(async (body) => {
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify(body),
     });
     return ((await r.json()) as { error?: string }).error;
@@ -214,7 +217,13 @@ async function chatFlow(page: Page, browser: Browser): Promise<void> {
   await expect(outsider.getByRole('heading', { name: g.title })).toBeVisible();
   await expect(log(outsider)).toHaveCount(0);
   const state = await outsider.evaluate(async () =>
-    (await fetch('/api/state')).text(),
+    (
+      await fetch('/api/state', {
+        headers: {
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
+      })
+    ).text(),
   );
   expect(state).not.toContain('Willkommen im Bund');
   expect(
@@ -317,7 +326,10 @@ async function adminFlow(page: Page, browser: Browser): Promise<void> {
   const events = await admin.evaluate(async () => {
     const r = await fetch('/api/admin/events', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify({ action: 'guildChat' }),
     });
     return (await r.json()) as {
@@ -327,7 +339,13 @@ async function adminFlow(page: Page, browser: Browser): Promise<void> {
   const id = await g.lead.evaluate(
     async () =>
       (
-        (await (await fetch('/api/state')).json()) as {
+        (await (
+          await fetch('/api/state', {
+            headers: {
+              'x-nova-build': document.documentElement.dataset.build ?? '',
+            },
+          })
+        ).json()) as {
           guilds: { own: { id: string } };
         }
       ).guilds.own.id,
@@ -415,7 +433,13 @@ async function eventsFlow(page: Page, browser: Browser): Promise<void> {
   seed({ name: vexName, ships: { lf: 5 }, res: { m: 0, c: 0, d: 10000 } });
   seed({ name: g.memberName, b: { metal: 12, crystal: 10 } });
   const target = await member.evaluate(async () => {
-    const s = (await (await fetch('/api/state')).json()) as {
+    const s = (await (
+      await fetch('/api/state', {
+        headers: {
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
+      })
+    ).json()) as {
       planet: { g: number; s: number; p: number };
     };
     return s.planet;
@@ -446,7 +470,15 @@ async function eventsFlow(page: Page, browser: Browser): Promise<void> {
   await member.reload();
   await expect(log(member)).toHaveCount(0);
   expect(
-    await vex.evaluate(async () => (await fetch('/api/state')).text()),
+    await vex.evaluate(async () =>
+      (
+        await fetch('/api/state', {
+          headers: {
+            'x-nova-build': document.documentElement.dataset.build ?? '',
+          },
+        })
+      ).text(),
+    ),
   ).not.toContain('Angriff auf');
 
   // Removal; an event can be deleted by nobody, not even the Leitung.

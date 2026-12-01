@@ -50,10 +50,12 @@ the server's security depending on the client.
   (`src/client/logic/transport.ts`). The type of `data` is the contract's
   output: the one place where the client relies on the server's check is the
   signature of `endpoints` (`src/client/logic/sdk.ts`).
-* **[E]** The first route on it is `GET /api/own-activity`; its client
-  caller lost its cast. The report of the play time (`POST /api/playtime`)
-  follows in part 2 with the client's raw `fetch` of it: its strict schema
-  would refuse the forged `player` field one of its tests sends today.
+* **[E]** The first route on it was `GET /api/own-activity` (part 1); part
+  2 adds the report of the play time (`POST /api/playtime`, with its own
+  refusal „Ungültige Meldung.“), the activity sample (`POST /api/activity`)
+  and the error log of the browser (`POST /api/errors`, whose 429 is a
+  `Refusal` of its handler). A forged `player` field in a play time report
+  is now a 400 instead of being ignored.
 * **[E]** A test (`contracts.test.ts`) checks that every contract is a
   route the server answers, once, and that `sdk.gen.ts` is current.
 * **[E]** Stryker no longer puts `// @ts-nocheck` atop the generated
@@ -62,6 +64,40 @@ the server's security depending on the client.
   the line. Mutating `scripts/gen-sdk.ts` runs those tests, because
   `scripts/gen-features.ts` imports it. No checker runs in the mutation
   run, so the other files keep the line as before.
+
+# The build check and the network of the client (part 2)
+
+* **[E]** The client sends the id of its build with every call
+  (`x-nova-build`); the server answers a call to `/api/*` of another build
+  with 409 and the code `STALE_BUILD`, after the 404 of an unknown path and
+  the 403 of a foreign origin; `/healthz` is not checked. A correctness
+  check, not a security measure: the header can be forged.
+* **[V]** The build id is a random id per `vite build` (`vite.config.ts`):
+  in the bundle as `__NOVA_BUILD__` and in `dist/build-id`, which
+  `src/server/main.ts` reads (`src/server/http/build.ts`). A server without
+  that file (the unit tests, a server without a built client) checks
+  nothing. Every build makes the open pages load again once, also a build
+  without a change of the client.
+* **[V]** The client loads the page once per build on that 409
+  (`src/client/network.ts`, `sessionStorage`); should the new page still be
+  refused, or the browser keep no storage, the call fails with the server's
+  text „Eine neue Version ist da – bitte die Seite neu laden.“ [V: the
+  text] instead of loading again and again.
+* **[E]** `src/client/network.ts` is the only module of the client that
+  calls `fetch` (ESLint `no-restricted-globals` and
+  `no-restricted-properties` for `fetch`, `XMLHttpRequest`, `EventSource`,
+  `WebSocket`, `navigator.sendBeacon`, also through `window`, `globalThis`
+  and `self`; computed access on those is forbidden). Tests are exempt.
+  The `.svelte` files are not linted yet.
+* **[E]** Its calls: `api` (the game's calls, `src/client/api.ts`), `quiet`
+  (a POST on the side that shows, reports and ends nothing: the activity
+  sample, the error log), `lasting` (the same with `keepalive`, for the play
+  time when the page goes; no `sendBeacon`, which sends no header) and `raw`
+  (the answer itself: the download of the errors, the health check). The
+  download keeps its path until the admin routes come on contracts (part 4).
+* **[V]** The page carries its build id in `data-build` of `<html>`, so the
+  calls the E2E suite sends by hand carry the build of the page they come
+  from (`buildOf` of `e2e/helpers.ts`); the id is in `app.js` anyway.
 
 # The ratchet of the type escapes
 

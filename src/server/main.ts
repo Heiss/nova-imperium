@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.ts';
+import { readBuild } from './http/build.ts';
 import { loadNews } from './news.ts';
 import { startServer } from './server.ts';
 
@@ -21,6 +22,7 @@ const running = await startServer({
   cfg: config,
   publicDir: path.join(root, 'dist/public'),
   news: loadNews(root),
+  build: readBuild(root),
 });
 console.log(
   running.ctx

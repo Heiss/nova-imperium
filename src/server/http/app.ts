@@ -11,6 +11,9 @@ import { noteServerError } from '../error-log.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import type { User } from '../db/repos/players.ts';
 import { requireAdmin } from '../game/admin.ts';
+import { STALE_BUILD, STALE_TEXT, staleBuild } from './build.ts';
+import { contracts as activity } from './contracts/activity.ts';
+import { route } from './route.ts';
 import { type Ctx, GameError, str } from '../game/context.ts';
 import { answerOf } from '../game/actions.ts';
 import { ACTIONS, ADMIN_ACTIONS, runAction } from '../game/dispatch.ts';
@@ -51,6 +54,8 @@ export interface AppDeps {
   log?: (msg: string, e?: unknown) => void;
   /** „Neuigkeiten“ from CHANGELOG.md (news.ts). */
   news?: News;
+  /** The build id of the client; a call of another build is a 409 (build.ts). */
+  build?: string | null;
 }
 
 export const COOKIE = 'nova_session';
@@ -500,10 +505,12 @@ function gameRoutes(
     },
     // An interaction and an action are manual actions in the account (#229).
     // The play time of #232 has its own route (http/playtime.ts).
-    'POST /api/activity': (call) => {
-      recordActivity(ctx, sessionUserOf(ctx, call), 'action');
-      return { json: { ok: true } };
-    },
+    ...Object.fromEntries([
+      route(activity.sample, (call) => {
+        recordActivity(ctx, sessionUserOf(ctx, call), 'action');
+        return { ok: true };
+      }),
+    ]),
     'POST /api/action': actionRoute(ctx, guard, actions, keys),
     ...adminRoutes(
       d,
@@ -597,6 +604,8 @@ async function handleApi(
   if (!handler) return json(res, 404, { error: 'Nicht gefunden.' });
   if (crossSite(req, d.cfg))
     return json(res, 403, { error: 'Anfrage abgelehnt.' });
+  if (path.startsWith('/api/') && staleBuild(d.build ?? null, req))
+    return json(res, 409, { error: STALE_TEXT, code: STALE_BUILD });
   const body = req.method === 'POST' ? await readJson(req) : {};
   const reply = await handler({
     requestId,

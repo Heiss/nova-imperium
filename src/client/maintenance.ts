@@ -3,6 +3,7 @@
 // asks the health check every 15 seconds and goes when the game is back.
 import { $ } from './dom.ts';
 import { gameIsBack } from './logic/maintenance.ts';
+import { raw } from './network.ts';
 
 const POLL_MS = 15000;
 let text: string | null = null;
@@ -33,7 +34,7 @@ export function showMaintenance(notice: string): void {
 
 async function checkBack(): Promise<void> {
   try {
-    const r = await fetch('/healthz', { cache: 'no-store' });
+    const r = await raw('/healthz', { cache: 'no-store' });
     const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;
     if (gameIsBack(r.status, body)) {
       text = null;
