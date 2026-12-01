@@ -126,6 +126,14 @@ export function nextVersion(tags: readonly string[], now: Date): string {
   return `${prefix}${micros.length ? Math.max(...micros) + 1 : 0}`;
 }
 
+/**
+ * The time of the release: now, or RELEASE_NOW (an ISO time) for the tests
+ * of release-pr.sh, which would otherwise depend on the month of the clock
+ * (the CalVer of nextVersion is the month in Europe/Berlin).
+ */
+const releaseNow = (): Date =>
+  process.env.RELEASE_NOW ? new Date(process.env.RELEASE_NOW) : new Date();
+
 export const germanDate = (now: Date): string =>
   new Intl.DateTimeFormat('de-DE', {
     timeZone: 'Europe/Berlin',
@@ -218,7 +226,7 @@ function release(version: string | undefined): number {
   const fragments = readFragments();
   const old = readIfPresent(CHANGELOG) ?? TITLE;
   const part = fragments.length
-    ? section(version, germanDate(new Date()), fragments)
+    ? section(version, germanDate(releaseNow()), fragments)
     : '';
   if (part) writeFileSync(CHANGELOG, prepend(old, part));
   writeFileSync(VERSION, `${version}\n`);
@@ -289,7 +297,7 @@ function main(): number {
     case 'check':
       return check(arg);
     case 'next-version':
-      console.log(nextVersion(usedVersions(arg), new Date()));
+      console.log(nextVersion(usedVersions(arg), releaseNow()));
       return 0;
     case 'release':
       return release(arg);

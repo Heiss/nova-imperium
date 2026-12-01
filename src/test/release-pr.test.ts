@@ -127,6 +127,9 @@ function release(
         GH_CALLS: calls,
         OPEN_PR: open,
         GH_FAIL: fail,
+        // The fixtures are releases of November 2026; the version of the
+        // next release follows the month of the clock (nextVersion).
+        RELEASE_NOW: '2026-11-15T12:00:00Z',
       },
       encoding: 'utf8',
       stdio: 'pipe',
