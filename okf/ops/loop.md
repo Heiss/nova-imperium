@@ -57,7 +57,8 @@ tasks).
   test of the owner on staging: the green complete night run and the
   upgrade tests are enough. Releases with a database migration or a change of
   the base image go out only after a green complete night run, mutation
-  included. The work starts with the safety net: #549 and the durable keys
+  included. The work starts with the safety net: #549 (dropped on
+  2026-12-01) and the durable keys
   of #551, then #546, then #540 and #541, then #547 and #548, then #542 to
   #544 and the features by topics.
 * **[E]** Decided for #547 and #548, not built yet (owner, 2026-11-30): the
@@ -74,7 +75,8 @@ tasks).
   issues that belong or fit together, and keeps them in one open planning
   issue „Themen“ (topic → issues → state); it merges Renovate's patch
   and minor updates with a green CI, a major update gets a question; the
-  export of the error log before a release ends (#549); the loop never
+  export of the error log before a release ends (#549; replaced on
+  2026-12-01: there are no reports to GitHub, the owner's export stays); the loop never
   stops and waits for new work; its state lives on GitHub (a completion
   issue per release and hotfix, hotfixes watched, a declined
   retrospective, a wait with `frage-owner`). This replaces the release on
