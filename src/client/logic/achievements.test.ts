@@ -20,6 +20,7 @@ const DAILY = {
   day: 5,
   reward: [12_000, 800, 30],
   next: [13_000, 900, 40],
+  weakest: 10,
 } as const satisfies NonNullable<AchievementState['daily']>;
 
 function view(
@@ -76,9 +77,9 @@ describe('the daily reward', () => {
   it('names the streak, today and tomorrow with the minutes of the day', () => {
     const { daily } = achievementsPage(view({ daily: { ...DAILY } }));
     expect(daily).toEqual({
-      streak: 'Anmeldeserie: 1.234 Tage (Tageswechsel um 00:00 UTC)',
+      streak: 'Anmeldeserie: 1.234 Tage (Tageswechsel um 00:05 UTC)',
       day: expect.stringMatching(
-        /^Tag 5 der Runde: [\d.]+ Minuten der mittleren Stundenproduktion aller Spieler$/,
+        /^Tag 5 der Runde: [\d.]+ Minuten der mittleren Stundenproduktion, festgelegt um 00:05 UTC, ohne die schwächsten 10 % der Spieler$/,
       ),
       today: 'Heute: Adamant 12.000 · Psikristall 800 · Promethium 30',
       claimed: false,
@@ -86,6 +87,12 @@ describe('the daily reward', () => {
         /^Morgen \([\d.]+ Minuten, bei gleicher Produktion\): Adamant 13\.000 · Psikristall 900 · Promethium 40$/,
       ),
     });
+  });
+
+  it('names all players when no share is left out (#479)', () => {
+    expect(
+      achievementsPage(view({ daily: { ...DAILY, weakest: 0 } })).daily?.day,
+    ).toMatch(/festgelegt um 00:05 UTC, aller Spieler$/);
   });
 
   it('knows a claimed reward', () => {
