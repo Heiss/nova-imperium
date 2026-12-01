@@ -34,8 +34,13 @@ server (parts 1, 2, 3, 7) are in [System architecture](/architecture/system.md).
 * **[V]** `afford` and `maxAfford` (`core/economy.ts`) count the stocks in
   whole units: 99.9 does not pay 100.
 * **[V]** The table, not the exact calculation: `core/power-table.ts` holds
-  the powers 0 to 100 of 1.1, 1.5, 1.6, 1.8 and 2, written once from
-  `Math.pow` on Node, so every value is the one the server used before.
+  the powers 0 to 100 of 1.1, 1.5, 1.6, 1.8 and 2, written by
+  `scripts/power-table.ts` from `Math.pow` of the server's Node (the one of
+  `.node-version`), so every value is the one the server used before. V8
+  itself changed `Math.pow` between Node 22 and 24 (1.1⁴ is
+  1.4641000000000006 on 22 and 1.4641000000000004 on 24), so the table must
+  come from the server's version: the CI runs the check on that Node, and a
+  table written on another one fails it.
   `power()` (`core/power.ts`) reads it and goes on by repeated
   multiplication above it and for any other base. Repeated multiplication
   alone would have changed production values in the last bit from level 6
