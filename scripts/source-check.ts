@@ -95,13 +95,31 @@ export function blocksOf(markdown: string): Block[] {
 export const isDecision = (text: string): boolean => text.includes('[E]');
 
 const ISSUE = /(?<![\w&/])#\d+\b/;
-const ISSUE_URL = /github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+/i;
 const DATE = /\b20\d\d-\d\d-\d\d\b/;
 
-/** Whether a text names a source: an issue, or the owner with a date. */
-export const hasSource = (text: string): boolean =>
+/** The repository of the check when GITHUB_REPOSITORY does not name one. */
+export const DEFAULT_REPO = 'Heiss/nova-imperium';
+
+/** A text as the literal part of a regular expression. */
+export const escapeRegExp = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The address of an issue or pull request of `repo` itself, with its number:
+ * `https://github.com/<repo>/issues/N` (or `/pull/N`) at the start of a line
+ * or after a space, „(“, „[“ or „<“; owner and name in any case. Another
+ * repository or another host is no source.
+ */
+export const issueUrl = (repo: string, global = false): RegExp =>
+  new RegExp(
+    `(?:^|[\\s(\\[<])https://github\\.com/${escapeRegExp(repo)}/(?:issues|pull)/(\\d+)\\b`,
+    global ? 'gim' : 'im',
+  );
+
+/** Whether a text names a source: an issue of `repo`, or the owner with a date. */
+export const hasSource = (text: string, repo = DEFAULT_REPO): boolean =>
   ISSUE.test(text) ||
-  ISSUE_URL.test(text) ||
+  issueUrl(repo).test(text) ||
   (/\bowner\b/i.test(text) && DATE.test(text));
 
 /** The lines of a hunk header of `-U0` on the new side: the added ones, or those around a removal. */
@@ -147,6 +165,7 @@ export function unsourced(
   file: string,
   markdown: string,
   touched: ReadonlySet<number> | null,
+  repo = DEFAULT_REPO,
 ): string[] {
   return blocksOf(markdown)
     .filter((b) => isDecision(b.text))
@@ -155,7 +174,7 @@ export function unsourced(
       for (let n = b.from; n <= b.to; n++) if (touched.has(n)) return true;
       return false;
     })
-    .filter((b) => !hasSource(`${b.context}\n${b.text}`))
+    .filter((b) => !hasSource(`${b.context}\n${b.text}`, repo))
     .map((b) => `${file}:${b.from}: ${b.text.split('\n')[0]!.trim()}`);
 }
 
@@ -183,11 +202,7 @@ export function issueRefs(body: string, repo: string, own: number): number[] {
   const refs: number[] = [];
   for (const m of body.matchAll(/(?<![\w&/])#(\d+)\b/g))
     refs.push(Number(m[1]));
-  const url = new RegExp(
-    `github\\.com/${repo.replace(/[.]/g, '\\.')}/(?:issues|pull)/(\\d+)`,
-    'gi',
-  );
-  for (const m of body.matchAll(url)) refs.push(Number(m[1]));
+  for (const m of body.matchAll(issueUrl(repo, true))) refs.push(Number(m[1]));
   return [...new Set(refs)].filter((n) => n !== own);
 }
 
@@ -247,6 +262,8 @@ export async function prFailure(
   return `None of the linked issues (${refs.map((n) => `#${n}`).join(', ')}) has a comment that starts with „Geklärt“.`;
 }
 
+const repoOfEnv = (): string => process.env.GITHUB_REPOSITORY || DEFAULT_REPO;
+
 function markdownFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
@@ -268,7 +285,7 @@ function okf(base: string | undefined): number {
   const missing = [...changedLines(diff)]
     .filter(([file]) => file.endsWith('.md'))
     .flatMap(([file, lines]) =>
-      unsourced(file, readFileSync(file, 'utf8'), lines),
+      unsourced(file, readFileSync(file, 'utf8'), lines, repoOfEnv()),
     );
   for (const m of missing)
     console.log(
@@ -280,7 +297,7 @@ function okf(base: string | undefined): number {
 
 function count(): number {
   const missing = markdownFiles('okf').flatMap((file) =>
-    unsourced(file, readFileSync(file, 'utf8'), null),
+    unsourced(file, readFileSync(file, 'utf8'), null, repoOfEnv()),
   );
   for (const m of missing) console.log(m);
   console.log(`${missing.length} [E] in okf/ without a source today.`);
@@ -296,7 +313,7 @@ async function pr(): Promise<number> {
       author: env.PR_AUTHOR ?? '',
       head: env.PR_HEAD ?? '',
       labels: (env.PR_LABELS ?? '').split(',').filter(Boolean),
-      repo: env.GITHUB_REPOSITORY ?? '',
+      repo: repoOfEnv(),
     },
     fetch,
     env.GITHUB_TOKEN ?? '',

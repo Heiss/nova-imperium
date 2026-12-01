@@ -5,10 +5,12 @@ import {
   blocksOf,
   changedLines,
   clarified,
+  escapeRegExp,
   exemption,
   type Fetch,
   hasSource,
   issueRefs,
+  issueUrl,
   type PullRequest,
   prFailure,
   unsourced,
@@ -105,6 +107,38 @@ describe('the source of an [E] (#554)', () => {
     expect(hasSource('**[E]** ownership 2026-11-16')).toBe(false);
   });
 
+  it('takes the address of an issue of this repository only (CodeQL)', () => {
+    const own = 'https://github.com/heiss/NOVA-imperium/pull/7';
+    for (const text of [
+      own,
+      `(${own})`,
+      `[x](${own})`,
+      `<${own}>`,
+      `a\n${own}`,
+    ])
+      expect(hasSource(text)).toBe(true);
+    for (const text of [
+      'https://github.com/Other/repo/issues/7',
+      'https://evil.com/github.com/Heiss/nova-imperium/issues/7',
+      'evil.com/https://github.com/Heiss/nova-imperium/issues/7',
+      'https://github.com/Heiss/nova-imperium-fork/issues/7',
+      'https://github.com/Heiss/nova-imperium/issues/x7',
+      'github.com/Heiss/nova-imperium/issues/7',
+    ])
+      expect(hasSource(text)).toBe(false);
+    // The repository of the check, from GITHUB_REPOSITORY.
+    expect(hasSource('https://github.com/a/b/issues/1', 'a/b')).toBe(true);
+    expect(hasSource('https://github.com/a/b/issues/1')).toBe(false);
+    expect(
+      unsourced(
+        'okf/a.md',
+        '* **[E]** https://github.com/a/b/issues/1',
+        null,
+        'a/b',
+      ),
+    ).toEqual([]);
+  });
+
   it('finds the new or changed [E] without a source, also with its parent as source', () => {
     const md = [
       '* **[E]** sourced (owner, 2026-11-16)',
@@ -197,6 +231,21 @@ describe('the clarified issue of a pull request (#554)', () => {
     expect(issueRefs('https://github.com/a.b/c/issues/7', 'a.b/c', 1)).toEqual([
       7,
     ]);
+  });
+
+  it('escapes every sign of a regular expression in the repository (CodeQL)', () => {
+    expect(escapeRegExp('a.b*c+d?e^f$g{h}i(j)k|l[m]n\\o')).toBe(
+      'a\\.b\\*c\\+d\\?e\\^f\\$g\\{h\\}i\\(j\\)k\\|l\\[m\\]n\\\\o',
+    );
+    expect(issueRefs('https://github.com/a+/b/issues/3', 'a+/b', 1)).toEqual([
+      3,
+    ]);
+    expect(issueRefs('https://github.com/aa/b/issues/3', 'a+/b', 1)).toEqual(
+      [],
+    );
+    expect(issueRefs('https://github.com/a/b/issues/3', 'a?/b', 1)).toEqual([]);
+    expect(issueUrl('x/y', true).flags).toBe('gim');
+    expect(issueUrl('x/y').flags).toBe('im');
   });
 
   it('is clarified by a comment that starts with „Geklärt“', () => {
