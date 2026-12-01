@@ -50,9 +50,11 @@ when the second built on the first.
   never push to main, open no pull request.
 * Before every push to a pull request into `main`: `git fetch origin && git
   merge origin/main` (no rebase), then `git merge-base --is-ancestor
-  origin/main HEAD`. A head that lacks the base of its pull request fails
-  „Detect changes“ at once and runs no expensive job (owner, 2026-11-27,
-  #431, 203b and 205a).
+  origin/main HEAD` (owner, 2026-11-27, #431, 203b and 205a). **[V]** Since
+  #553 „Detect changes“ no longer refuses a head that lacks `main`; once
+  the merge queue of `main` is on (O33), a branch takes `main` in only on
+  a conflict or when it needs code from `main`, and this rule falls away.
+
 * Never lower a mutation floor, never weaken or skip a test. A branch does
   not touch `mutation-floors.txt` at all and records no floor of a new file:
   the floors are written by the main agent from the merged report of a

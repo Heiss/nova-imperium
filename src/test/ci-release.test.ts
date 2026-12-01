@@ -274,7 +274,7 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
       vcs('checkout', '-q', 'main');
     };
 
-  it('fails a pull request into main whose head lacks main, and says how to fix it (#431)', () => {
+  it('runs a pull request into main whose head lacks main as any other: the merge queue tests the merged result (#553, replaces #431)', () => {
     const env: Record<string, string> = {};
     const { code, out, written } = detectIn(
       ['src/core/economy.ts'],
@@ -282,12 +282,11 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
       undefined,
       mainMoved(env),
     );
-    expect(code).toBe(1);
-    expect(out).toMatch(
-      /::error::The head [0-9a-f]{40} does not contain the current main [0-9a-f]{40}\. Run: git fetch origin && git merge origin\/main, then push \(#431\)\./,
-    );
-    expect(out).toContain(env.PR_BASE);
-    expect(written).toBe('');
+    expect(code, out).toBe(0);
+    expect(out).not.toContain('::error::');
+    expect(field(written, 'code')).toBe('true');
+    expect(field(written, 'mutation')).toBe('partial');
+    expect(field(written, 'mutation-files')).toBe('["src/core/economy.ts"]');
   });
 
   it('runs the image checks when the helper of the static QEMU changes, not for the release script (#449, #456)', () => {
@@ -299,17 +298,15 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
     );
   });
 
-  it('fails closed when the check itself fails (#431)', () => {
-    const { code, out, written } = detectIn(['src/core/economy.ts'], {
+  it('fails closed on a base it cannot compare with', () => {
+    const { code, written } = detectIn(['src/core/economy.ts'], {
       PR_BASE: '0123456789abcdef0123456789abcdef01234567',
     });
-    expect(code).toBe(1);
-    expect(out).toContain('::error::Cannot check whether the head');
-    expect(out).toContain('run the job again (#431).');
+    expect(code).not.toBe(0);
     expect(written).toBe('');
   });
 
-  it('runs as before when the head contains main, and leaves hotfix and release pull requests to their rules (#431)', () => {
+  it('runs as before when the head contains main, and leaves hotfix and release pull requests to their rules after main moved', () => {
     const fine = detectIn(['src/core/economy.ts']);
     expect(fine.code).toBe(0);
     expect(fine.out).not.toContain('#431');
@@ -332,6 +329,93 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
       expect(out).not.toContain('#431');
       expect(code, out).toBe(0);
     }
+  });
+
+  /** The inputs of a group of the merge queue of main, refs in full (#553). */
+  const group = {
+    EVENT: 'merge_group',
+    PR_BASE_REF: 'refs/heads/main',
+    PR_HEAD_REF: 'refs/heads/gh-readonly-queue/main/pr-553-0123456',
+  };
+
+  it('detects the changes of a group of the merge queue as for a pull request into main, against the base of the group (#553)', () => {
+    for (const [changed, expected] of [
+      [['src/core/economy.ts'], 'code=true\nimage=false\nmutation=partial'],
+      [['okf/ops/x.md'], 'code=false\nimage=false\nmutation=false'],
+      [['Dockerfile'], 'code=true\nimage=true\nmutation=false'],
+    ] as const) {
+      const queued = detectIn([...changed], group);
+      const pull = detectIn([...changed]);
+      expect(queued.code, queued.out).toBe(0);
+      expect(queued.written).toContain(expected);
+      expect(queued.written).toBe(pull.written);
+    }
+  });
+
+  it('runs the nightly lookup for a group as for a pull request into main (#553, #370)', () => {
+    rmSync(ghCalls, { force: true });
+    const { written } = detectIn(['src/core/economy.ts'], {
+      ...group,
+      NIGHTLY_RUNS: `[${nightlyRun('failure')}]`,
+    });
+    expect(field(written, 'mutation')).toBe('true');
+    expect(readFileSync(ghCalls, 'utf8')).toContain('mutation.yml');
+  });
+
+  /**
+   * A head that changes the mutation configuration and then only merged a
+   * main that moved on (#167); the commands gh was asked for.
+   */
+  const mergedMain = (env: Record<string, string>) => {
+    const from = base();
+    head('stryker.config.json');
+    vcs('checkout', '-q', '-b', 'moved', from);
+    put('okf/ops/moved.md', 'moved\n');
+    vcs('add', '-A');
+    vcs('commit', '-q', '-m', 'main moved');
+    const moved = vcs('rev-parse', 'HEAD');
+    vcs('checkout', '-q', 'main');
+    vcs('merge', '-q', '--no-edit', 'moved');
+    const to = vcs('rev-parse', 'HEAD');
+    rmSync(output, { force: true });
+    rmSync(ghCalls, { force: true });
+    const result = bash(
+      detect,
+      {
+        EVENT: 'pull_request',
+        PR_BASE: moved,
+        HEAD_SHA: to,
+        PR_HEAD: to,
+        PR_HEAD_REF: 'claude/x',
+        PR_BASE_REF: 'main',
+        GITHUB_REPOSITORY: 'owner/game',
+        GITHUB_OUTPUT: output,
+        PATH: `${ghBin}:${process.env.PATH}`,
+        GH_CALLS: ghCalls,
+        NIGHTLY_RUNS: '[]',
+        ...env,
+      },
+      repo,
+    );
+    return { ...result, written: textOf(output) ?? '', calls: textOf(ghCalls) };
+  };
+
+  it('takes over no mutation result in a group of the merge queue (#553, #167)', () => {
+    // A pull request looks for the result of the head before …
+    const pull = mergedMain({});
+    expect(pull.code, pull.out).toBe(0);
+    expect(pull.calls).toContain('/check-runs');
+    // … a group of the queue never does: it is a tree of its own.
+    const queued = mergedMain(group);
+    expect(queued.code, queued.out).toBe(0);
+    expect(field(queued.written, 'mutation')).toBe('true');
+    expect(queued.calls).toBeNull();
+  });
+
+  it('runs the checks of the code for a release pull request in the queue: a group has no release head (#553, [V])', () => {
+    const queued = detectIn(['VERSION'], group);
+    expect(queued.code, queued.out).toBe(0);
+    expect(field(queued.written, 'code')).toBe('true');
   });
 
   it('mutates one changed source file only', () => {
@@ -692,6 +776,53 @@ describe('CI Gate', () => {
     }
   });
 
+  /** A group of the merge queue: no head or base ref of a pull request. */
+  const queued = {
+    EVENT: 'merge_group',
+    PR_HEAD: '',
+    HEAD_REF: '',
+    BASE_REF: '',
+  };
+
+  it('accepts a group of the merge queue as a pull request into main, without the fragment check (#553)', () => {
+    for (const env of [{}, skipped, partial]) {
+      const { code, out } = evaluate({
+        ...queued,
+        ...env,
+        FRAGMENTS: 'skipped',
+      });
+      expect(code, out).toBe(0);
+    }
+    // Every job the detection asked for must succeed in the group too.
+    const red = evaluate({ ...queued, FRAGMENTS: 'skipped', E2E: 'failure' });
+    expect(red.code).toBe(1);
+    expect(red.out).toContain(
+      '::error::E2E tests must succeed (result: failure)',
+    );
+  });
+
+  it('refuses a proof, a taken-over result and the nightly rule in a group (#553)', () => {
+    const proof = evaluate({
+      ...queued,
+      CHECK: 'skipped',
+      PROOF_CHECK: 'CI run 1',
+    });
+    expect(proof.code).toBe(1);
+    expect(proof.out).toContain(
+      'a proof of an earlier run counts only on a push',
+    );
+    for (const MUTATED of ['reuse', 'nightly']) {
+      const { code } = evaluate({
+        ...queued,
+        MUTATED,
+        MUTATION_PLAN: 'skipped',
+        MUTATION_SHARDS: 'skipped',
+        MUTATION: 'skipped',
+      });
+      expect(code, MUTATED).toBe(1);
+    }
+  });
+
   it('keeps every other pull request as before', () => {
     expect(evaluate({}).code).toBe(0);
     expect(evaluate(skipped).code).toBe(0);
@@ -965,10 +1096,10 @@ describe('gitleaks in ci.yml (owner, 2026-11-25, 143a; 2026-11-26, 153a)', () =>
   it('scans only the commits of a pull request, the range given as data', () => {
     expect(step).toContain('EVENT: ${{ github.event_name }}');
     expect(step).toContain(
-      'BASE_SHA: ${{ github.event.pull_request.base.sha }}',
+      'BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}',
     );
     expect(step).toContain(
-      'HEAD_SHA: ${{ github.event.pull_request.head.sha }}',
+      'HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}',
     );
     // No expression of the event inside the script itself.
     expect(script).not.toContain('${{');
@@ -978,6 +1109,16 @@ describe('gitleaks in ci.yml (owner, 2026-11-25, 143a; 2026-11-26, 153a)', () =>
       `gitleaks git . --log-opts="$RANGE" --redact --no-banner ${REPORT}`,
     );
     expect(pr.code).toBe(0);
+  });
+
+  it('scans only the commits of a group of the merge queue beyond its base (#553)', () => {
+    const queued = scan({
+      EVENT: 'merge_group',
+      BASE_SHA: 'b0',
+      HEAD_SHA: 'g1',
+    });
+    expect(queued.range).toBe('b0..g1');
+    expect(queued.code).toBe(0);
   });
 
   it('scans the whole history of all refs for a push and the nightly run, redacted, not verbose', () => {
@@ -1075,10 +1216,18 @@ describe('the events of ci.yml', () => {
       )
       .filter((c) => c !== null);
     expect(checkouts).toEqual([
-      "if: github.event_name == 'pull_request'",
+      "if: github.event_name == 'pull_request' || github.event_name == 'merge_group'",
       "if: github.event_name == 'push' || github.event_name == 'schedule'",
     ]);
     expect(job).toContain('node-version-file: .node-version');
+  });
+
+  it('run for every group of the merge queue of main (#553)', () => {
+    expect(CI).toContain('\n  merge_group:\n    types: [checks_requested]\n');
+    // A group is never cancelled by the next one: the queue waits for it.
+    expect(CI).toContain(
+      "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+    );
   });
 
   it('run every night on main (#387 part 3)', () => {

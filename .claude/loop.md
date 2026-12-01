@@ -128,6 +128,13 @@ interface is German.
    own), never „Update branch“ and never a push to its branch. Merge it
    when its CI Gate is green on a head up to date with `main` (O4). One at
    a time; a major update and a minor one below 1.0 wait for the owner.
+   Once the merge queue of `main` is on (O33, #553): „merge“ in this file
+   means putting the pull request into the queue when its CI Gate is green
+   and every finding is answered (O4); never update a branch for the
+   merge, take `main` in only on a conflict or when the branch needs code
+   from `main`; a group that turns red throws its pull request out of the
+   queue, and it goes back to its subagent like a red CI (the section
+   „Merge queue of main“ of `okf/ops/branching-release.md`).
    Also follow up GitHub's
    Dependabot alerts that have no Renovate security pull request; a small
    bug or cleanup issue (`bug`, `ready`, `Geklärt`) may be the next issue
