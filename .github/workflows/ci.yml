@@ -331,6 +331,16 @@ jobs:
           # mutate) proves its mutation jobs, any other value does not
           # (scripts/already-tested.ts, #342).
           echo "::notice title=Mutation jobs::$mutation"
+      # A hint, never a gate, on a feature pull request that changes
+      # production files in more than 4 directories outside its feature
+      # folders (scripts/change-width.ts, #546): a warning and a line in the
+      # summary of the job.
+      - name: Width of the change (a hint)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: git diff --name-only --no-renames "$PR_BASE" "$HEAD_SHA" | node scripts/change-width.ts || true
 
   # Every pull request that changes the game brings a German changelog
   # fragment in changes/, or carries the label "kein-changelog"; all

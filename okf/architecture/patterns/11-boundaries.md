@@ -30,3 +30,8 @@ description: 'The dependency rules the CI Gate enforces between the core, the fe
   `src/features/index.server.gen.ts` to every file outside `src/server`,
   tests included; `server-parts-on-server` lets that index import the
   `*.server.ts` parts. `src/test/boundaries.test.ts` checks both.
+* **[V]** Built with #546 (part A): the rules `client-parts-browser-only`
+  and `client-parts-in-browser` for the `*.client.ts` parts, and the
+  ratchets of the short names and of the core files that exactly one
+  feature imports, with the hint on wide feature changes
+  ([Code checks as ratchets](/ops/code-checks.md)).
