@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { addPlanet, addUser } from '../test-helpers.ts';
 import { asAdmin, start } from '../../test/http.ts';
-import { KEPT_MS } from './action-keys.ts';
+import { KEPT_MS, STORED_MS } from './action-keys.ts';
 import { ACTIONS_PER_MINUTE } from './action-limit.ts';
 
 const KEY = 'idempotency-key';
@@ -82,14 +82,18 @@ describe('POST /api/action with a key (#450)', () => {
     expect(audits(s, 'rename')).toEqual(['ok', 'ok']);
   });
 
-  it('runs a key again after its time', async () => {
+  it('runs a key again after its time: the time of the table, not of the memory (#551)', async () => {
     const s = await anna();
     const rename = (name: string) =>
       s.call('POST', '/api/action', { type: 'rename', name }, { [KEY]: 'k' });
     await rename('Eins');
+    // Past the time of the memory, the table still has the key.
     s.ctx.clock.t += KEPT_MS;
     await rename('Zwei');
-    expect(s.ctx.planets.home('u_Anna')!.name).toBe('Zwei');
+    expect(s.ctx.planets.home('u_Anna')!.name).toBe('Eins');
+    s.ctx.clock.t += STORED_MS;
+    await rename('Drei');
+    expect(s.ctx.planets.home('u_Anna')!.name).toBe('Drei');
   });
 
   it('gives a refusal again, without running it a second time', async () => {

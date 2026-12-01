@@ -83,14 +83,30 @@ description: 'Server actions as commands, their checks in pure functions of the 
   most 240 keys per player (twice the 120 actions of a minute, room for the
   admin writes; the oldest finished key goes first, a run in progress is
   never dropped). Every request with a key first drops the keys past their
-  time and the players left without one, of every player; a restart forgets
-  them. An answer is kept without its `state`, which a repeat builds anew.
+  time and the players left without one, of every player. An answer is
+  kept without its `state`, which a repeat builds anew.
   Kept are only final outcomes: an answer below 500 or a
   refusal of the game. The refusal of the limit of actions („Zu viele
   Aktionen …“) is a refusal of the game too, so a repeat of its key gets it
   again (by design). A busy database (503 `ACTION_DB_BUSY`), a server
   error, a missing session and every other failure are forgotten, so a
   resend runs again.
+* **[E]** The outcomes of the keys are stored durably, so a restart keeps
+  them (owner, 2026-12-01, #551; part of the safety net of #547).
+  **[V]** As built: the table `action_keys` (player, route, key, outcome as
+  JSON, time; migration `20261201T0100-action-keys`, repository
+  `actionKeys`), kept 10 minutes (`STORED_MS`) and purged by the hourly
+  sweep; a deleted account takes its keys with it. The memory stays as a
+  cache in front of it: a key the memory no longer has (60 s past, or after
+  a restart) is read from the table. A final outcome is written right after
+  the run ended, in the same synchronous step, not inside the transaction
+  of the action: that transaction also holds what a refusal writes (the
+  notes of the limit of actions) and the answer of a busy database, so the
+  run is not wrapped; between the commit of the action and the row there is
+  no await. An answer that is a file is not stored. The refusal of the game
+  is stored as its message and thrown again. `src/server/http/action-keys.restart.test.ts`
+  runs an action, starts a new server on the same database and repeats the
+  key: the first outcome, nothing twice.
 * **[V]** A repeat gets the outcome of the first run, an answer with a
   `state` with the state of now (`freshState`); it runs no handler, writes
   no audit entry, records no activity and is not counted against the limit

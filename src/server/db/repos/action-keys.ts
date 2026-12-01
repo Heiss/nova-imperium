@@ -1,0 +1,57 @@
+// The stored outcomes of the action keys (#450, #551): one row per player,
+// route and key, the outcome of the first run as JSON and when it ended.
+// src/server/http/action-keys.ts keeps them in memory as a cache in front of
+// this table and reads it after a restart.
+import type { Db } from '../database.ts';
+import type { RepositoryModule } from './contract.ts';
+
+export interface ActionKeyRows {
+  /** The outcome of the key, kept since `since` or later, or null. */
+  get(player: string, route: string, key: string, since: number): string | null;
+  /** Stores the outcome of a key; a later outcome of the same key replaces it. */
+  put(
+    player: string,
+    route: string,
+    key: string,
+    outcome: string,
+    at: number,
+  ): void;
+  /** Drops the keys that ended before `before`; how many went. */
+  purge(before: number): number;
+}
+
+class SqliteActionKeys implements ActionKeyRows {
+  private readonly db: Db;
+  constructor(db: Db) {
+    this.db = db;
+  }
+
+  get(player: string, route: string, key: string, since: number) {
+    const row = this.db
+      .prepare(
+        'SELECT outcome FROM action_keys WHERE player = ? AND route = ? AND key = ? AND at >= ?',
+      )
+      .get(player, route, key, since) as { outcome: string } | undefined;
+    return row?.outcome ?? null;
+  }
+
+  put(player: string, route: string, key: string, outcome: string, at: number) {
+    this.db
+      .prepare(
+        `INSERT INTO action_keys (player, route, key, outcome, at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (player, route, key) DO UPDATE SET outcome = excluded.outcome, at = excluded.at`,
+      )
+      .run(player, route, key, outcome, at);
+  }
+
+  purge(before: number): number {
+    return this.db.prepare('DELETE FROM action_keys WHERE at < ?').run(before)
+      .changes;
+  }
+}
+
+/** The stored outcomes of the action keys (#551). */
+export const repository = {
+  key: 'actionKeys',
+  make: (db: Db): ActionKeyRows => new SqliteActionKeys(db),
+} as const satisfies RepositoryModule;

@@ -8,6 +8,7 @@ import {
   KEPT_MS,
   KEYS_PER_PLAYER,
   keyOf,
+  STORED_MS,
 } from './action-keys.ts';
 import { ACTIONS_PER_MINUTE } from './action-limit.ts';
 import type { Reply } from './app.ts';
@@ -282,5 +283,133 @@ describe('the state of a repeat (#450, 4A)', () => {
       json: { ok: true },
     });
     expect(freshState({ status: 204 }, () => 'now')).toEqual({ status: 204 });
+  });
+});
+
+/** A table of keys in memory, as the repository keeps them (#551). */
+function table() {
+  const rows = new Map<string, { outcome: string; at: number }>();
+  const id = (p: string, r: string, k: string) => `${p}|${r}|${k}`;
+  return {
+    rows,
+    get: (p: string, r: string, k: string, since: number) => {
+      const row = rows.get(id(p, r, k));
+      return row && row.at >= since ? row.outcome : null;
+    },
+    put: (p: string, r: string, k: string, outcome: string, at: number) =>
+      void rows.set(id(p, r, k), { outcome, at }),
+    purge: (before: number) => {
+      let n = 0;
+      for (const [k, row] of rows)
+        if (row.at < before) {
+          rows.delete(k);
+          n++;
+        }
+      return n;
+    },
+  };
+}
+
+describe('the stored keys (#551)', () => {
+  const K = '/api/action k1';
+
+  function stored() {
+    let t = 1_000_000;
+    const rows = table();
+    return {
+      rows,
+      /** A server: its own memory, the same table. */
+      boot: () => actionKeys(() => t, rows),
+      later: (ms: number) => {
+        t += ms;
+      },
+    };
+  }
+
+  it('keeps a final answer in the table, and a new server answers its repeat without running', () => {
+    const s = stored();
+    const run = vi.fn(() => ({ json: { ok: true, state: { big: 1 } } }));
+    s.boot().once('p', K, run);
+    expect([...s.rows.rows.keys()]).toEqual(['p|/api/action|k1']);
+    // The state is not stored; its mark is, so a repeat gets the state of now.
+    expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
+      reply: { json: { ok: true, state: null } },
+    });
+    const again = s
+      .boot()
+      .once('p', K, run, (r) => freshState(r, () => ({ now: 1 })));
+    expect(run).toHaveBeenCalledOnce();
+    expect(again).toEqual({ json: { ok: true, state: { now: 1 } } });
+  });
+
+  it('keeps a refusal of the game and throws it again on a new server', () => {
+    const s = stored();
+    const run = vi.fn((): Reply => {
+      throw new GameError('Nein.');
+    });
+    expect(() => s.boot().once('p', K, run)).toThrow('Nein.');
+    const next = s.boot();
+    expect(() => next.once('p', K, run)).toThrow(GameError);
+    expect(() => next.once('p', K, run)).toThrow('Nein.');
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it('stores no failure, no answer of 500 and no file', () => {
+    const s = stored();
+    expect(() =>
+      s.boot().once('p', K, () => {
+        throw new Error('kaputt');
+      }),
+    ).toThrow('kaputt');
+    s.boot().once('p', '/api/action k2', () => ({ status: 503 }));
+    s.boot().once('p', '/api/action k3', () => ({
+      file: { type: 'application/zip', name: 'a.zip', body: new Uint8Array() },
+    }));
+    expect(s.rows.rows.size).toBe(0);
+  });
+
+  it('stores the final answer of a run that awaits, once it ends', async () => {
+    const s = stored();
+    await s.boot().once('p', K, () => Promise.resolve(ok(1)));
+    const run = vi.fn(() => ok(2));
+    expect(s.boot().once('p', K, run)).toEqual(ok(1));
+    expect(run).not.toHaveBeenCalled();
+    await expect(
+      s
+        .boot()
+        .once('p', '/api/action k9', () => Promise.resolve({ status: 500 })),
+    ).resolves.toEqual({ status: 500 });
+    expect(s.rows.rows.has('p|/api/action|k9')).toBe(false);
+  });
+
+  it('keeps a key per player and route, for its 10 minutes, and the sweep drops it after', () => {
+    const s = stored();
+    s.boot().once('p', K, () => ok(1));
+    const run = vi.fn(() => ok(2));
+    s.boot().once('q', K, run);
+    s.boot().once('p', '/api/admin/x k1', run);
+    expect(run).toHaveBeenCalledTimes(2);
+    s.later(STORED_MS);
+    expect(s.boot().once('p', K, run)).toEqual(ok(1));
+    s.later(1);
+    const keys = s.boot();
+    keys.sweep();
+    expect(s.rows.rows.size).toBe(0);
+    expect(keys.once('p', K, run)).toEqual(ok(2));
+    expect(s.rows.rows.size).toBe(1);
+  });
+
+  it('runs a key whose row cannot be read, and replaces the row', () => {
+    const s = stored();
+    for (const bad of ['{', '{"reply":1}', '{"refused":2}', 'null']) {
+      s.rows.put('p', '/api/action', 'k1', bad, 1_000_000);
+      const run = vi.fn(() => ok(3));
+      expect(s.boot().once('p', K, run)).toEqual(ok(3));
+      expect(run).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('sweeps nothing without a table', () => {
+    expect(() => actionKeys(() => 0).sweep()).not.toThrow();
   });
 });

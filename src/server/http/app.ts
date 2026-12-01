@@ -709,7 +709,8 @@ export function createApp(d: AppDeps): {
   );
   const guard = limitGuard(limiter, d.cfg);
   const actions = actionLimit(d.ctx);
-  const keys = actionKeys(d.ctx.now);
+  // The keys are stored, so a restart keeps them (#551).
+  const keys = actionKeys(d.ctx.now, d.ctx.actionKeys);
   const errors = errorRoutes(d, (call) => sessionUserOf(d.ctx, call));
   const table = Object.entries({
     ...accountRoutes(d, guard),
@@ -724,6 +725,7 @@ export function createApp(d: AppDeps): {
     sweep: () => {
       limiter.sweep();
       actions.sweep();
+      keys.sweep();
       errors.sweep();
       security.purgeAccountTokens(d.ctx);
       passkeys.purgePasskeyChallenges(d.ctx);
