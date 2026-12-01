@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SmtpConfig } from './config.ts';
-import { createMailer, invitationMail, transportOptions } from './mail.ts';
+import {
+  accountDeletedMail,
+  createMailer,
+  invitationMail,
+  transportOptions,
+} from './mail.ts';
 
 const smtp: SmtpConfig = {
   host: 'mail.example.org',
@@ -66,5 +71,18 @@ describe('mail', () => {
     expect(m.text).toContain('Anna lädt dich zu Nova Imperium ein');
     expect(m.text).toContain('\nhttps://x.org/#invite=t\n');
     expect(m.text).toContain('bis 13.11.2026, 12:00 Uhr');
+  });
+});
+
+describe('the mail of a deleted account (#541)', () => {
+  it.each([
+    ['Zweitkonto', 'Grund: Zweitkonto.'],
+    ['Zweitkonto.', 'Grund: Zweitkonto.'],
+    ['Beleidigung!', 'Grund: Beleidigung!'],
+    ['Warum fragst du?', 'Grund: Warum fragst du?'],
+  ])('ends the reason %j with one mark (#570)', (reason, end) => {
+    expect(accountDeletedMail('a@example.org', reason).text).toBe(
+      `Dein Konto bei Nova Imperium wurde von der Spielleitung gelöscht. ${end}`,
+    );
   });
 });

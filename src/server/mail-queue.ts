@@ -52,11 +52,7 @@ export async function sendQueued(
   mailer: Mailer | null,
 ): Promise<QueueResult> {
   const now = ctx.now();
-  const rows = ctx.db
-    .prepare(
-      'SELECT id, recipient, subject, text, purpose, created FROM mail_queue WHERE due <= ? ORDER BY due, id',
-    )
-    .all(now) as Row[];
+  const rows = claim(ctx, now);
   const result: QueueResult = { sent: 0, waiting: 0, given: 0 };
   for (const r of rows) {
     if (await sent(mailer, r)) {
@@ -77,6 +73,25 @@ export async function sendQueued(
     }
   }
   return result;
+}
+
+/**
+ * The due mails, claimed for this sweep (#570): their next try moves an hour
+ * on before the first is sent, so a sweep that starts while this one waits
+ * for a slow SMTP server finds none of them due. Read and claimed in one
+ * transaction; a mail of a sweep that dies on the way is tried an hour later.
+ */
+function claim(ctx: Ctx, now: number): Row[] {
+  return ctx.tx(() => {
+    const rows = ctx.db
+      .prepare(
+        'SELECT id, recipient, subject, text, purpose, created FROM mail_queue WHERE due <= ? ORDER BY due, id',
+      )
+      .all(now) as Row[];
+    const later = ctx.db.prepare('UPDATE mail_queue SET due = ? WHERE id = ?');
+    for (const r of rows) later.run(now + RETRY_MS, r.id);
+    return rows;
+  });
 }
 
 /** Whether the mail of the row went out. */

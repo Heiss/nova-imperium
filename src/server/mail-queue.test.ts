@@ -87,6 +87,24 @@ describe('the mail queue (#541)', () => {
     expect(audit(ctx)).toEqual([]);
   });
 
+  it('sends a mail once while two sweeps overlap on a slow SMTP server (#570)', async () => {
+    const ctx = testCtx(1_000_000);
+    queueMail(ctx, MAIL, 'deleteAccount');
+    const sent: Mail[] = [];
+    let release = (): void => {};
+    const slow = (m: Mail): Promise<void> => {
+      sent.push(m);
+      return new Promise((resolve) => (release = resolve));
+    };
+    const first = sendQueued(ctx, slow);
+    const second = sendQueued(ctx, slow);
+    release();
+    const results = await Promise.all([first, second]);
+    expect(sent).toEqual([MAIL]);
+    expect(results.map((r) => r.sent).sort()).toEqual([0, 1]);
+    expect(rows(ctx)).toEqual([]);
+  });
+
   it('gives a mail up after a week, audited as an error', async () => {
     const ctx = testCtx(1_000_000);
     queueMail(ctx, MAIL, 'deleteAccount');
