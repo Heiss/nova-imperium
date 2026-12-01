@@ -51,6 +51,18 @@ Events: [Data exchange and realtime](/architecture/realtime.md) (owner,
 * **[E]** Like version 1, a timer lands due fleets every second, also while
   nobody is online. Each fleet event is its own transaction; a broken fleet is
   logged and removed instead of stopping the clock.
+* **[E]** The order of fleet events at the same second (#556, owner,
+  2026-12-01): a return before the end of a holding before an arrival; then
+  the earlier start; then a sequence number. A planned start of an attack
+  union runs after the fleet events of the same second (fits #377).
+* **[V]** Built (#556): the sequence number is the rowid of the fleet, which
+  the upsert of a save keeps. A tick reads the earliest due event again after
+  each one, so an event that one creates and that is due already (a return
+  started by an arrival, a hold of 0 hours) runs in the same tick at its
+  place in time; an event that ran and is due again unchanged is logged and
+  removed instead of looping. An action reads the clock once: the due fleets
+  and the action see the same time (`atOneTime` in `dispatch.ts`), and so
+  does the daily state.
 * Planets are not updated by the clock: production and finished queues are
   computed when a planet is read (`settle`), as in version 1.
 * **[V]** Expired sessions and rate-limit entries are removed once an hour.

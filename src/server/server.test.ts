@@ -218,7 +218,7 @@ describe('background jobs', () => {
     });
     clockBeat(ctx, log, '26.11.21');
     const broken = new Error('no fleets');
-    vi.spyOn(ctx.fleets, 'due').mockImplementation(() => {
+    vi.spyOn(ctx.fleets, 'nextDue').mockImplementation(() => {
       throw broken;
     });
     clockBeat(ctx, log, null);
@@ -364,7 +364,8 @@ describe('background jobs', () => {
       log: (...args) => logs.push(args),
     });
     const ctx = s.ctx!;
-    const due = vi.spyOn(ctx.fleets, 'due');
+    // The tick reads the next due fleet (#556, 2).
+    const due = vi.spyOn(ctx.fleets, 'nextDue');
     const purge = vi.spyOn(ctx.players, 'purgeSessions');
     vi.advanceTimersByTime(999);
     expect(due).not.toHaveBeenCalled();

@@ -19,6 +19,8 @@ export interface Fleets {
   countMission(owner: string, mission: string): number;
   /** Fleets whose next event (arrival, end of holding or return) is due, the earliest first. */
   due(now: number): Fleet[];
+  /** The first of `due`, or null when none is due (#556, 2). */
+  nextDue(now: number): Fleet | null;
   /** The fleets flying to a place or holding there (#55), by departure. */
   at(place: string): Fleet[];
   /**
@@ -74,6 +76,16 @@ const extraColumns = (f: Fleet): Record<string, string | number> => ({
 /** A list for `json_each(?)`; without one, `json_each(NULL)` has no rows. */
 const jsonOf = (list?: readonly string[]): string | null =>
   list ? JSON.stringify(list) : null;
+
+/**
+ * The due fleets in the order they happen (#556, 3; owner, 2026-12-01): by
+ * the time; at the same time a return before the end of a holding before an
+ * arrival, then the earlier start, then the order the fleets were written
+ * in (the rowid, which the upsert of `save` keeps) [V].
+ */
+const DUE = `SELECT *, CASE state WHEN 'out' THEN arr WHEN 'hold' THEN arr + hold ELSE ret END AS at
+  FROM fleets WHERE at <= ?
+  ORDER BY at, CASE state WHEN 'back' THEN 0 WHEN 'hold' THEN 1 ELSE 2 END, dep, rowid`;
 
 class SqliteFleets implements Fleets {
   private readonly db: Db;
@@ -149,13 +161,13 @@ class SqliteFleets implements Fleets {
   }
 
   due(now: number): Fleet[] {
-    const rows = this.db
-      .prepare(
-        `SELECT *, CASE state WHEN 'out' THEN arr WHEN 'hold' THEN arr + hold ELSE ret END AS at
-         FROM fleets WHERE at <= ? ORDER BY at, id`,
-      )
-      .all(now) as Row[];
+    const rows = this.db.prepare(DUE).all(now) as Row[];
     return rows.map((r) => this.fleetOf(r)!);
+  }
+
+  nextDue(now: number): Fleet | null {
+    const row = this.db.prepare(`${DUE} LIMIT 1`).get(now) as Row | undefined;
+    return row ? this.fleetOf(row) : null;
   }
 
   at(place: string): Fleet[] {

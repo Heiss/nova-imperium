@@ -505,7 +505,9 @@ describe('tick', () => {
     const { ctx } = setup();
     fleet(ctx);
     const fleets = Object.create(ctx.fleets, { get: { value: () => null } });
-    expect(tick({ ...ctx, fleets })).toBe(1);
+    // Nothing ran (#556, 2); the fleet stays for the next tick.
+    expect(tick({ ...ctx, fleets })).toBe(0);
     expect(ctx.reports.ofPlayer('u_Anna')).toEqual([]);
+    expect(ctx.fleets.get('f1')).not.toBeNull();
   });
 });
