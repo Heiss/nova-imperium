@@ -1,26 +1,25 @@
-import fc from 'fast-check';
+// The name of a planet or moon (#214, #581): one rule and one text for the
+// server and the browser; a longer name is refused, not cut.
 import { describe, expect, it } from 'vitest';
-import { MAX_PLANET_NAME, planetNameError } from './planet-name.ts';
+import {
+  MAX_PLANET_NAME,
+  PLANET_NAME_ERROR,
+  planetNameError,
+} from './planet-name.ts';
 
-// The check of the action `rename` (#214).
-
-describe('the name of a planet or moon', () => {
-  it('is cut at 20 characters', () => {
+describe('the name of a planet or moon (#581)', () => {
+  it('refuses an empty and a too long name, takes one up to the limit', () => {
     expect(MAX_PLANET_NAME).toBe(20);
-  });
-
-  it('is refused only when empty', () => {
     expect(planetNameError('')).toBe('empty');
-    expect(planetNameError('a')).toBeNull();
-    expect(planetNameError('Neue Welt')).toBeNull();
+    expect(planetNameError('A')).toBeNull();
     expect(planetNameError('x'.repeat(MAX_PLANET_NAME))).toBeNull();
+    expect(planetNameError('x'.repeat(MAX_PLANET_NAME + 1))).toBe('long');
   });
 
-  it('takes every name that is not empty', () => {
-    fc.assert(
-      fc.property(fc.string({ minLength: 1 }), (name) => {
-        expect(planetNameError(name)).toBeNull();
-      }),
-    );
+  it('words the refusals, the limit from the constant', () => {
+    expect(PLANET_NAME_ERROR).toEqual({
+      empty: 'Bitte einen Namen eingeben.',
+      long: 'Der Name darf höchstens 20 Zeichen haben.',
+    });
   });
 });

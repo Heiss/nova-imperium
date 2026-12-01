@@ -25,12 +25,16 @@ sends.
 
 * **[E]** The name of a player: `MIN_PLAYER_NAME` and `MAX_PLAYER_NAME` in
   `src/core/player-name.ts`, with `playerNameError` and its words
-  `PLAYER_NAME_ERROR`. The server cuts every name it gets to the maximum (the
-  registration and every lookup by name: login, friends, private messages,
-  the attack union) and refuses a shorter one at
-  the registration; the registration form asks the same check before it
-  sends, and every name field takes `maxlength` from the constant. The
-  planet name at the registration is cut to `MAX_PLANET_NAME`.
+  `PLAYER_NAME_ERROR`. A shorter or longer name is refused with a message,
+  by the registration form before it sends and by the server, never cut
+  (owner, 2026-12-01). A lookup by name (login, friends, private messages,
+  the attack union) takes the name uncut, so a longer one names nobody;
+  every name field takes `maxlength` from the constant.
+* **[V]** The name of a planet or moon follows the same rule (owner,
+  2026-12-01, as a proposal): `planetNameError` refuses an empty and a too
+  long name with `PLANET_NAME_ERROR`, in the dialog „umbenennen“, at the
+  registration and on the server. The words „Der Name darf höchstens …
+  Zeichen haben.“ are [V].
 * **[E]** The profile of a guild: the words of its refusals
   (`PROFILE_ERROR`) and the profile as typed (`typedProfile`) are in
   `src/core/guild-checks.ts`, next to its limits; the words take the numbers
@@ -47,8 +51,8 @@ sends.
   label „owner-review“. It runs on `scripts/ratchet.ts`, the mechanics of
   #546 (taken over unchanged from its pull request, #567), which #587
   unifies. ESLint does not see the Svelte files, hence a script.
-* **[V]** The lower bounds 0 and 1 of `int` count as well; the later parts
-  name them or decide they are no limit.
+* **[E]** The lower bounds of `int` (0, 1) count as limits as well (owner,
+  2026-12-01): the later parts give each a constant in core.
 
 # Later parts [V]
 

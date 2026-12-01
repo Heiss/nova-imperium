@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import * as auth from './auth.ts';
 import { addUser, testConfig, testCtx } from './test-helpers.ts';
 import { fast, HOSTILE, sameOn } from '../test/redos.ts';
+import { PLANET_NAME_ERROR } from '../core/planet-name.ts';
+import { PLAYER_NAME_ERROR } from '../core/player-name.ts';
 
 const cfg = testConfig();
 const DAY = 86400000;
@@ -113,6 +115,23 @@ describe('registration', () => {
     const u = auth.register(ctx, reg(token));
     expect(u.explain).toBe('icon');
     expect(ctx.players.get(u.id)!.explain).toBe('icon');
+  });
+
+  it('refuses a name or a planet name longer than 20 characters, nothing cut (#581)', () => {
+    const { ctx, token } = invited();
+    expect(() =>
+      auth.register(ctx, reg(token, { name: 'x'.repeat(21) })),
+    ).toThrow(PLAYER_NAME_ERROR.long);
+    expect(() =>
+      auth.register(ctx, reg(token, { planet: 'y'.repeat(21) })),
+    ).toThrow(PLANET_NAME_ERROR.long);
+    expect(ctx.players.byName('x'.repeat(20))).toBeNull();
+    const u = auth.register(
+      ctx,
+      reg(token, { name: 'x'.repeat(20), planet: 'y'.repeat(20) }),
+    );
+    expect(u.name).toBe('x'.repeat(20));
+    expect(ctx.planets.home(u.id)!.name).toBe('y'.repeat(20));
   });
 
   it('uses defaults for planet name and galaxy', () => {

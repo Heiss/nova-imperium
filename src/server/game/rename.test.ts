@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLANET_NAME_ERROR } from '../../core/planet-name.ts';
 import { addPlanet, addUser, testCtx } from '../test-helpers.ts';
 import { rename } from './actions.ts';
 
@@ -36,9 +37,12 @@ describe('rename', () => {
     );
   });
 
-  it('cuts the cleaned name at 20 characters', () => {
+  it('refuses a cleaned name longer than 20 characters, takes one of 20 (#581)', () => {
     const { ctx, u, p } = setup();
-    expect(rename(ctx, u, { name: ` ${'x'.repeat(25)} ` })).toBeNull();
+    expect(() => rename(ctx, u, { name: ` ${'x'.repeat(21)} ` })).toThrow(
+      PLANET_NAME_ERROR.long,
+    );
+    expect(rename(ctx, u, { name: ` ${'x'.repeat(20)} ` })).toBeNull();
     expect(p().name).toBe('x'.repeat(20));
     rename(ctx, u, { name: '  a\u0007b  ' });
     expect(p().name).toBe('ab');

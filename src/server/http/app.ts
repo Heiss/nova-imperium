@@ -11,7 +11,7 @@ import { noteServerError } from '../error-log.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import type { User } from '../db/repos/players.ts';
 import { requireAdmin } from '../game/admin.ts';
-import { type Ctx, GameError, str } from '../game/context.ts';
+import { clean, type Ctx, GameError } from '../game/context.ts';
 import { answerOf } from '../game/actions.ts';
 import { ACTIONS, ADMIN_ACTIONS, runAction } from '../game/dispatch.ts';
 import { recordActivity } from '../game/activity.ts';
@@ -42,7 +42,6 @@ import { hasAuthenticator } from '../authenticator.ts';
 import { authenticatorRoutes } from './authenticator.ts';
 import { beginAppLogin, beginLogin, loginCodeRoutes } from './login-code.ts';
 import type { News } from '../news.ts';
-import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
 
 export interface AppDeps {
   ctx: Ctx;
@@ -334,7 +333,7 @@ function loginRoutes(
     },
     'POST /api/login': ({ req, body, requestId }) => {
       guard(req);
-      const actor = ctx.players.byName(str(body.name, MAX_PLAYER_NAME))?.id;
+      const actor = ctx.players.byName(clean(body.name))?.id;
       // An account with an authenticator app is asked for its code whatever
       // the setting says, and never for a mail code (102a, #401).
       const app = actor !== undefined && hasAuthenticator(ctx, actor);

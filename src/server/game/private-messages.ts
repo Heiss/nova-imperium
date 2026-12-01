@@ -26,9 +26,8 @@ import type {
 } from '../db/repos/private-messages.ts';
 import { queuePush } from '../push-store.ts';
 import type { Answer, Handler } from './actions.ts';
-import { cleanLines, type Ctx, fail, str } from './context.ts';
+import { clean, cleanLines, type Ctx, fail } from './context.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
-import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
 
 /** The text of the push: never the message or the sender (owner, 2026-11-21). */
 const PM_PUSH_TEXT = 'Neue persönliche Nachricht';
@@ -73,7 +72,7 @@ const friends = (ctx: Ctx, a: string, b: string): boolean =>
  * name no player has is refused.
  */
 function partner(ctx: Ctx, name: unknown): string | null {
-  const text = str(name, MAX_PLAYER_NAME);
+  const text = clean(name);
   if (text === '') return null;
   return ctx.players.byName(text)?.id ?? refuse('unknown');
 }
@@ -90,7 +89,7 @@ function ownMessage(ctx: Ctx, uid: string, id: unknown): PrivateMessage {
 
 const sendPrivateMessage: Handler<'sendPrivateMessage'> = (ctx, u, d) => {
   const text = pmText(d.text);
-  const to = ctx.players.byName(str(d.name, MAX_PLAYER_NAME));
+  const to = ctx.players.byName(clean(d.name));
   const store = ctx.privateMessages;
   const error = sendError({
     sender: u.id,
@@ -229,8 +228,7 @@ const sentPrivateMessages: Handler<'sentPrivateMessages'> = (
 
 /** Blocks a player: it can no longer send to the blocker (the refusal does not say why). */
 const blockPlayer: Handler<'blockPlayer'> = (ctx, u, d) => {
-  const other =
-    ctx.players.byName(str(d.name, MAX_PLAYER_NAME)) ?? refuse('unknown');
+  const other = ctx.players.byName(clean(d.name)) ?? refuse('unknown');
   if (other.id === u.id) refuse('self');
   ctx.privateMessages.block(u.id, other.id);
   return PM_TEXT.blocked;
@@ -264,7 +262,7 @@ export function pmOpenOf(source: {
   if (typeof pm !== 'string') return undefined;
   if (typeof after !== 'number' || !Number.isSafeInteger(after) || after < 0)
     return undefined;
-  return { name: str(pm, MAX_PLAYER_NAME), after };
+  return { name: clean(pm), after };
 }
 
 /**

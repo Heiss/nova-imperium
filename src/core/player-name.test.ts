@@ -8,17 +8,19 @@ import {
 } from './player-name.ts';
 
 describe('the name of a player (#581)', () => {
-  it('takes names from the shortest length on and refuses shorter ones', () => {
+  it('takes names between the limits and refuses shorter and longer ones', () => {
     expect([MIN_PLAYER_NAME, MAX_PLAYER_NAME]).toEqual([2, 20]);
     expect(playerNameError('')).toBe('short');
     expect(playerNameError('A')).toBe('short');
     expect(playerNameError('Ab')).toBeNull();
     expect(playerNameError('x'.repeat(MAX_PLAYER_NAME))).toBeNull();
+    expect(playerNameError('x'.repeat(MAX_PLAYER_NAME + 1))).toBe('long');
   });
 
   it('words the refusal with the limit', () => {
-    expect(PLAYER_NAME_ERROR.short).toBe(
-      'Der Name braucht mindestens 2 Zeichen.',
-    );
+    expect(PLAYER_NAME_ERROR).toEqual({
+      short: 'Der Name braucht mindestens 2 Zeichen.',
+      long: 'Der Name darf höchstens 20 Zeichen haben.',
+    });
   });
 });

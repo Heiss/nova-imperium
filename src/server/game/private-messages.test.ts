@@ -552,8 +552,9 @@ describe('the open conversation (Q32, coordinator, 2026-11-21)', () => {
       after: 12,
     });
     expect(pmOpenOf({ pm: '', pmAfter: 0 })).toEqual({ name: '', after: 0 });
+    // A longer name is no player: taken uncut, it names nobody (#581).
     expect(pmOpenOf({ pm: 'x'.repeat(300), pmAfter: 1 })!.name).toHaveLength(
-      20,
+      300,
     );
   });
 

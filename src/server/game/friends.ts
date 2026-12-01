@@ -13,11 +13,10 @@ import {
 } from '../../core/friends.ts';
 import type { User } from '../db/repos/players.ts';
 import type { Handler } from './actions.ts';
-import { type Ctx, fail, str } from './context.ts';
+import { clean, type Ctx, fail, str } from './context.ts';
 import { recheckHolds } from './holding.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 import type { StateShape } from '../../core/state/friends.ts';
-import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
 
 /** The German message of each refusal [V]; a crossed request names who asked first. */
 export const FRIEND_ERROR: Readonly<
@@ -53,12 +52,7 @@ const byId = (ctx: Ctx, uid: unknown): User | null =>
 
 /** Asks the player named `d.name` for a friendship. */
 const requestFriend: Handler<'requestFriend'> = (ctx, u, d) => {
-  const other = check(
-    ctx,
-    u,
-    'request',
-    ctx.players.byName(str(d.name, MAX_PLAYER_NAME)),
-  );
+  const other = check(ctx, u, 'request', ctx.players.byName(clean(d.name)));
   ctx.friends.request(u.id, other.id);
   return 'Anfrage gesendet.';
 };
