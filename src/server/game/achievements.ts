@@ -1,4 +1,8 @@
-import type { AchievementState } from '../../core/achievements.ts';
+import {
+  achievementsOn,
+  type AchievementState,
+  dailyOn,
+} from '../../core/achievements.ts';
 import {
   achievementOf,
   claimError,
@@ -44,10 +48,14 @@ function recordDay(ctx: Ctx, uid: string, day: number): Daily {
     WHERE excluded.last_day > last_day
   `,
   ).run(uid, day);
-  return db
-    .prepare('SELECT streak, claimed_day FROM daily_rewards WHERE user_id = ?')
-    .get(uid) as Daily;
+  return storedDay(ctx, uid)!;
 }
+
+/** The streak as it stands, without counting the day; none before the first visit. */
+const storedDay = (ctx: Ctx, uid: string): Daily | undefined =>
+  ctx.db
+    .prepare('SELECT streak, claimed_day FROM daily_rewards WHERE user_id = ?')
+    .get(uid) as Daily | undefined;
 
 function progressOf(ctx: Ctx, uid: string): Record<string, number> {
   const rows = ctx.db
@@ -118,9 +126,19 @@ function rewardNow(ctx: Ctx): { day: number; reward: Cost; next: Cost } {
   };
 }
 
-function dailyState(ctx: Ctx, uid: string): AchievementState['daily'] {
+/**
+ * The daily reward of the player: while it is on, today counts for the
+ * streak; switched off, the streak stays as it stands and none is counted
+ * (owner, 2026-12-01, #579).
+ */
+function dailyState(
+  ctx: Ctx,
+  uid: string,
+  on: boolean,
+): AchievementState['daily'] {
   const day = dayOf(ctx);
-  const daily = recordDay(ctx, uid, day);
+  const daily = on ? recordDay(ctx, uid, day) : storedDay(ctx, uid);
+  if (!daily) return null;
   return {
     streak: daily.streak,
     claimed: daily.claimed_day === day,
@@ -134,20 +152,20 @@ export function achievementState(
   rules: RoundRules = roundRules(ctx),
 ): AchievementState {
   return ctx.tx(() => {
-    const progress = rules.achievements
+    // Switched off, the progress is kept as it stands and not counted on;
+    // the claims and the streak stay (owner, 2026-12-01, #579).
+    const progress = achievementsOn(rules)
       ? recordProgress(ctx, u, settledPlanet(ctx, u.id))
-      : {};
-    const rows = rules.achievements
-      ? (ctx.db
-          .prepare(
-            'SELECT achievement_id FROM achievement_claims WHERE user_id = ?',
-          )
-          .all(u.id) as { achievement_id: string }[])
-      : [];
+      : progressOf(ctx, u.id);
+    const rows = ctx.db
+      .prepare(
+        'SELECT achievement_id FROM achievement_claims WHERE user_id = ?',
+      )
+      .all(u.id) as { achievement_id: string }[];
     return {
       progress,
       claimed: rows.map((row) => row.achievement_id),
-      daily: rules.daily ? dailyState(ctx, u.id) : null,
+      daily: dailyState(ctx, u.id, dailyOn(rules)),
     };
   });
 }

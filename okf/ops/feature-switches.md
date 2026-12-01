@@ -63,42 +63,63 @@ was wir bauen, auch einen an und aus Schalter … Sodass man ein klassisches
   its `isOn(round)`; every switch uses it, „An“/„Aus“.
 * **[E]** Every non-core view and Lexicanum page is bound to a switch or
   stands on a core list („view X: no switch (feature-switches.md)“).
+* **[E]** (owner, 2026-12-01, the questions of #597) The night protection,
+  the stay of expeditions by the speed, the colony research, the union
+  timing and the chat window each block a real part of an action or of a
+  view while they are off; the test needs no exception for „a switch of a
+  rule“. Friends, highscore, Lexicanum and news get their own switch later.
+  The page „Wache stellen und Verbandsangriff“ is shown while holds or
+  unions are on. Achievements, the daily reward and guilds are live
+  switches. Every feature keeps its state while it is off: its actions are
+  refused and its views hidden, its data stays and is back when it is on
+  again; only the round reset empties it. The admin reads „An:“/„Aus:“ and
+  „An“/„Aus“. A German changelog fragment tells the players.
 * **[V]** As built:
   * `switchSetting` (`src/core/live-switch.ts`): live, 0/1, „An“/„Aus“,
-    marked `onOff`, „An“ by default unless the switch says otherwise. The
-    switches of holds, unions, union timing, marketplace, chat window,
-    night protection, the stay of expeditions by the speed and the colony
-    research use it; the four that read „Ja“/„Nein“ read „An“/„Aus“ now
-    (the explanations say „An:“/„Aus:“). The stored values stay 0 and 1,
-    so no migration is needed. The three switches of the registry
-    (achievements, daily reward, guilds) stay switches of a new round.
+    marked `onOff`, „An“ by default unless the switch says otherwise, with
+    an optional `note` below its selection in „Neue Runde“ (the warning of
+    „Gilden“). Every switch uses it: holds, unions, union timing,
+    marketplace, chat window, night protection, the stay of expeditions
+    by the speed, the colony research, achievements, the daily reward and
+    guilds. The stored values stay 0 and 1, so no migration is needed; a
+    round archive from before stored the three switches of the registry as
+    yes or no and reads as 1 or 0. With no setting left that only a new
+    round sets, „Dieses Universum“ shows its second table only while one
+    exists.
   * `switchOn(round, name)` and `anySwitchOn` (`src/core/round.ts`) read
     any switch; a name that is no switch throws, so a wrong binding stops
     the start.
-  * `ServerFeature.switch`: `{ name, off, actions? }` or a list; one
-    switch for all actions also empties the state of the feature (#374).
-    Guilds (3 modules), achievements and the daily reward (one switch
-    each), the trade of the marketplace, the actions of the holds and the
-    invitation to a union are gated; their hand checks are gone. The plan
-    and the joining of a union inside a send keep theirs: parts of the
-    core action `send`.
+  * `ServerFeature.switch`: `{ name, off, actions? }` or a list. Guilds (3
+    modules), achievements and the daily reward (one switch each), the
+    trade of the marketplace, the actions of the holds and the invitation
+    to a union are gated; their hand checks are gone. The plan and the
+    joining of a union inside a send keep theirs: parts of the core action
+    `send`. The state of a switched-off feature is built as while on; a
+    view outside the feature's own reads its switch: the tab „Gilde“ and
+    the chat window, the guild tag of the buddy list and the mark of the
+    daily reward. Achievements and the daily reward count nothing while
+    off (no progress, no day of the streak).
   * The mission rules carry `switch` (`{ name, off, isOn }`, exported as
     `switch`) instead of `offered`: Wache stellen.
   * `ClientView.switch` and the `switch` of a Lexicanum page (which replaces
     its `offered`): offered while one of the switches is on; a view with
-    `switch` and `offered` stops the
-    start. Marketplace, guilds and rewards (view and page), and the page
-    „Wache stellen und Verbandsangriff“ (holds or unions).
-  * A switch that gates no action and no view says in its setting which
-    rule it switches (`rule`): night protection, the stay by the speed,
-    the colony research, the union timing, the chat window. This is the
-    proposal (a) of the open question on #579.
+    `switch` and `offered` stops the start. Marketplace, guilds and
+    rewards (view and page), and the page „Wache stellen und
+    Verbandsangriff“ (holds or unions).
+  * A switch whose feature has no action and no view of its own declares
+    what it blocks while off (`blocks`: `action:<type>`, `view:<key>` or
+    `frame`, and the part): the night protection the row „Nachtruhe“ of
+    the fleet form (new, the hours in which no attack may arrive), the
+    stay by the speed the real time beside the hours of the stay, the
+    colony research the research Kolonialverwaltung (refused and not
+    listed), the union timing the delayed start of a new union in `send`
+    and its field, the chat window the window of the frame.
   * The lists (`src/core/core-features.ts`): the core views and pages
     (263a) and the views and pages of features without a switch yet
     (260a: friends, highscore, Lexicanum, news; the pages of moons, jump
     gates, missiles, survey, expeditions, vacation, vision, highscore,
     Endzeit).
-  * `src/test/feature-switches.test.ts`: every switch gates something or
-    names its rule, never both; every switch is of `switchSetting` or of
-    the registry; every view and page is bound or listed, and the lists
-    name existing views and pages once.
+  * `src/test/feature-switches.test.ts`: every switch gates or blocks
+    something; a block names an action or view that exists, or the frame;
+    every switch is of `switchSetting`; every view and page is bound or
+    listed, and the lists name existing views and pages once.

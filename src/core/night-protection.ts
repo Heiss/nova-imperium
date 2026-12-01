@@ -24,7 +24,7 @@ const nightSwitch = switchSetting({
   label: 'Nachtruhe aktiviert',
   order: 540,
   def: 0,
-  rule: 'refuses hostile launches arriving in the night; no action of its own',
+  blocks: [{ in: 'view:fleet', part: 'the row Nachtruhe' }],
   explain: {
     text: 'Sperrt neue Sturmangriffe, Verbandsangriffe, Mondbrüche, Auspex-Erkundungen und Orbitalraketen mit Ankunft in der Nachtruhe. Friedliche Flüge und bereits gestartete Angriffe laufen weiter.',
   },
@@ -73,6 +73,16 @@ interface NightProtection {
   nightProtectionStart: number;
   nightProtectionEnd: number;
 }
+
+/**
+ * The row „Nachtruhe“ of the fleet form (#579): while the night protection
+ * is on, the hours in which no attack may arrive; switched off, the row is
+ * not there [V: the wording].
+ */
+export const nightNote = (round: NightProtection): string | null =>
+  nightSwitch.isOn(round)
+    ? `Keine Angriffe mit Ankunft von ${timeLabel(round.nightProtectionStart)} bis ${timeLabel(round.nightProtectionEnd)} Uhr (Berlin)`
+    : null;
 
 /** Guard new hostile orders by the intended impact time in Berlin. */
 export function nightAttackRefusal(

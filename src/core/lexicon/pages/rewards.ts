@@ -4,7 +4,9 @@
 // Claude for the owner to check ([V], #288).
 import {
   ACHIEVEMENTS,
+  achievementsOn,
   CATEGORIES,
+  dailyOn,
   LEVEL_REWARD,
   REWARD_CAP,
   UNIT_REWARD,
@@ -134,8 +136,8 @@ const roundSection = (s: LexState): PageSection =>
       'Der Admin legt je Runde fest, ob es Erfolge und Tagesbelohnungen gibt.',
     ),
     facts([
-      ['Erfolge', yesNo(s.round.achievements)],
-      ['Tagesbelohnungen', yesNo(s.round.daily)],
+      ['Erfolge', yesNo(achievementsOn(s.round))],
+      ['Tagesbelohnungen', yesNo(dailyOn(s.round))],
     ]),
   );
 

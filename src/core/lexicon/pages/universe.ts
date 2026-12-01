@@ -54,24 +54,35 @@ const sizeSection = (s: LexState): PageSection =>
     ),
   );
 
-const settingsSection = (s: LexState): PageSection =>
-  section(
+/**
+ * Every setting of the admin. The table of those only a new round sets
+ * stands below while there are any: since #579 every switch is live, so
+ * none is left today; a later one brings the table back.
+ */
+const settingsSection = (s: LexState): PageSection => {
+  const only = roundOnly();
+  return section(
     'settings',
     'Alle Einstellungen',
     say(
-      'Diese Tabelle nennt jede Einstellung des Admins mit dem Wert, der in dieser Runde gilt, und dem Wert, mit dem eine neue Runde beginnt. Einstellungen, die der Admin nur beim Start einer Runde setzt, stehen darunter.',
+      `Diese Tabelle nennt jede Einstellung des Admins mit dem Wert, der in dieser Runde gilt, und dem Wert, mit dem eine neue Runde beginnt.${only.length ? ' Einstellungen, die der Admin nur beim Start einer Runde setzt, stehen darunter.' : ''}`,
     ),
     table(
       'Einstellungen des Universums',
       ['Einstellung', 'Wert in dieser Runde', 'Standard'],
       UNIVERSE_SPECS.map((spec) => specRow(spec, s)),
     ),
-    table(
-      'Einstellungen, die nur eine neue Runde setzt',
-      ['Einstellung', 'Wert in dieser Runde', 'Standard'],
-      roundOnly().map((setting) => roundRow(setting, s)),
-    ),
+    ...(only.length
+      ? [
+          table(
+            'Einstellungen, die nur eine neue Runde setzt',
+            ['Einstellung', 'Wert in dieser Runde', 'Standard'],
+            only.map((setting) => roundRow(setting, s)),
+          ),
+        ]
+      : []),
   );
+};
 
 const page: PageDef = {
   id: 'rule-universe',

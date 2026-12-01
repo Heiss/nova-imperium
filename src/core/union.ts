@@ -58,7 +58,10 @@ const unionTimingSwitch = switchSetting({
   name: 'unionTimingOn',
   label: 'Timing für Verbandsangriffe aktiviert',
   order: 250,
-  rule: 'offers the delayed start of the leader in the plan of a union, part of the send',
+  blocks: [
+    { in: 'action:send', part: 'the delayed start of a new union' },
+    { in: 'view:fleet', part: 'the field of the start time of a new union' },
+  ],
   explain: {
     text: 'Erlaubt den automatischen Spätstart der Anführerflotte. Aus: Die Flotte startet sofort mit der gewählten Geschwindigkeit. Bereits geplante Starts laufen weiter.',
   },

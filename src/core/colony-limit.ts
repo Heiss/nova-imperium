@@ -82,7 +82,10 @@ const colonySwitch = switchSetting({
   label: 'Kolonieforschung aktivieren',
   order: 450,
   def: 0,
-  rule: 'offers the research Kolonialverwaltung, a catalog entry (#237, #375)',
+  blocks: [
+    { in: 'action:research', part: 'the research Kolonialverwaltung' },
+    { in: 'view:research', part: 'the entry Kolonialverwaltung' },
+  ],
   refusal: NEEDS_BASE,
   agrees: (value, round) => value === 0 || round.roundColonyBase! > 0,
 });

@@ -863,8 +863,8 @@ describe('who may hold in the round (#55, X1)', () => {
     const ctx = setup();
     runAction(ctx, 'u_Ada', {
       type: 'reset',
-      rewards: { achievements: true, daily: true },
-      guilds: true,
+      rewards: { achievements: 1, daily: 1 },
+      guilds: 1,
       allies: 1,
     });
     expect(roundRules(ctx).allies).toBe(1);
@@ -872,7 +872,7 @@ describe('who may hold in the round (#55, X1)', () => {
     expect(roundRules(ctx).heldSpy).toBe(2);
     runAction(ctx, 'u_Ada', {
       type: 'reset',
-      rewards: { achievements: true, daily: true },
+      rewards: { achievements: 1, daily: 1 },
     });
     expect(roundRules(ctx).allies).toBe(1);
   });
@@ -882,7 +882,7 @@ describe('who may hold in the round (#55, X1)', () => {
       expect(() =>
         runAction(ctx, 'u_Ada', {
           type: 'reset',
-          rewards: { achievements: true, daily: true },
+          rewards: { achievements: 1, daily: 1 },
           allies,
         }),
       ).toThrow('Bitte auswählen, wer in der neuen Runde halten darf.');
@@ -894,7 +894,7 @@ describe('who may hold in the round (#55, X1)', () => {
     const reset = (heldSpy: unknown) =>
       runAction(ctx, 'u_Ada', {
         type: 'reset',
-        rewards: { achievements: true, daily: true },
+        rewards: { achievements: 1, daily: 1 },
         heldSpy,
       });
     reset(5);

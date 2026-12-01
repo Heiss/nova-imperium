@@ -1,8 +1,9 @@
 // Feature switches enforced (owner, 2026-12-01, #579;
 // okf/ops/feature-switches.md). The test names no feature: every switch of
-// the round settings gates at least one action, mission or view, or says
-// in its setting which rule it switches; every view and Lexicanum page is
-// bound to a switch or stands on a list of src/core/core-features.ts.
+// the round settings gates at least one action, mission, view or page, or
+// blocks a part of an action or a view that its setting declares (a switch
+// of a rule, `blocks`); every view and Lexicanum page is bound to a switch
+// or stands on a list of src/core/core-features.ts.
 import { describe, expect, it } from 'vitest';
 import { AWAITING_SWITCH, CORE } from '../core/core-features.ts';
 import { PAGES } from '../core/lexicon/pages/index.ts';
@@ -13,6 +14,7 @@ import { CLIENT_VIEWS } from '../client/views/views.gen.ts';
 import type { ClientView } from '../client/views/contract.ts';
 import { SERVER_FEATURES } from '../server/features.gen.ts';
 import { assembleActions } from '../server/game/assemble.ts';
+import { ACTIONS } from '../server/game/dispatch.ts';
 
 const VIEWS: readonly ClientView[] = CLIENT_VIEWS.flatMap(
   ([, list]): readonly ClientView[] => list,
@@ -21,47 +23,65 @@ const VIEWS: readonly ClientView[] = CLIENT_VIEWS.flatMap(
 const names = (bound: string | readonly string[] | undefined): string[] =>
   bound === undefined ? [] : typeof bound === 'string' ? [bound] : [...bound];
 
-/** What each switch gates, by its name: actions, missions, views and pages. */
+/** The parts a switch of a rule declares it blocks while off (#579). */
+const BLOCKS = ROUND_SETTINGS.flatMap((s) =>
+  s.kind === 'number'
+    ? (s.blocks ?? []).map((b) => ({ name: s.name, ...b }))
+    : [],
+);
+
+/** Every gate as [switch, what]: actions, missions, views, pages and blocks. */
+function gates(): [string, string][] {
+  const { gates: actions } = assembleActions({}, SERVER_FEATURES);
+  return [
+    ...[...actions].map(([type, g]): [string, string] => [
+      g.name,
+      `action ${type}`,
+    ]),
+    ...Object.keys(MISSION).flatMap((m): [string, string][] => {
+      const own = missionRules(m)?.switch;
+      return own ? [[own.name, `mission ${m}`]] : [];
+    }),
+    ...VIEWS.flatMap((v) =>
+      names(v.switch).map((n): [string, string] => [n, `view ${v.key}`]),
+    ),
+    ...PAGES.flatMap((p) =>
+      names(p.switch).map((n): [string, string] => [n, `page ${p.id}`]),
+    ),
+    ...BLOCKS.map((b): [string, string] => [b.name, `${b.in}: ${b.part}`]),
+  ];
+}
+
+/** What each switch gates, by its name. */
 function gated(): Map<string, string[]> {
   const found = new Map<string, string[]>(SWITCH_NAMES.map((n) => [n, []]));
-  const add = (name: string, what: string) => found.get(name)?.push(what);
-  const { gates } = assembleActions({}, SERVER_FEATURES);
-  for (const [type, gate] of gates) add(gate.name, `action ${type}`);
-  for (const mission of Object.keys(MISSION)) {
-    const own = missionRules(mission)?.switch;
-    if (own) add(own.name, `mission ${mission}`);
-  }
-  for (const view of VIEWS)
-    for (const name of names(view.switch)) add(name, `view ${view.key}`);
-  for (const page of PAGES)
-    for (const name of names(page.switch)) add(name, `page ${page.id}`);
+  for (const [name, what] of gates()) found.get(name)?.push(what);
   return found;
 }
 
-/** The rule a switch declares in its setting instead of a gate (#579) [V]. */
-const ruleOf = (name: string): string | undefined => {
-  const setting = ROUND_SETTINGS.find((s) => s.name === name);
-  return setting?.kind === 'number' ? setting.rule : undefined;
-};
-
 describe('every switch of the round settings (#579)', () => {
-  it('gates at least one action or view, or names the rule it switches', () => {
+  it('gates at least one action or view, or blocks a part of one', () => {
     expect(SWITCH_NAMES.length).toBeGreaterThan(5);
     const found = gated();
     expect(
-      SWITCH_NAMES.filter((n) => !found.get(n)!.length && !ruleOf(n)).map(
+      SWITCH_NAMES.filter((n) => !found.get(n)!.length).map(
         (n) => `switch ${n} gates no action and no view`,
       ),
     ).toEqual([]);
   });
 
-  it('names a rule only while it gates nothing, so a rule never hides a gate', () => {
-    const found = gated();
-    expect(
-      SWITCH_NAMES.filter((n) => found.get(n)!.length && ruleOf(n)).map(
-        (n) => `switch ${n} gates ${found.get(n)!.join(', ')} and names a rule`,
-      ),
-    ).toEqual([]);
+  it('blocks only parts of actions and views that exist, of a switch', () => {
+    expect(BLOCKS.length).toBeGreaterThan(4);
+    const views = new Set(VIEWS.map((v) => v.key));
+    for (const b of BLOCKS) {
+      expect(SWITCH_NAMES, b.name).toContain(b.name);
+      expect(b.part.length, b.name).toBeGreaterThan(5);
+      const [kind, target] = b.in.split(':');
+      if (kind === 'action')
+        expect(Object.keys(ACTIONS), b.in).toContain(target);
+      else if (kind === 'view') expect([...views], b.in).toContain(target);
+      else expect(b.in).toBe('frame');
+    }
   });
 
   it('is a switch of `switchSetting` (live, „An“/„Aus“) or a switch of the registry', () => {

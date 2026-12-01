@@ -52,7 +52,7 @@ const MEMBERS = [
   'switch',
   'address',
 ];
-const round = { guilds: true, achievements: true, daily: false } as RoundRules;
+const round = { guilds: 1, achievements: 1, daily: 0 } as RoundRules;
 
 describe('the list of the client views', () => {
   it('names each module once, by its file in src/client/views', () => {
@@ -297,11 +297,9 @@ const PROTO = [
 ];
 
 describe('whether a view is offered (#373)', () => {
-  const ROUNDS = [true, false].flatMap((guilds) =>
-    [true, false].flatMap((achievements) =>
-      [true, false].map(
-        (daily) => ({ guilds, achievements, daily }) as RoundRules,
-      ),
+  const ROUNDS = [1, 0].flatMap((guilds) =>
+    [1, 0].flatMap((achievements) =>
+      [1, 0].map((daily) => ({ guilds, achievements, daily }) as RoundRules),
     ),
   );
   const shown = (items: ReturnType<typeof menu>) =>

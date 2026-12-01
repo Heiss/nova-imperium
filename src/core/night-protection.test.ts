@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { nightAttackRefusal, roundSettings } from './night-protection.ts';
+import {
+  nightAttackRefusal,
+  nightNote,
+  roundSettings,
+} from './night-protection.ts';
 import { roundRefused, storedValues } from './round.ts';
 import { DEFAULT_UNIVERSE, universeErrors } from './universe.ts';
 
@@ -85,5 +89,15 @@ describe('night protection', () => {
     expect(nightAttackRefusal(on, 'attack', Number.NaN)).toBe(
       'Ungültige Ankunftszeit.',
     );
+  });
+});
+
+describe('the row „Nachtruhe“ of the fleet form (#579)', () => {
+  it('names the hours while the night protection is on, and is not there while off', () => {
+    const round = { nightProtectionStart: 23, nightProtectionEnd: 6 };
+    expect(nightNote({ ...round, nightProtectionOn: 1 })).toBe(
+      'Keine Angriffe mit Ankunft von 23:00 bis 06:00 Uhr (Berlin)',
+    );
+    expect(nightNote({ ...round, nightProtectionOn: 0 })).toBeNull();
   });
 });

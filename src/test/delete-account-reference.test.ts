@@ -21,7 +21,7 @@ const component = (guilds: boolean): string =>
   stripComments(
     render(DeleteAccountDialog, {
       props: {
-        text: deleteAccountDialogText({ guilds }),
+        text: deleteAccountDialogText({ guilds: guilds ? 1 : 0 }),
         confirm: async () => true,
       },
     }).body,

@@ -154,6 +154,16 @@ export const PRESETS = [{ id: 'standard', name: 'Standard' }] as const;
 /** The id of a preset. */
 export type PresetId = (typeof PRESETS)[number]['id'];
 
+/**
+ * A part of an action or of a view that a switch blocks while it is off
+ * (#579): `in` names the action (`action:send`), the view (`view:fleet`) or
+ * the frame of the game (`frame`); `part` says what of it, in English.
+ */
+interface SwitchBlock {
+  in: `action:${string}` | `view:${string}` | 'frame';
+  part: string;
+}
+
 /** A value of yes or no, a checkbox in the dialog. */
 interface RoundSwitch<N extends string = string> extends Common<N> {
   kind: 'switch';
@@ -186,6 +196,11 @@ export interface RoundNumber<N extends string = string> extends Common<N> {
   /** Named values instead of a number field (each lies in the range). */
   choices?: readonly { value: number; label: string }[];
   /**
+   * A sentence below the selection of `choices`, which the selection names as
+   * its description (the warning of „Gilden“, #191, live since #579).
+   */
+  note?: string;
+  /**
    * The step of the number field (default 1). Only the field takes it; the
    * server checks a step with `agrees` and words it with `refusal` (#433, 218a).
    */
@@ -198,11 +213,11 @@ export interface RoundNumber<N extends string = string> extends Common<N> {
    */
   onOff?: true;
   /**
-   * A switch that changes a rule of its feature and gates no action and no
-   * view (#579) [V]: what it switches, in a few words, next to the setting;
-   * the test of the switches accepts it instead of a gate.
+   * What a switch of a rule blocks while it is off, where its feature has no
+   * action and no view of its own (owner, 2026-12-01, #579): a part of an
+   * action or of a view, each a real block [V: which one].
    */
-  rule?: string;
+  blocks?: readonly SwitchBlock[];
   /**
    * Whether the value agrees with the other values of the round, a rule
    * between settings (#237); asked only once every value is in its range.

@@ -317,6 +317,9 @@
           <tr><td>Entfernung</td><td id="i_dist">-</td></tr>
           <tr><td>Flugdauer (eine Richtung)</td><td id="i_dur">-</td></tr>
           <tr><td>Ankunft / Rückkehr</td><td id="i_arr">-</td></tr>
+          {#if choice.night}<tr id="t_night">
+              <td>Nachtruhe</td><td>{choice.night}</td>
+            </tr>{/if}
           <tr><td>Treibstoff</td><td id="i_fuel">-</td></tr>
           <tr><td>Laderaum</td><td id="i_cap">-</td></tr>
         </tbody>

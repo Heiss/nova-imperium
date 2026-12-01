@@ -38,6 +38,10 @@ const ROUND_HEADINGS = [
 /** The tab „Universum“: the base values, then the features with live settings, in the same order. */
 const UNIVERSE_HEADINGS = [
   'Universum',
+  // Changed on purpose since #579: the rewards and the guilds are live
+  // switches, so their groups stand here too.
+  'Tagesbelohnung und Erfolge',
+  'Gilden',
   // A live setting since #366: the lock of a switch of the main planet.
   'Hauptplanet',
   'Kolonie aufgeben',

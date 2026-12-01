@@ -5,6 +5,7 @@
 // which action each button sends. The server checks every action
 // (src/core/friends.ts).
 import type { ActionInput } from '../../core/actions.ts';
+import { guildsOn } from '../../core/guild-chat.ts';
 import type { V } from '../views/common.ts';
 import { coords } from './format.ts';
 import type { GalaxyPlanet, GameState } from './types.ts';
@@ -53,8 +54,11 @@ export function buddyList(s: GameState): {
     id,
     name: s.players[id]?.name ?? '',
   });
+  // Switched off, guilds name no tag; the state keeps them (#579).
   const tag = (id: string): string | null =>
-    s.guilds?.directory.find((g) => g.members.some((m) => m.id === id))?.tag ??
+    (guildsOn(s.round) &&
+      s.guilds?.directory.find((g) => g.members.some((m) => m.id === id))
+        ?.tag) ||
     null;
   const friends = s.friends;
   return {

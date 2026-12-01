@@ -139,3 +139,19 @@ einer runde (de-)aktivieren“.
   axe on the dialog (on and off), on the overview, the options and the
   deletion dialog without guilds; `e2e/a11y.spec.ts` checks the dialog on the
   main server without starting the round.
+
+# Live since #579
+
+* **[E]** (owner, 2026-12-01, #579) The switch of the guilds is live: the
+  admin changes it during the round in the universe settings as well as in
+  „Neue Runde“; this replaces „only at a new round“ above. While it is
+  off, the guilds keep their members, applications, ranks and chat; the
+  actions are refused and the views hidden, and everything is back when it
+  is on again. Only the round reset empties it.
+* **[V]** As built: a selection „An“/„Aus“ instead of the checkbox, with
+  the warning below it in „Neue Runde“ as before. A new round with guilds
+  off still deletes every guild (the round reset of
+  `src/server/db/repos/guilds.ts`), a new round with guilds on keeps them,
+  and every new round empties the chats. The state of the player keeps the
+  guild data while off; the tab „Gilde“ of „Nachrichten“, the chat window
+  and the guild tag of the buddy list read the switch.

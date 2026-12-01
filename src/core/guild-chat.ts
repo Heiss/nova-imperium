@@ -2,6 +2,7 @@
 // by the server, which checks every message, and the guild view, which
 // shows only what the own rank may do. See okf/features/guild-chat.md.
 import { isBelow, type RankRule } from './guild-ranks.ts';
+import { switchSetting } from './live-switch.ts';
 import type { RoundSetting } from './round.ts';
 import { CHAT_EVENT_LISTS } from './chat-events/events.gen.ts';
 import { ownedOnce } from './owned-once.ts';
@@ -14,24 +15,29 @@ export const roundHeading = 'Gilden';
 
 /**
  * Guilds with their chat in this round (#191), a setting of the round
- * (#283): the one switch, set only when the admin starts a new round;
- * existing universes start with guilds on. The export under this name
- * registers it (#310, src/core/round.ts).
+ * (#283); existing universes start with guilds on. Live since #579 (owner,
+ * 2026-12-01): switched off, the actions are refused and the view is
+ * hidden, the guilds stay; a new round without guilds still deletes them
+ * (src/server/db/repos/guilds.ts) [V: the texts]. The export under this
+ * name registers it (#310, src/core/round.ts).
  */
-export const roundSettings = [
-  {
-    kind: 'switch',
-    key: 'roundGuilds',
-    explain: {
-      text: 'Schaltet die Gilden mit Chat und Rängen für die neue Runde ein oder aus. Ohne Gilden zählt eine Gilde auch nicht als Bund für Wache stellen und Verbandsangriff. Eine Runde ohne Gilden beginnt ohne jede Gilde; mit Gilden bleiben sie mit ihren Mitgliedern und Rängen. Den Gilden-Chat leert jede neue Runde.',
-    },
-    name: 'guilds',
-    label: 'Gilden (mit Chat)',
-    order: 30,
-    def: true,
-    refusal: 'Bitte auswählen, ob Gilden in der neuen Runde an sind.',
-    note: 'Eine neue Runde leert alle Gilden-Chats. Ohne Gilden werden alle Gilden mit Mitgliedern, Bewerbungen, Rängen und Chat gelöscht.',
+const guildsSwitch = switchSetting({
+  key: 'roundGuilds',
+  explain: {
+    text: 'An: Gilden mit Chat und Rängen. Aus: Ihre Aktionen sind gesperrt und die Ansicht ist verborgen; die Gilden bleiben mit Mitgliedern, Rängen und Chat erhalten, und eine Gilde zählt nicht als Bund für Wache stellen und Verbandsangriff. Eine neue Runde leert alle Gilden-Chats; eine neue Runde ohne Gilden löscht alle Gilden.',
   },
+  name: 'guilds',
+  label: 'Gilden (mit Chat)',
+  order: 30,
+  refusal: 'Bitte auswählen, ob Gilden an sind.',
+  note: 'Eine neue Runde leert alle Gilden-Chats. Ohne Gilden werden alle Gilden mit Mitgliedern, Bewerbungen, Rängen und Chat gelöscht.',
+});
+
+/** Whether the round has guilds (#191, #579). */
+export const guildsOn = guildsSwitch.isOn;
+
+export const roundSettings = [
+  guildsSwitch.setting,
 ] as const satisfies readonly RoundSetting[];
 
 /** Longest message in characters, plain text (issue #169, kept by the owner). */

@@ -234,10 +234,18 @@ describe('„Dieses Universum“ lists every setting (#288)', () => {
     expect(after(a, 'Tempo (Faktor)', 1)).toBe('5');
     expect(after(b, 'Tempo (Faktor)', 1)).toBe('40');
     expect(after(b, 'Tempo (Faktor)', 2)).toBe('5');
-    // A switch of the round is shown as yes or no, the other way round in the other state.
-    expect(after(a, 'Achievements aktivieren', 1)).toBe('ja');
-    expect(after(b, 'Achievements aktivieren', 1)).toBe('nein');
-    expect(after(b, 'Achievements aktivieren', 2)).toBe('ja');
+    // A switch of the round is shown as „An“ or „Aus“ (changed on purpose
+    // since #579: live, before yes or no); a live one is a row of the
+    // universe settings and reads the universe, which the other state keeps.
+    expect(after(a, 'Achievements aktivieren', 1)).toBe('An');
+    expect(after(b, 'Achievements aktivieren', 1)).toBe('An');
+    expect(after(b, 'Achievements aktivieren', 2)).toBe('An');
+    const off = cellsOf(universe, {
+      ...defaults!,
+      u: { ...defaults!.u, roundAchievements: 0 },
+    });
+    expect(after(off, 'Achievements aktivieren', 1)).toBe('Aus');
+    expect(after(off, 'Achievements aktivieren', 2)).toBe('An');
   });
 });
 

@@ -102,14 +102,9 @@ export function assembleState(
   const parts: (readonly [string, StatePart])[] = [
     ...frame.map((part) => [FRAME_STATE, part] as const),
     ...features.flatMap(([name, feature]) =>
-      feature.state
-        ? [
-            [
-              fileOf(name),
-              switched(feature.state, stateSwitch(feature)),
-            ] as const,
-          ]
-        : [],
+      // A feature that is switched off keeps its state; only its actions are
+      // refused and its views hidden (owner, 2026-12-01, #579).
+      feature.state ? [[fileOf(name), feature.state] as const] : [],
     ),
   ];
   const keys = new Map<string, string>();
@@ -119,28 +114,6 @@ export function assembleState(
     for (const key of part.keys) claim('state key', keys, key, file);
   }
   return parts.map(([, part]) => part).sort((a, b) => a.order - b.order);
-}
-
-/** The switch of the state of a feature: its one switch for all its actions (#374, #579). */
-function stateSwitch(feature: ServerFeature): Gate['enabled'] | undefined {
-  const [one, ...more] = switchesOf(feature);
-  if (!one || more.length || one.actions) return undefined;
-  return (round) =>
-    switchOn(round as unknown as Record<string, unknown>, one.name);
-}
-
-/** The part of a feature that can be off: every key null while it is off in the round (#374). */
-function switched(
-  part: StatePart,
-  enabled: Gate['enabled'] | undefined,
-): StatePart {
-  if (!enabled) return part;
-  const off = Object.fromEntries(part.keys.map((key) => [key, null]));
-  return {
-    ...part,
-    build: (ctx, u, view) =>
-      enabled(view.round) ? part.build(ctx, u, view) : { ...off },
-  };
 }
 
 /** The actions whose switch refuses with `off`: those of the features behind one switch. */

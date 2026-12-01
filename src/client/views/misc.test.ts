@@ -122,8 +122,10 @@ const defaults = (): RoundRules =>
   ({ number: 1, ...roundDefaults() }) as RoundRules;
 
 describe('the dialog „Neue Runde“', () => {
+  // Changed on purpose since #579: the guilds are a live switch, a
+  // selection „An“/„Aus“ instead of a checkbox.
   const box = (html: string): string =>
-    /<label><input [^>]*id="round-guilds"[^>]*>[^<]*<\/label>/.exec(
+    /<label for="round-guilds">[^<]*<\/label>[\s\S]*?<\/select>/.exec(
       html,
     )?.[0] ?? '';
 
@@ -234,12 +236,12 @@ describe('the dialog „Neue Runde“', () => {
   });
 
   it('has one box „Gilden (mit Chat)“, preselected with the current round (#191)', () => {
-    const on = box(roundDialog({ ...defaults(), guilds: true }));
+    const on = box(roundDialog({ ...defaults(), guilds: 1 }));
     expect(on).toContain('Gilden (mit Chat)');
-    expect(on).toMatch(/ checked[ >]/);
-    const off = box(roundDialog({ ...defaults(), guilds: false }));
+    expect(on).toContain('<option selected value="1">An</option>');
+    const off = box(roundDialog({ ...defaults(), guilds: 0 }));
     expect(off).toContain('Gilden (mit Chat)');
-    expect(off).not.toMatch(/checked/);
+    expect(off).toContain('<option selected value="0">Aus</option>');
   });
 });
 
@@ -439,7 +441,7 @@ describe('the warning below the box „Gilden (mit Chat)“ (#191)', () => {
     'Eine neue Runde leert alle Gilden-Chats. Ohne Gilden werden alle Gilden mit Mitgliedern, Bewerbungen, Rängen und Chat gelöscht.';
 
   it('stands below the box, always, and the box names it as its description', () => {
-    for (const guilds of [true, false]) {
+    for (const guilds of [1, 0]) {
       const html = roundDialog({ ...defaults(), guilds });
       const box = html.indexOf('id="round-guilds"');
       const note = html.indexOf(
@@ -448,7 +450,7 @@ describe('the warning below the box „Gilden (mit Chat)“ (#191)', () => {
       expect(box, String(guilds)).toBeGreaterThan(-1);
       expect(note, String(guilds)).toBeGreaterThan(box);
       expect(html).toMatch(
-        /<input aria-describedby="round-guilds-note"[^>]* id="round-guilds"/,
+        /<select[^>]* id="round-guilds"[^>]* aria-describedby="round-guilds-note"|<select aria-describedby="round-guilds-note"[^>]* id="round-guilds"/,
       );
       expect(html.indexOf('data-act="doReset"')).toBeGreaterThan(note);
     }
@@ -456,8 +458,8 @@ describe('the warning below the box „Gilden (mit Chat)“ (#191)', () => {
 });
 
 describe('the box „Account löschen“ in a round with or without guilds (#191)', () => {
-  const on = { ...defaults(), guilds: true };
-  const off = { ...defaults(), guilds: false };
+  const on = { ...defaults(), guilds: 1 };
+  const off = { ...defaults(), guilds: 0 };
 
   it('the box names a led guild only while guilds are on', () => {
     expect(deleteAccountBox(on)).toContain(

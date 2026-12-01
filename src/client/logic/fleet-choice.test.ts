@@ -226,3 +226,14 @@ describe('the time at the target', () => {
     expect(choose(v).real).toBe('');
   });
 });
+
+describe('the row „Nachtruhe“ (#579)', () => {
+  it('is in the form while the night protection is on, and not while off', () => {
+    const v = seen();
+    expect(choose(v).night).toBeNull();
+    v.s.round.nightProtectionOn = 1;
+    expect(choose(v).night).toBe(
+      'Keine Angriffe mit Ankunft von 00:00 bis 07:00 Uhr (Berlin)',
+    );
+  });
+});

@@ -102,7 +102,9 @@ const speedSwitch = switchSetting({
   label: 'Haltezeit durch das Universums-Tempo teilen',
   order: 315,
   def: 0,
-  rule: 'divides the stay of an expedition by the speed of the universe',
+  blocks: [
+    { in: 'view:fleet', part: 'the real time of the stay beside its hours' },
+  ],
 });
 
 /**

@@ -102,7 +102,7 @@ describe('the list of the server features', () => {
     expect([...GUILD_ACTIONS].sort()).toEqual(guild.sort());
   });
 
-  it('refuses every action of a switch that is off with its refusal, and leaves every key of a feature behind one switch null (#374, #579)', () => {
+  it('refuses every action of a switch that is off with its refusal, and keeps the state of the feature (#579)', () => {
     const switched = features.filter(([, f]) => f.switch !== undefined);
     expect(switched.length).toBeGreaterThan(0);
     for (const [name, feature] of switched)
@@ -168,22 +168,32 @@ function worldOff(name?: string) {
   return { ctx, anna };
 }
 
-/** The switch `one` of a feature is on by default, and off refuses its actions and empties its state. */
+/**
+ * The switch `one` of a feature is on by default, and off refuses its
+ * actions; the state of the feature stays (owner, 2026-12-01, #579). A
+ * feature that counts on a read (the day of the daily reward) counts only
+ * while on, so the state of a fresh world is compared where it was not
+ * empty; the features' own tests check what each keeps.
+ */
 function expectOff(
   name: string,
   feature: ServerFeature,
   one: FeatureSwitch,
 ): void {
-  expect(switchOn(roundRules(worldOff().ctx), one.name), name).toBe(true);
+  const on = worldOff();
+  expect(switchOn(roundRules(on.ctx), one.name), name).toBe(true);
   const { ctx, anna } = worldOff(one.name);
   const types = one.actions ?? Object.keys(feature.actions ?? {});
   expect(types.length, name).toBeGreaterThan(0);
   for (const type of types)
     expect(() => runAction(ctx, anna.id, { type }), type).toThrow(one.off);
-  if (listOf(feature).length > 1 || one.actions) return;
+  const before = stateFor(on.ctx, on.anna);
   const state = stateFor(ctx, anna);
-  for (const key of feature.state?.keys ?? [])
-    expect(state[key], `${name}: ${key}`).toBeNull();
+  for (const key of feature.state?.keys ?? []) {
+    expect(state, `${name}: ${key}`).toHaveProperty(key);
+    if (key !== 'achievements')
+      expect(state[key], `${name}: ${key}`).toEqual(before[key]);
+  }
 }
 
 describe('the table of the actions', () => {
@@ -338,7 +348,7 @@ describe('the parts of the state', () => {
     ).toEqual([['round'], ['homePlanet', 'mainPlanet'], ['cfg']]);
   });
 
-  it('leaves every key of a feature that is off null, and builds it while on (#374)', () => {
+  it('builds the part of a feature that is off as while on: it keeps its state (#579)', () => {
     const built = { ...part(20, 'a', 'b'), build: () => ({ a: 1, b: 2 }) };
     const [only] = assembleState(
       [],
@@ -349,7 +359,7 @@ describe('the parts of the state', () => {
     const ctx = testCtx();
     const u = addUser(ctx, 'Anna');
     expect(only!.build(ctx, u, view(true))).toEqual({ a: 1, b: 2 });
-    expect(only!.build(ctx, u, view(false))).toEqual({ a: null, b: null });
+    expect(only!.build(ctx, u, view(false))).toEqual({ a: 1, b: 2 });
     expect(only!.keys).toEqual(['a', 'b']);
   });
 

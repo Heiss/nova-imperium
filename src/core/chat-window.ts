@@ -20,7 +20,7 @@ const chatWindowSwitch = switchSetting({
   name: 'chatWindowOn',
   label: 'Chatfenster',
   order: 530,
-  rule: 'shows the chat window, a frame of its own and no view (#496)',
+  blocks: [{ in: 'frame', part: 'the chat window (#496)' }],
 });
 
 export const roundSettings = [

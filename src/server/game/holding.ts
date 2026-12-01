@@ -27,11 +27,11 @@ import type { Handler } from './actions.ts';
 import { type Ctx, addReport, coords, fail } from './context.ts';
 import { lockEndText } from './main-planet.ts';
 import { playerOf, turnBack } from './missions.ts';
-import { roundRules } from './round.ts';
+import { guildsOn, roundRules } from './round.ts';
 
 /** Whether `a` and `b` are members of the same guild while guilds are on (#191). */
 function sameGuild(ctx: Ctx, a: string, b: string): boolean {
-  if (!roundRules(ctx).guilds) return false;
+  if (!guildsOn(ctx)) return false;
   const x = ctx.guilds.membership(a);
   const y = ctx.guilds.membership(b);
   return (

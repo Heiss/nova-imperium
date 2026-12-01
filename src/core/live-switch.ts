@@ -23,7 +23,7 @@ const LIVE_SWITCH = {
 /** What a switch of a feature takes besides its range and choices (#579). */
 interface SwitchSpec<N extends string> extends Pick<
   RoundNumber<N>,
-  'group' | 'refusal' | 'agrees' | 'mark'
+  'group' | 'refusal' | 'agrees' | 'mark' | 'note'
 > {
   /** The value in `RoundRules`. */
   name: N;
@@ -39,8 +39,8 @@ interface SwitchSpec<N extends string> extends Pick<
   explain: SettingExplain;
   /** Shown in „Neue Runde“ only while another entry has this value (#237). */
   shownWhen?: { name: string; value: number };
-  /** What it switches when it gates no action and no view (#579) [V]. */
-  rule?: string;
+  /** The parts of an action or a view it blocks while off (#579, round.ts). */
+  blocks?: RoundNumber<N>['blocks'];
 }
 
 /**

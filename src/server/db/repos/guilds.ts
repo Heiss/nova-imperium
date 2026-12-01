@@ -12,6 +12,7 @@ import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { RoundRules } from '../../../core/round.ts';
 import type { RoundReset } from '../round-reset.ts';
+import { guildsOn } from '../../../core/guild-chat.ts';
 
 export interface Guild {
   id: string;
@@ -465,10 +466,14 @@ export const repository = {
  * chats, guilds on or off (#169, D6).
  */
 export const roundReset = [
-  { order: 20, clears: ['guilds'], when: (rules: RoundRules) => !rules.guilds },
+  {
+    order: 20,
+    clears: ['guilds'],
+    when: (rules: RoundRules) => !guildsOn(rules),
+  },
   { order: 30, clears: ['guild_chat'] },
   {
     keeps: ['guilds', 'guild_members', 'guild_ranks', 'guild_rank_rights'],
-    when: (rules: RoundRules) => rules.guilds,
+    when: (rules: RoundRules) => guildsOn(rules),
   },
 ] satisfies readonly RoundReset[];

@@ -936,11 +936,10 @@ code and here in the same pull request.
 * **[V]** Heading: „Tempo und Größe“
 * **[V]** Text: „Dieses Universum läuft 5-mal so schnell wie das Original: Produktion, Bauzeiten, Forschungszeiten und Flüge laufen entsprechend schneller. Es hat 2 Galaxien mit je 50 Systemen, und jedes System hat 15 Positionen für Planeten und danach die Expeditionsposition (16). Jeder Spieler hat einen Heimatplaneten. Der Server rechnet rund um die Uhr, auch wenn du nicht eingeloggt bist. Es gibt kein Premium und keine Dunkle Materie, nur Rohstoffe und Geduld.“
 * **[V]** Heading: „Alle Einstellungen“
-* **[V]** Text: „Diese Tabelle nennt jede Einstellung des Admins mit dem Wert, der in dieser Runde gilt, und dem Wert, mit dem eine neue Runde beginnt. Einstellungen, die der Admin nur beim Start einer Runde setzt, stehen darunter.“
+* **[V]** Text: „Diese Tabelle nennt jede Einstellung des Admins mit dem Wert, der in dieser Runde gilt, und dem Wert, mit dem eine neue Runde beginnt.“
 * **[V]** Table: „Einstellungen des Universums“
 * **[V]** Table: „Einstellung | Wert in dieser Runde | Standard“
-* **[V]** Table: „Einstellungen, die nur eine neue Runde setzt“
-* **[V]** Table: „Einstellung | Wert in dieser Runde | Standard“
+* While a setting exists that only a new round sets (none since #579, every switch is live), the text goes on with the sentence about those settings, and their table, with the same head, follows.
 * **[V]** Keywords: Universum, Einstellungen, Runde, Tempo, Größe
 
 ### Fair spielen (`rule-fair`)

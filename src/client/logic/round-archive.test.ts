@@ -265,13 +265,17 @@ describe('the report of a round', () => {
   });
 
   it('lists the settings that differed', () => {
-    const sw = ROUND_SETTINGS.find((s) => s.kind === 'switch')!;
-    const page = reportPage(
-      report({ rules: { [sw.name]: sw.kind === 'switch' ? !sw.def : 0 } }),
-      'total',
-    );
-    expect(page.rules).toEqual([expect.stringContaining(`${sw.label}:`)]);
+    const sw = ROUND_SETTINGS.find((s) => s.name === 'guilds')!;
+    const page = reportPage(report({ rules: { [sw.name]: 0 } }), 'total');
+    expect(page.rules).toEqual([`${sw.label}: Aus`]);
     expect(reportPage(report(), 'total').rules).toEqual([]);
+    // An archive from before #579 stored the switch as yes or no.
+    expect(
+      reportPage(report({ rules: { [sw.name]: false } }), 'total').rules,
+    ).toEqual([`${sw.label}: Aus`]);
+    expect(
+      reportPage(report({ rules: { [sw.name]: true } }), 'total').rules,
+    ).toEqual([]);
   });
 });
 
@@ -599,10 +603,8 @@ describe('the history across rounds', () => {
   });
 
   it('names a setting that differed', () => {
-    const sw = ROUND_SETTINGS.find((s) => s.kind === 'switch')!;
-    const [first] = rows(
-      h({ rules: { [sw.name]: sw.kind === 'switch' ? !sw.def : 0 } }),
-    );
+    const sw = ROUND_SETTINGS.find((s) => s.name === 'guilds')!;
+    const [first] = rows(h({ rules: { [sw.name]: 0 } }));
     expect(first!.settings).toContain(sw.label);
     expect(first!.settings).not.toContain('Voreinstellung');
   });

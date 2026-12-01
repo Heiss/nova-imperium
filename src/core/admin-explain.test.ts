@@ -185,7 +185,7 @@ describe('a table computes each cell with src/core at its value', () => {
 
   it('reads a switch of the round as 1 or 0 for its cells', () => {
     const s = { ...byKey('roundMarketFee') };
-    const t = explainTable(s, u, { ...round, guilds: true } as RoundRules)!;
+    const t = explainTable(s, u, { ...round, guilds: 1 } as RoundRules)!;
     expect(t.rows).toHaveLength(6);
   });
 

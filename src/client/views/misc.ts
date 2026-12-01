@@ -5,6 +5,7 @@ import { deleteAccountText } from '../logic/delete-account.ts';
 import { pushKindsHTML, shownPushOff } from '../logic/push-options.ts';
 import type { GameState } from '../logic/types.ts';
 import { box, type Ui } from './common.ts';
+import { guildsOn } from '../../core/guild-chat.ts';
 
 // The phone-overflow spec of the E2E suite reads the names of the tabs here.
 export { ADMIN_TABS } from '../logic/admin.ts';
@@ -19,7 +20,7 @@ const pushKindsBox = (s: Pick<GameState, 'me' | 'round'>, ui: Ui): string => {
   const kinds = pushKindsHTML(
     ui.webPush,
     shownPushOff(ui, s.me.pushOff),
-    s.round.guilds,
+    guildsOn(s.round),
   );
   return kinds ? box('Benachrichtigungen', kinds) : '';
 };

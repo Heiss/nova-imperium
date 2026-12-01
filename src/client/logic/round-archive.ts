@@ -169,9 +169,18 @@ export function rulesDiff(
   settings: readonly RoundSetting[] = ROUND_SETTINGS,
 ): string[] {
   return settings
-    .filter((s) => s.name in rules && rules[s.name] !== s.def)
-    .map((s) => `${s.label}: ${valueText(s, rules[s.name])}`);
+    .filter((s) => s.name in rules && archived(s, rules[s.name]) !== s.def)
+    .map((s) => `${s.label}: ${valueText(s, archived(s, rules[s.name]))}`);
 }
+
+/**
+ * A value as an archive stored it: a switch that is live since #579
+ * (achievements, daily reward, guilds) was yes or no before, 1 or 0 now.
+ */
+const archived = (s: RoundSetting, value: unknown): unknown =>
+  s.kind === 'number' && s.onOff && typeof value === 'boolean'
+    ? Number(value)
+    : value;
 
 /** Where an own or foreign place is: „2 von 3“. */
 const place = (s: { rank: number; of: number }): string =>

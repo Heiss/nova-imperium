@@ -53,7 +53,12 @@ const withRound = (over: Record<string, number | boolean>): LexState => {
 describe('the settings only a new round sets', () => {
   it('has the switches and the numbers that are not changed during the round, not the live ones', () => {
     const labels = [...rows(ROUND_ONLY, defaultState()).keys()];
-    expect(labels).toContain('Achievements aktivieren');
+    // Changed on purpose since #579: the achievements are a live switch,
+    // a row of the universe settings.
+    expect(labels).not.toContain('Achievements aktivieren');
+    expect(rows(UNIVERSE, defaultState()).has('Achievements aktivieren')).toBe(
+      true,
+    );
     expect(labels).toContain('Erfundene Einstellung');
     expect(labels).not.toContain('Tempo (Faktor)');
     // A live setting is a row of the universe settings, not of this table.

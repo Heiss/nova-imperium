@@ -15,6 +15,7 @@ import {
   offeredMissions,
 } from './fleet-target.ts';
 import { realStay } from './fleet-time.ts';
+import { nightNote } from '../../core/night-protection.ts';
 import { clampInt } from './format.ts';
 import { maxStay, staysAt } from './game.ts';
 import { shown } from './galaxy-position.svelte.ts';
@@ -62,6 +63,8 @@ export interface FleetChoice {
   real: string;
   /** The holding time shown, in hours. */
   hold: string;
+  /** The row „Nachtruhe“ while the night protection is on, else null (#579). */
+  night: string | null;
 }
 
 /** The position the fields show, kept to the universe, and the kind of target asked for. */
@@ -136,5 +139,6 @@ export function fleetChoice(
     union: unionOf(v, draft, selected),
     plan: unionTimingOn(v.s.round) ? (draft.plan ?? '') : null,
     ...timeOf(v, selected, draft),
+    night: nightNote(v.s.round),
   };
 }
