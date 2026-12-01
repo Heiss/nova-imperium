@@ -1,5 +1,6 @@
 // Starts the game: database, HTTP server and the background clock that lands
 // fleets and removes old sessions while nobody is online.
+import { addressSalt } from './address-salt.ts';
 import {
   createServer,
   type IncomingMessage,
@@ -249,6 +250,7 @@ function openGame(
     publicDir: o.publicDir,
     log,
     news,
+    salt: addressSalt(o.cfg.dataDir),
   });
   const stopPush = o.cfg.webPush
     ? startPushDelivery(

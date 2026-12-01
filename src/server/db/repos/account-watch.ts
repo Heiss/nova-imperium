@@ -93,6 +93,8 @@ export interface AccountWatch {
   end(one: string, other: string): boolean;
   /** Deletes the marks and contacts before <before>, and the cases closed before it. */
   purge(before: number): void;
+  /** Deletes the marks from <since> on: they were taken behind a proxy that hid the addresses. */
+  forget(since: number): void;
 }
 
 /** The two players of a pair in their stored order. */
@@ -268,6 +270,10 @@ class SqliteAccountWatch implements AccountWatch {
         .prepare('DELETE FROM shared_connections WHERE low = ? AND high = ?')
         .run(...pair(one, other)).changes > 0
     );
+  }
+
+  forget(since: number): void {
+    this.db.prepare('DELETE FROM access_marks WHERE minute >= ?').run(since);
   }
 
   purge(before: number): void {

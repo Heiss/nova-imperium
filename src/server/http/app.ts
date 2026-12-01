@@ -1,5 +1,5 @@
 // The HTTP interface: a JSON API under /api, the client files, /healthz.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { audited, record, type AuditEntry } from '../audit.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as auth from '../auth.ts';
@@ -30,6 +30,7 @@ import {
   freshState,
   keyOf,
 } from './action-keys.ts';
+import { requestWatch, type RequestWatch } from './account-watch.ts';
 import { actionLimit, type ActionLimit } from './action-limit.ts';
 import { RateLimiter } from './rate-limit.ts';
 import { clientIp, cookies, readJson } from './request.ts';
@@ -51,6 +52,8 @@ export interface AppDeps {
   log?: (msg: string, e?: unknown) => void;
   /** „Neuigkeiten“ from CHANGELOG.md (news.ts). */
   news?: News;
+  /** The salt of the account watch (address-salt.ts); a random one in tests (#540). */
+  salt?: Uint8Array;
 }
 
 export const COOKIE = 'nova_session';
@@ -446,11 +449,14 @@ function actionRoute(
   guard: Guard,
   actions: ActionLimit,
   keys: ActionKeys,
+  watch: RequestWatch,
 ): Handler {
   return (call) => {
     // String() like runAction, so `["abandon"]` is limited too.
     if (PASSWORD_ACTIONS.has(String(call.body.type))) guard(call.req);
     const user = sessionUserOf(ctx, call);
+    // The marks of the account watch, refused actions too (#540).
+    watch.action(user, call.req, call.token);
     // A repeat of a kept key runs nothing and is not counted (#450, 6A).
     return keys.once(
       user.id,
@@ -473,6 +479,7 @@ function gameRoutes(
   guard: Guard,
   actions: ActionLimit,
   keys: ActionKeys,
+  watch: RequestWatch,
 ): Record<string, Handler> {
   const { ctx } = d;
   return {
@@ -504,7 +511,7 @@ function gameRoutes(
       recordActivity(ctx, sessionUserOf(ctx, call), 'action');
       return { json: { ok: true } };
     },
-    'POST /api/action': actionRoute(ctx, guard, actions, keys),
+    'POST /api/action': actionRoute(ctx, guard, actions, keys, watch),
     ...adminRoutes(
       d,
       (call) => sessionUserOf(ctx, call),
@@ -659,6 +666,7 @@ function recordFault(
 function requestHandler(
   d: AppDeps,
   table: readonly [string, Handler][],
+  watch: RequestWatch,
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const path = (req.url ?? '/').split('?')[0]!;
@@ -666,6 +674,8 @@ function requestHandler(
     try {
       if (path.startsWith('/api/') || path === '/healthz') {
         res.setHeader('x-request-id', requestId);
+        // The proxy check of the account watch counts every API request (#540).
+        watch.request(req);
         return await handleApi(table, d, req, res, path, requestId);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD')
@@ -711,22 +721,29 @@ export function createApp(d: AppDeps): {
   const actions = actionLimit(d.ctx);
   const keys = actionKeys(d.ctx.now);
   const errors = errorRoutes(d, (call) => sessionUserOf(d.ctx, call));
+  const watch = requestWatch({
+    ctx: d.ctx,
+    trustProxy: d.cfg.trustProxy,
+    salt: d.salt ?? randomBytes(32),
+    log: d.log,
+  });
   const table = Object.entries({
     ...accountRoutes(d, guard),
     ...authenticatorRoutes(d, guard, (call) => sessionUserOf(d.ctx, call)),
-    ...gameRoutes(d, guard, actions, keys),
+    ...gameRoutes(d, guard, actions, keys, watch),
     ...pushRoutes(d),
     ...errors.routes,
     ...countedPlaytime(d, actions),
   });
   return {
-    handle: requestHandler(d, table),
+    handle: requestHandler(d, table, watch),
     sweep: () => {
       limiter.sweep();
       actions.sweep();
       errors.sweep();
       security.purgeAccountTokens(d.ctx);
       passkeys.purgePasskeyChallenges(d.ctx);
+      watch.sweep();
     },
   };
 }
