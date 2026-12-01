@@ -15,12 +15,12 @@ import {
   EXCEPTIONS,
   FILE,
   findNames,
-  main,
   MIN_LENGTH,
+  NAMES,
   shortKeys,
   shortNames,
 } from '../../scripts/name-ratchet.ts';
-import { parseCounts } from '../../scripts/ratchet.ts';
+import { parseCounts, ratchetCommand } from '../../scripts/ratchet.ts';
 
 let root: string;
 const putFile = (file: string, text: string): void => {
@@ -103,24 +103,24 @@ describe('the short names', () => {
       (line: string) => void said.push(line),
     );
     // No git here: no base, so only the findings count.
-    expect(await main(root, [], false)).toBe(1);
+    expect(await ratchetCommand(NAMES, root, [], false)).toBe(1);
     expect(said).toEqual([
       'src/a.ts: 2 names shorter than 4, name-floors.txt still says 3. Lower the line in the same change (--write).',
       'src/gone.ts: 0 names shorter than 4, name-floors.txt still says 2. Lower the line in the same change (--write).',
     ]);
     said.length = 0;
-    expect(await main(root, ['--write'], false)).toBe(0);
+    expect(await ratchetCommand(NAMES, root, ['--write'], false)).toBe(0);
     expect(readFileSync(path.join(root, FILE), 'utf8')).toMatch(
       /^# .*\n# .*\nsrc\/a\.ts 2\nsrc\/features\/ll\/ 1\n$/,
     );
-    expect(await main(root, [], false)).toBe(0);
+    expect(await ratchetCommand(NAMES, root, [], false)).toBe(0);
     expect(said.at(-1)).toBe(
       'name-floors.txt: 3 names shorter than 4, as the ratchet allows (no base to compare with).',
     );
   });
 
   it('wants the base in the CI', async () => {
-    await expect(main(root, [], true)).rejects.toThrow(
+    await expect(ratchetCommand(NAMES, root, [], true)).rejects.toThrow(
       'The CI passes the base commit',
     );
   });

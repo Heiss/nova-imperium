@@ -12,14 +12,12 @@
 //        merge base with origin/main, skipped when it is not fetched)
 //   node scripts/name-ratchet.ts --write    lowers name-floors.txt to the
 //        findings, never above a line
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ESLint, type Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { runCli } from './cli.ts';
-import { type Counts, type Ratchet, runRatchet } from './ratchet.ts';
-import { baseOf } from './size-ratchet.ts';
+import { type Counts, type Ratchet, ratchetCli } from './ratchet.ts';
 
 /** The shortest name allowed. */
 export const MIN_LENGTH = 4;
@@ -103,35 +101,4 @@ export const NAMES: Ratchet = {
   find: findNames,
 };
 
-/** The command: checks or lowers name-floors.txt. */
-export async function main(
-  root: string,
-  args: readonly string[],
-  onCi: boolean,
-): Promise<number> {
-  const write = args.includes('--write');
-  const given = args.find((value) => value !== '--write');
-  const { code, lines } = await runRatchet(
-    root,
-    NAMES,
-    { base: baseOf(root, given, onCi), write },
-    {
-      read: (file) => readFileSync(path.join(root, file), 'utf8'),
-      save: (file, text) => writeFileSync(path.join(root, file), text),
-    },
-  );
-  for (const line of lines) (code ? console.error : console.log)(line);
-  return code;
-}
-
-if (import.meta.main) {
-  const done = await main(
-    process.cwd(),
-    process.argv.slice(2),
-    process.env.CI === 'true',
-  ).catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
-    return 1;
-  });
-  runCli(() => done);
-}
+if (import.meta.main) await ratchetCli(NAMES);

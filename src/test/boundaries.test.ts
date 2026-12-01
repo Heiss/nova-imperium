@@ -119,6 +119,35 @@ describe('the boundaries of the feature folders (#112)', () => {
     ]);
   });
 
+  it('keeps the *.client.ts parts in the browser, free of server code (#546)', async () => {
+    const part = 'src/features/market/view.client.ts';
+    expect(
+      await violations({
+        [part]: [
+          'src/server/game/context.ts',
+          'src/features/market/rules.server.ts',
+        ],
+        'src/server/game/context.ts': [],
+        'src/features/market/rules.server.ts': [],
+        'src/features/market/other.client.ts': [part],
+        'src/features/market/view.client.test.ts': [part],
+        'src/client/main.ts': [part],
+        'src/core/market.ts': [part],
+        'src/features/market/entry.ts': [part],
+        'src/server/game/market.ts': [part],
+      }),
+    ).toEqual([
+      'client-parts-browser-only: src/features/market/view.client.ts -> src/features/market/rules.server.ts',
+      'client-parts-browser-only: src/features/market/view.client.ts -> src/server/game/context.ts',
+      'client-parts-in-browser: src/core/market.ts -> src/features/market/view.client.ts',
+      'client-parts-in-browser: src/features/market/entry.ts -> src/features/market/view.client.ts',
+      'client-parts-in-browser: src/server/game/market.ts -> src/features/market/view.client.ts',
+      'core-sees-features-through-index: src/core/market.ts -> src/features/market/view.client.ts',
+      'feature-stays-pure: src/features/market/view.client.ts -> src/server/game/context.ts',
+      'server-parts-on-server: src/features/market/view.client.ts -> src/features/market/rules.server.ts',
+    ]);
+  });
+
   it('keeps the index of the server parts on the server (#116)', async () => {
     const SERVERS = 'src/features/index.server.gen.ts';
     const part = 'src/features/missions/spy/arrive.server.ts';

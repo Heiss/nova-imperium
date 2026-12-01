@@ -11,6 +11,10 @@
 //     path (git's rename detection). Only the owner raises a ratchet;
 //   - at zero the list is empty and the rule becomes a hard error.
 import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { runCli } from './cli.ts';
+import { baseOf } from './size-ratchet.ts';
 
 /** The findings per key. */
 export type Counts = ReadonlyMap<string, number>;
@@ -235,4 +239,44 @@ export async function runRatchet(
         : `${ratchet.file}: no ${ratchet.what} left; make the rule a hard error (#546).`,
     ],
   };
+}
+
+/**
+ * The command of a ratchet: checks the file against the base (<args>: the
+ * base, or nothing for the merge base with origin/main) or, with `--write`,
+ * lowers it; prints what it found.
+ */
+export async function ratchetCommand(
+  ratchet: Ratchet,
+  root: string,
+  args: readonly string[],
+  onCi: boolean,
+): Promise<number> {
+  const write = args.includes('--write');
+  const given = args.find((value) => value !== '--write');
+  const { code, lines } = await runRatchet(
+    root,
+    ratchet,
+    { base: baseOf(root, given, onCi), write },
+    {
+      read: (file) => readFileSync(path.join(root, file), 'utf8'),
+      save: (file, text) => writeFileSync(path.join(root, file), text),
+    },
+  );
+  for (const line of lines) (code ? console.error : console.log)(line);
+  return code;
+}
+
+/** Runs the command of <ratchet> from the command line. */
+export async function ratchetCli(ratchet: Ratchet): Promise<void> {
+  const done = await ratchetCommand(
+    ratchet,
+    process.cwd(),
+    process.argv.slice(2),
+    process.env.CI === 'true',
+  ).catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    return 1;
+  });
+  runCli(() => done);
 }
