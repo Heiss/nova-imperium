@@ -471,6 +471,28 @@ describe('the stored keys (#551)', () => {
     expect(s.rows.rows.size).toBe(0);
   });
 
+  it('stores the answer of an error with its code, and one without a body', () => {
+    const s = stored();
+    const busy: Reply = { status: 409, json: { error: 'Nein.', code: 'X' } };
+    s.boot().once('p', K, () => busy);
+    s.boot().once('p', '/api/action k2', () => ({ status: 204 }));
+    expect(s.rows.rows.size).toBe(2);
+    const run = vi.fn(() => ok(9));
+    expect(s.boot().once('p', K, run)).toEqual(busy);
+    expect(s.boot().once('p', '/api/action k2', run)).toEqual({
+      status: 204,
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('stores an outcome of exactly MAX_OUTCOME characters', () => {
+    const s = stored();
+    const base = JSON.stringify({ reply: { json: { ok: true, msg: '' } } });
+    const msg = 'x'.repeat(MAX_OUTCOME - base.length);
+    s.boot().once('p', K, () => ({ json: { ok: true, msg } }));
+    expect([...s.rows.rows.values()][0]!.outcome).toHaveLength(MAX_OUTCOME);
+  });
+
   it('stores no outcome above MAX_OUTCOME characters, and caps the rows of a player', () => {
     const s = stored();
     const long = 'x'.repeat(MAX_OUTCOME);

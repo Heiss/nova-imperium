@@ -143,12 +143,9 @@ const STORED_FIELDS: ReadonlySet<string> = new Set([
 /** The longest outcome the table keeps, in characters ([V]). */
 export const MAX_OUTCOME = 2000;
 
-/** Whether the body of an answer has only the fields the table keeps. */
+/** Whether the body of an answer has only the fields the table keeps (none is such a body too). */
 const thin = (json: unknown): boolean =>
-  json === undefined ||
-  (typeof json === 'object' &&
-    json !== null &&
-    Object.keys(json).every((k) => STORED_FIELDS.has(k)));
+  Object.keys(json ?? {}).every((k) => STORED_FIELDS.has(k));
 
 /** The text of an outcome, or null above MAX_OUTCOME. */
 const sized = (text: string): string | null =>
