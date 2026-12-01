@@ -56,6 +56,16 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   are in no layer; [V] the libraries `libstdc++` and `libgcc`, and the
   security hotfix and Renovate watch both digests); the CI records the size of the image and of the changed layers.
   One pull request. This replaces the bullets above once #484 is built.
+* **[E]** Replaced on 2026-12-01 (owner, #594, not built yet): the runtime
+  image is `scratch`. Node, its glibc libraries and the loader are copied
+  from a Debian build stage (`node:26-slim` with `apt-get full-upgrade`), not
+  from Alpine; the rest of the bullet above stays (arm64 dropped, a stage of
+  the production dependencies, one prebuild of better-sqlite3, now for glibc,
+  no npm or tests in any layer). No shell and no program besides `node`, no
+  CA bundle (Node's own roots), three layers (runtime, `node_modules`,
+  application), `nova` with a shebang to `node` and maintenance commands for
+  an operator without a shell, the Trivy gate on an SBOM of the build stage,
+  size and layers measured and kept by a ratchet.
 * **[E]** No package may need AVX: the server is a Celeron J4104 without it
   (owner, 2026-11-27, #449). The CI starts the built app a second time on an
   emulated CPU without AVX and runs the smoke test against it (291a).
