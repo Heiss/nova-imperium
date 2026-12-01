@@ -1,5 +1,6 @@
 import { turnHomeAt } from '../core/holding.ts';
 import { ACCOUNT_DELETIONS } from './account-deletion.gen.ts';
+import { forgetNameInAnnouncements } from './announcements.ts';
 import { passwordMatches } from './auth.ts';
 import { runDeletion } from './db/account-deletion.ts';
 import type { User } from './db/repos/players.ts';
@@ -35,7 +36,8 @@ function detachIncomingFleets(ctx: Ctx, user: User): void {
  * deletion and the admin's (#541) run this same code, so both leave the same
  * database. What happens to each table is what its module declares
  * (`accountDeletion`, db/account-deletion.ts, #578); this function names no
- * table.
+ * table. The name in the admin's server messages becomes „Gelöschter
+ * Spieler“ (announcements.ts, #590).
  */
 function removeAccount(ctx: Ctx, user: User): void {
   ctx.tx(() => {
@@ -45,6 +47,8 @@ function removeAccount(ctx: Ctx, user: User): void {
       name: user.name,
       email: user.email,
     });
+    // The admin's free text names a player by the name only (#590).
+    forgetNameInAnnouncements(ctx.db, user.name);
     ctx.players.delete(user.id);
   });
 }

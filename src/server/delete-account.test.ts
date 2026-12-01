@@ -5,6 +5,7 @@ import {
   deleteAccount,
   forgetDeletedNames,
 } from './delete-account.ts';
+import { announce } from './game/admin.ts';
 import { GameError } from './game/context.ts';
 import { addPlanet, addUser, testCtx } from './test-helpers.ts';
 
@@ -141,6 +142,51 @@ describe('deleteAccount', () => {
         .map((r) => r.id)
         .sort(),
     ).toEqual(['other', 'title-only']);
+  });
+
+  it('writes „Gelöschter Spieler“ for its name in the server messages and their waiting pushes (#590)', () => {
+    const { ctx, gone, stay } = setup();
+    const third = addUser(ctx, 'Goner');
+    const db = ctx.db;
+    db.prepare("INSERT INTO push_subscriptions VALUES ('e', ?, 'k', 'a')").run(
+      stay.id,
+    );
+    announce(ctx, 'Glückwunsch an Gone und Gonerich, nicht an gone.');
+    announce(ctx, 'Gonerich gewinnt.');
+    // Another report of the same words that is no server message stays;
+    // written past the guard of the tests, which refuses it.
+    db.prepare(
+      "INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES ('own', ?, 1, 97, 'info', 'Notiz', '{\"text\":\"Gone\"}')",
+    ).run(stay.id);
+    const texts = (id: string) =>
+      ctx.reports
+        .ofPlayer(id)
+        .map((r) => `${r.title}: ${(r as { text?: string }).text}`)
+        .sort();
+
+    deleteAccount(ctx, gone, 'secret1');
+
+    const after = [
+      'Notiz: Gone',
+      'Servernachricht: Glückwunsch an Gelöschter Spieler und Gonerich, nicht an gone.',
+      'Servernachricht: Gonerich gewinnt.',
+    ];
+    expect(texts(stay.id)).toEqual(after);
+    expect(texts(third.id)).toEqual(after.slice(1));
+    expect(
+      db.prepare('SELECT body FROM push_jobs ORDER BY body').pluck().all(),
+    ).toEqual([after[1], after[2]]);
+  });
+
+  it('finds a name with a quote or a backslash in a server message too (#590)', () => {
+    const ctx = testCtx();
+    const gone = addUser(ctx, 'Ö"\\x');
+    const stay = addUser(ctx, 'Stay');
+    announce(ctx, 'Tschüss Ö"\\x.');
+    deleteAccount(ctx, gone, 'secret1');
+    expect(ctx.reports.ofPlayer(stay.id)).toMatchObject([
+      { text: 'Tschüss Gelöschter Spieler.' },
+    ]);
   });
 
   it('sends fleets on their way to its planets home', () => {

@@ -16,6 +16,7 @@ import { openDatabase, type Db } from './db/database.ts';
 import type { User } from './db/repos/players.ts';
 import { Store } from './db/store.ts';
 import { createCtx, type Ctx } from './game/context.ts';
+import { ANNOUNCEMENT_TITLE } from './announcements.ts';
 
 export interface TestCtx extends Ctx {
   clock: { t: number };
@@ -104,7 +105,8 @@ const wholeWord = (name: string): RegExp =>
  * recipient whose name stands in the report must be among its
  * `participants`, so the deletion of that account finds the report, and
  * every participant is a player. A producer that forgets one, or names a
- * wrong one, fails its own tests.
+ * wrong one, fails its own tests. A server message is the admin's free
+ * text: the deletion rewrites a name in it instead (announcements.ts, #590).
  */
 function guardParticipants(store: Store): void {
   const reports = store.repos.reports;
@@ -113,7 +115,8 @@ function guardParticipants(store: Store): void {
     const { participants = [], ...rest } = report as typeof report & {
       participants?: readonly string[];
     };
-    const words = JSON.stringify(rest);
+    const words =
+      report.title === ANNOUNCEMENT_TITLE ? '' : JSON.stringify(rest);
     const players = store.repos.players.all();
     const unknown = participants.filter(
       (id) => !players.some((player) => player.id === id),

@@ -74,3 +74,11 @@ description: 'A repository exports repository, the tables a new round empties or
   player besides its recipient without them in `participants`
   (`src/server/test-helpers.ts`), so a producer that forgets one fails its
   own tests.
+* **[V]** The admin's server messages (#590, coordinator for the owner,
+  2026-12-01): their text is the admin's free text, so it names a player by
+  the name only and has no `participants`. `removeAccount` replaces the
+  deleted player's name, as it was at the deletion, case-sensitive and as a
+  whole word (no letter, digit or `_` right before or after it), by
+  „Gelöschter Spieler“ in every report titled „Servernachricht“ and in every
+  push of one still waiting (`src/server/announcements.ts`). The guard of the
+  tests lets a server message name a player.
