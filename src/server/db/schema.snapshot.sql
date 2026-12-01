@@ -169,6 +169,14 @@ CREATE TABLE error_events (
     report TEXT NOT NULL
   ) STRICT;
 
+CREATE TABLE error_reports (
+      fingerprint TEXT PRIMARY KEY,
+      issue INTEGER NOT NULL,
+      first INTEGER NOT NULL,
+      covered INTEGER NOT NULL,
+      written INTEGER NOT NULL
+    ) STRICT;
+
 CREATE TABLE fleet_ships (
       fleet_id TEXT NOT NULL REFERENCES fleets(id) ON DELETE CASCADE,
       key TEXT NOT NULL,
@@ -208,6 +216,14 @@ CREATE TABLE friendships (
       status TEXT NOT NULL CHECK (status IN ('pending', 'friend')),
       PRIMARY KEY (requester, addressee),
       CHECK (requester != addressee)
+    ) STRICT;
+
+CREATE TABLE github_connection (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      tokens TEXT NOT NULL,
+      expires INTEGER,
+      by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      since INTEGER NOT NULL
     ) STRICT;
 
 CREATE TABLE guild_chat (
@@ -259,6 +275,11 @@ CREATE TABLE guilds (
 
 CREATE TABLE hold_refusals (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+    ) STRICT;
+
+CREATE TABLE instance_mark (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      mark TEXT NOT NULL
     ) STRICT;
 
 CREATE TABLE invitations (
