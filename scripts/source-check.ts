@@ -72,8 +72,8 @@ class BlockReader {
       from: n,
       to: n,
       text: line,
-      context:
-        indent === null ? '' : this.parents.map((p) => p.block.text).join('\n'),
+      // Any other block stands at the left and closed every item above.
+      context: this.parents.map((p) => p.block.text).join('\n'),
     };
     this.blocks.push(block);
     this.current = block;

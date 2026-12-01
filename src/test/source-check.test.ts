@@ -50,6 +50,42 @@ describe('the blocks of a Markdown file (#554)', () => {
     expect(blocks[5]!.context).toBe('');
   });
 
+  it('reads the edges of items, fences, tables and rules', () => {
+    const md = [
+      '* item',
+      '  | a | b',
+      '  * nested after a table',
+      'a * b goes on',
+      '',
+      '10. ten',
+      'x. no item',
+      '11. eleven',
+      'text ``` not a fence',
+      '   ',
+      '  ```',
+      '  [E] in code',
+      '  ```',
+      '---',
+      'after a rule',
+    ].join('\n');
+    const blocks = blocksOf(md);
+    expect(blocks.map((b) => [b.from, b.text])).toEqual([
+      [1, '* item'],
+      [2, '  | a | b'],
+      [3, '  * nested after a table\na * b goes on'],
+      [6, '10. ten\nx. no item'],
+      [8, '11. eleven\ntext ``` not a fence'],
+      [14, '---\nafter a rule'],
+    ]);
+    // A table row ends the list: the item after it has no parent.
+    expect(blocks[1]!.context).toBe('');
+    expect(blocks[2]!.context).toBe('');
+  });
+
+  it('gives a nested item every open item above it as context', () => {
+    expect(blocksOf('* a\n  * b\n    * c')[2]!.context).toBe('* a\n  * b');
+  });
+
   it('keeps a file without a closing front matter whole', () => {
     expect(blocksOf('---\n* a').map((b) => b.text)).toEqual(['---', '* a']);
   });
@@ -87,6 +123,10 @@ describe('the source of an [E] (#554)', () => {
     ]);
     expect(unsourced('okf/a.md', md, new Set([1, 4, 5, 6]))).toEqual([]);
     expect(unsourced('okf/a.md', md, new Set())).toEqual([]);
+    // The line of a nested item is named without its indent.
+    expect(
+      unsourced('okf/b.md', '* no source\n  * **[E]** nested', null),
+    ).toEqual(['okf/b.md:2: * **[E]** nested']);
   });
 });
 
@@ -109,6 +149,22 @@ describe('the lines a diff changed (#554)', () => {
     expect([...lines.keys()]).toEqual(['okf/a.md', 'okf/new.md']);
     expect([...lines.get('okf/a.md')!]).toEqual([3, 11, 12, 13, 22, 23]);
     expect([...lines.get('okf/new.md')!]).toEqual([1, 2]);
+  });
+
+  it('reads long hunks, no hunk inside a line, and a path without the prefix', () => {
+    const lines = changedLines(
+      [
+        '+++ okf/b/x.md',
+        '@@ -100,12 +120,12 @@',
+        'x@@ -1 +5 @@',
+        '@@ -1,1 +140 @@',
+      ].join('\n'),
+    );
+    expect([...lines.keys()]).toEqual(['okf/b/x.md']);
+    expect([...lines.get('okf/b/x.md')!]).toEqual([
+      ...Array.from({ length: 12 }, (_, k) => 120 + k),
+      140,
+    ]);
   });
 });
 
@@ -134,6 +190,13 @@ describe('the clarified issue of a pull request (#554)', () => {
     expect(
       issueRefs('https://github.com/Other/repo/issues/7', pr.repo, 1),
     ).toEqual([]);
+    // A dot of the repository is a dot, not any sign.
+    expect(issueRefs('https://github.com/axb/c/issues/7', 'a.b/c', 1)).toEqual(
+      [],
+    );
+    expect(issueRefs('https://github.com/a.b/c/issues/7', 'a.b/c', 1)).toEqual([
+      7,
+    ]);
   });
 
   it('is clarified by a comment that starts with „Geklärt“', () => {
@@ -161,9 +224,11 @@ describe('the clarified issue of a pull request (#554)', () => {
     const asked: string[] = [];
     const fetcher: Fetch = async (url, init) => {
       asked.push(url);
-      expect((init.headers as Record<string, string>).authorization).toBe(
-        'Bearer tok',
-      );
+      expect(init.headers).toEqual({
+        accept: 'application/vnd.github+json',
+        authorization: 'Bearer tok',
+        'user-agent': 'nova-imperium-source-check',
+      });
       const m = /issues\/(\d+)\/comments\?per_page=100&page=(\d+)/.exec(url)!;
       const list = comments[Number(m[1])];
       if (!list) return new Response('{}', { status: 404 });
