@@ -344,6 +344,11 @@ describe('the deletion by the admin (#541)', () => {
       ],
     ];
     const before = dump(ctx);
+    // The own account, even with a record that lost the admin flag.
+    const self = ctx.players.get('u_Gone')!;
+    expect(() => adminDeleteAccount(ctx, self, ask())).toThrow(
+      new GameError('Dieses Konto kann nur auf dem Server verwaltet werden.'),
+    );
     for (const [body, message] of cases)
       expect(() => adminDeleteAccount(ctx, boss, body)).toThrow(
         new GameError(message),
