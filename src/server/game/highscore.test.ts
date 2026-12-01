@@ -343,6 +343,17 @@ describe('„Highscore zeigt“ in the state (#422, 175a to 182a)', () => {
     });
   });
 
+  it('sends it whoever asked for the friendship (#550)', () => {
+    const ctx = world();
+    shows(ctx, 2);
+    ctx.friends.request('u_Bert', 'u_Anna');
+    ctx.friends.accept('u_Bert', 'u_Anna');
+    expect(state(ctx).players.u_Bert).toEqual({
+      name: 'Bert',
+      mainPlanet: ctx.planets.home('u_Bert')!.id,
+    });
+  });
+
   it('takes effect at once, from the same pass', () => {
     const ctx = world();
     const at = state(ctx);
