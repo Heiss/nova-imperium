@@ -454,8 +454,9 @@ tasks).
   technologies for the game and the loop, and the preparation of the next
   issues. It produces only issues (`idea`, `frage-owner`, `ready` after
   clarification), no extra pull requests; superfluous tests are only
-  proposed, never removed by the loop; security findings go only into
-  private security advisories.
+  proposed, never removed by the loop; security findings go into normal
+  issues (`bug`, `ready`) that the loop fixes with priority, gate first
+  (owner, 2026-12-01: no private advisories for this project).
 * **[E]** The loop's main goals (owner, 2026-12-01): a shorter time
   between releases, fewer tokens, higher code quality and a test pipeline
   that lets ever fewer errors through, measured with the DORA metrics
