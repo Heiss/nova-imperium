@@ -1,6 +1,6 @@
 // The kinds of a report (#117): one list for the type of the state, the
 // repository and the CHECK of `reports.type` in the database, which
-// src/server/db/report-types-check.test.ts compares with it (#582).
+// src/server/db/table-checks.test.ts compares with it (#582).
 
 /** The kinds of a report. */
 export const REPORT_TYPES = ['info', 'spy', 'battle', 'survey'] as const;
