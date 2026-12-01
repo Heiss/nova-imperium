@@ -65,7 +65,9 @@ interface is German.
    otherwise gets none, and produce **only issues**, no extra pull
    requests: a review with the code-review skill of code nobody touched
    lately; cleanup and structure (duplicated rules, hand-kept lists, files
-   that grow, ratchets that could fall); tests that look superfluous are
+   that grow, ratchets that could fall); new design patterns that raise
+   quality, technical debt to pay off, ideas for the performance of the
+   software (with a measurement where one is cheap); tests that look superfluous are
    **only proposed** in an issue, never removed; gaps and new questions for
    the owner (`frage-owner`); ideas that fit the existing features and
    research on technologies that help the game or the loop (`idea`, with

@@ -448,6 +448,8 @@ tasks).
 
 * **[E]** Work while waiting on CI (owner, 2026-12-01): the loop uses the
   time for reviews with the code-review skill, cleanup and structure,
+  new design patterns that raise quality, technical debt to pay off,
+  ideas for the performance of the software,
   gaps and new questions, ideas that fit the features, research on
   technologies for the game and the loop, and the preparation of the next
   issues. It produces only issues (`idea`, `frage-owner`, `ready` after
