@@ -6,7 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { DAY } from '../audit.ts';
 import type { Mark } from '../db/repos/account-watch.ts';
-import { addUser, testCtx, type TestCtx } from '../test-helpers.ts';
+import type { Fleet } from '../../core/types.ts';
+import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
+import { arrive } from './arrival.ts';
 import {
   byPair,
   CONTACTS,
@@ -454,5 +456,46 @@ describe('the proxy warning', () => {
     expect(proxyWarning(ctx)).toBeNull();
     for (const text of Object.values(WARNINGS))
       expect(text).toMatch(/Proxy|NOVA_TRUST_PROXY/);
+  });
+});
+
+describe('a fleet that arrives (#540)', () => {
+  /** Anna's transport to the planet of <owner>. */
+  function transportTo(ctx: TestCtx, owner: string): void {
+    addPlanet(ctx, 'u_Anna', { g: 1, s: 1, p: 5 });
+    const target = addPlanet(ctx, owner, { g: 1, s: 2, p: 6 });
+    const fleet: Fleet = {
+      id: 'f1',
+      owner: 'u_Anna',
+      from: 'p1_1_5',
+      fromC: { g: 1, s: 1, p: 5 },
+      to: target.id,
+      toC: { g: 1, s: 2, p: 6 },
+      mission: 'transport',
+      ships: { sc: 1 },
+      cargo: { m: 10, c: 0, d: 0 },
+      dep: NOON - 10,
+      arr: NOON,
+      ret: NOON + 10,
+      state: 'out',
+      recalled: false,
+      fuel: 1,
+    };
+    ctx.fleets.save(fleet);
+    arrive(ctx, fleet);
+  }
+
+  it('at the planet of another account is a contact, at an own planet none', () => {
+    const ctx = world();
+    acts(ctx, NOON, mark('s1', 'same'));
+    acts(ctx, NOON, mark('s2', 'same'), 'Bert');
+    transportTo(ctx, 'u_Bert');
+    expect(ctx.accountWatch.sharedContacts(0)).toEqual([
+      { sender: 'u_Anna', receiver: 'u_Bert', kind: 'transport', at: NOON },
+    ]);
+    const own = world();
+    acts(own, NOON, mark('s1', 'same'));
+    transportTo(own, 'u_Anna');
+    expect(own.db.prepare('SELECT * FROM account_contacts').all()).toEqual([]);
   });
 });

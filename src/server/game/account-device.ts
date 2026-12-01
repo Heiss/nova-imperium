@@ -84,23 +84,28 @@ export function marksOf(
 }
 
 /**
+ * The private, loopback, link-local and shared IPv4 ranges: the first byte
+ * and the range of the second.
+ */
+const PRIVATE_FOUR: readonly (readonly [number, number, number])[] = [
+  [10, 0, 255],
+  [127, 0, 255],
+  [172, 16, 31],
+  [192, 168, 168],
+  [169, 254, 254],
+  [100, 64, 127],
+];
+
+/**
  * Whether an address is private, local or a loopback: what a proxy that
  * hides the clients sends (#540). IPv4, IPv6 and IPv4 inside IPv6.
  */
 export function isPrivateAddress(address: string): boolean {
   const text = address.toLowerCase().replace(/^::ffff:/, '');
   const four = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(text);
-  if (four) {
-    const first = Number(four[1]);
-    const second = Number(four[2]);
-    return (
-      first === 10 ||
-      first === 127 ||
-      (first === 172 && second >= 16 && second <= 31) ||
-      (first === 192 && second === 168) ||
-      (first === 169 && second === 254) ||
-      (first === 100 && second >= 64 && second <= 127)
-    );
-  }
-  return text === '::1' || /^f[cd]/.test(text) || /^fe[89ab]/.test(text);
+  if (!four) return text === '::1' || /^f[cd]|^fe[89ab]/.test(text);
+  const [first, second] = [Number(four[1]), Number(four[2])];
+  return PRIVATE_FOUR.some(
+    ([byte, low, high]) => first === byte && second >= low && second <= high,
+  );
 }
