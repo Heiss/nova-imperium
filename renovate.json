@@ -3,16 +3,10 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "minimumReleaseAge": "3 days",
   "timezone": "UTC",
-  "automergeSchedule": ["* 2-4 * * *"],
+  "automerge": false,
   "platformAutomerge": false,
   "rebaseWhen": "conflicted",
   "packageRules": [
-    {
-      "description": "Patch updates merge themselves. Only updates that merge themselves follow main: its ruleset wants an up-to-date head, and every other pull request would run the CI again after every push to main (owner, 2026-11-18).",
-      "matchUpdateTypes": ["patch"],
-      "automerge": true,
-      "rebaseWhen": "behind-base-branch"
-    },
     {
       "description": "A major update waits for the owner: no pull request before its box in the Dependency Dashboard is ticked (owner, 2026-11-18).",
       "matchUpdateTypes": ["major"],
@@ -26,30 +20,11 @@
     }
   ],
   "vulnerabilityAlerts": {
-    "description": "A security pull request never waits for an approval in the Dependency Dashboard.",
+    "description": "Security pull requests: no approval in the Dependency Dashboard, never merged by Renovate itself; they follow main and carry the label sicherheit, and the workflow „Security auto-merge“ turns on GitHub's auto-merge only when a Dependabot alert they fix is high or critical (owner, 2026-12-01, #572).",
     "dependencyDashboardApproval": false,
-    "automergeSchedule": ["at any time"],
-    "packageRules": [
-      {
-        "description": "Security pull requests merge themselves for patch updates (owner, 2026-11-13, #148).",
-        "matchUpdateTypes": ["patch"],
-        "automerge": true,
-        "rebaseWhen": "behind-base-branch"
-      },
-      {
-        "description": "Minor security updates merge themselves from version 1.0 on; below 1.0 a minor update counts like a major one and waits for the owner (#148).",
-        "matchUpdateTypes": ["minor"],
-        "matchCurrentVersion": ">=1.0.0",
-        "automerge": true,
-        "rebaseWhen": "behind-base-branch"
-      },
-      {
-        "description": "Pin and digest security updates merge themselves too (owner, 2026-11-13, #148).",
-        "matchUpdateTypes": ["pin", "pinDigest", "digest"],
-        "automerge": true,
-        "rebaseWhen": "behind-base-branch"
-      }
-    ]
+    "automerge": false,
+    "labels": ["sicherheit"],
+    "rebaseWhen": "behind-base-branch"
   },
   "customManagers": [
     {

@@ -1,0 +1,63 @@
+name: Security auto-merge
+
+# Renovate merges nothing by itself (owner, 2026-12-01, #572). For a Renovate
+# security pull request (label „sicherheit“, renovate.json) this workflow
+# reads the Dependabot alerts the pull request fixes and turns on GitHub's
+# auto-merge (squash) only when one of them is high or critical; every other
+# pull request gets a comment with the reason and is merged by the release
+# loop. See scripts/security-automerge.ts and okf/ops/branching-release.md.
+#
+# pull_request_target, not pull_request: the Dependabot alerts need the
+# release App („Dependabot alerts: Read“; the GITHUB_TOKEN of a workflow
+# cannot read them, its API asks for vulnerability_alerts=read), and the App
+# key is a secret of the environment „release“, which hands it only to runs
+# on main and hotfix/**. A pull_request run has refs/pull/N/merge and would
+# not get it. This workflow runs main's version of itself and of the script,
+# checks out main only and never the code of the pull request.
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [opened, reopened, labeled]
+
+permissions: {}
+
+concurrency:
+  group: security-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: Severity of the security update
+    # Renovate's own pull requests from this repository with the label only.
+    if: >-
+      vars.RELEASE_APP_ID != '' &&
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'sicherheit')
+    environment: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-vulnerability-alerts: read
+      # main, the base of the event: the script as it was reviewed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Turn on auto-merge for high and critical, else comment
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NODE_ID: ${{ github.event.pull_request.node_id }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/security-automerge.ts

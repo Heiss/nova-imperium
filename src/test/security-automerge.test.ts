@@ -1,0 +1,265 @@
+// Auto-merge of Renovate security pull requests by severity (#572): the
+// packages of the description, the alerts they fix, the decision, the calls
+// to GitHub, and renovate.json and the workflow in step with the script.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  type Alert,
+  atLeast,
+  decide,
+  type Fetch,
+  fixedBy,
+  MARKER,
+  run,
+  SECURITY_LABEL,
+  updatesOf,
+} from '../../scripts/security-automerge.ts';
+
+const BODY = [
+  'This PR contains the following updates:',
+  '',
+  '| Package | Change | Age | Confidence |',
+  '|---|---|---|---|',
+  '| [vite](https://vite.dev) ([source](https://github.com/vitejs/vite)) | [`8.3.7` -> `8.3.8`](https://renovatebot.com/diffs/npm/vite/8.3.7/8.3.8) | age | conf |',
+  '| [@sveltejs/kit](https://svelte.dev) | [`2.1.0` → `2.1.4`](https://x) |',
+  '| [vite](https://vite.dev) | `8.3.7` -> `9.0.0` |',
+  '| not a link | `1.0.0` -> `1.0.1` |',
+  '| [nochange](https://x) | 1.0.0 |',
+  'text [vite](x) `1` -> `2`',
+].join('\n');
+
+const alert = (over: Partial<Alert> = {}): Alert => ({
+  number: 1,
+  severity: 'high',
+  name: 'vite',
+  patched: '8.3.8',
+  ...over,
+});
+
+describe('the packages of a Renovate security pull request (#572)', () => {
+  it('reads the table: name and new version, each package once', () => {
+    expect(updatesOf(BODY)).toEqual([
+      { name: 'vite', to: '8.3.8' },
+      { name: '@sveltejs/kit', to: '2.1.4' },
+    ]);
+    expect(updatesOf('')).toEqual([]);
+  });
+
+  it('compares versions by their numbers', () => {
+    expect(atLeast('8.3.8', '8.3.8')).toBe(true);
+    expect(atLeast('v8.3.9', '8.3.8')).toBe(true);
+    expect(atLeast('8.10.0', '8.9.9')).toBe(true);
+    expect(atLeast('8.3.7', '8.3.8')).toBe(false);
+    expect(atLeast('7.9.9', '8.0.0')).toBe(false);
+    expect(atLeast('9.0.0', '8.99.99')).toBe(true);
+    expect(atLeast('latest', '1.0.0')).toBe(false);
+    expect(atLeast('1.0.0', 'x')).toBe(false);
+  });
+
+  it('matches an alert by package and its first patched version', () => {
+    const updates = updatesOf(BODY);
+    const alerts = [
+      alert({ number: 1 }),
+      alert({ number: 2, patched: '8.3.9' }),
+      alert({ number: 3, patched: null }),
+      alert({ number: 4, name: 'other' }),
+      alert({ number: 5, name: '@sveltejs/kit', patched: '2.1.2' }),
+    ];
+    expect(fixedBy(updates, alerts).map((a) => a.number)).toEqual([1, 5]);
+  });
+});
+
+describe('the decision (#572)', () => {
+  const updates = [{ name: 'vite', to: '8.3.8' }];
+
+  it('merges only for a fixed alert of high or critical', () => {
+    expect(decide(updates, [alert({ number: 7 })])).toEqual({
+      merge: true,
+      alerts: [7],
+    });
+    expect(
+      decide(updates, [
+        alert({ number: 7, severity: 'critical' }),
+        alert({ number: 8, severity: 'low' }),
+      ]),
+    ).toEqual({ merge: true, alerts: [7] });
+  });
+
+  it('leaves a lower severity, no match and no table for the loop, with the reason', () => {
+    expect(decide(updates, [alert({ severity: 'medium' })])).toEqual({
+      merge: false,
+      comment: `${MARKER}\nThe Dependabot alerts this pull request fixes are below high: #1 (medium). No auto-merge; the release loop merges it.`,
+    });
+    expect(decide(updates, [alert({ patched: '9.0.0' })])).toEqual({
+      merge: false,
+      comment: `${MARKER}\nNo open Dependabot alert matches the versions of this pull request, but the package has high or critical alerts: #1 (high). No auto-merge; this goes to the owner.`,
+    });
+    expect(
+      decide(updates, [alert({ patched: '9.0.0', severity: 'low' })]),
+    ).toEqual({
+      merge: false,
+      comment: `${MARKER}\nNo open Dependabot alert matches this pull request. No auto-merge; the release loop merges it.`,
+    });
+    expect(decide([], [alert()])).toEqual({
+      merge: false,
+      comment: `${MARKER}\nNo package found in the table of the description: no auto-merge. The release loop merges this pull request.`,
+    });
+  });
+});
+
+/** A fake GitHub: alerts by package, the comments, what was asked. */
+function github(alerts: Record<string, object[]>, comments: object[] = []) {
+  const asked: { url: string; method: string; body?: unknown }[] = [];
+  const fetcher: Fetch = async (url, init) => {
+    const method = init.method ?? 'GET';
+    asked.push({
+      url,
+      method,
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
+    });
+    expect(init.headers).toMatchObject({ authorization: 'Bearer tok' });
+    if (url.endsWith('/graphql'))
+      return new Response(JSON.stringify({ data: {} }), { status: 200 });
+    if (url.includes('/comments'))
+      return new Response(JSON.stringify(method === 'GET' ? comments : {}), {
+        status: method === 'GET' ? 200 : 201,
+      });
+    const m = /package=([^&]+)&per_page=100&page=(\d+)/.exec(url)!;
+    const list = alerts[decodeURIComponent(m[1]!)] ?? [];
+    const page = Number(m[2]);
+    return new Response(
+      JSON.stringify(list.slice((page - 1) * 100, page * 100)),
+      { status: 200 },
+    );
+  };
+  return { fetcher, asked };
+}
+
+const row = (number: number, severity: string, patched: string | null) => ({
+  number,
+  security_vulnerability: {
+    severity,
+    first_patched_version: patched ? { identifier: patched } : null,
+  },
+  dependency: { package: { name: 'vite' } },
+});
+
+const pr = {
+  repo: 'Heiss/nova-imperium',
+  pr: 9,
+  nodeId: 'PR_x',
+  body: BODY,
+  token: 'tok',
+};
+
+describe('the run against GitHub (#572)', () => {
+  it('turns on auto-merge for a high alert, reading every page of alerts', async () => {
+    const many = [
+      ...Array.from({ length: 100 }, (_, i) => row(100 + i, 'low', '1.0.0')),
+      row(5, 'high', '8.3.8'),
+    ];
+    const { fetcher, asked } = github({ vite: many });
+    expect(await run(pr, fetcher)).toBe('Auto-merge on: fixes #5.');
+    expect(asked.map((a) => `${a.method} ${a.url}`)).toEqual([
+      'GET https://api.github.com/repos/Heiss/nova-imperium/dependabot/alerts?state=open&package=vite&per_page=100&page=1',
+      'GET https://api.github.com/repos/Heiss/nova-imperium/dependabot/alerts?state=open&package=vite&per_page=100&page=2',
+      'GET https://api.github.com/repos/Heiss/nova-imperium/dependabot/alerts?state=open&package=%40sveltejs%2Fkit&per_page=100&page=1',
+      'POST https://api.github.com/graphql',
+    ]);
+    expect(asked.at(-1)!.body).toMatchObject({
+      variables: { id: 'PR_x' },
+      query: expect.stringContaining('mergeMethod: SQUASH'),
+    });
+  });
+
+  it('comments the reason once and merges nothing', async () => {
+    const { fetcher, asked } = github({ vite: [row(5, 'medium', '8.3.8')] });
+    const said = await run(pr, fetcher);
+    expect(said).toBe(
+      'The Dependabot alerts this pull request fixes are below high: #5 (medium). No auto-merge; the release loop merges it.',
+    );
+    const posts = asked.filter((a) => a.method === 'POST');
+    expect(posts).toEqual([
+      {
+        url: 'https://api.github.com/repos/Heiss/nova-imperium/issues/9/comments',
+        method: 'POST',
+        body: { body: `${MARKER}\n${said}` },
+      },
+    ]);
+    // The same comment again is not written twice.
+    const again = github({ vite: [row(5, 'medium', '8.3.8')] }, [
+      { body: `${MARKER}\n${said}` },
+    ]);
+    await run(pr, again.fetcher);
+    expect(again.asked.filter((a) => a.method === 'POST')).toEqual([]);
+  });
+
+  it('stops at an error of GitHub', async () => {
+    const denied: Fetch = async () => new Response('{}', { status: 403 });
+    await expect(run(pr, denied)).rejects.toThrow(
+      'GitHub: Dependabot alerts of vite: 403',
+    );
+    const refused: Fetch = async (url) =>
+      url.endsWith('/graphql')
+        ? new Response(JSON.stringify({ errors: [{ message: 'no' }] }), {
+            status: 200,
+          })
+        : new Response(JSON.stringify([row(5, 'high', '8.3.8')]), {
+            status: 200,
+          });
+    await expect(run(pr, refused)).rejects.toThrow(
+      'GitHub: auto-merge: 200 no',
+    );
+    const noComments: Fetch = async (url) =>
+      url.includes('/comments')
+        ? new Response('{}', { status: 500 })
+        : new Response('[]', { status: 200 });
+    await expect(run(pr, noComments)).rejects.toThrow(
+      'GitHub: comments of #9: 500',
+    );
+    const noPost: Fetch = async (url, init) =>
+      url.includes('/comments') && init.method === 'POST'
+        ? new Response('{}', { status: 403 })
+        : new Response('[]', { status: 200 });
+    await expect(run(pr, noPost)).rejects.toThrow('GitHub: comment on #9: 403');
+  });
+});
+
+describe('renovate.json and the workflow (#572; owner, 2026-12-01)', () => {
+  const config = JSON.parse(readFileSync('renovate.json', 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  const workflow = readFileSync(
+    '.github/workflows/security-automerge.yml',
+    'utf8',
+  );
+
+  it('lets Renovate merge nothing by itself, at any level of the configuration', () => {
+    const text = JSON.stringify(config);
+    expect(text).not.toMatch(/"automerge":true/);
+    expect(text).not.toContain('automergeSchedule');
+    expect(config.automerge).toBe(false);
+    const alerts = config.vulnerabilityAlerts as Record<string, unknown>;
+    expect(alerts.automerge).toBe(false);
+    expect(alerts.packageRules).toBeUndefined();
+  });
+
+  it('labels the security pull requests as the workflow and the script expect', () => {
+    const alerts = config.vulnerabilityAlerts as { labels: string[] };
+    expect(alerts.labels).toEqual([SECURITY_LABEL]);
+    expect(workflow).toContain(
+      `contains(github.event.pull_request.labels.*.name, '${SECURITY_LABEL}')`,
+    );
+    expect(workflow).toContain(
+      "github.event.pull_request.user.login == 'renovate[bot]'",
+    );
+    expect(workflow).toContain('permission-vulnerability-alerts: read');
+    expect(workflow).toContain('node scripts/security-automerge.ts');
+    // The code of the pull request is never checked out.
+    expect(workflow).toContain(
+      'ref: ${{ github.event.repository.default_branch }}',
+    );
+    expect(workflow).not.toMatch(/head\.sha|head\.ref/);
+  });
+});

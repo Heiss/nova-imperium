@@ -1,0 +1,260 @@
+// Auto-merge of Renovate security pull requests by severity (#572; owner,
+// 2026-12-01): Renovate merges nothing by itself; this script, run by
+// `.github/workflows/security-automerge.yml` for a Renovate pull request with
+// the label `sicherheit`, reads the open Dependabot alerts of the packages
+// the pull request updates and turns on auto-merge (squash) only when an
+// alert it fixes is of severity high or critical. Every other pull request
+// gets a comment with the reason and stays for the release loop.
+//
+//   node scripts/security-automerge.ts
+//        from the environment: PR_NUMBER, PR_NODE_ID, PR_BODY,
+//        GITHUB_REPOSITORY, GH_TOKEN (the release App: Dependabot alerts
+//        read, pull requests and contents write)
+
+/** The label Renovate gives its security pull requests (renovate.json) [V]. */
+export const SECURITY_LABEL = 'sicherheit';
+
+/** The severities that merge by themselves. */
+export const MERGING: ReadonlySet<string> = new Set(['high', 'critical']);
+
+/** The marker of the script's comment. */
+export const MARKER = '<!-- security-automerge -->';
+
+/** A package a pull request updates, with the version it updates to. */
+export interface Update {
+  name: string;
+  to: string;
+}
+
+/** What the script reads of a Dependabot alert. */
+export interface Alert {
+  number: number;
+  severity: string;
+  name: string;
+  /** The first version without the hole, or null when there is none. */
+  patched: string | null;
+}
+
+// Renovate's table: „| [name](link) | … | `1.2.3` -> `1.2.4` |“, the arrow
+// also as „→“; read cell by cell.
+const NAME = /^\[([^\]\s]+)\]\(/;
+const CHANGE = /`[^`]*`\s{0,9}(?:->|→)\s{0,9}`([^`]+)`/;
+
+/** The package and the version of one row of the table, or null. */
+function updateOf(line: string): Update | null {
+  if (!line.startsWith('|')) return null;
+  const cells = line.split('|').map((c) => c.trim());
+  const name = NAME.exec(cells[1] ?? '')?.[1];
+  const to = cells.map((c) => CHANGE.exec(c)?.[1]).find(Boolean);
+  return name && to ? { name, to } : null;
+}
+
+/** The packages of Renovate's table in the body, each once, in order. */
+export function updatesOf(body: string): Update[] {
+  const seen = new Map<string, Update>();
+  for (const line of body.split('\n')) {
+    const u = updateOf(line.trim());
+    if (u && !seen.has(u.name)) seen.set(u.name, u);
+  }
+  return [...seen.values()];
+}
+
+/** The numbers of a version „v1.2.3-x“ → [1, 2, 3], or null for any other text. */
+function numbers(version: string): number[] | null {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(version.trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/** Whether `version` is at or above `least`; false when one is no version. */
+export function atLeast(version: string, least: string): boolean {
+  const a = numbers(version);
+  const b = numbers(least);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
+  return true;
+}
+
+/** The alerts the updates close: same package, updated to its first patched version or above. */
+export const fixedBy = (
+  updates: readonly Update[],
+  alerts: readonly Alert[],
+): Alert[] =>
+  alerts.filter(
+    (a) =>
+      a.patched !== null &&
+      updates.some((u) => u.name === a.name && atLeast(u.to, a.patched!)),
+  );
+
+export type Decision =
+  { merge: true; alerts: number[] } | { merge: false; comment: string };
+
+const list = (alerts: readonly Alert[]): string =>
+  alerts.map((a) => `#${a.number} (${a.severity})`).join(', ');
+
+/** What to do with the pull request [V]. */
+export function decide(
+  updates: readonly Update[],
+  alerts: readonly Alert[],
+): Decision {
+  if (!updates.length)
+    return {
+      merge: false,
+      comment: `${MARKER}\nNo package found in the table of the description: no auto-merge. The release loop merges this pull request.`,
+    };
+  const fixed = fixedBy(updates, alerts);
+  const severe = fixed.filter((a) => MERGING.has(a.severity));
+  if (severe.length)
+    return { merge: true, alerts: severe.map((a) => a.number) };
+  if (fixed.length)
+    return {
+      merge: false,
+      comment: `${MARKER}\nThe Dependabot alerts this pull request fixes are below high: ${list(fixed)}. No auto-merge; the release loop merges it.`,
+    };
+  const open = alerts.filter((a) => MERGING.has(a.severity));
+  return {
+    merge: false,
+    comment: open.length
+      ? `${MARKER}\nNo open Dependabot alert matches the versions of this pull request, but the package has high or critical alerts: ${list(open)}. No auto-merge; this goes to the owner.`
+      : `${MARKER}\nNo open Dependabot alert matches this pull request. No auto-merge; the release loop merges it.`,
+  };
+}
+
+export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
+const API = 'https://api.github.com';
+
+function headers(token: string): Record<string, string> {
+  return {
+    accept: 'application/vnd.github+json',
+    authorization: `Bearer ${token}`,
+    'user-agent': 'nova-imperium-security-automerge',
+  };
+}
+
+/** The part of an alert of GitHub's REST API the script reads. */
+interface AlertRow {
+  number: number;
+  security_vulnerability: {
+    severity: string;
+    first_patched_version: { identifier: string } | null;
+  };
+  dependency: { package: { name: string } };
+}
+
+/** An alert as the script reads it. */
+const alertOf = (r: AlertRow): Alert => ({
+  number: r.number,
+  severity: r.security_vulnerability.severity,
+  name: r.dependency.package.name,
+  patched: r.security_vulnerability.first_patched_version?.identifier ?? null,
+});
+
+/** The open Dependabot alerts of one package, every page. */
+export async function alertsOf(
+  fetcher: Fetch,
+  repo: string,
+  name: string,
+  token: string,
+): Promise<Alert[]> {
+  const out: Alert[] = [];
+  for (let page = 1; ; page++) {
+    const url = `${API}/repos/${repo}/dependabot/alerts?state=open&package=${encodeURIComponent(name)}&per_page=100&page=${page}`;
+    const res = await fetcher(url, { headers: headers(token) });
+    if (!res.ok)
+      throw new Error(`GitHub: Dependabot alerts of ${name}: ${res.status}`);
+    const rows = (await res.json()) as AlertRow[];
+    out.push(...rows.map(alertOf));
+    if (rows.length < 100) return out;
+  }
+}
+
+/** Turns on auto-merge (squash) for the pull request with the node id `id`. */
+export async function enableAutoMerge(
+  fetcher: Fetch,
+  id: string,
+  token: string,
+): Promise<void> {
+  const res = await fetcher(`${API}/graphql`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({
+      query:
+        'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }',
+      variables: { id },
+    }),
+  });
+  const answer = (await res.json()) as { errors?: { message: string }[] };
+  if (!res.ok || answer.errors?.length)
+    throw new Error(
+      `GitHub: auto-merge: ${res.status} ${answer.errors?.map((e) => e.message).join('; ') ?? ''}`,
+    );
+}
+
+/** Writes the comment of the script, once per pull request. */
+export async function comment(
+  fetcher: Fetch,
+  repo: string,
+  pr: number,
+  text: string,
+  token: string,
+): Promise<void> {
+  const url = `${API}/repos/${repo}/issues/${pr}/comments`;
+  const res = await fetcher(`${url}?per_page=100`, { headers: headers(token) });
+  if (!res.ok) throw new Error(`GitHub: comments of #${pr}: ${res.status}`);
+  const old = (await res.json()) as { body?: string }[];
+  if (old.some((c) => c.body === text)) return;
+  const sent = await fetcher(url, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ body: text }),
+  });
+  if (!sent.ok) throw new Error(`GitHub: comment on #${pr}: ${sent.status}`);
+}
+
+export interface Run {
+  repo: string;
+  pr: number;
+  nodeId: string;
+  body: string;
+  token: string;
+}
+
+/** The whole run: read, decide, act; answers what it did. */
+export async function run(r: Run, fetcher: Fetch): Promise<string> {
+  const updates = updatesOf(r.body);
+  const alerts: Alert[] = [];
+  for (const u of updates)
+    alerts.push(...(await alertsOf(fetcher, r.repo, u.name, r.token)));
+  const decision = decide(updates, alerts);
+  if (decision.merge) {
+    await enableAutoMerge(fetcher, r.nodeId, r.token);
+    return `Auto-merge on: fixes ${decision.alerts.map((n) => `#${n}`).join(', ')}.`;
+  }
+  await comment(fetcher, r.repo, r.pr, decision.comment, r.token);
+  return decision.comment.replace(`${MARKER}\n`, '');
+}
+
+async function main(): Promise<number> {
+  const env = process.env;
+  const done = await run(
+    {
+      repo: env.GITHUB_REPOSITORY ?? '',
+      pr: Number(env.PR_NUMBER),
+      nodeId: env.PR_NODE_ID ?? '',
+      body: env.PR_BODY ?? '',
+      token: env.GH_TOKEN ?? '',
+    },
+    fetch,
+  );
+  console.log(done);
+  return 0;
+}
+
+if (import.meta.main)
+  main().then(
+    (code) => (process.exitCode = code),
+    (error: unknown) => {
+      console.error(error instanceof Error ? error.message : error);
+      process.exitCode = 1;
+    },
+  );

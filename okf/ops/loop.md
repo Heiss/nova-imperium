@@ -276,8 +276,10 @@ tasks).
   box „rebase/retry“ in its description, because Renovate rebases only on
   a conflict (owner, 2026-11-18,
   [Branching and release](/ops/branching-release.md)). Reason:
-  normal updates merge themselves only for patch (`renovate.json`), so
-  minor ones waited without an owner; on 2026-11-16 six of them were open,
+  normal updates merged themselves only for patch (`renovate.json`), so
+  minor ones waited without an owner; since #572 (owner, 2026-12-01)
+  Renovate merges nothing by itself, and the loop merges patch updates
+  like minor ones, one at a time [V]; on 2026-11-16 six of them were open,
   the oldest since 2026-11-13. **[V]** A red one stays open and is named
   to the owner with the release, it is not fixed like a security pull
   request; major updates and minor updates below 1.0 wait for the owner
@@ -285,11 +287,16 @@ tasks).
   Dashboard until the owner approves),
   each with one issue that the loop finds or opens without a status label
   (CodeRabbit on #266; see [Branching and release](/ops/branching-release.md)).
+* **[E]** Since #572 (owner, 2026-12-01) a security pull request of
+  Renovate merges by itself only when the workflow „Security auto-merge“
+  found a fixed Dependabot alert of severity high or critical; any other
+  one carries its comment and is merged by the loop like an ordinary
+  update, one at a time, a comment that it goes to the owner is named to
+  the owner [V] ([Branching and release](/ops/branching-release.md)).
 * **[E]** A red security pull request of Renovate (from GitHub's Dependabot
   alerts, `[SECURITY]` at the end of its title) is handled like an own pull
-  request in the first step (owner, 2026-11-13, #148; patch, pin and
-  digest security updates merge themselves, minor ones from version 1.0
-  on; a major one and a minor one below 1.0 wait for the owner, see
+  request in the first step (owner, 2026-11-13, #148; which of them merge
+  by themselves: #572 above; see
   [Branching and release](/ops/branching-release.md)): the loop finds the
   root cause and fixes it in its own `claude/…` pull request, never by a
   push to the Renovate branch; if it cannot, it asks the owner. That fix
