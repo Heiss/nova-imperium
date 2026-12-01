@@ -63,7 +63,7 @@ function check(
   const link = other
     ? linkOf(ctx.accountWatch.connection(me, other.id), ctx.now())
     : null;
-  const open = action === 'ask' ? ctx.accountWatch.openAsks(me) : 0;
+  const open = ctx.accountWatch.openAsks(me);
   const error = connectionError(action, me, other?.id ?? null, link, open);
   return error ? fail(CONNECTION_ERROR[error]) : other!;
 }

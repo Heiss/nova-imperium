@@ -50,8 +50,9 @@ describe('the checks of a shared connection', () => {
     expect(connectionError('ask', 'a', 'b', unlocked, 5)).toBe('tooMany');
   });
 
-  it('let only the asked player answer an open request', () => {
+  it('let only the asked player answer an open request, however many requests are open', () => {
     expect(connectionError('answer', 'b', 'a', link())).toBeNull();
+    expect(connectionError('answer', 'b', 'a', link(), 5)).toBeNull();
     expect(connectionError('answer', 'a', 'b', link())).toBe('notAsked');
     expect(connectionError('answer', 'b', 'a', agreed)).toBe('notAsked');
     expect(connectionError('answer', 'b', 'a', null)).toBe('none');

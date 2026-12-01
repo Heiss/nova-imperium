@@ -290,14 +290,14 @@ describe('the automatic suspension', () => {
     ]);
   });
 
-  it('suspends on every report with „always“, never with „never“', () => {
+  it('suspends on every report with true, never with false', () => {
     const ctx = world(1, 1);
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, 'never');
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, false);
     expect(ctx.admin.suspension('u_Anna', NOON)).toBeUndefined();
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, 'always');
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, true);
     expect(ctx.admin.suspension('u_Anna', NOON)?.reason).toBe(REASONS.multiple);
     ctx.admin.unsuspend('u_Anna');
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, 'always');
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, true);
     expect(ctx.admin.suspension('u_Anna', NOON)?.reason).toBe(REASONS.multiple);
   });
 });
@@ -373,6 +373,15 @@ describe('multiple accounts', () => {
     sweepWatch(ctx);
     expect(ctx.accountWatch.cases()).toMatchObject([{ times: 2 }]);
     expect(ctx.admin.suspension('u_Bert', NOON)).toBeDefined();
+  });
+
+  it('suspend for a transport next to an attack in the same sweep', () => {
+    const ctx = world(1, 1);
+    oneAddress(ctx);
+    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack');
+    noteContact(ctx, 'u_Bert', 'u_Anna', 'transport');
+    sweepWatch(ctx);
+    expect(ctx.admin.suspension('u_Anna', NOON)).toBeDefined();
   });
 
   it('are found in either order: a contact first, the shared address later', () => {

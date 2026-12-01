@@ -20,50 +20,36 @@ export const SALT_FILE = 'address-salt';
 /** The bytes of a new salt. */
 const SALT_BYTES = 32;
 
-/** The text of a file, or undefined when it is not there. */
-function readIfThere(file: string): string | undefined {
-  try {
-    return readFileSync(file, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw error;
-  }
-}
-
 /**
- * Creates the salt file whole: written to a file of its own first and then
- * linked to its name, so a crash leaves no half file and a second start at
- * the same moment reads the salt of the first (EEXIST).
+ * Creates the salt file when it is missing: written to a file of its own
+ * first and then linked to its name, which refuses to replace a salt that is
+ * there. So a crash leaves no half file, and a second start at the same
+ * moment keeps the salt of the first (EEXIST).
  */
 export function createSalt(dataDir: string, file: string): void {
   mkdirSync(dataDir, { recursive: true });
   const draft = `${file}.${process.pid}.${randomBytes(4).toString('hex')}`;
   writeFileSync(draft, `${randomBytes(SALT_BYTES).toString('hex')}\n`, {
     mode: 0o600,
-    flag: 'wx',
   });
   try {
     linkSync(draft, file);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   } finally {
-    rmSync(draft, { force: true });
+    rmSync(draft);
   }
 }
 
 /**
- * The salt of the server: read from <dataDir>/address-salt, or created there
+ * The salt of the server: read from <dataDir>/address-salt, created there
  * with 32 random bytes (mode 0600) when it is missing. A file that holds no
  * hexadecimal salt of 32 bytes, an empty one too, stops the start.
  */
 export function addressSalt(dataDir: string): Buffer {
   const file = path.join(dataDir, SALT_FILE);
-  let text = readIfThere(file);
-  if (text === undefined) {
-    createSalt(dataDir, file);
-    text = readFileSync(file, 'utf8');
-  }
-  const salt = text.trim();
+  createSalt(dataDir, file);
+  const salt = readFileSync(file, 'utf8').trim();
   if (!/^[0-9a-f]{64}$/.test(salt))
     throw new Error(
       `${file} must hold the salt of the account watch: 64 hexadecimal characters.`,

@@ -101,6 +101,11 @@ describe('the warning of a day', () => {
     expect(warningOf(count)).toBeNull();
     countAction(count, 'u_B', 'b', false, true);
     expect(warningOf(count)).toBe(3);
+    // Two accounts alone are not enough: 10 actions.
+    const few = freshDay(0);
+    countAction(few, 'u_A', 'a', false, true);
+    countAction(few, 'u_B', 'b', false, true);
+    expect(warningOf(few)).toBeNull();
   });
 });
 

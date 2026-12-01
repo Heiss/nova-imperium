@@ -89,22 +89,17 @@ export function isSharing(
 }
 
 /**
- * When a report suspends with „Automatisch sperren“: only a new case, every
- * report (each brings new evidence), or never.
- */
-export type SuspendWhen = 'new' | 'always' | 'never';
-
-/**
  * Opens or counts a case; a new one goes into the audit log. With
- * „Automatisch sperren“ its accounts are suspended until the admin decides,
- * as <when> says.
+ * „Automatisch sperren“ its accounts are suspended until the admin decides:
+ * <when> 'new' only for a new case, true at every report (each brings new
+ * evidence), false never.
  */
 export function reportCase(
   ctx: Ctx,
   kind: CaseKind,
   members: readonly string[],
   detail: object,
-  when: SuspendWhen = 'new',
+  when: 'new' | boolean = 'new',
 ): void {
   const fresh = ctx.accountWatch.report(kind, members, ctx.now(), detail);
   if (fresh)
@@ -114,7 +109,7 @@ export function reportCase(
       target: members[0] ?? null,
       detail: { kind, members },
     });
-  const suspends = when === 'always' || (when === 'new' && fresh);
+  const suspends = when === true || (when === 'new' && fresh);
   if (suspends && watchSwitches(ctx).suspend) suspendAll(ctx, kind, members);
 }
 
@@ -180,10 +175,8 @@ export function byPair(contacts: readonly Contact[]): Map<string, Contact[]> {
 }
 
 /** Whether the admin confirmed that the two share a connection. */
-const confirmedPair = (ctx: Ctx, one: string, other: string): boolean => {
-  const link = ctx.accountWatch.connection(one, other);
-  return link?.confirmed != null && link.refused === null;
-};
+const confirmedPair = (ctx: Ctx, one: string, other: string): boolean =>
+  ctx.accountWatch.connection(one, other)?.confirmed != null;
 
 /**
  * The sweep: reports the multiple accounts of the contacts no case holds
@@ -205,9 +198,7 @@ export function sweepWatch(ctx: Ctx): void {
         {
           contacts: found.map(({ sender, kind, at }) => ({ sender, kind, at })),
         },
-        found.some((contact) => SUSPENDING.has(contact.kind))
-          ? 'always'
-          : 'never',
+        found.some((contact) => SUSPENDING.has(contact.kind)),
       );
     }
     ctx.accountWatch.reported(
