@@ -3,7 +3,14 @@
 // confirms it, and both see that it waits for the Spielleitung; a refused
 // report (oneself) shows its message.
 import { expect, test } from '@playwright/test';
-import { lastToast, nav, register, uniqueName, watch } from './helpers.ts';
+import {
+  lastToast,
+  nav,
+  optionsSection,
+  register,
+  uniqueName,
+  watch,
+} from './helpers.ts';
 
 test('a shared connection is reported by one player and confirmed by the other (#540)', async ({
   page,
@@ -21,8 +28,9 @@ test('a shared connection is reported by one player and confirmed by the other (
   await register(other, bert);
 
   await nav(page, 'help');
+  await optionsSection(page, 'Konto');
   const box = page.locator('.box').filter({
-    has: page.getByRole('heading', { name: 'Gemeinsamer Internetanschluss' }),
+    has: page.locator('.hd', { hasText: 'Gemeinsamer Internetanschluss' }),
   });
   await expect(box).toContainText('Teilst du einen Internetanschluss');
   await box.getByLabel('Spielername').fill(anna);
@@ -38,8 +46,9 @@ test('a shared connection is reported by one player and confirmed by the other (
   );
 
   await nav(other, 'help');
+  await optionsSection(other, 'Konto');
   const otherBox = other.locator('.box').filter({
-    has: other.getByRole('heading', { name: 'Gemeinsamer Internetanschluss' }),
+    has: other.locator('.hd', { hasText: 'Gemeinsamer Internetanschluss' }),
   });
   await expect(otherBox).toContainText(`${anna}: bittet um deine Bestätigung`);
   await otherBox.getByRole('button', { name: 'Bestätigen' }).click();
@@ -50,6 +59,7 @@ test('a shared connection is reported by one player and confirmed by the other (
 
   await page.reload();
   await nav(page, 'help');
+  await optionsSection(page, 'Konto');
   await expect(box).toContainText(`${bert}: wartet auf die Spielleitung`);
   expect(problems).toEqual([]);
   expect(otherProblems).toEqual([]);
