@@ -78,7 +78,7 @@ export interface DayCount {
   window: ShareWindow;
 }
 
-export const freshWindow = (): ShareWindow => ({
+const freshWindow = (): ShareWindow => ({
   actions: [],
   head: 0,
   total: 0,
@@ -103,6 +103,17 @@ export const freshDay = (
 const topOf = (addresses: ReadonlyMap<string, number>): number =>
   Math.max(0, ...addresses.values());
 
+/** Takes one action out of the window; true when it was of the address with the most. */
+function drop(window: ShareWindow, old: WindowAction): boolean {
+  window.total--;
+  if (old.hidden) window.hidden--;
+  if (old.address === null) return false;
+  const left = window.addresses.get(old.address)! - 1;
+  if (left) window.addresses.set(old.address, left);
+  else window.addresses.delete(old.address);
+  return left + 1 === window.top;
+}
+
 /** Drops the actions older than SHARE_SPAN before <now> from the window. */
 export function slide(window: ShareWindow, now: number): void {
   const { actions } = window;
@@ -110,16 +121,8 @@ export function slide(window: ShareWindow, now: number): void {
   while (
     window.head < actions.length &&
     actions[window.head]!.at <= now - SHARE_SPAN
-  ) {
-    const old = actions[window.head++]!;
-    window.total--;
-    if (old.hidden) window.hidden--;
-    if (old.address === null) continue;
-    const left = window.addresses.get(old.address)! - 1;
-    if (left) window.addresses.set(old.address, left);
-    else window.addresses.delete(old.address);
-    recount ||= left + 1 === window.top;
-  }
+  )
+    recount = drop(window, actions[window.head++]!) || recount;
   if (recount) window.top = topOf(window.addresses);
   // The dropped actions go once they are half the list.
   if (window.head * 2 > actions.length) {
