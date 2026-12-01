@@ -64,3 +64,8 @@ description: 'A place is coordinates plus a kind (planet, moon, debris); the mod
   the distance planet ↔ moon (#53). A moon is removed with its planet by
   its coordinates; no parent column is needed. Missions check the kind of
   the target in `canSend`; `placement` and `fields` read it for moons.
+
+## Geprüft durch
+
+* `scripts/pattern-checks.ts`, ratchet `ratchets/pattern-06-places.txt`: place ids built or read by hand (#546).
+* `src/core/place.test.ts`: `placeId()` and `parsePlaceId()`.

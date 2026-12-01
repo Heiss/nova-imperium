@@ -130,3 +130,7 @@ description: 'A server module exports its actions and its part of the state as s
   undefined` and would have shown 1970 for an attack row without a time;
   `logic/guilds.ts` now treats `null` like a missing time. `AdminState.specs`
   is `readonly`. Nothing else differed.
+
+## Geprüft durch
+
+* `src/server/game/registry.test.ts` and `src/server/game/action-contract.test.ts`: the server features and their actions.

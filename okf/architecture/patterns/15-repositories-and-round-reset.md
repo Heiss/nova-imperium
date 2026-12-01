@@ -42,3 +42,7 @@ description: 'A repository exports repository, the tables a new round empties or
   guilds 20 (guilds off) and their chats 30, fleets 40, debris 50, last
   targets 60, surveys 70, market 80, push jobs 90, attack union invites 100,
   achievements 110.
+
+## Geprüft durch
+
+* `src/server/db/repos/index.test.ts`, `src/server/db/round-reset.test.ts` and `src/server/game/round-reset.test.ts`: the repositories and the round reset.

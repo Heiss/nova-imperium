@@ -61,3 +61,8 @@ description: 'One repository per aggregate instead of a single store, the transa
   `news.ts`, `diagnostics.ts`, `delete-account.ts`, `game/admin.ts` (new
   round), the `UPDATE users` of `auth.ts` and the health check of
   `http/app.ts`.
+
+## Geprüft durch
+
+* `scripts/pattern-checks.ts`, ratchet `ratchets/pattern-08-store.txt`: `ctx.db` and `.prepare(` outside `src/server/db` (#546).
+* `src/server/db/repos/index.test.ts`: the repositories.

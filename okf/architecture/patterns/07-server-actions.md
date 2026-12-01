@@ -100,3 +100,9 @@ description: 'Server actions as commands, their checks in pure functions of the 
   letters, digits or dashes), runs as before, the transition until the key
   is required (#408). No new German text: a repeat shows the answer of the
   first.
+
+## Geprüft durch
+
+* `src/core/economy-checks.test.ts`: the checks of the actions as pure functions.
+* `src/server/game/action-contract.test.ts`: the answers of the actions.
+* The guard of #544 (not built yet).

@@ -35,3 +35,9 @@ description: 'The dependency rules the CI Gate enforces between the core, the fe
   ratchets of the short names and of the core files that exactly one
   feature imports, with the hint on wide feature changes
   ([Code checks as ratchets](/ops/code-checks.md)).
+
+## Geprüft durch
+
+* `.dependency-cruiser.cjs` and `src/test/boundaries.test.ts`: the import rules.
+* `scripts/core-single-use.ts`, ratchet `core-single-use.txt`: core files of one feature (#546).
+* `scripts/name-ratchet.ts`, ratchet `name-floors.txt`: short names and feature keys (#546).
