@@ -1,8 +1,11 @@
 // The token of the GitHub App at rest (#549): only the secret of the server
 // opens it; a wrong secret or a changed value opens nothing.
 import { createCipheriv, hkdfSync } from 'node:crypto';
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { seal, unseal } from './token.ts';
+import { KEY_FILE, seal, tokenKey, unseal } from './token.ts';
 
 describe('the sealed token (#549)', () => {
   it('opens with its secret only', () => {
@@ -49,5 +52,22 @@ describe('the sealed token (#549)', () => {
     expect(unseal(seal('ghu_ä', 'client-secret'), 'client-secret')).toBe(
       'ghu_ä',
     );
+  });
+});
+
+describe('the key of the data folder (#549; owner, 2026-12-01)', () => {
+  it('is made once, random, readable by the server only, and read again', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'nova-key-'));
+    const key = tokenKey(dir);
+    expect(key).toMatch(/^[\w-]{43}$/);
+    expect(tokenKey(dir)).toBe(key);
+    const file = path.join(dir, KEY_FILE);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    writeFileSync(file, ' other-key\n');
+    expect(tokenKey(dir)).toBe('other-key');
+    expect(tokenKey(mkdtempSync(path.join(tmpdir(), 'nova-key-')))).not.toBe(
+      key,
+    );
+    rmSync(dir, { recursive: true, force: true });
   });
 });

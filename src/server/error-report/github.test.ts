@@ -21,77 +21,137 @@ function fake(answers: [status: number, body: unknown][]) {
     const [status, body] = answers.shift() ?? [500, {}];
     return new Response(JSON.stringify(body), { status });
   };
-  const gh = githubApi('cid', 'csecret', fetcher, () => 1_000, {
+  const gh = githubApi('cid', fetcher, () => 1_000, {
     web: 'https://web.test',
     api: 'https://api.test',
   });
   return { gh, seen };
 }
 
-describe('the OAuth of the App (#549)', () => {
-  it('sends the admin to GitHub with the client ID and the state', () => {
-    expect(fake([]).gh.authorizeUrl('st a/te')).toBe(
-      'https://web.test/login/oauth/authorize?client_id=cid&state=st%20a%2Fte',
-    );
-  });
+const FORM = {
+  accept: 'application/json',
+  'content-type': 'application/json',
+  'user-agent': 'nova-imperium',
+};
 
-  it('exchanges the code for tokens that expire', async () => {
+describe('the device flow of the App (#549; owner, 2026-12-01)', () => {
+  it('asks GitHub for the codes with the client ID only', async () => {
     const { gh, seen } = fake([
       [
         200,
-        { access_token: 'ghu_a', expires_in: 28800, refresh_token: 'ghr_b' },
+        {
+          device_code: 'dev1',
+          user_code: 'WDJB-MJHT',
+          verification_uri: 'https://web.test/login/device',
+          expires_in: 899,
+          interval: 7,
+        },
       ],
+      [200, { device_code: 'dev2', user_code: 'AAAA-BBBB' }],
+      [200, { user_code: 'X' }],
+      [200, { device_code: 'd' }],
     ]);
-    expect(await gh.exchange('code1')).toEqual({
-      access: 'ghu_a',
-      expires: 1_000 + 28_800_000,
-      refresh: 'ghr_b',
+    expect(await gh.start()).toEqual({
+      device: 'dev1',
+      user: 'WDJB-MJHT',
+      url: 'https://web.test/login/device',
+      expiresIn: 899,
+      interval: 7,
     });
-    expect(seen[0]).toMatchObject({
-      url: 'https://web.test/login/oauth/access_token',
+    expect(seen[0]).toEqual({
+      url: 'https://web.test/login/device/code',
       method: 'POST',
-      headers: { accept: 'application/json' },
-      body: { client_id: 'cid', client_secret: 'csecret', code: 'code1' },
+      headers: FORM,
+      body: { client_id: 'cid' },
     });
+    // Without the address, the times or with odd ones: GitHub's defaults.
+    expect(await gh.start()).toEqual({
+      device: 'dev2',
+      user: 'AAAA-BBBB',
+      url: 'https://web.test/login/device',
+      expiresIn: 900,
+      interval: 5,
+    });
+    for (let i = 0; i < 2; i++)
+      await expect(gh.start()).rejects.toThrow(
+        'GitHub: the connection failed with status 502',
+      );
   });
 
-  it('takes a token that does not expire', async () => {
-    const { gh } = fake([[200, { access_token: 'ghu_a' }]]);
-    expect(await gh.exchange('c')).toEqual({
+  it('polls: waits, slows down, and takes tokens that expire or do not', async () => {
+    const { gh, seen } = fake([
+      [200, { error: 'authorization_pending' }],
+      [200, { error: 'slow_down', interval: 10 }],
+      [
+        200,
+        {
+          access_token: 'ghu_a',
+          expires_in: 28800,
+          refresh_token: 'ghr_r',
+        },
+      ],
+      [200, { access_token: 'ghu_b' }],
+    ]);
+    expect(await gh.poll('dev1')).toBe('pending');
+    expect(seen[0]).toEqual({
+      url: 'https://web.test/login/oauth/access_token',
+      method: 'POST',
+      headers: FORM,
+      body: {
+        client_id: 'cid',
+        device_code: 'dev1',
+        grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+      },
+    });
+    expect(await gh.poll('dev1')).toBe('slower');
+    expect(await gh.poll('dev1')).toEqual({
       access: 'ghu_a',
+      expires: 1_000 + 28_800_000,
+      refresh: 'ghr_r',
+    });
+    expect(await gh.poll('dev1')).toEqual({
+      access: 'ghu_b',
       expires: null,
       refresh: null,
     });
   });
 
-  it('renews with the refresh token', async () => {
+  it('renews with the refresh token and the client ID, no secret', async () => {
     const { gh, seen } = fake([
-      [200, { access_token: 'ghu_c', expires_in: 10 }],
+      [200, { access_token: 'ghu_n', expires_in: 1 }],
     ]);
-    expect((await gh.refresh('ghr_b')).access).toBe('ghu_c');
+    expect(await gh.refresh('ghr_r')).toEqual({
+      access: 'ghu_n',
+      expires: 2_000,
+      refresh: null,
+    });
     expect(seen[0]!.body).toEqual({
       client_id: 'cid',
-      client_secret: 'csecret',
       grant_type: 'refresh_token',
-      refresh_token: 'ghr_b',
+      refresh_token: 'ghr_r',
     });
   });
 
-  it('refuses an answer without a token, and an error status, without the token in the error', async () => {
+  it('refuses an expired or denied code and an error status, without a token in the error', async () => {
     const { gh } = fake([
-      [200, { error: 'bad_verification_code' }],
-      [401, { message: 'nope' }],
+      [200, { error: 'expired_token' }],
+      [200, { error: 'access_denied' }],
+      [401, {}],
+      [200, { error: 'bad_refresh_token' }],
     ]);
-    await expect(gh.exchange('c')).rejects.toThrow(
-      new GithubError(400, 'the connection'),
+    await expect(gh.poll('d')).rejects.toThrow(
+      'GitHub: the connection failed with status 400',
+    );
+    await expect(gh.poll('d')).rejects.toThrow(GithubError);
+    await expect(gh.start()).rejects.toThrow(
+      'GitHub: the connection failed with status 401',
     );
     const err = await gh.refresh('ghr_secret').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(GithubError);
-    expect((err as GithubError).status).toBe(401);
-    expect((err as Error).message).toBe(
-      'GitHub: the renewal failed with status 401',
+    expect((err as GithubError).status).toBe(400);
+    expect(String(err)).toBe(
+      'GithubError: GitHub: the renewal failed with status 400',
     );
-    expect(String(err)).not.toContain('ghr_secret');
   });
 });
 
@@ -103,7 +163,7 @@ describe('the issues of the reports (#549)', () => {
     'user-agent': 'nova-imperium',
   };
 
-  it('finds the issue of a fingerprint in the repository by its label', async () => {
+  it('finds the issue of a fingerprint in the repository, without a label (owner, 2026-12-01)', async () => {
     const { gh, seen } = fake([
       [200, { items: [{ title: 'x' }, { number: 42 }] }],
       [200, { items: [] }],
@@ -113,13 +173,13 @@ describe('the issues of the reports (#549)', () => {
     expect(seen[0]!.method).toBe('GET');
     expect(seen[0]!.headers).toEqual(auth);
     expect(decodeURIComponent(seen[0]!.url)).toBe(
-      'https://api.test/search/issues?q=repo:Heiss/nova-imperium is:issue label:fehlerbericht "abc" in:body',
+      'https://api.test/search/issues?q=repo:Heiss/nova-imperium is:issue "abc" in:body',
     );
     expect(await gh.find('ghu_t', 'abc')).toBeNull();
     expect(await gh.find('ghu_t', 'abc')).toBeNull();
   });
 
-  it('creates an issue with the label and comments on one', async () => {
+  it('creates an issue without a label (a workflow sets it) and comments on one', async () => {
     const { gh, seen } = fake([
       [201, { number: 7 }],
       [201, {}],
@@ -129,7 +189,7 @@ describe('the issues of the reports (#549)', () => {
       url: 'https://api.test/repos/Heiss/nova-imperium/issues',
       method: 'POST',
       headers: { ...auth, 'content-type': 'application/json' },
-      body: { title: 'T', body: 'B', labels: ['fehlerbericht'] },
+      body: { title: 'T', body: 'B' },
     });
     await gh.comment('ghu_t', 7, 'C');
     expect(seen[1]).toMatchObject({
@@ -156,15 +216,21 @@ describe('the issues of the reports (#549)', () => {
     );
   });
 
-  it('talks to github.com without endpoints of its own', () => {
+  it('talks to github.com without endpoints of its own', async () => {
+    const urls: string[] = [];
     const gh = githubApi(
       'cid',
-      's',
-      async () => new Response('{}'),
+      async (url) => {
+        urls.push(url);
+        return new Response(JSON.stringify({ items: [] }));
+      },
       () => 0,
     );
-    expect(gh.authorizeUrl('s')).toBe(
-      'https://github.com/login/oauth/authorize?client_id=cid&state=s',
-    );
+    await gh.find('t', 'f');
+    await gh.poll('d').catch(() => undefined);
+    expect(urls.map((u) => new URL(u).origin)).toEqual([
+      'https://api.github.com',
+      'https://github.com',
+    ]);
   });
 });

@@ -9,16 +9,16 @@ import { type Ctx, fail, GameError, str } from '../game/context.ts';
 import { VACATION_REFUSED } from '../game/vacation.ts';
 import type { User } from '../db/repos/players.ts';
 import { type Fetch, GithubError, githubApi } from '../error-report/github.ts';
+import { tokenKey } from '../error-report/token.ts';
 import {
-  connect,
-  connectUrl,
   disconnect,
-  errorKindOf,
   type ReportDeps,
   reportErrors,
   type ReportResult,
+  pollConnection,
   reportStatus,
   setAuto,
+  startConnection,
 } from '../error-report/report.ts';
 import type { AppDeps, Call, Handler } from './app.ts';
 
@@ -28,8 +28,17 @@ export function reportDeps(d: AppDeps, fetcher: Fetch = fetch): ReportDeps {
   const github =
     d.github !== undefined
       ? d.github
-      : app && githubApi(app.clientId, app.clientSecret, fetcher, d.ctx.now);
-  return { github: github ?? null, secret: app?.clientSecret ?? '' };
+      : app &&
+        githubApi(app.clientId, fetcher, d.ctx.now, {
+          api: app.apiUrl,
+          web: app.webUrl,
+        });
+  let key: string | undefined;
+  return {
+    github: github ?? null,
+    // The key file is made only when a token is sealed or read.
+    key: () => (key ??= tokenKey(d.cfg.dataDir)),
+  };
 }
 
 /** What the admin sees after a report by hand [V]. */
@@ -89,21 +98,24 @@ function connectionRoutes(
   const status = () => ({ json: { github: reportStatus(ctx, deps) } });
   return {
     'POST /api/admin/github': admin(status),
-    'POST /api/admin/github/start': admin((_call, u) => ({
-      json: { url: connectUrl(ctx, deps, u.id) },
+    // „Mit GitHub verbinden“: the code to type on GitHub (device flow).
+    'POST /api/admin/github/start': admin(async (_call, u) => ({
+      json: await github(() => startConnection(ctx, deps, u.id)),
     })),
+    // The page asks until the admin typed the code; the connection is
+    // written into the audit log once it is made or refused, not per poll.
     'POST /api/admin/github/connect': admin(async (call, u) => {
-      await written(ctx, entry('githubConnect', u, call), () =>
-        github(() =>
-          connect(
-            ctx,
-            deps,
-            u.id,
-            str(call.body.code, 100),
-            str(call.body.state, 100),
-          ),
-        ),
-      );
+      const e = entry('githubConnect', u, call);
+      let done = false;
+      try {
+        const poll = await github(() => pollConnection(ctx, deps, u.id));
+        done = poll.connected;
+        if (!poll.connected) return { json: { wait: poll.wait } };
+      } catch (error) {
+        record(ctx, e, error instanceof GameError ? 'rejected' : 'error');
+        throw error;
+      }
+      if (done) record(ctx, e);
       return status();
     }),
     'POST /api/admin/github/disconnect': admin(async (call, u) => {
@@ -125,17 +137,10 @@ function connectionRoutes(
   };
 }
 
-/** „Jetzt an GitHub melden“ of the tab „Fehler“: every kind, or the kind of one error of the list by its id. */
+/** „Jetzt an GitHub melden“ of the tab „Fehler“: every kind with something new, one button (owner, 2026-12-01). */
 function reportRoute(ctx: Ctx, deps: ReportDeps, admin: AdminWork): Handler {
-  return admin(async (call, u) => {
-    let kind: string | undefined;
-    if (call.body.id !== undefined) {
-      const id = Number(call.body.id);
-      kind =
-        (Number.isInteger(id) && errorKindOf(ctx, id)) ||
-        fail('Diesen Fehler gibt es nicht mehr.');
-    }
-    const result = await github(() => reportErrors(ctx, deps, u.id, kind));
+  return admin(async (_call, u) => {
+    const result = await github(() => reportErrors(ctx, deps, u.id));
     return { json: { msg: reportNote(result) } };
   });
 }

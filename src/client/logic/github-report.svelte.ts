@@ -1,9 +1,8 @@
 // The error reports to GitHub in the tab „Fehler“ (#549): the state of the
 // connection of the GitHub App as the server tells it (never a token), and
-// the calls of its buttons. The admin goes to GitHub to connect the App and
-// comes back to the game with `?github=callback&code=…&state=…`; that return
-// is finished here and the address is cleaned at once, so the code stays in
-// no history entry.
+// the calls of its buttons. To connect, the admin types a code on github.com
+// (device flow; owner, 2026-12-01); the page shows the code and asks the
+// server, at the pace GitHub allows, until the connection is made.
 
 /** The state of the reports; the server's `ReportStatus`. */
 export interface GithubStatus {
@@ -12,17 +11,26 @@ export interface GithubStatus {
   auto: boolean;
 }
 
+/** The code the admin types on GitHub, where, and until when. */
+export interface GithubCode {
+  code: string;
+  url: string;
+  until: number;
+}
+
 export const githubReport = $state<{
   status: GithubStatus | null;
   /** The refusal of the last call, shown in the block. */
   notice: string | null;
-}>({ status: null, notice: null });
+  /** While connecting: the code to type. */
+  connecting: GithubCode | null;
+}>({ status: null, notice: null, connecting: null });
 
 interface Deps {
   api: (url: string, body?: unknown) => Promise<Record<string, unknown>>;
   toast: (msg: string) => void;
-  /** Goes to an address outside the game (GitHub). */
-  go: (url: string) => void;
+  /** Waits `ms` before the next poll. */
+  wait: (ms: number) => Promise<void>;
 }
 
 let deps: Deps | null = null;
@@ -54,36 +62,30 @@ export const loadGithubReport = async (): Promise<void> => {
   if (deps) await run(async () => take(await call('')));
 };
 
-/** „Mit GitHub verbinden“: to GitHub. */
+/** Asks the server until the admin typed the code: connected, refused or expired. */
+async function poll(): Promise<void> {
+  for (;;) {
+    const answer = await call('/connect');
+    if (typeof answer.wait !== 'number') {
+      take(answer);
+      deps!.toast('Mit GitHub verbunden.');
+      return;
+    }
+    await deps!.wait(answer.wait);
+  }
+}
+
+/** „Mit GitHub verbinden“: the code to type on GitHub, then the polls. */
 export const startGithubReport = (): Promise<void> =>
   run(async () => {
     const answer = await call('/start');
-    deps!.go(answer.url as string);
+    githubReport.connecting = answer as unknown as GithubCode;
+    try {
+      await poll();
+    } finally {
+      githubReport.connecting = null;
+    }
   });
-
-/**
- * The return from GitHub: with `github=callback` in the address the
- * connection is finished. `clean` removes the code from the address before
- * the call, whatever its answer. True when it was such a return.
- */
-export async function finishGithubReport(
-  search: string,
-  clean: () => void,
-): Promise<boolean> {
-  const params = new URLSearchParams(search);
-  if (params.get('github') !== 'callback') return false;
-  clean();
-  await run(async () => {
-    take(
-      await call('/connect', {
-        code: params.get('code') ?? '',
-        state: params.get('state') ?? '',
-      }),
-    );
-    deps!.toast('Mit GitHub verbunden.');
-  });
-  return true;
-}
 
 /** „Trennen“. */
 export const disconnectGithubReport = (): Promise<void> =>

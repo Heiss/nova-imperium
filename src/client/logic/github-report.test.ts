@@ -1,12 +1,11 @@
 // The error reports to GitHub in the tab „Fehler“ (#549): the calls of the
-// buttons, the return from GitHub with the code cleaned from the address at
-// once, and a refusal in the block.
+// buttons, the code of the device flow and the polls at the pace of the
+// server, and a refusal in the block.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   autoGithubReport,
   bindGithubReport,
   disconnectGithubReport,
-  finishGithubReport,
   githubReport,
   loadGithubReport,
   reportToGithub,
@@ -22,12 +21,12 @@ const STATUS = {
 let calls: [string, unknown][];
 let answers: Record<string, () => Record<string, unknown> | Error>;
 let toasts: string[];
-let gone: string[];
+let waited: number[];
 
 beforeEach(() => {
   calls = [];
   toasts = [];
-  gone = [];
+  waited = [];
   answers = {};
   bindGithubReport({
     api: async (url, body) => {
@@ -37,12 +36,15 @@ beforeEach(() => {
       return answer;
     },
     toast: (msg) => toasts.push(msg),
-    go: (url) => gone.push(url),
+    wait: async (ms) => {
+      waited.push(ms);
+    },
   });
 });
 afterEach(() => {
   githubReport.status = null;
   githubReport.notice = null;
+  githubReport.connecting = null;
 });
 
 describe('the block of the error reports (#549)', () => {
@@ -52,52 +54,51 @@ describe('the block of the error reports (#549)', () => {
     expect(githubReport.status).toEqual(STATUS);
   });
 
-  it('goes to GitHub to connect', async () => {
-    answers['/api/admin/github/start'] = () => ({ url: 'https://gh.test/a' });
-    await startGithubReport();
-    expect(gone).toEqual(['https://gh.test/a']);
-  });
-
-  it('finishes the return from GitHub and cleans the address before the call', async () => {
-    const order: string[] = [];
+  it('shows the code, polls at the pace of the server until connected, then hides it', async () => {
+    const CODE = { code: 'WDJB-MJHT', url: 'https://gh.test/d', until: 9 };
+    answers['/api/admin/github/start'] = () => CODE;
+    const polls: Record<string, unknown>[] = [
+      { wait: 5000 },
+      { wait: 10000 },
+      { github: STATUS },
+    ];
+    const seen: (typeof githubReport.connecting)[] = [];
     answers['/api/admin/github/connect'] = () => {
-      order.push('call');
-      return { github: STATUS };
+      seen.push(githubReport.connecting);
+      return polls.shift()!;
     };
-    expect(
-      await finishGithubReport('?github=callback&code=c1&state=s1', () =>
-        order.push('clean'),
-      ),
-    ).toBe(true);
-    expect(order).toEqual(['clean', 'call']);
-    expect(calls).toEqual([
-      ['/api/admin/github/connect', { code: 'c1', state: 's1' }],
+    await startGithubReport();
+    expect(seen).toEqual([CODE, CODE, CODE]);
+    expect(waited).toEqual([5000, 10000]);
+    expect(calls.map(([url]) => url)).toEqual([
+      '/api/admin/github/start',
+      '/api/admin/github/connect',
+      '/api/admin/github/connect',
+      '/api/admin/github/connect',
     ]);
     expect(githubReport.status).toEqual(STATUS);
+    expect(githubReport.connecting).toBeNull();
     expect(toasts).toEqual(['Mit GitHub verbunden.']);
   });
 
-  it('sends empty values for a return without them, and shows the refusal', async () => {
+  it('shows a refusal or an expired code and hides the code', async () => {
+    answers['/api/admin/github/start'] = () => ({
+      code: 'X',
+      url: 'u',
+      until: 1,
+    });
     answers['/api/admin/github/connect'] = () =>
-      new Error('Die Verbindung mit GitHub ist abgelaufen.');
-    const clean = vi.fn();
-    await finishGithubReport('?github=callback', clean);
-    expect(clean).toHaveBeenCalledOnce();
-    expect(calls).toEqual([
-      ['/api/admin/github/connect', { code: '', state: '' }],
-    ]);
+      new Error('Der Code ist abgelaufen. Bitte noch einmal verbinden.');
+    await startGithubReport();
     expect(githubReport.notice).toBe(
-      'Die Verbindung mit GitHub ist abgelaufen.',
+      'Der Code ist abgelaufen. Bitte noch einmal verbinden.',
     );
+    expect(githubReport.connecting).toBeNull();
     expect(toasts).toEqual([]);
-  });
-
-  it('leaves any other address alone', async () => {
-    const clean = vi.fn();
-    expect(await finishGithubReport('?view=admin&code=x', clean)).toBe(false);
-    expect(await finishGithubReport('', clean)).toBe(false);
-    expect(clean).not.toHaveBeenCalled();
-    expect(calls).toEqual([]);
+    answers['/api/admin/github/start'] = () =>
+      new Error('Die GitHub-App ist nicht eingerichtet.');
+    await startGithubReport();
+    expect(githubReport.notice).toBe('Die GitHub-App ist nicht eingerichtet.');
   });
 
   it('disconnects, switches and reports, and clears an old refusal', async () => {

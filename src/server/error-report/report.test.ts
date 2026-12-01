@@ -5,23 +5,28 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { recordServerError } from '../error-log.ts';
 import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
-import type { GithubApi, Tokens } from './github.ts';
 import {
-  connect,
-  connectUrl,
+  type GithubApi,
+  GithubError,
+  type Poll,
+  type Tokens,
+} from './github.ts';
+import {
   disconnect,
   errorKinds,
   instanceMark,
   NEW_KINDS_PER_DAY,
+  pollConnection,
   type ReportDeps,
   reportErrors,
   reportStatus,
   setAuto,
+  startConnection,
 } from './report.ts';
 import { unseal } from './token.ts';
 
 const HOUR = 3_600_000;
-const SECRET = 'client-secret';
+const SECRET = 'key-of-the-data-folder';
 
 interface Call {
   op: string;
@@ -40,9 +45,18 @@ function fakeGithub(over: Partial<GithubApi> = {}) {
     refresh: 'ghr_refresh',
   });
   const github: GithubApi = {
-    authorizeUrl: (state) => `https://gh.test/authorize?state=${state}`,
-    exchange: async (code) => {
-      calls.push({ op: 'exchange', args: [code] });
+    start: async () => {
+      calls.push({ op: 'start', args: [] });
+      return {
+        device: 'dev1',
+        user: 'WDJB-MJHT',
+        url: 'https://gh.test/login/device',
+        expiresIn: 900,
+        interval: 5,
+      };
+    },
+    poll: async (device) => {
+      calls.push({ op: 'poll', args: [device] });
       return tokens('ghu_first', null);
     },
     refresh: async (refresh) => {
@@ -72,16 +86,18 @@ let deps: ReportDeps;
 beforeEach(() => {
   ctx = testCtx(Date.UTC(2026, 11, 1, 8));
   gh = fakeGithub();
-  deps = { github: gh.github, secret: SECRET };
+  deps = { github: gh.github, key: () => SECRET };
   addUser(ctx, 'Boss', { admin: true });
 });
 
-/** The admin connects: to GitHub and back with the state. */
+/** The admin connects: gets the code, types it on GitHub, the page polls. */
 async function connected(): Promise<void> {
-  const state = new URL(connectUrl(ctx, deps, 'u_Boss')).searchParams.get(
-    'state',
-  )!;
-  await connect(ctx, deps, 'u_Boss', 'code1', state);
+  await startConnection(ctx, deps, 'u_Boss');
+  ctx.clock.t += 5_000;
+  expect(await pollConnection(ctx, deps, 'u_Boss')).toEqual({
+    connected: true,
+    wait: 0,
+  });
 }
 
 const fault = (message: string, frame = 'at go (/srv/nova/src/a.ts:1:2)') =>
@@ -95,13 +111,16 @@ const fault = (message: string, frame = 'at go (/srv/nova/src/a.ts:1:2)') =>
 
 describe('the connection of the GitHub App (#549)', () => {
   it('is not set up without the App, and refuses then', async () => {
-    const none = { github: null, secret: SECRET };
+    const none = { github: null, key: () => SECRET };
     expect(reportStatus(ctx, none)).toEqual({
       configured: false,
       connected: null,
       auto: false,
     });
-    expect(() => connectUrl(ctx, none, 'u_Boss')).toThrow(
+    await expect(startConnection(ctx, none, 'u_Boss')).rejects.toThrow(
+      'Die GitHub-App ist nicht eingerichtet.',
+    );
+    await expect(pollConnection(ctx, none, 'u_Boss')).rejects.toThrow(
       'Die GitHub-App ist nicht eingerichtet.',
     );
     await expect(reportErrors(ctx, none, null)).rejects.toThrow(
@@ -109,10 +128,19 @@ describe('the connection of the GitHub App (#549)', () => {
     );
   });
 
-  it('is made by the admin who went to GitHub, and names him and the time', async () => {
+  it('is made by the admin who typed the code, and names him and the time', async () => {
     expect(reportStatus(ctx, deps).connected).toBeNull();
-    await connected();
-    expect(gh.calls).toEqual([{ op: 'exchange', args: ['code1'] }]);
+    expect(await startConnection(ctx, deps, 'u_Boss')).toEqual({
+      code: 'WDJB-MJHT',
+      url: 'https://gh.test/login/device',
+      until: ctx.clock.t + 900_000,
+    });
+    ctx.clock.t += 5_000;
+    await pollConnection(ctx, deps, 'u_Boss');
+    expect(gh.calls).toEqual([
+      { op: 'start', args: [] },
+      { op: 'poll', args: ['dev1'] },
+    ]);
     expect(reportStatus(ctx, deps)).toEqual({
       configured: true,
       connected: { since: ctx.clock.t, by: 'Boss' },
@@ -134,31 +162,69 @@ describe('the connection of the GitHub App (#549)', () => {
     expect(JSON.stringify(reportStatus(ctx, deps))).not.toContain('ghu_');
   });
 
-  it('refuses a state that is unknown, used, of another admin or too old', async () => {
-    const expired =
-      'Die Verbindung mit GitHub ist abgelaufen. Bitte noch einmal verbinden.';
-    await expect(connect(ctx, deps, 'u_Boss', 'c', 'nope')).rejects.toThrow(
-      expired,
+  it('polls no sooner than GitHub allows, waits while the code is not typed, and slows down', async () => {
+    const answers: Poll[] = ['pending', 'slower', 'pending'];
+    const slow = fakeGithub({
+      poll: async (device) => {
+        slow.calls.push({ op: 'poll', args: [device] });
+        return (
+          answers.shift() ?? { access: 'ghu_a', expires: null, refresh: null }
+        );
+      },
+    });
+    deps = { github: slow.github, key: () => SECRET };
+    await startConnection(ctx, deps, 'u_Boss');
+    // Too soon: no question to GitHub, the time left.
+    ctx.clock.t += 2_000;
+    expect(await pollConnection(ctx, deps, 'u_Boss')).toEqual({
+      connected: false,
+      wait: 3_000,
+    });
+    ctx.clock.t += 3_000;
+    expect(await pollConnection(ctx, deps, 'u_Boss')).toEqual({
+      connected: false,
+      wait: 5_000,
+    });
+    ctx.clock.t += 5_000;
+    expect(await pollConnection(ctx, deps, 'u_Boss')).toEqual({
+      connected: false,
+      wait: 10_000,
+    });
+    ctx.clock.t += 9_999;
+    expect(await pollConnection(ctx, deps, 'u_Boss')).toEqual({
+      connected: false,
+      wait: 1,
+    });
+    ctx.clock.t += 1;
+    expect((await pollConnection(ctx, deps, 'u_Boss')).connected).toBe(false);
+    ctx.clock.t += 10_000;
+    expect((await pollConnection(ctx, deps, 'u_Boss')).connected).toBe(true);
+    expect(slow.calls.filter((c) => c.op === 'poll')).toHaveLength(4);
+    expect(reportStatus(ctx, deps).connected!.by).toBe('Boss');
+  });
+
+  it('refuses a poll without a code, of another admin, after the code expired or after GitHub refused', async () => {
+    const expired = 'Der Code ist abgelaufen. Bitte noch einmal verbinden.';
+    await expect(pollConnection(ctx, deps, 'u_Boss')).rejects.toThrow(expired);
+    await startConnection(ctx, deps, 'u_Boss');
+    await expect(pollConnection(ctx, deps, 'u_Other')).rejects.toThrow(expired);
+    ctx.clock.t += 900_000;
+    await expect(pollConnection(ctx, deps, 'u_Boss')).rejects.toThrow(expired);
+    // Gone with the refusal: the next poll needs a new code.
+    await expect(pollConnection(ctx, deps, 'u_Boss')).rejects.toThrow(expired);
+    const denied = fakeGithub({
+      poll: async () => {
+        throw new GithubError(400, 'the connection');
+      },
+    });
+    deps = { github: denied.github, key: () => SECRET };
+    await startConnection(ctx, deps, 'u_Boss');
+    ctx.clock.t += 5_000;
+    await expect(pollConnection(ctx, deps, 'u_Boss')).rejects.toThrow(
+      'GitHub: the connection failed with status 400',
     );
-    const stateOf = () =>
-      new URL(connectUrl(ctx, deps, 'u_Boss')).searchParams.get('state')!;
-    const used = stateOf();
-    await connect(ctx, deps, 'u_Boss', 'c', used);
-    await expect(connect(ctx, deps, 'u_Boss', 'c', used)).rejects.toThrow(
-      expired,
-    );
-    await expect(connect(ctx, deps, 'u_Other', 'c', stateOf())).rejects.toThrow(
-      expired,
-    );
-    await expect(connect(ctx, deps, 'u_Boss', '', stateOf())).rejects.toThrow(
-      expired,
-    );
-    const old = stateOf();
-    ctx.clock.t += 10 * 60_000;
-    await expect(connect(ctx, deps, 'u_Boss', 'c', old)).rejects.toThrow(
-      expired,
-    );
-    expect(gh.calls.filter((c) => c.op === 'exchange')).toHaveLength(1);
+    await expect(pollConnection(ctx, deps, 'u_Boss')).rejects.toThrow(expired);
+    expect(reportStatus(ctx, deps).connected).toBeNull();
   });
 
   it('outlives the account that made it, and goes with „Trennen“', async () => {
@@ -183,11 +249,11 @@ describe('the connection of the GitHub App (#549)', () => {
     expect(reportStatus(ctx, deps).auto).toBe(false);
   });
 
-  it('opens nothing with another secret', async () => {
+  it('opens nothing with another key', async () => {
     await connected();
     fault('x');
     await expect(
-      reportErrors(ctx, { ...deps, secret: 'other' }, null),
+      reportErrors(ctx, { ...deps, key: () => 'other' }, null),
     ).rejects.toThrow('GitHub ist nicht verbunden.');
   });
 });
@@ -195,41 +261,45 @@ describe('the connection of the GitHub App (#549)', () => {
 describe('the token of the connection (#549)', () => {
   it('is renewed shortly before it expires and kept sealed', async () => {
     const expiring = fakeGithub({
-      exchange: async () => ({
+      poll: async () => ({
         access: 'ghu_old',
         expires: ctx.clock.t + 2 * 60_000,
         refresh: 'ghr_one',
       }),
     });
-    deps = { github: expiring.github, secret: SECRET };
+    deps = { github: expiring.github, key: () => SECRET };
     await connected();
     fault('x');
     await reportErrors(ctx, deps, null);
-    expect(expiring.calls.map((c) => c.op)).toEqual(['find', 'create']);
-    expect(expiring.calls[0]!.token).toBe('ghu_old');
+    expect(expiring.calls.map((c) => c.op)).toEqual([
+      'start',
+      'find',
+      'create',
+    ]);
+    expect(expiring.calls[1]!.token).toBe('ghu_old');
     ctx.clock.t += 61_000;
     fault('y');
     await reportErrors(ctx, deps, null);
-    expect(expiring.calls.map((c) => c.op).slice(2)).toEqual([
+    expect(expiring.calls.map((c) => c.op).slice(3)).toEqual([
       'refresh',
       'find',
       'create',
     ]);
-    expect(expiring.calls[2]!.args).toEqual(['ghr_one']);
-    expect(expiring.calls[3]!.token).toBe('ghu_renewed');
+    expect(expiring.calls[3]!.args).toEqual(['ghr_one']);
+    expect(expiring.calls[4]!.token).toBe('ghu_renewed');
     expect(reportStatus(ctx, deps).connected!.by).toBe('Boss');
   });
 
   it('counts as gone when it expires without a refresh token', async () => {
     deps = {
       github: fakeGithub({
-        exchange: async () => ({
+        poll: async () => ({
           access: 'ghu_old',
           expires: ctx.clock.t,
           refresh: null,
         }),
       }).github,
-      secret: SECRET,
+      key: () => SECRET,
     };
     await connected();
     await expect(reportErrors(ctx, deps, null)).rejects.toThrow(
@@ -241,7 +311,8 @@ describe('the token of the connection (#549)', () => {
 describe('the reports of the errors (#549)', () => {
   beforeEach(connected);
 
-  const ops = () => gh.calls.slice(1).map((c) => c.op);
+  // After the start and the poll of the connection.
+  const ops = () => gh.calls.slice(2).map((c) => c.op);
 
   it('opens one issue per kind, with the label of the client and nothing of a person', async () => {
     addUser(ctx, 'Lea');
@@ -330,7 +401,7 @@ describe('the reports of the errors (#549)', () => {
     expect((await reportErrors(ctx, deps, null)).created).toBe(2);
   });
 
-  it('reports one kind by hand, and no problem report', async () => {
+  it('reports every kind by hand, and no problem report', async () => {
     fault('x');
     fault('y', 'at other (src/c.ts:1:1)');
     ctx.db
@@ -340,13 +411,9 @@ describe('the reports of the errors (#549)', () => {
          VALUES ('report', ?, ?, '', 'Übersicht', '', '', 'Lea meldet', '', 'Text')`,
       )
       .run(ctx.clock.t, ctx.clock.t);
-    const kinds = [...errorKinds(ctx).keys()];
-    expect(kinds).toHaveLength(2);
-    expect((await reportErrors(ctx, deps, 'u_Boss', kinds[1])).created).toBe(1);
-    expect(gh.calls.filter((c) => c.op === 'create')).toHaveLength(1);
-    expect(gh.calls.at(-1)!.args[0]).toBe(
-      'Fehler: TypeError in POST /api/action',
-    );
+    expect([...errorKinds(ctx).keys()]).toHaveLength(2);
+    expect((await reportErrors(ctx, deps, 'u_Boss')).created).toBe(2);
+    expect(gh.calls.filter((c) => c.op === 'create')).toHaveLength(2);
   });
 
   it('groups a browser error by its page with the family of its browser', async () => {

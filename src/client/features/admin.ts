@@ -16,10 +16,7 @@ import {
   refreshInvitations,
 } from '../logic/admin-panels.svelte.ts';
 import { endzeitNote } from '../logic/endzeit.ts';
-import {
-  bindGithubReport,
-  finishGithubReport,
-} from '../logic/github-report.svelte.ts';
+import { bindGithubReport } from '../logic/github-report.svelte.ts';
 import { settingsFrom } from '../logic/game.ts';
 import {
   draftOwner,
@@ -144,13 +141,8 @@ export const clientFeature = {
     bindGithubReport({
       api: ctx.api,
       toast: (msg) => ctx.toast(msg),
-      go: (url) => location.assign(url),
+      wait: (ms) => new Promise((done) => setTimeout(done, ms)),
     });
-    // The return from GitHub after „Mit GitHub verbinden“ (#549): the code
-    // leaves the address at once.
-    void finishGithubReport(globalThis.location?.search ?? '', () =>
-      history.replaceState(null, '', location.pathname),
-    );
     document.addEventListener('keydown', adminTabKey);
     watchDrafts();
   },

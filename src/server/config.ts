@@ -15,7 +15,9 @@ export interface SmtpConfig {
 /** The GitHub App of the error reports (#549); the owner creates it. */
 interface GithubAppConfig {
   clientId: string;
-  clientSecret: string;
+  /** GitHub's REST API and web addresses; another GitHub only for the E2E tests. */
+  apiUrl: string;
+  webUrl: string;
 }
 
 export interface Config {
@@ -33,7 +35,7 @@ export interface Config {
   emailLoginCodes: boolean;
   webPush: boolean;
   smtp: SmtpConfig | null;
-  /** Null until both the client ID and the secret are set (#549). */
+  /** Null until the client ID is set (#549; device flow, no secret). */
   githubApp: GithubAppConfig | null;
 }
 
@@ -89,15 +91,12 @@ export const SETTINGS = [
   'SMTP_PASSWORD',
   'MAIL_FROM',
   'GITHUB_APP_CLIENT_ID',
-  'GITHUB_APP_CLIENT_SECRET',
+  'NOVA_GITHUB_API_URL',
+  'NOVA_GITHUB_WEB_URL',
 ] as const;
 
 /** Variables that may come from a file through NAME_FILE. */
-export const SECRETS = [
-  'SMTP_USERNAME',
-  'SMTP_PASSWORD',
-  'GITHUB_APP_CLIENT_SECRET',
-] as const;
+export const SECRETS = ['SMTP_USERNAME', 'SMTP_PASSWORD'] as const;
 
 class Collector {
   errors: string[] = [];
@@ -207,18 +206,25 @@ function smtp(c: Collector): SmtpConfig | null {
   return { host, port, tls, username, password, from };
 }
 
-/** The GitHub App of the error reports: both values or none (#549). */
+/** An address of GitHub without a slash at the end, or the default. */
+function githubUrl(c: Collector, name: string, fallback: string): string {
+  const value = c.text(name).replace(/\/+$/, '');
+  if (!value) return fallback;
+  if (/^https?:\/\/[^\s/]+(?:\/\S*)?$/.test(value)) return value;
+  c.errors.push(`${name} must be an http or https address.`);
+  return fallback;
+}
+
+/**
+ * The GitHub App of the error reports (#549): its client ID, nothing else
+ * (owner, 2026-12-01: the device flow, no client secret). The addresses of
+ * GitHub stay GitHub's; only the E2E tests point them at a fake.
+ */
 function githubApp(c: Collector): GithubAppConfig | null {
   const clientId = c.text('GITHUB_APP_CLIENT_ID');
-  const clientSecret = c.secret('GITHUB_APP_CLIENT_SECRET').trim();
-  if (!clientId && !clientSecret) return null;
-  if (!clientId || !clientSecret) {
-    c.errors.push(
-      'GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET are set together or not at all.',
-    );
-    return null;
-  }
-  return { clientId, clientSecret };
+  const apiUrl = githubUrl(c, 'NOVA_GITHUB_API_URL', 'https://api.github.com');
+  const webUrl = githubUrl(c, 'NOVA_GITHUB_WEB_URL', 'https://github.com');
+  return clientId ? { clientId, apiUrl, webUrl } : null;
 }
 
 export function loadConfig(

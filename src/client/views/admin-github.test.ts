@@ -12,6 +12,7 @@ const html = () => stripComments(render(AdminGithub).body);
 afterEach(() => {
   githubReport.status = null;
   githubReport.notice = null;
+  githubReport.connecting = null;
 });
 
 describe('the block „Fehlerberichte an GitHub“ (#549)', () => {
@@ -28,6 +29,24 @@ describe('the block „Fehlerberichte an GitHub“ (#549)', () => {
     expect(page).toContain('Nicht mit GitHub verbunden.');
     expect(page).toContain('Mit GitHub verbinden</button>');
     expect(page).not.toContain('Trennen');
+  });
+
+  it('shows the code to type on GitHub while connecting (device flow)', () => {
+    githubReport.status = { configured: true, connected: null, auto: false };
+    githubReport.connecting = {
+      code: 'WDJB-MJHT',
+      url: 'https://github.com/login/device',
+      until: Date.UTC(2026, 11, 1, 9, 15),
+    };
+    const page = html();
+    expect(page).toContain(
+      'Gib auf GitHub diesen Code ein: <code data-admin="github-code">WDJB-MJHT</code>',
+    );
+    expect(page).toContain(
+      '<a href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">Code auf GitHub eingeben</a>',
+    );
+    expect(page).toMatch(/gültig bis .+\)/);
+    expect(page).not.toContain('Mit GitHub verbinden</button>');
   });
 
   it('shows the connection, its switch and buttons, and a refusal', () => {

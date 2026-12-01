@@ -83,6 +83,7 @@ okf_version: "0.2"
 * [Release loop](/ops/loop.md) - `/loop` with `.claude/loop.md`: plan with the owner, clarify, build, make the release ready, keep it ready until the owner merges it, stop
 * [Briefs for subagents](/ops/subagent-briefs.md) - what a task for a building subagent contains, the rules to state every time, and what went wrong before
 * [Languages](/ops/language.md) - development in English, game interface in German
+* [Blocked instances of the error reports](/ops/blocked-instances.md) - the anonymous marks whose automatic error reports the loop ignores (#549)
 * [Defaults stay inside](/ops/defaults.md) - a fresh instance is closed and talks to nobody
 * [A switch for every feature](/ops/feature-switches.md) - every feature outside the core gets an on/off switch per round, classic and comfort features included
 * [Documentation website](/ops/website.md) - Starlight site on GitHub Pages from okf/ and docs/, with agents.md

@@ -1,7 +1,8 @@
 <script lang="ts">
   // The error reports to GitHub at the top of the tab „Fehler“ (#549): shown
   // only once the owner set up the GitHub App. Unconnected, „Mit GitHub
-  // verbinden“; connected, since when and by whom, the switch „Fehler
+  // verbinden“, then the code to type on github.com until the connection is
+  // made (device flow); connected, since when and by whom, the switch „Fehler
   // automatisch an GitHub melden“, „Jetzt an GitHub melden“ and „Trennen“.
   // logic/github-report.svelte.ts holds the state and the calls. The texts
   // are [V].
@@ -49,6 +50,19 @@
           >Trennen</button
         >
       </form>
+    {:else if githubReport.connecting}
+      {@const c = githubReport.connecting}
+      <p data-admin="github-status">
+        Gib auf GitHub diesen Code ein: <code data-admin="github-code"
+          >{c.code}</code
+        >
+      </p>
+      <p>
+        <a href={c.url} target="_blank" rel="noopener noreferrer"
+          >Code auf GitHub eingeben</a
+        >
+        <span class="dim">(gültig bis {dt(c.until)})</span>
+      </p>
     {:else}
       <p data-admin="github-status">Nicht mit GitHub verbunden.</p>
       <button type="button" onclick={() => void startGithubReport()}

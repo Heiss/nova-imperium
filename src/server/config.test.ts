@@ -62,34 +62,49 @@ describe('configuration', () => {
     });
   });
 
-  it('takes the GitHub App of the error reports with both values or none (#549)', () => {
-    const app = {
-      GITHUB_APP_CLIENT_ID: 'Iv1.abc',
-      GITHUB_APP_CLIENT_SECRET: ' s3cret ',
-    };
-    expect(ok({ ...url, ...mail, ...app }).githubApp).toEqual({
+  it('takes the GitHub App of the error reports by its client ID alone, with GitHub as its addresses (#549)', () => {
+    expect(
+      ok({ ...url, ...mail, GITHUB_APP_CLIENT_ID: ' Iv1.abc ' }).githubApp,
+    ).toEqual({
       clientId: 'Iv1.abc',
-      clientSecret: 's3cret',
+      apiUrl: 'https://api.github.com',
+      webUrl: 'https://github.com',
     });
-    const both =
-      'GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET are set together or not at all.';
+    expect(ok({ ...url, ...mail }).githubApp).toBeNull();
+    // The E2E tests point it at a fake GitHub.
     expect(
-      errors({ ...url, ...mail, GITHUB_APP_CLIENT_ID: 'Iv1.abc' }),
-    ).toEqual([both]);
-    expect(errors({ ...url, ...mail, GITHUB_APP_CLIENT_SECRET: 's' })).toEqual([
-      both,
+      ok({
+        ...url,
+        ...mail,
+        GITHUB_APP_CLIENT_ID: 'Iv1.abc',
+        NOVA_GITHUB_API_URL: 'http://127.0.0.1:9/api/',
+        NOVA_GITHUB_WEB_URL: 'http://127.0.0.1:9',
+      }).githubApp,
+    ).toEqual({
+      clientId: 'Iv1.abc',
+      apiUrl: 'http://127.0.0.1:9/api',
+      webUrl: 'http://127.0.0.1:9',
+    });
+    expect(
+      errors({
+        ...url,
+        ...mail,
+        NOVA_GITHUB_API_URL: 'ftp://x',
+        NOVA_GITHUB_WEB_URL: 'github.com',
+      }),
+    ).toEqual([
+      'NOVA_GITHUB_API_URL must be an http or https address.',
+      'NOVA_GITHUB_WEB_URL must be an http or https address.',
     ]);
+    // The client secret is no setting any more: it is ignored.
     expect(
-      ok(
-        {
-          ...url,
-          ...mail,
-          GITHUB_APP_CLIENT_ID: 'Iv1.abc',
-          GITHUB_APP_CLIENT_SECRET_FILE: '/run/s',
-        },
-        () => 'from-file\n',
-      ).githubApp,
-    ).toEqual({ clientId: 'Iv1.abc', clientSecret: 'from-file' });
+      ok({
+        ...url,
+        ...mail,
+        GITHUB_APP_CLIENT_ID: 'Iv1.abc',
+        GITHUB_APP_CLIENT_SECRET: 's',
+      }).githubApp?.clientId,
+    ).toBe('Iv1.abc');
   });
 
   it('asks for the mail code unless it is set to 0 (94b, #401)', () => {

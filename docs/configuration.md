@@ -42,22 +42,27 @@ invitation link from the admin panel.
 
 ## Error reports to GitHub
 
-Optional (#549). With both values an admin connects the GitHub App once in
-the tab „Fehler“ of the admin panel; the server then reports technical
+Optional (#549). With the client ID an admin connects the GitHub App once
+in the tab „Fehler“ of the admin panel: the panel shows a code, the admin
+types it on github.com (device flow), and the server then reports technical
 errors, without anything of a person, to the issues of the game's
-repository. Without them the panel offers no connection and nothing is sent.
+repository. No client secret and no callback URL are needed. The token is
+stored encrypted with a key the server makes in its data folder
+(`github-token.key`). Without the client ID the panel offers no connection
+and nothing is sent.
 
-| Variable                   | Default | Range | Meaning                                                                                                     |
-| -------------------------- | ------- | ----- | ----------------------------------------------------------------------------------------------------------- |
-| `GITHUB_APP_CLIENT_ID`     | –       | text  | Client ID of the GitHub App of the error reports. Set together with the secret.                             |
-| `GITHUB_APP_CLIENT_SECRET` | –       | text  | Secret. Client secret of that App; also as `GITHUB_APP_CLIENT_SECRET_FILE`. It also seals the stored token. |
+| Variable               | Default                  | Range   | Meaning                                                              |
+| ---------------------- | ------------------------ | ------- | -------------------------------------------------------------------- |
+| `GITHUB_APP_CLIENT_ID` | –                        | text    | Client ID of the GitHub App of the error reports.                    |
+| `NOVA_GITHUB_API_URL`  | `https://api.github.com` | address | Only for the E2E tests: GitHub's REST API, pointed at a fake GitHub. |
+| `NOVA_GITHUB_WEB_URL`  | `https://github.com`     | address | Only for the E2E tests: GitHub's web address of the device flow.     |
 
 ## Secrets from files
 
 Every secret can come from a file instead: `NAME_FILE=/path`. The file is read
 once at the start, a trailing line break is removed. Setting both `NAME` and
 `NAME_FILE` stops the start. Variables that support it: `SMTP_USERNAME`,
-`SMTP_PASSWORD`, `GITHUB_APP_CLIENT_SECRET`.
+`SMTP_PASSWORD`.
 
 `compose.yaml` mounts `secrets/smtp_password` as the Docker secret
 `/run/secrets/smtp_password`. The file must be readable for uid 1000 (the user

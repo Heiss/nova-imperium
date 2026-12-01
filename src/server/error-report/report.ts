@@ -8,11 +8,11 @@
 // day [V]; every report carries its anonymous mark. With the admin switch
 // „Fehler automatisch an GitHub melden“ the hourly sweep reports; without it
 // an admin reports a kind by hand from the tab „Fehler“.
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { DAY, record } from '../audit.ts';
 import { type Ctx, fail } from '../game/context.ts';
 import type { RoundReset } from '../db/round-reset.ts';
-import type { GithubApi, Tokens } from './github.ts';
+import type { GithubApi, Poll, Tokens } from './github.ts';
 import {
   browserFamily,
   fingerprintOf,
@@ -26,17 +26,16 @@ import {
 } from './text.ts';
 import { seal, unseal } from './token.ts';
 
-/** What the reports need from the server: the App (null until the owner set it up) and its secret. */
+/** What the reports need from the server: the App (null until the owner set it up) and the key of its token. */
 export interface ReportDeps {
   github: GithubApi | null;
-  secret: string;
+  /** The key the token is sealed with (`tokenKey` of the data folder), read when needed. */
+  key: () => string;
 }
 
 const HOUR = 3_600_000;
 /** New kinds of error an instance reports per UTC day [V: 20] (owner, 2026-12-01). */
 export const NEW_KINDS_PER_DAY = 20;
-/** How long the admin has to come back from GitHub. */
-const STATE_MS = 10 * 60_000;
 /** The token is renewed this long before it expires. */
 const RENEW_MS = 60_000;
 /** The key of the admin switch in `settings`. */
@@ -44,7 +43,7 @@ const AUTO_KEY = 'errorReportAuto';
 
 /** The state of the reports as the admin's tab „Fehler“ shows it; never a token. */
 export interface ReportStatus {
-  /** Whether the owner set up the App (its client ID and secret). */
+  /** Whether the owner set up the App (its client ID). */
   configured: boolean;
   /** The connection: since when and by whom; null without one. */
   connected: { since: number; by: string | null } | null;
@@ -82,18 +81,68 @@ export function instanceMark(ctx: Ctx): string {
 const app = (deps: ReportDeps): GithubApi =>
   deps.github ?? fail('Die GitHub-App ist nicht eingerichtet.');
 
-// The states of the admins on their way to GitHub and back: in memory, a
-// restart asks to connect again.
-const pending = new Map<string, { uid: string; until: number }>();
+// The admins who are connecting: the device code GitHub gave, until when
+// it holds and when the next poll may ask. In memory: a restart asks to
+// connect again.
+interface Connecting {
+  device: string;
+  until: number;
+  interval: number;
+  next: number;
+}
+const pending = new Map<string, Connecting>();
 
-/** „Mit GitHub verbinden“: the address of GitHub for the admin `uid`. */
-export function connectUrl(ctx: Ctx, deps: ReportDeps, uid: string): string {
-  const github = app(deps);
+/** What the admin sees while connecting: the code to type, where, and until when. */
+export interface Connection {
+  code: string;
+  url: string;
+  until: number;
+}
+
+/** „Mit GitHub verbinden“: a code for the admin `uid` to type on GitHub (device flow). */
+export async function startConnection(
+  ctx: Ctx,
+  deps: ReportDeps,
+  uid: string,
+): Promise<Connection> {
+  const d = await app(deps).start();
   const now = ctx.now();
-  for (const [s, p] of pending) if (p.until <= now) pending.delete(s);
-  const state = randomBytes(24).toString('base64url');
-  pending.set(state, { uid, until: now + STATE_MS });
-  return github.authorizeUrl(state);
+  const until = now + d.expiresIn * 1000;
+  const interval = d.interval * 1000;
+  pending.set(uid, { device: d.device, until, interval, next: now + interval });
+  return { code: d.user, url: d.url, until };
+}
+
+/** One poll of the admin's page: connected, or how many ms to wait before the next. */
+export async function pollConnection(
+  ctx: Ctx,
+  deps: ReportDeps,
+  uid: string,
+): Promise<{ connected: boolean; wait: number }> {
+  const github = app(deps);
+  const p = pending.get(uid);
+  const now = ctx.now();
+  if (!p || p.until <= now) {
+    pending.delete(uid);
+    return fail('Der Code ist abgelaufen. Bitte noch einmal verbinden.');
+  }
+  if (now < p.next) return { connected: false, wait: p.next - now };
+  let answer: Poll;
+  try {
+    answer = await github.poll(p.device);
+  } catch (error) {
+    pending.delete(uid);
+    throw error;
+  }
+  if (typeof answer === 'string') {
+    // GitHub's „slow_down“: five seconds more between the polls.
+    if (answer === 'slower') p.interval += 5000;
+    p.next = now + p.interval;
+    return { connected: false, wait: p.interval };
+  }
+  pending.delete(uid);
+  store(ctx, deps, answer, uid, now);
+  return { connected: true, wait: 0 };
 }
 
 function store(
@@ -113,30 +162,12 @@ function store(
     .run(
       seal(
         JSON.stringify({ access: t.access, refresh: t.refresh }),
-        deps.secret,
+        deps.key(),
       ),
       t.expires,
       by,
       since,
     );
-}
-
-/** GitHub sent the admin back with `code` and `state`: the connection is made. */
-export async function connect(
-  ctx: Ctx,
-  deps: ReportDeps,
-  uid: string,
-  code: string,
-  state: string,
-): Promise<void> {
-  const github = app(deps);
-  const p = pending.get(state);
-  pending.delete(state);
-  if (!p || p.uid !== uid || p.until <= ctx.now() || !code)
-    fail(
-      'Die Verbindung mit GitHub ist abgelaufen. Bitte noch einmal verbinden.',
-    );
-  store(ctx, deps, await github.exchange(code), uid, ctx.now());
 }
 
 /** „Trennen“: the token is deleted. */
@@ -162,7 +193,7 @@ async function accessToken(ctx: Ctx, deps: ReportDeps): Promise<string | null> {
         since: number;
       }
     | undefined;
-  const open = row && unseal(row.tokens, deps.secret);
+  const open = row && unseal(row.tokens, deps.key());
   if (!row || !open) return null;
   const t = JSON.parse(open) as { access: string; refresh: string | null };
   if (row.expires === null || row.expires - ctx.now() > RENEW_MS)
@@ -248,20 +279,6 @@ export function errorKinds(ctx: Ctx): Map<string, Kind> {
     if (family && !f.browsers.includes(family)) f.browsers.push(family);
   }
   return kinds;
-}
-
-/** The fingerprint of the server or browser error `id` of the log; null for none or a problem report. */
-export function errorKindOf(ctx: Ctx, id: number): string | null {
-  const row = ctx.db
-    .prepare(
-      "SELECT message, detail FROM error_events WHERE id = ? AND kind IN ('server', 'client')",
-    )
-    .get(id) as { message: string; detail: string } | undefined;
-  if (!row) return null;
-  const words = names(ctx);
-  return fingerprintOf(
-    kindOf(publicText(row.message, words), publicText(row.detail, words)),
-  );
 }
 
 /** What one report did. */
@@ -367,7 +384,7 @@ async function reportKind(
 let running: Promise<unknown> = Promise.resolve();
 
 /**
- * Reports the kinds of the log, or only the kind `only`, under `actor` (the
+ * Reports every kind of the log with something new under `actor` (the
  * admin who pressed the button; null for the switch). Refuses without a
  * connection; a refusal of GitHub ends the report and is thrown on.
  */
@@ -375,7 +392,6 @@ export function reportErrors(
   ctx: Ctx,
   deps: ReportDeps,
   actor: string | null,
-  only?: string,
 ): Promise<ReportResult> {
   const run = running.then(async () => {
     const github = app(deps);
@@ -383,8 +399,7 @@ export function reportErrors(
       (await accessToken(ctx, deps)) ??
       fail('GitHub ist nicht verbunden. Bitte noch einmal verbinden.');
     const result: ReportResult = { created: 0, commented: 0, waiting: 0 };
-    for (const [fingerprint, kind] of errorKinds(ctx)) {
-      if (only !== undefined && fingerprint !== only) continue;
+    for (const kind of errorKinds(ctx).values()) {
       const done = await reportKind(ctx, github, token, kind, actor);
       if (done !== 'none') result[done]++;
     }

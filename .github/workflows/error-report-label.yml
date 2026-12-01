@@ -1,0 +1,31 @@
+name: Error report label
+
+# The automatic error reports of the instances (#549): an instance opens the
+# issue with the token of its admin, which may not set labels in this
+# repository, so the label „fehlerbericht“ is set here (owner, 2026-12-01).
+# The instances find their issues by the fingerprint, without the label. Runs
+# on every new issue, reads only its body and sets one label; it checks out
+# nothing. The loop reads okf/ops/blocked-instances.md for instances whose
+# reports it ignores; this workflow labels every report alike.
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  label:
+    name: Label an automatic error report
+    if: >-
+      startsWith(github.event.issue.body, 'Automatischer Fehlerbericht einer Nova-Imperium-Instanz') &&
+      contains(github.event.issue.body, 'Fingerabdruck: `')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Set the label fehlerbericht
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh api -X POST "repos/$REPO/issues/$ISSUE/labels" -f 'labels[]=fehlerbericht'

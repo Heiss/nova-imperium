@@ -1,6 +1,9 @@
 // The admin routes of the error reports to GitHub (#549): admins only, the
 // connection with its state, the switch, a report by hand, the sweep, every
 // write in the audit log, and never a token in an answer or a state.
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { asAdmin, start } from '../../test/http.ts';
 import { recordServerError } from '../error-log.ts';
@@ -15,8 +18,17 @@ vi.mock('node:crypto', async (original) =>
   ),
 );
 
-const SECRET = 'client-secret';
-const cfg = { githubApp: { clientId: 'Iv1.x', clientSecret: SECRET } };
+const app = {
+  clientId: 'Iv1.x',
+  apiUrl: 'https://api.test',
+  webUrl: 'https://web.test',
+};
+
+/** The settings of a test: the App, and a data folder of its own for the key of the token. */
+const cfg = () => ({
+  githubApp: app,
+  dataDir: mkdtempSync(path.join(tmpdir(), 'nova-gh-')),
+});
 
 function fakeGithub(
   over: Partial<GithubApi> = {},
@@ -24,9 +36,18 @@ function fakeGithub(
   const ops: string[] = [];
   return {
     ops,
-    authorizeUrl: (state) => `https://gh.test/authorize?state=${state}`,
-    exchange: async () => {
-      ops.push('exchange');
+    start: async () => {
+      ops.push('start');
+      return {
+        device: 'dev_SECRET',
+        user: 'WDJB-MJHT',
+        url: 'https://gh.test/login/device',
+        expiresIn: 900,
+        interval: 5,
+      };
+    },
+    poll: async () => {
+      ops.push('poll');
       return {
         access: 'ghu_SECRET_TOKEN',
         expires: null,
@@ -52,18 +73,16 @@ function fakeGithub(
 }
 
 async function world(github: GithubApi | null = fakeGithub()) {
-  return asAdmin({ cfg, github });
+  return asAdmin({ cfg: cfg(), github });
 }
 
 type World = Awaited<ReturnType<typeof world>>;
 
+/** „Mit GitHub verbinden“, the code typed, the page polls after the interval. */
 async function connected(s: World) {
-  const { url } = (await s.call('POST', '/api/admin/github/start', {}))
-    .json as {
-    url: string;
-  };
-  const state = new URL(url).searchParams.get('state')!;
-  return s.call('POST', '/api/admin/github/connect', { code: 'c', state });
+  await s.call('POST', '/api/admin/github/start', {});
+  s.ctx.clock.t += 5_000;
+  return s.call('POST', '/api/admin/github/connect', {});
 }
 
 const audit = (s: World, action: string) =>
@@ -84,9 +103,20 @@ describe('the admin routes of the error reports (#549)', () => {
     });
   });
 
-  it('connect the App once, with its state, and audit it', async () => {
+  it('connect the App with the code the admin types, and audit it once', async () => {
     const s = await world();
-    const done = await connected(s);
+    expect((await s.call('POST', '/api/admin/github/start', {})).json).toEqual({
+      code: 'WDJB-MJHT',
+      url: 'https://gh.test/login/device',
+      until: s.ctx.clock.t + 900_000,
+    });
+    // Too soon: the page waits, nothing is audited.
+    expect(
+      (await s.call('POST', '/api/admin/github/connect', {})).json,
+    ).toEqual({ wait: 5_000 });
+    expect(audit(s, 'githubConnect')).toEqual([]);
+    s.ctx.clock.t += 5_000;
+    const done = await s.call('POST', '/api/admin/github/connect', {});
     expect(done.json).toEqual({
       github: {
         configured: true,
@@ -97,14 +127,10 @@ describe('the admin routes of the error reports (#549)', () => {
     expect(audit(s, 'githubConnect')).toEqual([
       { actor: 'u_Boss', category: 'admin.write', outcome: 'ok', detail: '{}' },
     ]);
-    // The same state a second time is refused, and audited as refused.
-    const again = await s.call('POST', '/api/admin/github/connect', {
-      code: 'c',
-      state: 'nope',
-    });
+    // The code is used: a poll without a new one is refused, audited.
+    const again = await s.call('POST', '/api/admin/github/connect', {});
     expect(again.json).toEqual({
-      error:
-        'Die Verbindung mit GitHub ist abgelaufen. Bitte noch einmal verbinden.',
+      error: 'Der Code ist abgelaufen. Bitte noch einmal verbinden.',
     });
     expect(audit(s, 'githubConnect').at(-1)).toMatchObject({
       outcome: 'rejected',
@@ -120,10 +146,15 @@ describe('the admin routes of the error reports (#549)', () => {
       JSON.stringify(s.ctx.db.prepare('SELECT * FROM audit_events').all()),
       JSON.stringify(s.ctx.db.prepare('SELECT * FROM github_connection').all()),
     ];
+    const key = readFileSync(
+      path.join(s.cfg.dataDir, 'github-token.key'),
+      'utf8',
+    );
     for (const a of answers) {
       expect(a).not.toContain('SECRET_TOKEN');
       expect(a).not.toContain('ghr_SECRET');
-      expect(a).not.toContain(SECRET);
+      expect(a).not.toContain('dev_SECRET');
+      expect(a).not.toContain(key);
     }
   });
 
@@ -145,34 +176,22 @@ describe('the admin routes of the error reports (#549)', () => {
     expect(audit(s, 'githubDisconnect')).toHaveLength(1);
   });
 
-  it('report one error by hand by its id, never a problem report', async () => {
+  it('report every new kind by hand with one button, never a problem report', async () => {
     const gh = fakeGithub();
     const s = await world(gh);
     await connected(s);
     recordServerError(s.ctx, { action: 'tick', error: new TypeError('x') });
-    const id = (
-      s.ctx.db
-        .prepare("SELECT id FROM error_events WHERE kind = 'server'")
-        .get() as {
-        id: number;
-      }
-    ).id;
-    expect(
-      (await s.call('POST', '/api/admin/github/report', { id })).json,
-    ).toEqual({ msg: 'An GitHub gemeldet: ein neuer Fehlerbericht.' });
-    expect(gh.ops).toEqual(['exchange', 'find', 'create']);
-    expect(
-      (await s.call('POST', '/api/admin/github/report', { id })).json,
-    ).toEqual({ msg: 'Nichts Neues zu melden.' });
-    // Without an id every kind: the new one of another place.
-    recordServerError(s.ctx, { action: 'sweep', error: new RangeError('y') });
     expect((await s.call('POST', '/api/admin/github/report', {})).json).toEqual(
       { msg: 'An GitHub gemeldet: ein neuer Fehlerbericht.' },
     );
-    for (const bad of [id + 99, 'x', null])
-      expect(
-        (await s.call('POST', '/api/admin/github/report', { id: bad })).json,
-      ).toEqual({ error: 'Diesen Fehler gibt es nicht mehr.' });
+    expect(gh.ops).toEqual(['start', 'poll', 'find', 'create']);
+    expect((await s.call('POST', '/api/admin/github/report', {})).json).toEqual(
+      { msg: 'Nichts Neues zu melden.' },
+    );
+    recordServerError(s.ctx, { action: 'sweep', error: new RangeError('y') });
+    expect(
+      (await s.call('POST', '/api/admin/github/report', { id: 1 })).json,
+    ).toEqual({ msg: 'An GitHub gemeldet: ein neuer Fehlerbericht.' });
   });
 
   it('show a refusal of GitHub with its status only', async () => {
@@ -185,16 +204,36 @@ describe('the admin routes of the error reports (#549)', () => {
     );
     await connected(s);
     recordServerError(s.ctx, { action: 'tick', error: new TypeError('x') });
-    const id = (
-      s.ctx.db.prepare('SELECT id FROM error_events').get() as { id: number }
-    ).id;
-    expect(
-      (await s.call('POST', '/api/admin/github/report', { id })).json,
-    ).toEqual({ error: 'GitHub hat die Anfrage abgelehnt (Status 403).' });
+    expect((await s.call('POST', '/api/admin/github/report', {})).json).toEqual(
+      { error: 'GitHub hat die Anfrage abgelehnt (Status 403).' },
+    );
+    // A code GitHub refuses: the message with the status, audited.
+    const denied = await world(
+      fakeGithub({
+        poll: async () => {
+          throw new GithubError(400, 'the connection');
+        },
+      }),
+    );
+    expect((await connected(denied)).json).toEqual({
+      error: 'GitHub hat die Anfrage abgelehnt (Status 400).',
+    });
+    expect(audit(denied, 'githubConnect')).toMatchObject([
+      { outcome: 'rejected' },
+    ]);
+    const down = await world(
+      fakeGithub({
+        poll: async () => {
+          throw new Error('network');
+        },
+      }),
+    );
+    expect((await connected(down)).status).toBe(500);
+    expect(audit(down, 'githubConnect')).toMatchObject([{ outcome: 'error' }]);
   });
 
   it('are for admins only', async () => {
-    const p = await start({ cfg, github: fakeGithub() });
+    const p = await start({ cfg: cfg(), github: fakeGithub() });
     addUser(p.ctx, 'Lea');
     addPlanet(p.ctx, 'u_Lea');
     await p.call('POST', '/api/login', { name: 'lea', password: 'secret1' });
@@ -231,11 +270,11 @@ describe('the automatic reports of the sweep (#549)', () => {
     await connected(s);
     s.app.sweep();
     await new Promise((r) => setTimeout(r, 20));
-    expect(gh.ops).toEqual(['exchange']);
+    expect(gh.ops).toEqual(['start', 'poll']);
     await s.call('POST', '/api/admin/github/auto', { on: true });
     s.app.sweep();
     await vi.waitFor(() =>
-      expect(gh.ops).toEqual(['exchange', 'find', 'create']),
+      expect(gh.ops).toEqual(['start', 'poll', 'find', 'create']),
     );
     gh.find = async () => {
       throw new GithubError(500, 'the search');
@@ -255,19 +294,32 @@ describe('the automatic reports of the sweep (#549)', () => {
 });
 
 describe('the parts of the routes (#549)', () => {
-  it('make the App from the settings, or take the one of the tests', async () => {
+  it('make the App from the settings, or take the one of the tests; the key file only when needed', async () => {
     const s = await world();
-    const made = reportDeps({
-      ctx: s.ctx,
-      cfg: { ...s.cfg, ...cfg },
-    } as never);
-    expect(made.github!.authorizeUrl('st')).toContain('client_id=Iv1.x');
-    expect(made.secret).toBe(SECRET);
+    const settings = cfg();
+    const urls: string[] = [];
+    const made = reportDeps(
+      { ctx: s.ctx, cfg: { ...s.cfg, ...settings } } as never,
+      async (url) => {
+        urls.push(url);
+        return new Response(
+          JSON.stringify({ device_code: 'd', user_code: 'U' }),
+        );
+      },
+    );
+    await made.github!.start();
+    expect(urls).toEqual(['https://web.test/login/device/code']);
+    const file = path.join(settings.dataDir, 'github-token.key');
+    expect(existsSync(file)).toBe(false);
+    const key = made.key();
+    expect(key).toMatch(/^[\w-]{43}$/);
+    expect(made.key()).toBe(key);
+    expect(readFileSync(file, 'utf8')).toBe(key);
     const none = reportDeps({
       ctx: s.ctx,
       cfg: { ...s.cfg, githubApp: null },
     } as never);
-    expect(none).toEqual({ github: null, secret: '' });
+    expect(none.github).toBeNull();
     const given = fakeGithub();
     expect(
       reportDeps({

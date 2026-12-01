@@ -1,14 +1,31 @@
 // The token of the GitHub App, encrypted at rest (#549; owner, 2026-11-30:
 // stored encrypted, never shown, used only for error reports). AES-256-GCM
-// with a key derived by HKDF from the client secret of the App, which only
-// the server knows (its secret file) [V]: a database without the secret file
-// holds no usable token, and a new client secret asks for a new connection.
+// with a key derived by HKDF from a random key the server makes once in its
+// data folder (owner, 2026-12-01, with the device flow: the App has no
+// client secret on the server any more): a database without that file holds
+// no usable token, and a new file asks for a new connection.
 import {
   createCipheriv,
   createDecipheriv,
   hkdfSync,
   randomBytes,
 } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+/** The file of the key in the data folder. */
+export const KEY_FILE = 'github-token.key';
+
+/** The key of the data folder `dir`, made at the first call; readable by the server only. */
+export function tokenKey(dir: string): string {
+  const file = path.join(dir, KEY_FILE);
+  if (!existsSync(file))
+    writeFileSync(file, randomBytes(32).toString('base64url'), {
+      mode: 0o600,
+      flag: 'wx',
+    });
+  return readFileSync(file, 'utf8').trim();
+}
 
 const INFO = 'nova-imperium error reports: github token';
 const SALT = 'nova-imperium';
