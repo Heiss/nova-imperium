@@ -4,6 +4,7 @@
 // times as much, rounded down. Research has no factor of its own: the
 // default 2 stays here, not in the data (owner, 2026-11-13).
 import type { Cost } from '../types.ts';
+import { power } from '../power.ts';
 
 export interface Leveled {
   /** Cost of level 1: Adamant, Psikristall, Promethium. */
@@ -15,7 +16,7 @@ export interface Leveled {
 /** The cost of level `level`. */
 export const lvlCost = (d: Leveled, level: number): Cost => {
   const f = d.f ?? 2;
-  const [m, c, de] = d.cost.map((x) => Math.floor(x * Math.pow(f, level - 1)));
+  const [m, c, de] = d.cost.map((x) => Math.floor(x * power(f, level - 1)));
   return [m ?? 0, c ?? 0, de ?? 0];
 };
 

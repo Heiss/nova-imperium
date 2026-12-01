@@ -84,7 +84,9 @@ class SqliteFleets implements Fleets {
   private fleetOf(r: Row | undefined): Fleet | null {
     if (!r) return null;
     const ships = this.db
-      .prepare('SELECT key, count FROM fleet_ships WHERE fleet_id = ?')
+      .prepare(
+        'SELECT key, count FROM fleet_ships WHERE fleet_id = ? ORDER BY key',
+      )
       .all(r.id) as Row[];
     return {
       id: r.id as string,
