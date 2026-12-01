@@ -164,6 +164,11 @@ describe('the admin routes of the error reports (#549)', () => {
     expect(
       (await s.call('POST', '/api/admin/github/report', { id })).json,
     ).toEqual({ msg: 'Nichts Neues zu melden.' });
+    // Without an id every kind: the new one of another place.
+    recordServerError(s.ctx, { action: 'sweep', error: new RangeError('y') });
+    expect((await s.call('POST', '/api/admin/github/report', {})).json).toEqual(
+      { msg: 'An GitHub gemeldet: ein neuer Fehlerbericht.' },
+    );
     for (const bad of [id + 99, 'x', null])
       expect(
         (await s.call('POST', '/api/admin/github/report', { id: bad })).json,
@@ -253,9 +258,8 @@ describe('the parts of the routes (#549)', () => {
   it('make the App from the settings, or take the one of the tests', async () => {
     const s = await world();
     const made = reportDeps({
-      ...(s as never),
-      cfg: { ...s.cfg, ...cfg },
       ctx: s.ctx,
+      cfg: { ...s.cfg, ...cfg },
     } as never);
     expect(made.github!.authorizeUrl('st')).toContain('client_id=Iv1.x');
     expect(made.secret).toBe(SECRET);

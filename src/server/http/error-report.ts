@@ -125,12 +125,16 @@ export function errorReportRoutes(
         });
         return status();
       }),
-      // „An GitHub melden“ of one error of the tab „Fehler“, by its id.
+      // „Jetzt an GitHub melden“ of the tab „Fehler“: every kind, or the
+      // kind of one error of the list by its id.
       'POST /api/admin/github/report': admin(async (call, u) => {
-        const id = Number(call.body.id);
-        const kind =
-          (Number.isInteger(id) && errorKindOf(ctx, id)) ||
-          fail('Diesen Fehler gibt es nicht mehr.');
+        let kind: string | undefined;
+        if (call.body.id !== undefined) {
+          const id = Number(call.body.id);
+          kind =
+            (Number.isInteger(id) && errorKindOf(ctx, id)) ||
+            fail('Diesen Fehler gibt es nicht mehr.');
+        }
         const result = await github(() => reportErrors(ctx, deps, u.id, kind));
         return { json: { msg: reportNote(result) } };
       }),

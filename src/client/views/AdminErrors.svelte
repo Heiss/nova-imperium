@@ -12,6 +12,7 @@
     panels,
     showErrors,
   } from '../logic/admin-panels.svelte.ts';
+  import AdminGithub from './AdminGithub.svelte';
   import AdminPager from './AdminPager.svelte';
   import AdminTable from './AdminTable.svelte';
 
@@ -30,6 +31,7 @@
     );
 </script>
 
+<AdminGithub />
 <form
   id="errors-download"
   class="flex"
