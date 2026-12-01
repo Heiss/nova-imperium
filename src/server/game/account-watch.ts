@@ -1,25 +1,25 @@
 // The watch of account sharing and multiple accounts (#540, owner,
-// 2026-11-30 and 2026-12-01). Two server-wide switches of the tab
+// 2026-11-30 and 2026-12-01). One server-wide switch of the tab
 // „Automatisierung“: „Erkennung“ keeps the marks of the actions and reports
-// a case to the admin, „Automatisch sperren“ also suspends the accounts of a
-// new case until the admin decides. Off by default ([V]); while „Erkennung“
-// is off nothing is computed or kept.
+// a case to the admin. Off by default ([V]); while it is off nothing is
+// computed or kept. Nothing is ever suspended automatically (owner,
+// 2026-12-01): a case is a note for the admin, who decides.
 //   Sharing: two sessions of one account act in the same minute from two
-//   addresses, and the devices do not match the account: one of them is not
-//   known (not used before the day of the minute), or both are the same
-//   known device with two different browser versions. No case for an account
-//   that has marks on fewer than LEARN_DAYS days before that day ([V], the
-//   learning period: the first days after the switch knows no device).
+//   addresses, and one of the devices is not known: not seen on an earlier
+//   UTC day within the last KNOWN_DAYS days (owner, 2026-12-01). Two
+//   versions of one device are no sign of their own (owner, 2026-12-01). No
+//   case for an account that has marks on fewer than LEARN_DAYS days before
+//   that day ([V], the learning period: the first days after the switch
+//   know no device).
 //   Multiple accounts: a fleet of one account reached the planet of another
-//   (a transport, an attack, a missile attack) and both accounts acted from
-//   one address, both within the last 30 days in any order; a pair that
-//   shares a connection with the admin's confirmation is no case. Only a
-//   transport suspends automatically ([V]): an attack or a missile attack
-//   opens a case for the admin and never suspends, its defender least of all.
+//   (a transport, an attack, a missile attack, a deployment or a hold;
+//   owner, 2026-12-01) and both accounts acted from one address, both
+//   within the last 30 days in any order; a pair that shares a connection
+//   with the admin's confirmation is no case.
 // The proxy check (http/account-watch.ts) only warns; it never pauses the
-// watch or deletes a mark by itself ([V], the admin decides). Every new case
-// and every suspension is in the audit log.
-import { ACCOUNT_DETECT, ACCOUNT_SUSPEND } from '../../core/bot-brake.ts';
+// watch or deletes a mark by itself (owner, 2026-12-01). Every new case is
+// in the audit log.
+import { ACCOUNT_DETECT } from '../../core/bot-brake.ts';
 import { DAY, record } from '../audit.ts';
 import type { CaseKind, Contact, Mark } from '../db/repos/account-watch.ts';
 import type { User } from '../db/repos/players.ts';
@@ -30,35 +30,27 @@ export const MINUTE = 60_000;
 /** How long the marks and contacts are kept, and closed cases after closing. */
 export const KEEP = 30 * DAY;
 
-/** The keys of the switches in the table `settings` (core/bot-brake.ts). */
+/** The key of the switch in the table `settings` (core/bot-brake.ts). */
 export const DETECT = ACCOUNT_DETECT;
-export const SUSPEND = ACCOUNT_SUSPEND;
 
 /** Days with marks an account needs before it can be a case of sharing ([V]). */
 export const LEARN_DAYS = 7;
 
-/** The missions that count as a contact between two accounts ([V]). */
+/** A device is known when it was seen on an earlier UTC day within these days (owner, 2026-12-01). */
+export const KNOWN_DAYS = 7;
+
+/** The missions that count as a contact between two accounts (owner, 2026-12-01). */
 export const CONTACTS: ReadonlySet<string> = new Set([
   'transport',
   'attack',
   'missile',
+  'deploy',
+  'hold',
 ]);
 
-/** The contacts that may suspend automatically: a gift to the other ([V]). */
-export const SUSPENDING: ReadonlySet<string> = new Set(['transport']);
-
-/** The reasons of an automatic suspension ([V]). */
-export const REASONS: Readonly<Record<CaseKind, string>> = {
-  sharing:
-    'Automatisch gesperrt: Verdacht auf ein geteiltes Konto. Die Spielleitung prüft den Fall.',
-  multiple:
-    'Automatisch gesperrt: Verdacht auf Mehrfachkonten. Die Spielleitung prüft den Fall.',
-};
-
-/** The switches as saved; missing ones are off. */
-export function watchSwitches(ctx: Ctx): { detect: boolean; suspend: boolean } {
-  const detect = ctx.admin.setting(DETECT) === 1;
-  return { detect, suspend: detect && ctx.admin.setting(SUSPEND) === 1 };
+/** The switch as saved; a missing one is off. */
+export function watchSwitches(ctx: Ctx): { detect: boolean } {
+  return { detect: ctx.admin.setting(DETECT) === 1 };
 }
 
 /** The minute of a time. */
@@ -69,7 +61,7 @@ export const dayOf = (time: number): number => time - (time % DAY);
 
 /**
  * Whether the marks of one account in one minute are sharing: two sessions
- * from two addresses whose devices do not match the account (<known>).
+ * from two addresses, one of whose devices the account does not know.
  */
 export function isSharing(
   marks: readonly Mark[],
@@ -81,25 +73,17 @@ export function isSharing(
       (other) =>
         one.session !== other.session &&
         one.address !== other.address &&
-        (!known(one.device) ||
-          !known(other.device) ||
-          (one.device === other.device && one.version !== other.version)),
+        (!known(one.device) || !known(other.device)),
     ),
   );
 }
 
-/**
- * Opens or counts a case; a new one goes into the audit log. With
- * „Automatisch sperren“ its accounts are suspended until the admin decides:
- * <when> 'new' only for a new case, true at every report (each brings new
- * evidence), false never.
- */
+/** Opens or counts a case for the admin; a new one goes into the audit log. */
 export function reportCase(
   ctx: Ctx,
   kind: CaseKind,
   members: readonly string[],
   detail: object,
-  when: 'new' | boolean = 'new',
 ): void {
   const fresh = ctx.accountWatch.report(kind, members, ctx.now(), detail);
   if (fresh)
@@ -109,30 +93,6 @@ export function reportCase(
       target: members[0] ?? null,
       detail: { kind, members },
     });
-  const suspends = when === true || (when === 'new' && fresh);
-  if (suspends && watchSwitches(ctx).suspend) suspendAll(ctx, kind, members);
-}
-
-/** Suspends the accounts of a new case, never an admin or one already suspended. */
-function suspendAll(
-  ctx: Ctx,
-  kind: CaseKind,
-  members: readonly string[],
-): void {
-  for (const id of members) {
-    const player = ctx.players.get(id);
-    if (!player || player.admin || ctx.admin.suspension(id, ctx.now()))
-      continue;
-    ctx.admin.suspend(id, REASONS[kind], null);
-    ctx.players.deleteLoginTokens(id);
-    const sessions = ctx.players.deleteSessions(id);
-    record(ctx, {
-      category: 'system',
-      action: 'accountSuspend',
-      target: id,
-      detail: { kind, sessions },
-    });
-  }
 }
 
 /**
@@ -147,7 +107,9 @@ export function noteAction(ctx: Ctx, player: User, mark: Mark): void {
   if (ctx.accountWatch.daysBefore(player.id, day) < LEARN_DAYS) return;
   const marks = ctx.accountWatch.marksAt(player.id, minute);
   if (
-    isSharing(marks, (device) => ctx.accountWatch.knows(player.id, device, day))
+    isSharing(marks, (device) =>
+      ctx.accountWatch.knows(player.id, device, day - KNOWN_DAYS * DAY, day),
+    )
   )
     reportCase(ctx, 'sharing', [player.id], { minute });
 }
@@ -191,15 +153,9 @@ export function sweepWatch(ctx: Ctx): void {
     for (const [key, found] of byPair(contacts)) {
       const members = key.split(' ');
       if (confirmedPair(ctx, members[0]!, members[1]!)) continue;
-      reportCase(
-        ctx,
-        'multiple',
-        members,
-        {
-          contacts: found.map(({ sender, kind, at }) => ({ sender, kind, at })),
-        },
-        found.some((contact) => SUSPENDING.has(contact.kind)),
-      );
+      reportCase(ctx, 'multiple', members, {
+        contacts: found.map(({ sender, kind, at }) => ({ sender, kind, at })),
+      });
     }
     ctx.accountWatch.reported(
       contacts.map((contact) => contact.id!),
@@ -216,10 +172,10 @@ export const WARNING_AT = 'proxyWarningAt';
 /** The kinds of the proxy warning. */
 export type WarningCode = 1 | 2 | 3;
 
-/** What the admin reads for each kind of warning ([V]). */
+/** What the admin reads for each kind of warning ([V]; „eines halben Tages“ since the span of 12 hours). */
 export const WARNINGS: Readonly<Record<WarningCode, string>> = {
-  1: 'Fast alle Aktionen eines Tages kamen von einer einzigen Adresse. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
-  2: 'Fast alle Aktionen eines Tages kamen von privaten Adressen. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
+  1: 'Fast alle Aktionen eines halben Tages kamen von einer einzigen Adresse. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
+  2: 'Fast alle Aktionen eines halben Tages kamen von privaten Adressen. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
   3: 'Aktionen tragen X-Forwarded-For oder X-Real-IP, aber NOVA_TRUST_PROXY ist aus: Der Server sieht nur die Adresse des Proxys.',
 };
 

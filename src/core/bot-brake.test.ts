@@ -21,7 +21,6 @@ const DEFAULTS = {
   botStrongGap: 5,
   botBrakeMessage: 0,
   accountDetect: 0,
-  accountSuspend: 0,
 };
 
 describe('the stages of the check (#468, decision 3)', () => {
@@ -77,7 +76,6 @@ describe('the settings of the tab „Automatisierung“ (#468)', () => {
         botStrongGap: 0,
         botBrakeMessage: '1',
         accountDetect: 1,
-        accountSuspend: '0',
       }),
     ).toEqual([]);
     expect(
@@ -88,7 +86,6 @@ describe('the settings of the tab „Automatisierung“ (#468)', () => {
         botStrongGap: 'x',
         botBrakeMessage: 2,
         accountDetect: -1,
-        accountSuspend: 1.5,
       }),
     ).toEqual([
       'Leichte Bremse: Aktionen je Minute: ganze Zahl von 1 bis 119.',
@@ -97,7 +94,6 @@ describe('the settings of the tab „Automatisierung“ (#468)', () => {
       'Starke Bremse: Mindestabstand (s): ganze Zahl von 0 bis 60.',
       'Nachricht bei Bremse: ganze Zahl von 0 bis 1.',
       'Erkennung von Kontoteilung und Mehrfachkonten: ganze Zahl von 0 bis 1.',
-      'Automatisch sperren: ganze Zahl von 0 bis 1.',
     ]);
     expect(botSettingsErrors({})).toHaveLength(BOT_SETTINGS.length);
   });

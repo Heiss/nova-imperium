@@ -52,12 +52,14 @@ front of Caddy must pass the client address on:
   HAProxy), and the next proxy must accept it. Without it every player seems
   to come from the address of that proxy.
 
-The game warns in the admin tab „Mehrfachkonten“ and in the error log when
-almost all actions of a day come from one address or from private addresses,
-or when actions of several accounts carry `X-Forwarded-For`/`X-Real-IP` while
+The game warns in the admin tab „Mehrfachkonten“ and in the error log when,
+on a day with 200 actions of at least two accounts, 90 % of the actions of
+half a day (12 hours from 00:00 or 12:00 UTC) come from one address or from
+private addresses, or when actions of several accounts carry `X-Forwarded-For`/`X-Real-IP` while
 `NOVA_TRUST_PROXY` is off. Only actions of signed-in players count, not the
 health check. The warning stands until a day after it was last seen; it only
-warns, so check the proxy before you decide a case.
+warns, so check the proxy before you decide a case. The watch never suspends
+an account by itself; every case waits for the admin.
 
 Addresses, sessions and devices are kept only as keyed hashes (HMAC-SHA-256)
 for 30 days. The key is the file `address-salt` in the data volume, created at

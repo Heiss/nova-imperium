@@ -1,8 +1,8 @@
 // The detection of account sharing and multiple accounts (#540, owner,
 // 2026-11-30 and 2026-12-01; the security review of the coordinator): two
 // sessions from two addresses in one minute, judged by the known devices
-// after a learning period; one address and a contact in any order; a
-// confirmed pair; the automatic suspension, only for a transport; the proxy
+// after a learning period, known within 7 days; one address and a contact
+// in any order; a confirmed pair; never an automatic suspension; the proxy
 // warning that only warns; 30 days.
 import { describe, expect, it, vi } from 'vitest';
 import type { Fleet } from '../../core/types.ts';
@@ -11,10 +11,12 @@ import type { Mark } from '../db/repos/account-watch.ts';
 import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
 import {
   byPair,
+  dayOf,
   CONTACTS,
   DETECT,
   isSharing,
   KEEP,
+  KNOWN_DAYS,
   LEARN_DAYS,
   MINUTE,
   minuteOf,
@@ -22,10 +24,7 @@ import {
   noteContact,
   proxyWarning,
   raiseWarning,
-  REASONS,
   reportCase,
-  SUSPEND,
-  SUSPENDING,
   sweepWatch,
   WARNING,
   WARNING_AT,
@@ -38,23 +37,19 @@ import { arrive } from './arrival.ts';
 /** A moment of 2026-12-01 in UTC. */
 const NOON = Date.UTC(2026, 11, 1, 12, 0, 30);
 
-const mark = (
-  session: string,
-  address: string,
-  device = 'pc',
-  version = 'pc-1',
-): Mark => ({ session, address, device, version });
+const mark = (session: string, address: string, device = 'pc'): Mark => ({
+  session,
+  address,
+  device,
+});
 
-/** A world with Anna, Bert and the admin Ada, the switches as given. */
-function world(detect = 1, suspend = 0): TestCtx {
+/** A world with Anna, Bert and the admin Ada, the switch as given. */
+function world(detect = 1): TestCtx {
   const ctx = testCtx(NOON);
   addUser(ctx, 'Anna');
   addUser(ctx, 'Bert');
   addUser(ctx, 'Ada', { admin: true });
-  ctx.admin.putSettings([
-    [DETECT, detect],
-    [SUSPEND, suspend],
-  ]);
+  ctx.admin.putSettings([[DETECT, detect]]);
   return ctx;
 }
 
@@ -93,16 +88,12 @@ const audits = (ctx: TestCtx, action: string) =>
     0,
   ) as { target: string; detail: string; category: string }[];
 
-describe('the switches', () => {
-  it('are off by default, and „Automatisch sperren“ needs „Erkennung“', () => {
+describe('the switch', () => {
+  it('is off by default; there is no switch to suspend (owner, 2026-12-01)', () => {
     const ctx = testCtx(NOON);
-    expect(watchSwitches(ctx)).toEqual({ detect: false, suspend: false });
-    ctx.admin.putSettings([[SUSPEND, 1]]);
-    expect(watchSwitches(ctx)).toEqual({ detect: false, suspend: false });
+    expect(watchSwitches(ctx)).toEqual({ detect: false });
     ctx.admin.putSettings([[DETECT, 1]]);
-    expect(watchSwitches(ctx)).toEqual({ detect: true, suspend: true });
-    ctx.admin.putSettings([[SUSPEND, 0]]);
-    expect(watchSwitches(ctx)).toEqual({ detect: true, suspend: false });
+    expect(watchSwitches(ctx)).toEqual({ detect: true });
   });
 });
 
@@ -131,22 +122,16 @@ describe('sharing in one minute', () => {
   it('is not one person on a known PC and a known phone', () => {
     expect(
       isSharing(
-        [mark('s1', 'a1', 'pc', 'pc-1'), mark('s2', 'a2', 'phone', 'phone-1')],
+        [mark('s1', 'a1', 'pc'), mark('s2', 'a2', 'phone')],
         known(['pc', 'phone']),
       ),
     ).toBe(false);
   });
 
-  it('is the same known device with two browser versions at once', () => {
+  it('is not the same known device at once from two addresses: no sign of its own (owner, 2026-12-01)', () => {
     expect(
       isSharing(
-        [mark('s1', 'a1', 'pc', 'pc-1'), mark('s2', 'a2', 'pc', 'pc-2')],
-        known(['pc']),
-      ),
-    ).toBe(true);
-    expect(
-      isSharing(
-        [mark('s1', 'a1', 'pc', 'pc-1'), mark('s2', 'a2', 'pc', 'pc-1')],
+        [mark('s1', 'a1', 'pc'), mark('s2', 'a2', 'pc')],
         known(['pc']),
       ),
     ).toBe(false);
@@ -174,9 +159,9 @@ describe('the actions of an account', () => {
   it('report sharing for two sessions from two addresses in one minute, once a case', () => {
     const ctx = world();
     learned(ctx, mark('s0', 'home'));
-    acts(ctx, NOON, mark('s1', 'a1', 'tablet', 'tablet-1'));
+    acts(ctx, NOON, mark('s1', 'a1', 'tablet'));
     expect(ctx.accountWatch.cases()).toEqual([]);
-    acts(ctx, NOON + 20_000, mark('s2', 'a2', 'tablet', 'tablet-1'));
+    acts(ctx, NOON + 20_000, mark('s2', 'a2', 'tablet'));
     const [found] = ctx.accountWatch.cases();
     expect(found).toMatchObject({
       kind: 'sharing',
@@ -186,7 +171,7 @@ describe('the actions of an account', () => {
       detail: { minute: minuteOf(NOON) },
       closed: null,
     });
-    acts(ctx, NOON + 25_000, mark('s2', 'a2', 'tablet', 'tablet-1'));
+    acts(ctx, NOON + 25_000, mark('s2', 'a2', 'tablet'));
     expect(ctx.accountWatch.cases()).toMatchObject([
       { times: 2, last: NOON + 25_000 },
     ]);
@@ -218,21 +203,50 @@ describe('the actions of an account', () => {
 
   it('report nothing for a PC and a phone the account learned, but a device first seen today', () => {
     const ctx = world();
-    learned(ctx, mark('s0', 'home', 'pc', 'pc-1'));
-    learned(ctx, mark('s9', 'mobile', 'phone', 'phone-1'));
-    acts(ctx, NOON, mark('s1', 'home', 'pc', 'pc-1'));
-    acts(ctx, NOON + 1000, mark('s2', 'mobile', 'phone', 'phone-1'));
+    learned(ctx, mark('s0', 'home', 'pc'));
+    learned(ctx, mark('s9', 'mobile', 'phone'));
+    acts(ctx, NOON, mark('s1', 'home', 'pc'));
+    acts(ctx, NOON + 1000, mark('s2', 'mobile', 'phone'));
     expect(ctx.accountWatch.cases()).toEqual([]);
-    acts(ctx, NOON + 2000, mark('s3', 'other', 'tablet', 'tablet-1'));
+    acts(ctx, NOON + 2000, mark('s3', 'other', 'tablet'));
     expect(ctx.accountWatch.cases()).toMatchObject([{ kind: 'sharing' }]);
   });
 
-  it('report the known PC whose browser version differs between two sessions at once', () => {
+  it('know a device seen on an earlier UTC day within the last 7 days, not before (owner, 2026-12-01)', () => {
+    expect(KNOWN_DAYS).toBe(7);
     const ctx = world();
-    learned(ctx, mark('s0', 'home', 'pc', 'pc-1'));
-    acts(ctx, NOON, mark('s1', 'home', 'pc', 'pc-1'));
-    acts(ctx, NOON + 1000, mark('s2', 'far', 'pc', 'pc-2'));
+    // The learning days with the PC, then the tablet 8 days ago only.
+    learned(ctx, mark('s0', 'home', 'pc'));
+    ctx.accountWatch.mark(
+      'u_Anna',
+      minuteOf(NOON - 8 * DAY),
+      mark('s0', 'home', 'tablet'),
+    );
+    acts(ctx, NOON, mark('s1', 'home', 'pc'));
+    acts(ctx, NOON + 1000, mark('s2', 'far', 'tablet'));
     expect(ctx.accountWatch.cases()).toMatchObject([{ kind: 'sharing' }]);
+    // Seen exactly 7 days before the day: known.
+    const recent = world();
+    learned(recent, mark('s0', 'home', 'pc'));
+    recent.accountWatch.mark(
+      'u_Anna',
+      dayOf(NOON) - KNOWN_DAYS * DAY,
+      mark('s0', 'home', 'tablet'),
+    );
+    acts(recent, NOON, mark('s1', 'home', 'pc'));
+    acts(recent, NOON + 1000, mark('s2', 'far', 'tablet'));
+    expect(recent.accountWatch.cases()).toEqual([]);
+    // Seen earlier today only: not known.
+    const today = world();
+    learned(today, mark('s0', 'home', 'pc'));
+    today.accountWatch.mark(
+      'u_Anna',
+      dayOf(NOON),
+      mark('s0', 'home', 'tablet'),
+    );
+    acts(today, NOON, mark('s1', 'home', 'pc'));
+    acts(today, NOON + 1000, mark('s2', 'far', 'tablet'));
+    expect(today.accountWatch.cases()).toMatchObject([{ kind: 'sharing' }]);
   });
 
   it('report nothing for the same sessions in two different minutes', () => {
@@ -244,61 +258,20 @@ describe('the actions of an account', () => {
   });
 });
 
-describe('the automatic suspension', () => {
-  it('suspends the accounts of a new case until the admin decides, and ends their sessions and codes', () => {
-    const ctx = world(1, 1);
+describe('no automatic suspension (owner, 2026-12-01)', () => {
+  it('reports a case for the admin and suspends nobody, ends no session', () => {
+    const ctx = world();
     ctx.players.addSession('h1', 'u_Anna', NOON + DAY);
     const tokens = vi.spyOn(ctx.players, 'deleteLoginTokens');
     reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {});
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {});
     for (const id of ['u_Anna', 'u_Bert'])
-      expect(ctx.admin.suspension(id, NOON + 365 * DAY)).toEqual({
-        reason: REASONS.multiple,
-        until: null,
-      });
-    expect(ctx.players.sessionUser('h1', NOON)).toBeNull();
-    expect(tokens.mock.calls).toEqual([['u_Anna'], ['u_Bert']]);
-    expect(
-      audits(ctx, 'accountSuspend').map((event) => [
-        event.category,
-        event.target,
-        event.detail,
-      ]),
-    ).toEqual([
-      ['system', 'u_Bert', JSON.stringify({ kind: 'multiple', sessions: 0 })],
-      ['system', 'u_Anna', JSON.stringify({ kind: 'multiple', sessions: 1 })],
-    ]);
-  });
-
-  it('suspends nobody when it is off, no admin, nobody twice, and not for a case counted again', () => {
-    const off = world(1, 0);
-    reportCase(off, 'sharing', ['u_Anna'], {});
-    expect(off.admin.suspension('u_Anna', NOON)).toBeUndefined();
-    const on = world(1, 1);
-    reportCase(on, 'multiple', ['u_Ada', 'u_Anna'], {});
-    expect(on.admin.suspension('u_Ada', NOON)).toBeUndefined();
-    on.admin.unsuspend('u_Anna');
-    reportCase(on, 'multiple', ['u_Ada', 'u_Anna'], {});
-    expect(on.admin.suspension('u_Anna', NOON)).toBeUndefined();
-    on.admin.suspend('u_Bert', 'Eigener Grund', NOON + DAY);
-    reportCase(on, 'sharing', ['u_Bert', 'u_Gone'], {});
-    expect(on.admin.suspension('u_Bert', NOON)).toEqual({
-      reason: 'Eigener Grund',
-      until: NOON + DAY,
-    });
-    expect(audits(on, 'accountSuspend').map((event) => event.target)).toEqual([
-      'u_Anna',
-    ]);
-  });
-
-  it('suspends on every report with true, never with false', () => {
-    const ctx = world(1, 1);
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, false);
-    expect(ctx.admin.suspension('u_Anna', NOON)).toBeUndefined();
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, true);
-    expect(ctx.admin.suspension('u_Anna', NOON)?.reason).toBe(REASONS.multiple);
-    ctx.admin.unsuspend('u_Anna');
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {}, true);
-    expect(ctx.admin.suspension('u_Anna', NOON)?.reason).toBe(REASONS.multiple);
+      expect(ctx.admin.suspension(id, NOON)).toBeUndefined();
+    expect(ctx.players.sessionUser('h1', NOON)).not.toBeNull();
+    expect(tokens).not.toHaveBeenCalled();
+    expect(ctx.accountWatch.cases()).toMatchObject([{ times: 2 }]);
+    expect(audits(ctx, 'accountCase')).toHaveLength(1);
+    expect(audits(ctx, 'accountSuspend')).toEqual([]);
   });
 });
 
@@ -309,7 +282,7 @@ describe('multiple accounts', () => {
     acts(ctx, time, mark('s2', 'same'), 'Bert');
   };
 
-  it('are kept as contacts only for a transport, an attack or a missile attack between two accounts, at the time they happen', () => {
+  it('are kept as contacts for a transport, an attack, a missile attack, a deployment and a hold between two accounts, at the time they happen (owner, 2026-12-01)', () => {
     const ctx = world();
     ctx.clock.t = NOON + 7;
     for (const mission of [
@@ -322,13 +295,20 @@ describe('multiple accounts', () => {
     ])
       noteContact(ctx, 'u_Anna', 'u_Bert', mission);
     noteContact(ctx, 'u_Anna', 'u_Anna', 'attack');
-    expect([...CONTACTS]).toEqual(['transport', 'attack', 'missile']);
-    expect([...SUSPENDING]).toEqual(['transport']);
+    expect([...CONTACTS]).toEqual([
+      'transport',
+      'attack',
+      'missile',
+      'deploy',
+      'hold',
+    ]);
     oneAddress(ctx);
     expect(
       ctx.accountWatch.sharedContacts(0).map(({ kind, at }) => [kind, at]),
     ).toEqual([
       ['attack', NOON + 7],
+      ['deploy', NOON + 7],
+      ['hold', NOON + 7],
       ['missile', NOON + 7],
       ['transport', NOON + 7],
     ]);
@@ -337,8 +317,8 @@ describe('multiple accounts', () => {
     expect(off.accountWatch.sharedContacts(0)).toEqual([]);
   });
 
-  it('are reported by the sweep for one address and a transport, which suspends both', () => {
-    const ctx = world(1, 1);
+  it('are reported by the sweep for one address and a transport, and suspend nobody', () => {
+    const ctx = world();
     oneAddress(ctx);
     ctx.clock.t = NOON + 2000;
     noteContact(ctx, 'u_Bert', 'u_Anna', 'transport');
@@ -352,36 +332,24 @@ describe('multiple accounts', () => {
         },
       },
     ]);
-    expect(ctx.admin.suspension('u_Anna', NOON)).toBeDefined();
-    expect(ctx.admin.suspension('u_Bert', NOON)).toBeDefined();
+    expect(ctx.admin.suspension('u_Anna', NOON)).toBeUndefined();
+    expect(ctx.admin.suspension('u_Bert', NOON)).toBeUndefined();
     // A reported contact is not reported again.
     sweepWatch(ctx);
     expect(ctx.accountWatch.cases()).toMatchObject([{ times: 1 }]);
   });
 
-  it('are a case for an attack, but never suspend: not the attacker, not the defender', () => {
-    const ctx = world(1, 1);
+  it('count a later contact of the pair in the open case', () => {
+    const ctx = world();
     oneAddress(ctx);
     noteContact(ctx, 'u_Anna', 'u_Bert', 'attack');
     noteContact(ctx, 'u_Anna', 'u_Bert', 'missile');
     sweepWatch(ctx);
     expect(ctx.accountWatch.cases()).toMatchObject([{ kind: 'multiple' }]);
-    expect(ctx.admin.suspension('u_Anna', NOON)).toBeUndefined();
-    expect(ctx.admin.suspension('u_Bert', NOON)).toBeUndefined();
-    // A later transport of the pair is new evidence: it suspends.
-    noteContact(ctx, 'u_Bert', 'u_Anna', 'transport');
+    noteContact(ctx, 'u_Bert', 'u_Anna', 'hold');
     sweepWatch(ctx);
     expect(ctx.accountWatch.cases()).toMatchObject([{ times: 2 }]);
-    expect(ctx.admin.suspension('u_Bert', NOON)).toBeDefined();
-  });
-
-  it('suspend for a transport next to an attack in the same sweep', () => {
-    const ctx = world(1, 1);
-    oneAddress(ctx);
-    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack');
-    noteContact(ctx, 'u_Bert', 'u_Anna', 'transport');
-    sweepWatch(ctx);
-    expect(ctx.admin.suspension('u_Anna', NOON)).toBeDefined();
+    expect(ctx.admin.suspension('u_Bert', NOON)).toBeUndefined();
   });
 
   it('are found in either order: a contact first, the shared address later', () => {
@@ -506,21 +474,14 @@ describe('the proxy warning', () => {
 });
 
 describe('the fixed words and keys (#540)', () => {
-  it('pin the reasons, the warnings and the keys of the settings', () => {
-    expect(REASONS).toEqual({
-      sharing:
-        'Automatisch gesperrt: Verdacht auf ein geteiltes Konto. Die Spielleitung prüft den Fall.',
-      multiple:
-        'Automatisch gesperrt: Verdacht auf Mehrfachkonten. Die Spielleitung prüft den Fall.',
-    });
+  it('pin the warnings and the keys of the settings', () => {
     expect(WARNINGS).toEqual({
-      1: 'Fast alle Aktionen eines Tages kamen von einer einzigen Adresse. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
-      2: 'Fast alle Aktionen eines Tages kamen von privaten Adressen. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
+      1: 'Fast alle Aktionen eines halben Tages kamen von einer einzigen Adresse. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
+      2: 'Fast alle Aktionen eines halben Tages kamen von privaten Adressen. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
       3: 'Aktionen tragen X-Forwarded-For oder X-Real-IP, aber NOVA_TRUST_PROXY ist aus: Der Server sieht nur die Adresse des Proxys.',
     });
-    expect([DETECT, SUSPEND, WARNING, WARNING_AT]).toEqual([
+    expect([DETECT, WARNING, WARNING_AT]).toEqual([
       'accountDetect',
-      'accountSuspend',
       'proxyWarning',
       'proxyWarningAt',
     ]);

@@ -11,7 +11,6 @@ export interface Mark {
   session: string;
   address: string;
   device: string;
-  version: string;
 }
 
 /** A fleet of one player that reached the planet of another. */
@@ -58,8 +57,8 @@ export interface AccountWatch {
   mark(player: string, minute: number, mark: Mark): void;
   /** The marks of a player in one minute. */
   marksAt(player: string, minute: number): Mark[];
-  /** Whether the player used the device in a minute before <before>. */
-  knows(player: string, device: string, before: number): boolean;
+  /** Whether the player used the device in a minute from <since> to before <before>. */
+  knows(player: string, device: string, since: number, before: number): boolean;
   /** On how many UTC days before <before> the player left marks. */
   daysBefore(player: string, before: number): number;
   /** Keeps a contact between two players. */
@@ -137,33 +136,31 @@ class SqliteAccountWatch implements AccountWatch {
 
   mark(player: string, minute: number, mark: Mark): void {
     this.db
-      .prepare('INSERT OR IGNORE INTO access_marks VALUES (?, ?, ?, ?, ?, ?)')
-      .run(
-        player,
-        minute,
-        mark.session,
-        mark.address,
-        mark.device,
-        mark.version,
-      );
+      .prepare('INSERT OR IGNORE INTO access_marks VALUES (?, ?, ?, ?, ?)')
+      .run(player, minute, mark.session, mark.address, mark.device);
   }
 
   marksAt(player: string, minute: number): Mark[] {
     return this.db
       .prepare(
-        `SELECT session, address, device, version FROM access_marks
-         WHERE player = ? AND minute = ? ORDER BY session, address, device, version`,
+        `SELECT session, address, device FROM access_marks
+         WHERE player = ? AND minute = ? ORDER BY session, address, device`,
       )
       .all(player, minute) as Mark[];
   }
 
-  knows(player: string, device: string, before: number): boolean {
+  knows(
+    player: string,
+    device: string,
+    since: number,
+    before: number,
+  ): boolean {
     return (
       this.db
         .prepare(
-          'SELECT 1 FROM access_marks WHERE player = ? AND device = ? AND minute < ? LIMIT 1',
+          'SELECT 1 FROM access_marks WHERE player = ? AND device = ? AND minute >= ? AND minute < ? LIMIT 1',
         )
-        .get(player, device, before) !== undefined
+        .get(player, device, since, before) !== undefined
     );
   }
 

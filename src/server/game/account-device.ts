@@ -2,9 +2,8 @@
 // 2026-12-01): the address, the session and the device only as a keyed hash
 // (HMAC-SHA-256 with the secret salt of the server, address-salt.ts), never
 // in plain text. The device is its class and its browser family, read from
-// the User-Agent; the version is the same with the major version of the
-// browser, so a known device whose version differs between two sessions at
-// once is told apart from a known one.
+// the User-Agent; no version of the browser is kept (owner, 2026-12-01: two
+// versions of one device are no sign of their own).
 import { createHmac } from 'node:crypto';
 
 /** The class of a device. */
@@ -15,8 +14,6 @@ export interface Device {
   kind: DeviceClass;
   /** The browser family, `other` when it is not one of BROWSERS. */
   family: string;
-  /** The major version of the browser, 0 when it is not given. */
-  major: number;
 }
 
 /**
@@ -24,12 +21,12 @@ export interface Device {
  * too, and Chrome names Safari.
  */
 const BROWSERS: readonly (readonly [string, RegExp])[] = [
-  ['edge', /\bEdg(?:e|A|iOS)?\/(\d+)/],
-  ['opera', /\b(?:OPR|Opera)\/(\d+)/],
-  ['samsung', /\bSamsungBrowser\/(\d+)/],
-  ['firefox', /\b(?:Firefox|FxiOS)\/(\d+)/],
-  ['chrome', /\b(?:Chrome|CriOS)\/(\d+)/],
-  ['safari', /\bVersion\/(\d+)[^ ]* (?:Mobile\/\S+ )?Safari\//],
+  ['edge', /\bEdg(?:e|A|iOS)?\/\d/],
+  ['opera', /\b(?:OPR|Opera)\/\d/],
+  ['samsung', /\bSamsungBrowser\/\d/],
+  ['firefox', /\b(?:Firefox|FxiOS)\/\d/],
+  ['chrome', /\b(?:Chrome|CriOS)\/\d/],
+  ['safari', /\bVersion\/\d[^ ]* (?:Mobile\/\S+ )?Safari\//],
 ];
 
 /** The class of the device of a User-Agent. */
@@ -45,10 +42,9 @@ export function deviceOf(agent: string | undefined): Device {
   const text = agent ?? '';
   const kind = deviceClass(text);
   for (const [family, pattern] of BROWSERS) {
-    const found = pattern.exec(text);
-    if (found) return { kind, family, major: Number(found[1]) };
+    if (pattern.test(text)) return { kind, family };
   }
-  return { kind, family: 'other', major: 0 };
+  return { kind, family: 'other' };
 }
 
 /** The keyed hash of a text: HMAC-SHA-256 with the salt, hexadecimal. */
@@ -60,12 +56,11 @@ export interface Marks {
   session: string;
   address: string;
   device: string;
-  version: string;
 }
 
 /**
  * The hashes of a request: its session token, its address and its device
- * (class and family; with the major version for `version`). Each kind has
+ * (class and family). Each kind has
  * its own prefix, so equal texts of two kinds give different hashes.
  */
 export function marksOf(
@@ -74,12 +69,11 @@ export function marksOf(
   address: string,
   agent: string | undefined,
 ): Marks {
-  const { kind, family, major } = deviceOf(agent);
+  const { kind, family } = deviceOf(agent);
   return {
     session: keyed(salt, `session:${token}`),
     address: keyed(salt, `address:${address}`),
     device: keyed(salt, `device:${kind}:${family}`),
-    version: keyed(salt, `version:${kind}:${family}:${major}`),
   };
 }
 

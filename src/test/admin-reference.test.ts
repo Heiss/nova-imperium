@@ -268,7 +268,7 @@ function automationPanel(s: V['s']): string {
  * 2026-11-30, #540), without a case, a pair or a warning.
  */
 const ACCOUNTS_PANEL =
-  '<p class="dim">Die Erkennung und das automatische Sperren schaltest du im Bereich „Automatisierung“. Adressen und Geräte speichert der Server nur als gesalzene Prüfsummen, 30 Tage lang.</p><h3>Verdachtsfälle</h3><p>Keine Verdachtsfälle.</p><h3>Gemeinsame Internetanschlüsse</h3><p>Keine gemeldeten Anschlüsse.</p>';
+  '<p class="dim">Die Erkennung schaltest du im Bereich „Automatisierung“. Gesperrt wird nie automatisch: Jeder Fall ist ein Hinweis für dich. Adressen und Geräte speichert der Server nur als gesalzene Prüfsummen, 30 Tage lang.</p><h3>Verdachtsfälle</h3><p>Keine Verdachtsfälle.</p><h3>Gemeinsame Internetanschlüsse</h3><p>Keine gemeldeten Anschlüsse.</p>';
 
 export const ADMIN_TABS = {
   events: 'Ereignisprotokoll',

@@ -30,7 +30,6 @@ describe('the account watch of the API', () => {
         session: 's',
         address: 'a',
         device: 'd',
-        version: 'v',
       });
     const first = startSession(ctx, cfg, anna.id);
     const second = startSession(ctx, cfg, anna.id);
@@ -82,7 +81,6 @@ describe('the account watch of the API', () => {
       session: 's',
       address: 'a',
       device: 'd',
-      version: 'v',
     });
     // 31 days later the mark of minute 0 is gone.
     ctx.clock.t = 31 * DAY;

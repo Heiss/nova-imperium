@@ -235,7 +235,6 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
     botStrongGap: '10',
     botBrakeMessage: '1',
     accountDetect: '1',
-    accountSuspend: '0',
   };
 
   it('start at the proposed values and reach only the admin', async () => {
@@ -248,7 +247,6 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
       botStrongGap: 5,
       botBrakeMessage: 0,
       accountDetect: 0,
-      accountSuspend: 0,
     });
   });
 
@@ -278,7 +276,6 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
         botStrongGap: 5,
         botBrakeMessage: 0,
         accountDetect: 0,
-        accountSuspend: 0,
       },
       after: {
         botLightPerMinute: 40,
@@ -287,7 +284,6 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
         botStrongGap: 10,
         botBrakeMessage: 1,
         accountDetect: 1,
-        accountSuspend: 0,
       },
     });
     expect(shown(s.ctx, 'u_Boss')!.values).toEqual({
@@ -297,7 +293,6 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
       botStrongGap: 10,
       botBrakeMessage: 1,
       accountDetect: 1,
-      accountSuspend: 0,
     });
   });
 

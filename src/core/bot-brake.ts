@@ -41,9 +41,8 @@ export interface BotSetting {
   explain: string;
 }
 
-/** The switches of the account watch (#540), off by default; the labels are [V]. */
+/** The switch of the account watch (#540), off by default; the label is [V]. */
 export const ACCOUNT_DETECT = 'accountDetect';
-export const ACCOUNT_SUSPEND = 'accountSuspend';
 
 const SWITCH = [
   { value: 1, label: 'An' },
@@ -111,16 +110,6 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     choices: SWITCH,
     explain:
       'An: Der Server speichert zu jeder Aktion nur gesalzene Prüfsummen von Adresse, Sitzung und Gerät, 30 Tage lang, und meldet Verdachtsfälle im Bereich „Mehrfachkonten“. Aus: Nichts wird gespeichert oder gemeldet.',
-  },
-  {
-    key: ACCOUNT_SUSPEND,
-    label: 'Automatisch sperren',
-    min: 0,
-    max: 1,
-    def: 0,
-    choices: SWITCH,
-    explain:
-      'An: Bei einem neuen Verdacht auf ein geteiltes Konto und bei Mehrfachkonten mit einem Transport untereinander werden die beteiligten Konten gesperrt, bis die Spielleitung entscheidet. Ein Angriff sperrt nie. Wirkt nur, wenn die Erkennung an ist.',
   },
 ];
 

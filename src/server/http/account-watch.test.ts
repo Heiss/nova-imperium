@@ -18,10 +18,12 @@ import {
   countAction,
   forwardedUntrusted,
   freshDay,
+  halfOf,
   HEADER_ACTIONS,
   MAX_ADDRESSES,
   MIN_ACTIONS,
   requestWatch,
+  SHARE_SPAN,
   warningOf,
 } from './account-watch.ts';
 
@@ -60,33 +62,46 @@ const errors = (ctx: TestCtx) =>
   }[];
 
 describe('the warning of a day', () => {
-  /** A day of <total> actions, <hidden> private, <top> of one address, <accounts> accounts. */
+  /**
+   * A day of <total> actions of <accounts> accounts, whose half day has
+   * <half> actions, <hidden> private, <top> of one address.
+   */
   const day = (
     total: number,
     hidden: number,
     top: number,
     accounts: number,
-  ) => ({
-    ...freshDay(0),
-    total,
-    hidden,
-    top,
-    accounts: new Set(
-      Array.from({ length: accounts }, (_, index) => `u_${index}`),
-    ),
+    half = total,
+  ) => {
+    const count = freshDay(0);
+    return {
+      ...count,
+      total,
+      accounts: new Set(
+        Array.from({ length: accounts }, (_, index) => `u_${index}`),
+      ),
+      half: { ...count.half, total: half, hidden, top },
+    };
+  };
+
+  it('warns for 90 % of the half day from one address or from private ones (owner, 2026-12-01)', () => {
+    expect([
+      MIN_ACTIONS,
+      ALMOST_ALL,
+      SHARE_SPAN,
+      HEADER_ACTIONS,
+      MAX_ADDRESSES,
+    ]).toEqual([200, 0.9, 12 * 60 * 60_000, 10, 10_000]);
+    expect(warningOf(day(200, 0, 180, 2))).toBe(1);
+    expect(warningOf(day(200, 180, 10, 2))).toBe(2);
+    expect(warningOf(day(200, 180, 180, 2))).toBe(2);
+    // The share is of the half day: 90 of its 100, in a day of 200.
+    expect(warningOf(day(200, 0, 90, 2, 100))).toBe(1);
+    expect(warningOf(day(200, 0, 89, 2, 100))).toBeNull();
   });
 
-  it('warns for almost all actions from one address or from private ones', () => {
-    expect([MIN_ACTIONS, ALMOST_ALL, HEADER_ACTIONS, MAX_ADDRESSES]).toEqual([
-      200, 0.95, 10, 10_000,
-    ]);
-    expect(warningOf(day(200, 0, 190, 2))).toBe(1);
-    expect(warningOf(day(200, 190, 10, 2))).toBe(2);
-    expect(warningOf(day(200, 190, 190, 2))).toBe(2);
-  });
-
-  it('does not warn below the share, below 200 actions or with one account', () => {
-    expect(warningOf(day(200, 189, 189, 2))).toBeNull();
+  it('does not warn below the share, below 200 actions a day or with one account', () => {
+    expect(warningOf(day(200, 179, 179, 2))).toBeNull();
     expect(warningOf(day(199, 199, 199, 2))).toBeNull();
     expect(warningOf(day(1000, 1000, 1000, 1))).toBeNull();
   });
@@ -115,9 +130,12 @@ describe('the counts of a day', () => {
     countAction(count, 'u_A', 'one', true, false);
     countAction(count, 'u_A', 'one', false, false);
     countAction(count, 'u_B', 'two', false, false);
-    expect(count).toMatchObject({ total: 3, hidden: 1, top: 2 });
+    expect(count.total).toBe(3);
+    expect(count.half).toMatchObject({ total: 3, hidden: 1, top: 2 });
+    expect(halfOf(12 * 60 * 60_000 + 5)).toBe(12 * 60 * 60_000);
+    expect(halfOf(5)).toBe(0);
     expect(count.accounts).toEqual(new Set(['u_A', 'u_B']));
-    expect(count.addresses).toEqual(
+    expect(count.half.addresses).toEqual(
       new Map([
         ['one', 2],
         ['two', 1],
@@ -128,15 +146,16 @@ describe('the counts of a day', () => {
   it('tell at most 10 000 addresses apart: more count only in the total', () => {
     const count = freshDay(0);
     for (let index = 0; index < MAX_ADDRESSES; index++)
-      count.addresses.set(`a${index}`, 1);
+      count.half.addresses.set(`a${index}`, 1);
     countAction(count, 'u_A', 'new', false, false);
-    expect(count.addresses.size).toBe(MAX_ADDRESSES);
-    expect(count.addresses.has('new')).toBe(false);
+    expect(count.half.addresses.size).toBe(MAX_ADDRESSES);
+    expect(count.half.addresses.has('new')).toBe(false);
     expect(count.total).toBe(1);
+    expect(count.half.total).toBe(1);
     // A known address still counts.
     countAction(count, 'u_A', 'a7', false, false);
-    expect(count.addresses.get('a7')).toBe(2);
-    expect(count.top).toBe(2);
+    expect(count.half.addresses.get('a7')).toBe(2);
+    expect(count.half.top).toBe(2);
   });
 });
 
@@ -199,6 +218,29 @@ describe('the watch of the actions', () => {
     expect(proxyWarning(ctx)?.code).toBe(1);
   });
 
+  it('measures the share over the half day, the 200 actions over the day (owner, 2026-12-01)', () => {
+    const { ctx, watch } = world();
+    // The morning: 150 actions from many addresses.
+    ctx.clock.t = NOON - 2 * 60 * 60_000;
+    for (let index = 0; index < 150; index++)
+      watch.action(
+        user(ctx, 'Anna'),
+        request(`203.0.113.${index % 200}`),
+        undefined,
+      );
+    // The afternoon: 60 actions of two accounts from one address.
+    ctx.clock.t = NOON + 60 * 60_000;
+    for (let index = 0; index < 49; index++)
+      watch.action(
+        user(ctx, index % 2 ? 'Anna' : 'Bert'),
+        request('198.51.100.1'),
+        undefined,
+      );
+    expect(proxyWarning(ctx)).toBeNull();
+    watch.action(user(ctx, 'Bert'), request('198.51.100.1'), undefined);
+    expect(proxyWarning(ctx)?.code).toBe(1);
+  });
+
   it('warns for private addresses, and counts a new day anew', () => {
     const { ctx, watch } = world();
     for (let index = 0; index < 199; index++)
@@ -245,7 +287,6 @@ describe('the watch of the actions', () => {
         session: keyed(SALT, 'session:token-1'),
         address: keyed(SALT, 'address:203.0.113.5'),
         device: keyed(SALT, 'device:mobile:safari'),
-        version: keyed(SALT, 'version:mobile:safari:18'),
       },
     ]);
     expect(JSON.stringify(marks)).not.toMatch(/203\.0\.113|token-/);

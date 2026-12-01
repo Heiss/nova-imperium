@@ -33,61 +33,50 @@ const EDGE_ANDROID =
   'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 EdgA/131.0.0.0';
 
 describe('the device of a User-Agent', () => {
-  it('names the class, the browser family and its major version', () => {
+  it('names the class and the browser family, no version', () => {
     expect(deviceOf(FIREFOX_LINUX)).toEqual({
       kind: 'desktop',
       family: 'firefox',
-      major: 133,
     });
     expect(deviceOf(CHROME_WINDOWS)).toEqual({
       kind: 'desktop',
       family: 'chrome',
-      major: 131,
     });
     expect(deviceOf(EDGE)).toEqual({
       kind: 'desktop',
       family: 'edge',
-      major: 131,
     });
     expect(deviceOf(OPERA)).toEqual({
       kind: 'desktop',
       family: 'opera',
-      major: 115,
     });
     expect(deviceOf(SAFARI_IPHONE)).toEqual({
       kind: 'mobile',
       family: 'safari',
-      major: 18,
     });
     expect(deviceOf(SAFARI_MAC)).toEqual({
       kind: 'desktop',
       family: 'safari',
-      major: 18,
     });
     expect(deviceOf(CHROME_ANDROID)).toEqual({
       kind: 'mobile',
       family: 'chrome',
-      major: 131,
     });
     expect(deviceOf(SAMSUNG_TABLET)).toEqual({
       kind: 'tablet',
       family: 'samsung',
-      major: 26,
     });
     expect(deviceOf(IPAD_CHROME)).toEqual({
       kind: 'tablet',
       family: 'chrome',
-      major: 131,
     });
     expect(deviceOf(FIREFOX_IPHONE)).toEqual({
       kind: 'mobile',
       family: 'firefox',
-      major: 133,
     });
     expect(deviceOf(EDGE_ANDROID)).toEqual({
       kind: 'mobile',
       family: 'edge',
-      major: 131,
     });
   });
 
@@ -95,17 +84,14 @@ describe('the device of a User-Agent', () => {
     expect(deviceOf(undefined)).toEqual({
       kind: 'desktop',
       family: 'other',
-      major: 0,
     });
     expect(deviceOf('curl/8.5.0')).toEqual({
       kind: 'desktop',
       family: 'other',
-      major: 0,
     });
     expect(deviceOf('Opera/9.80 (Windows NT 6.1) Presto/2.12')).toEqual({
       kind: 'desktop',
       family: 'opera',
-      major: 9,
     });
   });
 
@@ -138,7 +124,6 @@ describe('the marks of a request', () => {
     expect(mark.address).toBe(keyed(salt, 'address:203.0.113.5'));
     expect(mark.session).toBe(keyed(salt, 'session:token-1'));
     expect(mark.device).toBe(keyed(salt, 'device:desktop:firefox'));
-    expect(mark.version).toBe(keyed(salt, 'version:desktop:firefox:133'));
   });
 
   it('differ with the salt, the session, the address and the device', () => {
@@ -155,7 +140,8 @@ describe('the marks of a request', () => {
     const update = FIREFOX_LINUX.replace(/133/g, '134');
     const updated = marksOf(salt, 'token-1', '203.0.113.5', update);
     expect(updated.device).toBe(mark.device);
-    expect(updated.version).not.toBe(mark.version);
+    // No version is kept: an update of the browser is the same mark.
+    expect(updated).toEqual(mark);
     expect(
       marksOf(salt, 'token-1', '203.0.113.5', SAFARI_IPHONE).device,
     ).not.toBe(mark.device);

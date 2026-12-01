@@ -59,7 +59,7 @@ describe('the tab „Mehrfachkonten“ (#540)', () => {
     expect(html).toContain('<b>Mehrfachkonten</b>');
     expect(html).toContain('Anna, Bert');
     expect(html).toContain('3-mal');
-    expect(html).toContain('Transport von Bert am');
+    expect(html).toContain('Versorgungsflug von Bert am');
     expect(html).toContain('<b>Geteiltes Konto</b>');
     expect(html).toContain('· erledigt');
     expect(html.match(/data-act="closeAccountCase"/g)).toHaveLength(1);

@@ -7,9 +7,10 @@
 // device is kept only as a keyed hash (src/server/game/account-device.ts),
 // and every row of access_marks and account_contacts is gone after 30 days.
 //   access_marks         an action of a player in one minute: the hashes of
-//                        the session, the address, the device and its version
+//                        the session, the address and the device
 //   account_contacts     a fleet of one player that reached the planet of
-//                        another (a transport, an attack, a missile attack),
+//                        another (a transport, an attack, a missile attack,
+//                        a deployment, a hold),
 //                        kept when it happened; `reported` once a case holds it
 //   account_cases        a detection for the admin: the kind, the accounts
 //                        (`members`, the ids sorted and joined by a space),
@@ -29,8 +30,7 @@ const migrations: Migration[] = [
       session TEXT NOT NULL,
       address TEXT NOT NULL,
       device TEXT NOT NULL,
-      version TEXT NOT NULL,
-      PRIMARY KEY (player, minute, session, address, device, version)
+      PRIMARY KEY (player, minute, session, address, device)
     ) STRICT;
     CREATE INDEX access_marks_address ON access_marks (address, player);
     CREATE INDEX access_marks_minute ON access_marks (minute);

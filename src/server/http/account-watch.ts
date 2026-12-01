@@ -5,13 +5,14 @@
 // counted or kept. Nothing here ever fails a request: an error goes into the
 // error log.
 //   The proxy check counts only signed-in actions, never other requests (no
-//   health check, nothing before a sign-in), and warns when (a) almost all
-//   actions of a day come from one address, or (b) from private addresses
-//   (at least MIN_ACTIONS actions and two accounts that acted that day, [V]),
-//   or (c) at least HEADER_ACTIONS actions of at least two accounts carried
-//   X-Forwarded-For or X-Real-IP while NOVA_TRUST_PROXY is off ([V]). It only
-//   warns ([V]). The counts of the day are kept in memory: a restart counts
-//   the day anew; at most MAX_ADDRESSES addresses a day are told apart.
+//   health check, nothing before a sign-in), and warns when (a) 90 % of the
+//   actions of the last 12 hours come from one address, or (b) from private
+//   addresses (owner, 2026-12-01; the 12 hours are the UTC halves of the
+//   day, [V]), once the day has MIN_ACTIONS actions of two accounts, or (c)
+//   at least HEADER_ACTIONS actions of at least two accounts carried
+//   X-Forwarded-For or X-Real-IP while NOVA_TRUST_PROXY is off. It only
+//   warns (owner, 2026-12-01). The counts are kept in memory: a restart
+//   counts anew; at most MAX_ADDRESSES addresses a half day are told apart.
 import type { IncomingMessage } from 'node:http';
 import {
   dayOf,
@@ -27,21 +28,24 @@ import type { User } from '../db/repos/players.ts';
 import { noteServerError } from '../error-log.ts';
 import { clientIp } from './request.ts';
 
-/** A day needs this many actions before it can warn ([V]). */
+/** A day needs this many actions of two accounts before it can warn (owner, 2026-12-01). */
 export const MIN_ACTIONS = 200;
 
-/** „Almost all“: this share of the actions of a day ([V]). */
-export const ALMOST_ALL = 0.95;
+/** „Almost all“: this share of the actions of the half day (owner, 2026-12-01). */
+export const ALMOST_ALL = 0.9;
+
+/** The span the share is measured over: 12 hours, the UTC halves of a day (owner, 2026-12-01; the halves [V]). */
+export const SHARE_SPAN = 12 * 60 * 60_000;
 
 /** Actions with an untrusted forwarding header that warn, from two accounts or more ([V]). */
 export const HEADER_ACTIONS = 10;
 
-/** The addresses of a day told apart; more count only in the total ([V]). */
+/** The addresses of a half day told apart; more count only in the total ([V]). */
 export const MAX_ADDRESSES = 10_000;
 
-/** The actions of one day. */
-export interface DayCount {
-  day: number;
+/** The actions of one half day, the span of the share. */
+export interface HalfCount {
+  start: number;
   total: number;
   /** Actions from private addresses. */
   hidden: number;
@@ -49,35 +53,53 @@ export interface DayCount {
   addresses: Map<string, number>;
   /** The most actions of one address. */
   top: number;
+}
+
+/** The actions of one day. */
+export interface DayCount {
+  day: number;
+  total: number;
   /** The accounts that acted. */
   accounts: Set<string>;
   /** Actions with an untrusted forwarding header, and their accounts. */
   forwarded: number;
   forwarders: Set<string>;
+  /** The current half day. */
+  half: HalfCount;
 }
 
-export const freshDay = (day: number): DayCount => ({
-  day,
+const freshHalf = (start: number): HalfCount => ({
+  start,
   total: 0,
   hidden: 0,
   addresses: new Map(),
   top: 0,
+});
+
+export const freshDay = (day: number): DayCount => ({
+  day,
+  total: 0,
   accounts: new Set(),
   forwarded: 0,
   forwarders: new Set(),
+  half: freshHalf(day),
 });
 
-/** The warning of the counts of a day, or null. */
+/** The start of the half day of a time. */
+export const halfOf = (time: number): number => time - (time % SHARE_SPAN);
+
+/** The warning of the counts of a day and its half, or null. */
 export function warningOf(count: DayCount): WarningCode | null {
   if (count.forwarded >= HEADER_ACTIONS && count.forwarders.size >= 2) return 3;
   if (count.total < MIN_ACTIONS || count.accounts.size < 2) return null;
-  const share = (part: number): boolean => part >= count.total * ALMOST_ALL;
-  if (share(count.hidden)) return 2;
-  if (share(count.top)) return 1;
+  const { half } = count;
+  const share = (part: number): boolean => part >= half.total * ALMOST_ALL;
+  if (share(half.hidden)) return 2;
+  if (share(half.top)) return 1;
   return null;
 }
 
-/** Counts an action of <account> from the keyed <address> into the day. */
+/** Counts an action of <account> from the keyed <address> into the day and its half. */
 export function countAction(
   count: DayCount,
   account: string,
@@ -87,16 +109,18 @@ export function countAction(
 ): void {
   count.total++;
   count.accounts.add(account);
-  if (hidden) count.hidden++;
   if (forwarded) {
     count.forwarded++;
     count.forwarders.add(account);
   }
-  const known = count.addresses.get(address);
-  if (known === undefined && count.addresses.size >= MAX_ADDRESSES) return;
+  const { half } = count;
+  half.total++;
+  if (hidden) half.hidden++;
+  const known = half.addresses.get(address);
+  if (known === undefined && half.addresses.size >= MAX_ADDRESSES) return;
   const now = (known ?? 0) + 1;
-  count.addresses.set(address, now);
-  count.top = Math.max(count.top, now);
+  half.addresses.set(address, now);
+  half.top = Math.max(half.top, now);
 }
 
 /** Whether a request carries the forwarding headers of a proxy that is not trusted. */
@@ -140,8 +164,11 @@ export function requestWatch(d: WatchDeps): RequestWatch {
     }
   };
   const today = (): DayCount => {
-    const day = dayOf(ctx.now());
+    const now = ctx.now();
+    const day = dayOf(now);
     if (count.day !== day) count = freshDay(day);
+    const half = halfOf(now);
+    if (count.half.start !== half) count.half = freshHalf(half);
     return count;
   };
   return {

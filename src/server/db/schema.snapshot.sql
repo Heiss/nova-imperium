@@ -94,8 +94,7 @@ CREATE TABLE access_marks (
       session TEXT NOT NULL,
       address TEXT NOT NULL,
       device TEXT NOT NULL,
-      version TEXT NOT NULL,
-      PRIMARY KEY (player, minute, session, address, device, version)
+      PRIMARY KEY (player, minute, session, address, device)
     ) STRICT;
 
 CREATE TABLE account_cases (

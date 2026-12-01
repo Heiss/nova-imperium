@@ -5,22 +5,20 @@
   // players agreed to. „Erledigt“ closes a case, „Bestätigen“ confirms a pair;
   // a suspension is lifted in the tab „Spieler“.
   import type { AccountWatchView } from '../../core/state/shared-connections.ts';
+  import { missionText } from '../../core/text.ts';
   import { dt } from '../logic/format.ts';
 
   let { watch }: { watch: AccountWatchView | null } = $props();
 
   const KINDS = { sharing: 'Geteiltes Konto', multiple: 'Mehrfachkonten' };
-  const CONTACTS: Record<string, string> = {
-    transport: 'Transport',
-    attack: 'Angriff',
-    missile: 'Raketenangriff',
-  };
+  // The name of a contact is the game's name of its mission (#540).
+  const contactName = (kind: string): string => missionText(kind)?.n ?? kind;
 </script>
 
 <p class="dim">
-  Die Erkennung und das automatische Sperren schaltest du im Bereich
-  „Automatisierung“. Adressen und Geräte speichert der Server nur als gesalzene
-  Prüfsummen, 30 Tage lang.
+  Die Erkennung schaltest du im Bereich „Automatisierung“. Gesperrt wird nie
+  automatisch: Jeder Fall ist ein Hinweis für dich. Adressen und Geräte
+  speichert der Server nur als gesalzene Prüfsummen, 30 Tage lang.
 </p>
 {#if watch?.warning}
   <p class="red" id="account_watch_warning">
@@ -40,7 +38,7 @@
           · {found.contacts
             .map(
               (contact) =>
-                `${CONTACTS[contact.kind] ?? contact.kind} von ${contact.sender} am ${dt(contact.at)}`,
+                `${contactName(contact.kind)} von ${contact.sender} am ${dt(contact.at)}`,
             )
             .join('; ')}
         {/if}

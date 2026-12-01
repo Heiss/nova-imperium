@@ -82,7 +82,7 @@ describe(`upgrade to migration ${ID}`, () => {
     const db = players();
     migrate(db, through);
     db.exec(`
-      INSERT INTO access_marks VALUES ('u_Anna', 60000, 's', 'a', 'd', 'v');
+      INSERT INTO access_marks VALUES ('u_Anna', 60000, 's', 'a', 'd');
       INSERT INTO account_contacts (sender, receiver, kind, at) VALUES ('u_Bert', 'u_Anna', 'attack', 5);
       INSERT INTO shared_connections (low, high, asker, asked) VALUES ('u_Anna', 'u_Bert', 'u_Anna', 1);
       DELETE FROM sessions;
