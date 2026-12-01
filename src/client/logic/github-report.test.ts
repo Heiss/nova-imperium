@@ -1,7 +1,7 @@
 // The error reports to GitHub in the tab „Fehler“ (#549): the calls of the
 // buttons, the code of the device flow and the polls at the pace of the
 // server, and a refusal in the block.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   autoGithubReport,
   bindGithubReport,

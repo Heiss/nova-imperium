@@ -24,6 +24,20 @@ export const E2E_LEDGER = `${E2E_DATA}-ledger.jsonl`;
 // tests: 8 galaxies of 124 areas of 4 systems each.
 export const E2E_UNIVERSE = { galaxies: 9, systems: 499 };
 
+// The fake GitHub of the error reports (#549, e2e/github.ts): three below
+// the game, its requests in a file next to the data folder. Only the first
+// server talks to it.
+const E2E_GITHUB_PORT = MOVED ? E2E_PORT - 3 : 8027;
+export const E2E_GITHUB_LOG = `${E2E_DATA}-github.jsonl`;
+const E2E_GITHUB_URL = `http://127.0.0.1:${E2E_GITHUB_PORT}`;
+const GITHUB_ENV = {
+  GITHUB_APP_CLIENT_ID: 'Iv1.e2e',
+  NOVA_GITHUB_API_URL: E2E_GITHUB_URL,
+  NOVA_GITHUB_WEB_URL: E2E_GITHUB_URL,
+  E2E_GITHUB_PORT: String(E2E_GITHUB_PORT),
+  E2E_GITHUB_LOG,
+};
+
 export const E2E_ENV: Record<string, string> = {
   E2E_UNIVERSE_JSON: JSON.stringify(E2E_UNIVERSE),
   NOVA_PUBLIC_URL: `http://localhost:${E2E_PORT}`,
@@ -36,6 +50,7 @@ export const E2E_ENV: Record<string, string> = {
   // This server has no SMTP; the mail code, on by default (94b, #401), is
   // tested on the mail server below.
   NOVA_EMAIL_LOGIN_CODES: '0',
+  ...GITHUB_ENV,
 };
 
 // The second server, for the mails (#68): its normal SMTP settings send to
@@ -48,7 +63,9 @@ export const E2E_MAIL_URL = `http://localhost:${E2E_MAIL_PORT}`;
 export const E2E_MAILBOX = `${E2E_DATA}-mailbox.jsonl`;
 
 export const E2E_MAIL_ENV: Record<string, string> = {
-  ...E2E_ENV,
+  ...Object.fromEntries(
+    Object.entries(E2E_ENV).filter(([k]) => !Object.hasOwn(GITHUB_ENV, k)),
+  ),
   NOVA_PUBLIC_URL: E2E_MAIL_URL,
   NOVA_PORT: String(E2E_MAIL_PORT),
   NOVA_DATA_DIR: `${E2E_DATA}-mail`,

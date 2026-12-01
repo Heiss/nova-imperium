@@ -5,7 +5,7 @@
 import { record, type AuditEntry } from '../audit.ts';
 import { noteServerError } from '../error-log.ts';
 import { requireAdmin } from '../game/admin.ts';
-import { type Ctx, fail, GameError, str } from '../game/context.ts';
+import { type Ctx, fail, GameError } from '../game/context.ts';
 import { VACATION_REFUSED } from '../game/vacation.ts';
 import type { User } from '../db/repos/players.ts';
 import { type Fetch, GithubError, githubApi } from '../error-report/github.ts';
@@ -106,16 +106,14 @@ function connectionRoutes(
     // written into the audit log once it is made or refused, not per poll.
     'POST /api/admin/github/connect': admin(async (call, u) => {
       const e = entry('githubConnect', u, call);
-      let done = false;
       try {
         const poll = await github(() => pollConnection(ctx, deps, u.id));
-        done = poll.connected;
         if (!poll.connected) return { json: { wait: poll.wait } };
       } catch (error) {
         record(ctx, e, error instanceof GameError ? 'rejected' : 'error');
         throw error;
       }
-      if (done) record(ctx, e);
+      record(ctx, e);
       return status();
     }),
     'POST /api/admin/github/disconnect': admin(async (call, u) => {

@@ -69,7 +69,12 @@
         >Mit GitHub verbinden</button
       >
     {/if}
-    <p class="notice" role="status" hidden={githubReport.notice === null}>
+    <p
+      class="notice"
+      data-admin="github-notice"
+      role="status"
+      hidden={githubReport.notice === null}
+    >
       {githubReport.notice ?? ''}
     </p>
   </section>

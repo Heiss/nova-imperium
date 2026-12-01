@@ -300,7 +300,10 @@ test.describe('error log and problem reports (#126)', () => {
     await page.evaluate(
       () => new Promise((resolve) => setTimeout(resolve, 300)),
     );
-    await expect(tab.locator('.notice')).toBeHidden();
+    // The notice of the error list, not the one of the GitHub block (#549).
+    await expect(
+      tab.locator('.notice:not([data-admin=github-notice])'),
+    ).toBeHidden();
     await expect(tab.getByLabel('Art')).toHaveValue('report');
   });
 
