@@ -61,7 +61,7 @@ class SqliteReports implements Reports {
       ...(JSON.parse(r.body as string) as Record<string, unknown>),
       id: r.id as string,
       time: r.time as number,
-      type: r.type as Report['type'],
+      type: r.type,
       title: r.title as string,
     }));
   }

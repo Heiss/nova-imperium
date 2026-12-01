@@ -15,3 +15,15 @@ export interface RepositoryModule {
   readonly key: string;
   readonly make: (db: Db) => unknown;
 }
+
+/**
+ * The types of columns narrower than their declared SQLite type (#583,
+ * owner, 2026-12-01): by table and column, the TypeScript type as
+ * src/server/db/schema.gen.ts writes it, e.g. `'0 | 1'` or `"'out' | 'back'"`.
+ * A file `<owner>.columns.ts` next to the repository (or the module) that
+ * writes the table exports them as `columnTypes`; the generator reads every
+ * such file, and a test checks that each names a column of the schema.
+ */
+export type ColumnTypes = Readonly<
+  Record<string, Readonly<Record<string, string>>>
+>;

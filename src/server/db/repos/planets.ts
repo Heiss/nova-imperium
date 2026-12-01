@@ -84,7 +84,7 @@ class SqlitePlanets implements Planets {
       );
     return {
       id: r.id,
-      kind: r.kind as Planet['kind'],
+      kind: r.kind,
       owner: r.owner,
       name: r.name,
       g: r.g,
@@ -300,13 +300,13 @@ class SqlitePlanets implements Planets {
   }
 
   usedSize(): UsedSize {
-    // MAX of an empty table is NULL.
+    // An aggregate always has its row; MAX of an empty table is NULL.
     const r = getRow<Record<'g' | 's' | 'p', number | null>>(
       this.db.prepare(
         'SELECT MAX(g) AS g, MAX(s) AS s, MAX(p) AS p FROM planets',
       ),
-    );
-    return { g: r?.g ?? 0, s: r?.s ?? 0, p: r?.p ?? 0 };
+    )!;
+    return { g: r.g ?? 0, s: r.s ?? 0, p: r.p ?? 0 };
   }
 }
 

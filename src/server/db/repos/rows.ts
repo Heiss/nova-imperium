@@ -17,9 +17,9 @@ export const getRow = <R>(
   ...params: unknown[]
 ): R | undefined => stmt.get(...params) as R | undefined;
 
-/** The number a statement counts in its column `n` (`COUNT(*) AS n`). */
+/** The number a statement counts in its column `n` (`COUNT(*) AS n`): an aggregate always has its row. */
 export const countOf = (stmt: Statement, ...params: unknown[]): number =>
-  getRow<{ n: number }>(stmt, ...params)?.n ?? 0;
+  getRow<{ n: number }>(stmt, ...params)!.n;
 
 /** All rows of a statement, typed like `getRow` (#583). */
 export const allRows = <R>(stmt: Statement, ...params: unknown[]): R[] =>

@@ -114,7 +114,12 @@ import {
 import { dirname, join, relative, sep } from 'node:path';
 import { openDatabase } from '../src/server/db/database.ts';
 import { runCli } from './cli.ts';
-import { readTables, renderSchemaTypes } from './schema-types.ts';
+import {
+  loadColumnTypes,
+  readTables,
+  renderSchemaTypes,
+} from './schema-types.ts';
+import type { ColumnTypes } from '../src/server/db/repos/contract.ts';
 
 export const FEATURES_DIR = 'src/features';
 export const INDEX_FILE = 'index.gen.ts';
@@ -477,10 +482,13 @@ export const SCHEMA_TYPES_FILE = 'src/server/db/schema.gen.ts';
  * Writes the row types of a database in memory that ran every migration
  * (scripts/schema-types.ts) when they changed; true if they did.
  */
-export function generateSchemaTypes(file: string): boolean {
+export function generateSchemaTypes(
+  file: string,
+  overrides: ColumnTypes,
+): boolean {
   const db = openDatabase(':memory:');
   try {
-    return write(file, renderSchemaTypes(readTables(db)));
+    return write(file, renderSchemaTypes(readTables(db), overrides));
   } finally {
     db.close();
   }
@@ -667,7 +675,9 @@ function write(file: string, source: string): boolean {
   return true;
 }
 
-if (import.meta.main)
+if (import.meta.main) {
+  // The overrides of the column types are plain data (`*.columns.ts`, #583).
+  const columnTypes = await loadColumnTypes(SERVER_DIR);
   runCli(() => {
     generate(FEATURES_DIR);
     generateServer(FEATURES_DIR);
@@ -676,7 +686,7 @@ if (import.meta.main)
     generateClientFeatures(CLIENT_DIR);
     generateServerFeatures(SERVER_DIR);
     generateRepositories(REPOS_DIR);
-    generateSchemaTypes(SCHEMA_TYPES_FILE);
+    generateSchemaTypes(SCHEMA_TYPES_FILE, columnTypes);
     generateRoundResets(SERVER_DIR);
     generateClientViews(VIEWS_DIR);
     generateOptionBoxes(OPTION_BOXES_DIR);
@@ -689,3 +699,4 @@ if (import.meta.main)
     generateStateShapes(ACTIONS_DIR);
     return 0;
   });
+}

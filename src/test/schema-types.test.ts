@@ -1,7 +1,15 @@
 // The row types generated from the migrated schema (#583, owner, 2026-12-01;
 // scripts/schema-types.ts): one interface per table, its columns typed by the
 // declared type, NULL only where the column allows it.
-import { readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import {
@@ -9,13 +17,32 @@ import {
   SCHEMA_TYPES_FILE,
 } from '../../scripts/gen-features.ts';
 import {
+  columnFiles,
   columnType,
+  loadColumnTypes,
+  overrideErrors,
   readTables,
   renderSchemaTypes,
   rowTypeName,
 } from '../../scripts/schema-types.ts';
 import { openDatabase } from '../server/db/database.ts';
 import type { UsersRow } from '../server/db/schema.gen.ts';
+
+/** Every column with a `CHECK (column IN (…))` in the SQL of its table. */
+function checksOf(db: Database.Database) {
+  const rows = db
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'")
+    .all() as { name: string; sql: string }[];
+  return rows.flatMap((r) =>
+    [...r.sql.matchAll(/CHECK\s*\(\s*(\w+)\s+IN\s*\(([^)]*)\)\s*\)/g)].map(
+      (m) => ({
+        table: r.name,
+        column: m[1]!,
+        values: m[2]!.split(',').map((v) => v.trim()),
+      }),
+    ),
+  );
+}
 
 const memory = (sql: string) => {
   const db = new Database(':memory:');
@@ -74,13 +101,88 @@ describe('the row types of the schema (#583)', () => {
       );
   });
 
-  it('are current: generating them again writes nothing', () => {
-    expect(generateSchemaTypes(SCHEMA_TYPES_FILE)).toBe(false);
+  it('are current: generating them again writes nothing', async () => {
+    const overrides = await loadColumnTypes('src/server');
+    expect(generateSchemaTypes(SCHEMA_TYPES_FILE, overrides)).toBe(false);
   });
 
   it('fail the type check for a column the table does not have', () => {
     const user = { pw_hash: 'x' } as UsersRow;
     // @ts-expect-error Property 'pw_hsh' does not exist on type 'UsersRow'.
     expect(user.pw_hsh).toBeUndefined();
+  });
+});
+
+describe('the overrides of the column types (#583)', () => {
+  const migrated = () => {
+    const db = openDatabase(':memory:');
+    try {
+      return { tables: readTables(db), checks: checksOf(db) };
+    } finally {
+      db.close();
+    }
+  };
+
+  it('replace the type of their column and keep NULL where the column allows it', () => {
+    const db = memory(
+      'CREATE TABLE t (id INTEGER PRIMARY KEY, flag INTEGER NOT NULL, kind TEXT) STRICT;',
+    );
+    expect(
+      renderSchemaTypes(readTables(db), {
+        t: { flag: '0 | 1', kind: "'a' | 'b'" },
+      }),
+    ).toContain(
+      "export interface TRow {\n  id: number;\n  flag: 0 | 1;\n  kind: 'a' | 'b' | null;\n}\n",
+    );
+  });
+
+  it('refuse a table or a column the schema does not have', () => {
+    const db = memory('CREATE TABLE t (id INTEGER PRIMARY KEY) STRICT;');
+    const tables = readTables(db);
+    expect(overrideErrors(tables, { t: { id: 'number' } })).toEqual([]);
+    expect(
+      overrideErrors(tables, { t: { idd: '0 | 1' }, u: { id: '0 | 1' } }),
+    ).toEqual([
+      't.idd: no column of the schema (#583).',
+      'u.id: no column of the schema (#583).',
+    ]);
+    expect(() => renderSchemaTypes(tables, { t: { idd: '0 | 1' } })).toThrow(
+      't.idd: no column of the schema (#583).',
+    );
+  });
+
+  it('name only columns of the migrated schema, and every column of a CHECK … IN list has the type of its list', async () => {
+    const overrides = await loadColumnTypes('src/server');
+    const { tables, checks } = migrated();
+    expect(overrideErrors(tables, overrides)).toEqual([]);
+    expect(checks.length).toBeGreaterThan(20);
+    for (const { table, column, values } of checks)
+      expect(overrides[table]?.[column], `${table}.${column}`).toBe(
+        values.join(' | '),
+      );
+  });
+
+  it('stand in a file `*.columns.ts` next to the module that writes the table', () => {
+    const files = columnFiles('src/server').map((f) =>
+      f.replace(/\.columns\.ts$/, '.ts'),
+    );
+    expect(files.length).toBeGreaterThan(10);
+    for (const file of files) expect(existsSync(file), file).toBe(true);
+  });
+
+  it('refuse a column declared in two files', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'nova-columns-'));
+    const file = (name: string) =>
+      writeFileSync(
+        path.join(dir, `${name}.columns.ts`),
+        "export const columnTypes = { t: { flag: '0 | 1' } };\n",
+      );
+    file('a');
+    expect(await loadColumnTypes(dir)).toEqual({ t: { flag: '0 | 1' } });
+    file('b');
+    await expect(loadColumnTypes(dir)).rejects.toThrow(
+      't.flag: declared twice',
+    );
+    rmSync(dir, { recursive: true, force: true });
   });
 });

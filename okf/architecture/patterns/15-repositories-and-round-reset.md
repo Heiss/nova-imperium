@@ -64,3 +64,20 @@ description: 'A repository exports repository, the tables a new round empties or
   narrows a text to a union of the game (`r.state as Fleet['state']`) stays.
   `src/test/schema-types.test.ts` checks the types, the nullability and
   that every table has its interface.
+* **[E]** (owner, 2026-12-01, the questions of #583) The generated types
+  follow the declared type of SQLite plus overrides per column (0/1 flags
+  as `0 | 1`, the columns of a closed list of values as that list); the
+  generator reads a database in memory migrated with the real migrations.
+  Parts 1 and 2 come before #480/#481.
+* **[V]** The overrides: a file `<owner>.columns.ts` next to the module
+  that writes the table (`src/server/db/repos/fleets.columns.ts`,
+  `src/server/authenticator.columns.ts`, …) exports `columnTypes`, plain
+  data (`ColumnTypes`, `repos/contract.ts`); `scripts/gen-features.ts`
+  imports every such file before it writes. The schema has no lookup
+  tables: the list of a column is its `CHECK (… IN (…))`, and
+  `src/test/schema-types.test.ts` checks that every such column has an
+  override equal to its list and that every override names a column of
+  the schema; `fleets.recalled` is a flag without a CHECK and has one too.
+  With them the casts of a text to a union of the game
+  (`r.state as Fleet['state']`) are gone.
+

@@ -99,7 +99,7 @@ class SqliteFleets implements Fleets {
       fromC: coordsOf(r, 'from'),
       to: r.to_planet,
       toC: coordsOf(r, 'to'),
-      mission: r.mission as Fleet['mission'],
+      mission: r.mission,
       ships: levels(ships, 'key', 'count'),
       cargo: {
         m: r.cargo_m,
@@ -109,7 +109,7 @@ class SqliteFleets implements Fleets {
       dep: r.dep,
       arr: r.arr,
       ret: r.ret,
-      state: r.state as Fleet['state'],
+      state: r.state,
       recalled: r.recalled === 1,
       fuel: r.fuel,
       ...(r.gift === 1 && { gift: true as const }),

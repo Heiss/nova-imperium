@@ -34,7 +34,7 @@ class SqliteMarket implements MarketStore {
     const out: Partial<Record<Pair, PriceState>> = {};
     // The column holds one of the six pairs only (a CHECK of the table).
     for (const r of rows)
-      out[r.pair as Pair] = {
+      out[r.pair] = {
         price: r.price,
         at: r.changed,
       };

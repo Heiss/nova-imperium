@@ -23,7 +23,7 @@ export interface Friends {
 const linkOf = (r: FriendshipsRow): FriendLink => ({
   from: r.requester,
   to: r.addressee,
-  status: r.status as FriendLink['status'],
+  status: r.status,
 });
 
 class SqliteFriends implements Friends {

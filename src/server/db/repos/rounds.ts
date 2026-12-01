@@ -95,10 +95,10 @@ export interface RoundArchive {
 
 const rowOf = (r: RoundsRow): RoundRow => ({
   number: r.number,
-  status: r.status as RoundStatus,
+  status: r.status,
   started: r.started,
   closed: r.closed,
-  coverage: r.coverage as RoundCoverage,
+  coverage: r.coverage,
   rules: JSON.parse(r.rules) as Record<string, unknown>,
   events: r.events,
 });
