@@ -135,6 +135,25 @@ bullets they replace below are marked.
   `src/server/http` (the admin routes; owner, 2026-11-17), unless it
   carries the label `kein-changelog`, and checks the form of every
   fragment.
+* **[E]** Every new or changed [E] in `okf/` names its source, and every
+  pull request into `main` links an issue with a „Geklärt“ comment (#554,
+  owner, 2026-12-01), after two pull requests recorded the owner's decisions
+  without either (#505, #512). [V] The exceptions: Renovate, the release
+  pull request (`release/…`) and the label `kein-issue` for CI and docs
+  only.
+* **[V]** Built (#554): the CI check „Sources of decisions“
+  (`scripts/source-check.ts`, part of the CI Gate for pull requests). Its
+  step `okf <base>` reads the diff of `okf/` and checks every list item,
+  paragraph or table row with an [E] that the diff touched: it names an
+  issue (`#N` or its address) or the owner with a date (`owner` and
+  `YYYY-MM-DD`), in the item itself or in a list item it stands in; it
+  fails with the file and line. Its step `pr` reads the description of the
+  pull request and asks GitHub for the comments of every issue it names
+  (at most 20, every page); one comment that starts with „Geklärt“ is
+  enough. A change of the description takes effect at the next push or
+  label: an edit starts no run, because it would repeat every job.
+  `node scripts/source-check.ts count` lists the [E] without a source today
+  (336 on 2026-12-01); they are not checked until they change.
 * **[E]** New admin settings and admin actions are new features: the
   fragment of their feature names them briefly, saying what the admin can
   now do (owner, 2026-11-17, after the fragments of 26.11.23 lacked „Mond anlegen“, the

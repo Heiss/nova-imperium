@@ -1,0 +1,228 @@
+// The check of #554: every new or changed [E] in okf/ names its source, every
+// pull request links an issue with a „Geklärt“ comment, with the exceptions.
+import { describe, expect, it } from 'vitest';
+import {
+  blocksOf,
+  changedLines,
+  clarified,
+  exemption,
+  type Fetch,
+  hasSource,
+  issueRefs,
+  type PullRequest,
+  prFailure,
+  unsourced,
+} from '../../scripts/source-check.ts';
+
+describe('the blocks of a Markdown file (#554)', () => {
+  it('splits items, paragraphs and table rows, without front matter and code', () => {
+    const md = [
+      '---',
+      'title: [E] in front matter',
+      '---',
+      '# Title',
+      '',
+      '* **[E]** one',
+      '  goes on',
+      '  * nested',
+      '* two',
+      '',
+      'A paragraph',
+      'goes on.',
+      '| a | [E] |',
+      '```',
+      '[E] in code',
+      '```',
+      '1. numbered',
+    ].join('\n');
+    const blocks = blocksOf(md);
+    expect(blocks.map((b) => [b.from, b.to, b.text.split('\n')[0]])).toEqual([
+      [4, 4, '# Title'],
+      [6, 7, '* **[E]** one'],
+      [8, 8, '  * nested'],
+      [9, 9, '* two'],
+      [11, 12, 'A paragraph'],
+      [13, 13, '| a | [E] |'],
+      [17, 17, '1. numbered'],
+    ]);
+    expect(blocks[2]!.context).toBe('* **[E]** one\n  goes on');
+    expect(blocks[3]!.context).toBe('');
+    expect(blocks[5]!.context).toBe('');
+  });
+
+  it('keeps a file without a closing front matter whole', () => {
+    expect(blocksOf('---\n* a').map((b) => b.text)).toEqual(['---', '* a']);
+  });
+});
+
+describe('the source of an [E] (#554)', () => {
+  it('is an issue, its address, or the owner with a date', () => {
+    expect(hasSource('**[E]** (owner, 2026-11-16) D1')).toBe(true);
+    expect(hasSource('**[E]** D1 (2026-11-16, Owner)')).toBe(true);
+    expect(hasSource('**[E]** as #221 decided')).toBe(true);
+    expect(
+      hasSource('see https://github.com/Heiss/nova-imperium/issues/521#c'),
+    ).toBe(true);
+    expect(hasSource('**[E]** the owner said so')).toBe(false);
+    expect(hasSource('**[E]** on 2026-11-16')).toBe(false);
+    expect(hasSource('**[E]** colour &#160; or a#1 or /#2')).toBe(false);
+    expect(hasSource('**[E]** ownership 2026-11-16')).toBe(false);
+  });
+
+  it('finds the new or changed [E] without a source, also with its parent as source', () => {
+    const md = [
+      '* **[E]** sourced (owner, 2026-11-16)',
+      '* **[E]** not sourced',
+      '  still the same item',
+      '* **[E]** D1 (#221)',
+      '  * **[E]** nested, the parent names it',
+      '* no decision',
+    ].join('\n');
+    expect(unsourced('okf/a.md', md, null)).toEqual([
+      'okf/a.md:2: * **[E]** not sourced',
+    ]);
+    // Only what the diff touched: the continuation line counts.
+    expect(unsourced('okf/a.md', md, new Set([3]))).toEqual([
+      'okf/a.md:2: * **[E]** not sourced',
+    ]);
+    expect(unsourced('okf/a.md', md, new Set([1, 4, 5, 6]))).toEqual([]);
+    expect(unsourced('okf/a.md', md, new Set())).toEqual([]);
+  });
+});
+
+describe('the lines a diff changed (#554)', () => {
+  it('takes the added lines and the place of a removal, per file', () => {
+    const diff = [
+      'diff --git a/okf/a.md b/okf/a.md',
+      '--- a/okf/a.md',
+      '+++ b/okf/a.md',
+      '@@ -3 +3 @@',
+      '@@ -10,2 +11,3 @@',
+      '@@ -20,2 +22,0 @@',
+      'diff --git a/okf/gone.md b/okf/gone.md',
+      '+++ /dev/null',
+      '@@ -1,3 +0,0 @@',
+      '+++ b/okf/new.md',
+      '@@ -0,0 +1,2 @@',
+    ].join('\n');
+    const lines = changedLines(diff);
+    expect([...lines.keys()]).toEqual(['okf/a.md', 'okf/new.md']);
+    expect([...lines.get('okf/a.md')!]).toEqual([3, 11, 12, 13, 22, 23]);
+    expect([...lines.get('okf/new.md')!]).toEqual([1, 2]);
+  });
+});
+
+describe('the clarified issue of a pull request (#554)', () => {
+  const pr: PullRequest = {
+    number: 600,
+    body: 'Fixes #549, see #600 and https://github.com/Heiss/nova-imperium/issues/521 and &#160; x#5',
+    author: 'someone',
+    head: 'claude/x',
+    labels: [],
+    repo: 'Heiss/nova-imperium',
+  };
+
+  it('names the issues of the body, each once, without itself', () => {
+    expect(issueRefs(pr.body, pr.repo, 600)).toEqual([549, 521]);
+    expect(
+      issueRefs(
+        '#5 #5 https://github.com/Heiss/nova-imperium/pull/5',
+        pr.repo,
+        1,
+      ),
+    ).toEqual([5]);
+    expect(
+      issueRefs('https://github.com/Other/repo/issues/7', pr.repo, 1),
+    ).toEqual([]);
+  });
+
+  it('is clarified by a comment that starts with „Geklärt“', () => {
+    expect(clarified(['x', '  Geklärt (owner, 2026-12-01): …'])).toBe(true);
+    expect(clarified(['Geklärt, Nachtrag (owner)'])).toBe(true);
+    expect(clarified(['Noch nicht Geklärt', 'geklärt'])).toBe(false);
+    expect(clarified([])).toBe(false);
+  });
+
+  it('is not needed for Renovate, the release and the label „kein-issue“ [V]', () => {
+    expect(exemption(pr)).toBeNull();
+    expect(exemption({ ...pr, labels: ['x', 'kein-issue'] })).toBe(
+      'the label kein-issue',
+    );
+    expect(exemption({ ...pr, author: 'renovate[bot]' })).toBe('Renovate');
+    expect(exemption({ ...pr, head: 'renovate/vite-8.x' })).toBe('Renovate');
+    expect(exemption({ ...pr, head: 'release/main' })).toBe(
+      'the release pull request',
+    );
+    expect(exemption({ ...pr, head: 'claude/release/x' })).toBeNull();
+  });
+
+  /** A fake GitHub with the comments of each issue, in pages of 100. */
+  function github(comments: Record<number, string[]>, status = 200) {
+    const asked: string[] = [];
+    const fetcher: Fetch = async (url, init) => {
+      asked.push(url);
+      expect((init.headers as Record<string, string>).authorization).toBe(
+        'Bearer tok',
+      );
+      const m = /issues\/(\d+)\/comments\?per_page=100&page=(\d+)/.exec(url)!;
+      const list = comments[Number(m[1])];
+      if (!list) return new Response('{}', { status: 404 });
+      if (status !== 200) return new Response('{}', { status });
+      const page = Number(m[2]);
+      const slice = list
+        .slice((page - 1) * 100, page * 100)
+        .map((body) => ({ body }));
+      return new Response(JSON.stringify(slice), { status: 200 });
+    };
+    return { fetcher, asked };
+  }
+
+  it('passes with a clarified issue, also on a later page', async () => {
+    const many = [...Array.from({ length: 100 }, () => 'x'), 'Geklärt: ja'];
+    const { fetcher, asked } = github({ 549: ['nope'], 521: many });
+    expect(await prFailure(pr, fetcher, 'tok')).toBeNull();
+    expect(
+      asked.map((u) =>
+        u.replace(
+          'https://api.github.com/repos/Heiss/nova-imperium/issues/',
+          '',
+        ),
+      ),
+    ).toEqual([
+      '549/comments?per_page=100&page=1',
+      '521/comments?per_page=100&page=1',
+      '521/comments?per_page=100&page=2',
+    ]);
+  });
+
+  it('fails without a link, and without a clarified issue among them', async () => {
+    const { fetcher } = github({ 549: ['nope'] });
+    expect(await prFailure({ ...pr, body: 'no link' }, fetcher, 'tok')).toBe(
+      'The pull request links no issue. Link the issue with its „Geklärt“ comment, or set the label kein-issue for CI and docs only.',
+    );
+    expect(await prFailure(pr, fetcher, 'tok')).toBe(
+      'None of the linked issues (#549, #521) has a comment that starts with „Geklärt“.',
+    );
+  });
+
+  it('asks nothing for an exception, and stops at an error of GitHub', async () => {
+    const { fetcher, asked } = github({});
+    expect(
+      await prFailure({ ...pr, labels: ['kein-issue'] }, fetcher, 'tok'),
+    ).toBeNull();
+    expect(asked).toEqual([]);
+    const broken = github({ 549: [] }, 500);
+    await expect(prFailure(pr, broken.fetcher, 'tok')).rejects.toThrow(
+      'GitHub: comments of #549: 500',
+    );
+  });
+
+  it('asks at most 20 issues', async () => {
+    const body = Array.from({ length: 25 }, (_, i) => `#${i + 1}`).join(' ');
+    const { fetcher, asked } = github(
+      Object.fromEntries(Array.from({ length: 25 }, (_, i) => [i + 1, ['no']])),
+    );
+    expect(await prFailure({ ...pr, body }, fetcher, 'tok')).toContain('#25');
+    expect(asked).toHaveLength(20);
+  });
+});

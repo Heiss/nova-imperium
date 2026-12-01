@@ -353,6 +353,41 @@ jobs:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: node scripts/changelog.ts check "$PR_BASE"
 
+  # Every new or changed [E] in okf/ names its source, and every pull request
+  # links an issue with a „Geklärt“ comment, except Renovate, the release
+  # pull request and the label "kein-issue" for CI and docs only (#554,
+  # scripts/source-check.ts). A change of the description takes effect at
+  # the next push or label (no run for an edit, which would repeat all jobs).
+  sources:
+    name: Sources of decisions
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Every new or changed [E] names its source
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/source-check.ts okf "$PR_BASE"
+      - name: The pull request links a clarified issue
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/source-check.ts pr
+
   check:
     name: Lint, types, unit tests with coverage, build
     needs: changes
@@ -1089,6 +1124,7 @@ jobs:
         redos,
         codeql,
         fragments,
+        sources,
         check,
         e2e,
         mutation-plan,
@@ -1128,6 +1164,7 @@ jobs:
           IMAGE: ${{ needs.changes.outputs.image }}
           MUTATED: ${{ needs.changes.outputs.mutation }}
           FRAGMENTS: ${{ needs.fragments.result }}
+          SOURCES: ${{ needs.sources.result }}
           CODEQL: ${{ needs.codeql.result }}
           CHECK: ${{ needs.check.result }}
           E2E: ${{ needs.e2e.result }}
@@ -1201,6 +1238,7 @@ jobs:
           fi
           if [ "$EVENT" = "pull_request" ]; then
             require_success "Changelog fragments" "$FRAGMENTS"
+            require_success "Sources of decisions" "$SOURCES"
           fi
 
           # A release pull request changes only the metadata files ("Detect

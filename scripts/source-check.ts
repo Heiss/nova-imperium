@@ -1,0 +1,293 @@
+// Every [E] names its source, every pull request links a clarified issue
+// (#554; owner, 2026-12-01): a check against decisions recorded as the
+// owner's without an issue or a „Geklärt“ comment behind them (#505, #512).
+//
+//   node scripts/source-check.ts okf <base-sha>   every new or changed [E]
+//        in okf/ names its source: an issue (#N or its address), or the
+//        owner with a date
+//   node scripts/source-check.ts pr               the pull request links an
+//        issue with a comment that starts with „Geklärt“; from the
+//        environment: PR_BODY, PR_NUMBER, PR_AUTHOR, PR_HEAD, PR_LABELS,
+//        GITHUB_REPOSITORY, GITHUB_TOKEN
+//   node scripts/source-check.ts count            the [E] of okf/ without a
+//        source today (a report, never a failure)
+//
+// The exceptions [V]: Renovate, the release pull request and the label
+// `kein-issue` (CI and docs only).
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+/** The label of a pull request that needs no clarified issue (CI and docs only). */
+export const SKIP_LABEL = 'kein-issue';
+
+/** One block of a Markdown file: a list item, a paragraph or a table row. */
+export interface Block {
+  /** The first and last line, counted from 1. */
+  from: number;
+  to: number;
+  text: string;
+  /** The text of the list items it stands in, for their source. */
+  context: string;
+}
+
+const ITEM = /^(\s*)(?:[*+-]|\d+\.)\s/;
+const FENCE = /^\s*(?:```|~~~)/;
+
+/** The blocks of a Markdown text, without its front matter and code. */
+export function blocksOf(markdown: string): Block[] {
+  const lines = markdown.split('\n');
+  const blocks: Block[] = [];
+  // The open list items by indent, for the context of a nested one.
+  const parents: { indent: number; block: Block }[] = [];
+  let current: Block | null = null;
+  let fenced = false;
+  let start = 0;
+  if (lines[0] === '---') {
+    const end = lines.indexOf('---', 1);
+    if (end > 0) start = end + 1;
+  }
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (FENCE.test(line)) {
+      fenced = !fenced;
+      current = null;
+      continue;
+    }
+    if (fenced) continue;
+    if (!line.trim()) {
+      current = null;
+      continue;
+    }
+    const item = ITEM.exec(line);
+    if (item || line.trimStart().startsWith('|') || !current) {
+      const indent = item ? item[1]!.length : 0;
+      while (parents.length && parents.at(-1)!.indent >= indent) parents.pop();
+      current = {
+        from: i + 1,
+        to: i + 1,
+        text: line,
+        context: item ? parents.map((p) => p.block.text).join('\n') : '',
+      };
+      blocks.push(current);
+      if (item) parents.push({ indent, block: current });
+      else parents.length = 0;
+      continue;
+    }
+    current.text += `\n${line}`;
+    current.to = i + 1;
+  }
+  return blocks;
+}
+
+/** Whether a text is a decision of the owner, [E]. */
+export const isDecision = (text: string): boolean => text.includes('[E]');
+
+const ISSUE = /(?<![\w&/])#\d+\b/;
+const ISSUE_URL = /github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+/i;
+const DATE = /\b20\d\d-\d\d-\d\d\b/;
+
+/** Whether a text names a source: an issue, or the owner with a date. */
+export const hasSource = (text: string): boolean =>
+  ISSUE.test(text) ||
+  ISSUE_URL.test(text) ||
+  (/\bowner\b/i.test(text) && DATE.test(text));
+
+/** The lines of the new side of a diff with `-U0` that were added or next to a removal, by file. */
+export function changedLines(diff: string): Map<string, Set<number>> {
+  const out = new Map<string, Set<number>>();
+  let lines: Set<number> | null = null;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('+++ ')) {
+      const file = line.slice(4).replace(/^b\//, '');
+      lines = file === '/dev/null' ? null : new Set();
+      if (lines) out.set(file, lines);
+      continue;
+    }
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
+    if (!hunk || !lines) continue;
+    const at = Number(hunk[1]);
+    const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
+    // A removal touches the lines around the place it left.
+    if (count === 0) {
+      lines.add(at);
+      lines.add(at + 1);
+    }
+    for (let n = at; n < at + count; n++) lines.add(n);
+  }
+  return out;
+}
+
+/** The new or changed [E] of a file without a source, as „file:line“ with the line. */
+export function unsourced(
+  file: string,
+  markdown: string,
+  touched: ReadonlySet<number> | null,
+): string[] {
+  return blocksOf(markdown)
+    .filter((b) => isDecision(b.text))
+    .filter((b) => {
+      if (!touched) return true;
+      for (let n = b.from; n <= b.to; n++) if (touched.has(n)) return true;
+      return false;
+    })
+    .filter((b) => !hasSource(`${b.context}\n${b.text}`))
+    .map((b) => `${file}:${b.from}: ${b.text.split('\n')[0]!.trim()}`);
+}
+
+/** What the pull request check reads. */
+export interface PullRequest {
+  number: number;
+  body: string;
+  author: string;
+  head: string;
+  labels: readonly string[];
+  repo: string;
+}
+
+/** Why a pull request needs no clarified issue, or null when it needs one [V]. */
+export function exemption(pr: PullRequest): string | null {
+  if (pr.labels.includes(SKIP_LABEL)) return `the label ${SKIP_LABEL}`;
+  if (pr.author === 'renovate[bot]' || pr.head.startsWith('renovate/'))
+    return 'Renovate';
+  if (pr.head.startsWith('release/')) return 'the release pull request';
+  return null;
+}
+
+/** The issues a body names, in order, each once, without the pull request itself. */
+export function issueRefs(body: string, repo: string, own: number): number[] {
+  const refs: number[] = [];
+  for (const m of body.matchAll(/(?<![\w&/])#(\d+)\b/g))
+    refs.push(Number(m[1]));
+  const url = new RegExp(
+    `github\\.com/${repo.replace(/[.]/g, '\\.')}/(?:issues|pull)/(\\d+)`,
+    'gi',
+  );
+  for (const m of body.matchAll(url)) refs.push(Number(m[1]));
+  return [...new Set(refs)].filter((n) => n !== own);
+}
+
+/** Whether one of the comments starts with „Geklärt“. */
+export const clarified = (comments: readonly string[]): boolean =>
+  comments.some((c) => c.trimStart().startsWith('Geklärt'));
+
+export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
+/** The bodies of the comments of an issue, every page. */
+async function commentsOf(
+  fetcher: Fetch,
+  repo: string,
+  issue: number,
+  token: string,
+): Promise<string[]> {
+  const bodies: string[] = [];
+  for (let page = 1; ; page++) {
+    const res = await fetcher(
+      `https://api.github.com/repos/${repo}/issues/${issue}/comments?per_page=100&page=${page}`,
+      {
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Bearer ${token}`,
+          'user-agent': 'nova-imperium-source-check',
+        },
+      },
+    );
+    if (res.status === 404) return bodies;
+    if (!res.ok)
+      throw new Error(`GitHub: comments of #${issue}: ${res.status}`);
+    const list = (await res.json()) as { body?: string }[];
+    bodies.push(...list.map((c) => c.body ?? ''));
+    if (list.length < 100) return bodies;
+  }
+}
+
+/** The failure of the pull request check, or null when it passes. */
+export async function prFailure(
+  pr: PullRequest,
+  fetcher: Fetch,
+  token: string,
+): Promise<string | null> {
+  const free = exemption(pr);
+  if (free) {
+    console.log(`No clarified issue needed: ${free}.`);
+    return null;
+  }
+  const refs = issueRefs(pr.body, pr.repo, pr.number);
+  if (!refs.length)
+    return `The pull request links no issue. Link the issue with its „Geklärt“ comment, or set the label ${SKIP_LABEL} for CI and docs only.`;
+  for (const n of refs.slice(0, 20))
+    if (clarified(await commentsOf(fetcher, pr.repo, n, token))) {
+      console.log(`#${n} is clarified.`);
+      return null;
+    }
+  return `None of the linked issues (${refs.map((n) => `#${n}`).join(', ')}) has a comment that starts with „Geklärt“.`;
+}
+
+function markdownFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) return markdownFiles(p);
+    return e.name.endsWith('.md') ? [p] : [];
+  });
+}
+
+function okf(base: string | undefined): number {
+  if (!base) {
+    console.error('usage: source-check.ts okf <base-sha>');
+    return 2;
+  }
+  const diff = execFileSync(
+    'git',
+    ['diff', '-U0', `${base}...HEAD`, '--', 'okf/'],
+    { encoding: 'utf8' },
+  );
+  const missing = [...changedLines(diff)]
+    .filter(([file]) => file.endsWith('.md'))
+    .flatMap(([file, lines]) =>
+      unsourced(file, readFileSync(file, 'utf8'), lines),
+    );
+  for (const m of missing)
+    console.log(
+      `::error::${m} — an [E] names its source (#N, or owner with a date)`,
+    );
+  console.log(`${missing.length} new or changed [E] without a source.`);
+  return missing.length ? 1 : 0;
+}
+
+function count(): number {
+  const missing = markdownFiles('okf').flatMap((file) =>
+    unsourced(file, readFileSync(file, 'utf8'), null),
+  );
+  for (const m of missing) console.log(m);
+  console.log(`${missing.length} [E] in okf/ without a source today.`);
+  return 0;
+}
+
+async function pr(): Promise<number> {
+  const env = process.env;
+  const failure = await prFailure(
+    {
+      number: Number(env.PR_NUMBER),
+      body: env.PR_BODY ?? '',
+      author: env.PR_AUTHOR ?? '',
+      head: env.PR_HEAD ?? '',
+      labels: (env.PR_LABELS ?? '').split(',').filter(Boolean),
+      repo: env.GITHUB_REPOSITORY ?? '',
+    },
+    fetch,
+    env.GITHUB_TOKEN ?? '',
+  );
+  if (failure) console.log(`::error::${failure}`);
+  return failure ? 1 : 0;
+}
+
+async function main(): Promise<number> {
+  const [command, arg] = process.argv.slice(2);
+  if (command === 'okf') return okf(arg);
+  if (command === 'pr') return pr();
+  if (command === 'count') return count();
+  console.error('usage: source-check.ts okf <base-sha> | pr | count');
+  return 2;
+}
+
+if (import.meta.main) process.exit(await main());
