@@ -55,22 +55,24 @@ export async function sendQueued(
   const rows = claim(ctx, now);
   const result: QueueResult = { sent: 0, waiting: 0, given: 0 };
   for (const r of rows) {
-    if (await sent(mailer, r)) {
+    if (mailer) {
+      // Called outside the try: only a refusal of the SMTP server counts as
+      // not sent, never a fault of this code.
+      const pending = mailer({
+        to: r.recipient,
+        subject: r.subject,
+        text: r.text,
+      });
+      try {
+        await pending;
+      } catch {
+        notSent(ctx, r, now, result);
+        continue;
+      }
       ctx.db.prepare('DELETE FROM mail_queue WHERE id = ?').run(r.id);
       record(ctx, entry(r.purpose));
       result.sent++;
-    } else if (now - r.created >= GIVE_UP_MS) {
-      ctx.db.prepare('DELETE FROM mail_queue WHERE id = ?').run(r.id);
-      record(ctx, entry(r.purpose), 'error');
-      result.given++;
-    } else {
-      ctx.db
-        .prepare(
-          'UPDATE mail_queue SET due = ?, attempts = attempts + 1 WHERE id = ?',
-        )
-        .run(now + RETRY_MS, r.id);
-      result.waiting++;
-    }
+    } else notSent(ctx, r, now, result);
   }
   return result;
 }
@@ -94,14 +96,19 @@ function claim(ctx: Ctx, now: number): Row[] {
   });
 }
 
-/** Whether the mail of the row went out. */
-async function sent(mailer: Mailer | null, r: Row): Promise<boolean> {
-  if (!mailer) return false;
-  try {
-    await mailer({ to: r.recipient, subject: r.subject, text: r.text });
-    return true;
-  } catch {
-    return false;
+/** A mail that did not go out: given up after a week, else it waits an hour. */
+function notSent(ctx: Ctx, r: Row, now: number, result: QueueResult): void {
+  if (now - r.created >= GIVE_UP_MS) {
+    ctx.db.prepare('DELETE FROM mail_queue WHERE id = ?').run(r.id);
+    record(ctx, entry(r.purpose), 'error');
+    result.given++;
+  } else {
+    ctx.db
+      .prepare(
+        'UPDATE mail_queue SET due = ?, attempts = attempts + 1 WHERE id = ?',
+      )
+      .run(now + RETRY_MS, r.id);
+    result.waiting++;
   }
 }
 
