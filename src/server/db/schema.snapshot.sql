@@ -43,6 +43,8 @@ CREATE INDEX invitations_email ON invitations(email);
 
 CREATE INDEX last_targets_user ON last_targets (user_id, at DESC);
 
+CREATE INDEX mail_queue_due ON mail_queue(due);
+
 CREATE INDEX message_blocks_blocked ON message_blocks (blocked);
 
 CREATE INDEX message_reports_recipient ON message_reports (recipient);
@@ -283,6 +285,17 @@ CREATE TABLE last_targets (
       owner TEXT NOT NULL,
       at INTEGER NOT NULL,
       PRIMARY KEY (user_id, place)
+    ) STRICT;
+
+CREATE TABLE mail_queue (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipient TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      text TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      created INTEGER NOT NULL,
+      due INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0)
     ) STRICT;
 
 CREATE TABLE market_prices (

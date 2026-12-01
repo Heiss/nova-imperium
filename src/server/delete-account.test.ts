@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Fleet } from '../core/types.ts';
-import { adminDeleteAccount, deleteAccount } from './delete-account.ts';
+import {
+  adminDeleteAccount,
+  deleteAccount,
+  forgetDeletedNames,
+} from './delete-account.ts';
 import { GameError } from './game/context.ts';
 import { addPlanet, addUser, testCtx } from './test-helpers.ts';
 
@@ -354,5 +358,27 @@ describe('the deletion by the admin (#541)', () => {
         new GameError(message),
       );
     expect(dump(ctx)).toEqual(before);
+  });
+});
+
+describe('the names of deleted accounts in the audit log (#541)', () => {
+  it('leave it at the end of the round; the rest of the entry stays', () => {
+    const ctx = testCtx();
+    const add = ctx.db.prepare(
+      "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (1, 'u_Boss', 'admin.write', ?, 'ok', 'u_Gone', ?)",
+    );
+    add.run('deleteAccount', JSON.stringify({ reason: 'R', name: 'Gone' }));
+    add.run('deleteAccount', JSON.stringify({ reason: 'R2' }));
+    add.run('ban', JSON.stringify({ reason: 'R3', name: 'Kept' }));
+    forgetDeletedNames(ctx);
+    expect(
+      ctx.db
+        .prepare('SELECT action, detail FROM audit_events ORDER BY id')
+        .all(),
+    ).toEqual([
+      { action: 'deleteAccount', detail: '{"reason":"R"}' },
+      { action: 'deleteAccount', detail: '{"reason":"R2"}' },
+      { action: 'ban', detail: '{"reason":"R3","name":"Kept"}' },
+    ]);
   });
 });

@@ -12,7 +12,8 @@ import { adminGuildChat } from '../game/guild-chat.ts';
 import { adminMessageReports } from '../game/private-messages.ts';
 import { moderate } from '../game/moderation.ts';
 import { createMoon } from '../game/moons.ts';
-import { accountDeletedMail } from '../mail.ts';
+import { accountDeletedMail, type Mail } from '../mail.ts';
+import { queueMail } from '../mail-queue.ts';
 import { stateFor } from '../game/state.ts';
 import { VACATION_REFUSED } from '../game/vacation.ts';
 import { type ActionKeys, freshState, keyOf } from './action-keys.ts';
@@ -211,9 +212,10 @@ function moderationRoutes(
 /**
  * „Konto löschen“ in the player record (#541; owner, 2026-11-30), an admin
  * write: the deletion and its entry commit together; the entry names who,
- * whom and the reason, as a moderation does (okf/features/admin.md), never
- * the name or the mail address of the deleted account [V]. The player gets a
- * mail after the commit; without SMTP or when it fails, the admin is told.
+ * whom, the reason and the name of the deleted account (owner, 2026-12-01;
+ * the name leaves the audit at the end of the round), never the mail
+ * address. The player gets a mail after the commit; one that cannot be sent
+ * now waits in the queue and is tried again later (owner, 2026-12-01).
  */
 function accountDeletion(d: AppDeps, admin: Admin): Handler {
   return admin(async (call, u) => {
@@ -226,23 +228,45 @@ function accountDeletion(d: AppDeps, admin: Admin): Handler {
     };
     const { user, reason } = audited(d.ctx, entry, () => {
       const done = adminDeleteAccount(d.ctx, u, call.body);
-      entry.detail = { reason: done.reason };
+      entry.detail = { reason: done.reason, name: done.user.name };
       return done;
     });
-    let mailed = false;
-    try {
-      if (d.mailer && user.email) {
-        await d.mailer(accountDeletedMail(user.email, reason));
-        mailed = true;
-      }
-    } catch (e) {
-      d.log?.('Account deletion mail failed', e);
-    }
-    const msg = mailed
-      ? `Konto von ${user.name} gelöscht; die Mail an den Spieler ist gesendet.`
-      : `Konto von ${user.name} gelöscht; die Mail an den Spieler konnte nicht gesendet werden.`;
-    return { json: { ok: true, msg, mailed, state: stateFor(d.ctx, u) } };
+    const mail = user.email
+      ? await deletionMail(d, accountDeletedMail(user.email, reason))
+      : 'none';
+    return {
+      json: {
+        ok: true,
+        msg: `Konto von ${user.name} gelöscht; ${MAIL_NOTE[mail]}`,
+        mail,
+        state: stateFor(d.ctx, u),
+      },
+    };
   });
+}
+
+/** What became of the mail of a deletion. */
+type MailState = 'sent' | 'queued' | 'none';
+
+/** The second half of the admin's note [V]. */
+const MAIL_NOTE: Record<MailState, string> = {
+  sent: 'die Mail an den Spieler ist gesendet.',
+  queued: 'die Mail an den Spieler wird später noch einmal versucht.',
+  none: 'das Konto hatte keine Mail-Adresse.',
+};
+
+/** Sends the mail now, or queues it when there is no SMTP or it fails. */
+async function deletionMail(d: AppDeps, mail: Mail): Promise<MailState> {
+  try {
+    if (d.mailer) {
+      await d.mailer(mail);
+      return 'sent';
+    }
+  } catch (e) {
+    d.log?.('Account deletion mail failed', e);
+  }
+  queueMail(d.ctx, mail, 'deleteAccount');
+  return 'queued';
 }
 
 /**

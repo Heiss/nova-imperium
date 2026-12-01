@@ -1,6 +1,6 @@
 // „Konto löschen“ by the admin (#541): the route, its audit entry and the mail
 // to the player; what the deletion removes is tested in delete-account.test.ts.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Mail } from '../mail.ts';
 import { addPlanet, addUser } from '../test-helpers.ts';
 import { asAdmin, start } from '../../test/http.ts';
@@ -23,14 +23,14 @@ async function admin(mailer?: (m: Mail) => Promise<void>) {
 }
 
 describe('the deletion of an account by the admin (#541)', () => {
-  it('deletes, writes the entry with the reason, without name or address, and mails the player', async () => {
+  it('deletes, writes the entry with the reason and the name, without the address, and mails the player', async () => {
     const mails: Mail[] = [];
     const s = await admin(async (m) => void mails.push(m));
     const res = await s.call('POST', ROUTE, ask);
     expect(res.status).toBe(200);
     expect(res.json).toMatchObject({
       ok: true,
-      mailed: true,
+      mail: 'sent',
       msg: 'Konto von Gone gelöscht; die Mail an den Spieler ist gesendet.',
     });
     expect((res.json as { state: object }).state).toBeTypeOf('object');
@@ -49,7 +49,7 @@ describe('the deletion of an account by the admin (#541)', () => {
         actor: 'u_Boss',
         target: 'u_Gone',
         outcome: 'ok',
-        detail: '{"reason":"Zweitkonto"}',
+        detail: '{"reason":"Zweitkonto","name":"Gone"}',
       },
     ]);
   });
@@ -66,22 +66,36 @@ describe('the deletion of an account by the admin (#541)', () => {
     ]);
   });
 
-  it('tells the admin when no mail went out: no SMTP, a failed mail, no address', async () => {
+  it('queues the mail without SMTP or when it fails, and says so; none without an address', async () => {
+    const queued = () =>
+      quiet.ctx.db
+        .prepare('SELECT recipient, subject, purpose FROM mail_queue')
+        .all();
     const quiet = await admin();
     expect((await quiet.call('POST', ROUTE, ask)).json).toMatchObject({
       ok: true,
-      mailed: false,
-      msg: 'Konto von Gone gelöscht; die Mail an den Spieler konnte nicht gesendet werden.',
+      mail: 'queued',
+      msg: 'Konto von Gone gelöscht; die Mail an den Spieler wird später noch einmal versucht.',
     });
     expect(quiet.ctx.players.get('u_Gone')).toBeNull();
+    expect(queued()).toEqual([
+      {
+        recipient: 'gone@example.org',
+        subject: 'Dein Konto bei Nova Imperium wurde gelöscht',
+        purpose: 'deleteAccount',
+      },
+    ]);
 
     const down = await admin(() => Promise.reject(new Error('smtp down')));
     expect((await down.call('POST', ROUTE, ask)).json).toMatchObject({
       ok: true,
-      mailed: false,
+      mail: 'queued',
     });
     expect(down.ctx.players.get('u_Gone')).toBeNull();
     expect(down.logs).toContain('Account deletion mail failed');
+    expect(
+      down.ctx.db.prepare('SELECT COUNT(*) FROM mail_queue').pluck().get(),
+    ).toBe(1);
 
     const mails: Mail[] = [];
     const none = await admin(async (m) => void mails.push(m));
@@ -89,9 +103,36 @@ describe('the deletion of an account by the admin (#541)', () => {
       .prepare("UPDATE users SET email = NULL WHERE id = 'u_Gone'")
       .run();
     expect((await none.call('POST', ROUTE, ask)).json).toMatchObject({
-      mailed: false,
+      mail: 'none',
+      msg: 'Konto von Gone gelöscht; das Konto hatte keine Mail-Adresse.',
     });
     expect(mails).toEqual([]);
+    expect(
+      none.ctx.db.prepare('SELECT COUNT(*) FROM mail_queue').pluck().get(),
+    ).toBe(0);
+  });
+
+  it('sends a queued mail with the sweep once the mail works again', async () => {
+    let up = false;
+    const mails: Mail[] = [];
+    const s = await admin(async (m) => {
+      if (!up) throw new Error('down');
+      mails.push(m);
+    });
+    await s.call('POST', ROUTE, ask);
+    up = true;
+    s.app.sweep();
+    await vi.waitFor(() => expect(mails).toHaveLength(1));
+    expect(mails[0]!.to).toBe('gone@example.org');
+    await vi.waitFor(() =>
+      expect(
+        s.ctx.db
+          .prepare(
+            "SELECT category, outcome FROM audit_events WHERE action = 'deleteAccountMail'",
+          )
+          .all(),
+      ).toEqual([{ category: 'system', outcome: 'ok' }]),
+    );
   });
 
   it('is for admins only', async () => {

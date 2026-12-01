@@ -60,20 +60,33 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   rest). A reason is required; the admin confirms by typing the player's
   name; an audit entry; the player gets a mail that the account was deleted
   (#541, owner, 2026-11-30).
+* **[E]** The answers on PR #570 (#541, owner, 2026-12-01): the audit
+  entry holds actor, target id, reason and the name of the deleted account;
+  the name leaves the audit at the end of the round. The name is confirmed
+  exactly after trimming. When the mail fails, the account is deleted
+  anyway and the mail is retried later (queued, like the push queue); the
+  admin sees whether it went out. A changelog fragment (players get a
+  mail). The form is a fourth choice in „Eingriff“.
 * **[V]** Built (#541): the admin write `deleteAccount`
   (`POST /api/admin/delete-account`), next to the other moderation routes
   rather than in `adminActions`, because it mails after the commit like the
   invitation. `adminDeleteAccount` in `src/server/delete-account.ts` runs
   the same code as the own deletion (a test compares every table of both).
   Not the admin's own account and not another admin's („Dieses Konto kann
-  nur auf dem Server verwaltet werden.“). The entry holds actor, target and
-  the reason, as a moderation does, never the name or the mail address. The
-  mail: „Dein Konto bei Nova Imperium wurde von der Spielleitung gelöscht.
-  Grund: {Grund}.“, subject „Dein Konto bei Nova Imperium wurde gelöscht“;
-  without SMTP, without an address or when it fails, the account is deleted
-  all the same and the admin's note says that no mail went out. The form
-  „Konto löschen“ (Grund, Name zur Bestätigung) stands in the player record
-  under the moderation, for a player who is no admin.
+  nur auf dem Server verwaltet werden.“). The entry holds actor, target,
+  reason and name, never the mail address; a new round removes the name
+  (`forgetDeletedNames`). The mail: „Dein Konto bei Nova Imperium wurde von
+  der Spielleitung gelöscht. Grund: {Grund}.“, subject „Dein Konto bei Nova
+  Imperium wurde gelöscht“. Without SMTP or when it fails it goes into the
+  queue `mail_queue` (migration `20261201T0700-mail-queue`,
+  `src/server/mail-queue.ts`): the hourly sweep tries it again every hour,
+  for a week; a sent mail is an audit entry `system` / `deleteAccountMail`
+  `ok`, one given up `error`, without the address. The admin's note says
+  „… gelöscht; die Mail an den Spieler ist gesendet.“, „… wird später noch
+  einmal versucht.“ or „… das Konto hatte keine Mail-Adresse.“. The form:
+  the fourth choice „Konto löschen“ of „Eingriff“ in the player record; with
+  it the field „Name zur Bestätigung“ appears and no question is asked; not
+  for a player who is an admin.
 * **[E]** The „Endzeit“ of #161 is an admin write too, once per round; its
   entry holds the round, the flight time in minutes, the number of
   recipients and the arrival (see [Endzeit](/features/endzeit.md)).

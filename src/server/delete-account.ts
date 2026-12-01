@@ -118,3 +118,17 @@ export function adminDeleteAccount(
   removeAccount(ctx, user);
   return { user, reason };
 }
+
+/**
+ * The end of a round takes the names of the accounts the admin deleted out
+ * of the audit log (owner, 2026-12-01): the entry keeps who, whom (the id),
+ * when and why.
+ */
+export function forgetDeletedNames(ctx: Ctx): void {
+  ctx.db
+    .prepare(
+      `UPDATE audit_events SET detail = json_remove(detail, '$.name')
+       WHERE action = 'deleteAccount' AND json_extract(detail, '$.name') IS NOT NULL`,
+    )
+    .run();
+}

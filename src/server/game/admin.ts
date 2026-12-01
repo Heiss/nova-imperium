@@ -24,6 +24,7 @@ import { vacationNotice } from './vacation.ts';
 import type { ServerFeature } from './feature.ts';
 import { newScores } from './scores.ts';
 import { recheckHolds } from './holding.ts';
+import { forgetDeletedNames } from '../delete-account.ts';
 
 export const requireAdmin = (u: { admin: boolean }): void => {
   if (!u.admin) fail('Nur der Admin darf das.');
@@ -69,6 +70,8 @@ function newRound(ctx: Ctx, rules: RoundRules): void {
   // The tables of the round are emptied by what their owners declare
   // (`roundReset`, db/round-reset.ts); this function names none.
   clearRound(ctx.db, rules, ROUND_RESETS);
+  // The names of deleted accounts leave the audit log (#541).
+  forgetDeletedNames(ctx);
   const u = universe(ctx);
   for (const x of ctx.players.all()) {
     x.research = {};

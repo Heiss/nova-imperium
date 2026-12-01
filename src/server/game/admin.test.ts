@@ -97,6 +97,25 @@ describe('admin', () => {
     }
   });
 
+  it('a new round takes the names of deleted accounts out of the audit log (#541)', () => {
+    const ctx = testCtx();
+    const a = addUser(ctx, 'Anna', { admin: true });
+    ctx.db
+      .prepare(
+        "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (1, ?, 'admin.write', 'deleteAccount', 'ok', 'u_Gone', ?)",
+      )
+      .run(a.id, JSON.stringify({ reason: 'R', name: 'Gone' }));
+    reset(ctx, a, {});
+    expect(
+      ctx.db
+        .prepare(
+          "SELECT detail FROM audit_events WHERE action = 'deleteAccount'",
+        )
+        .pluck()
+        .get(),
+    ).toBe('{"reason":"R"}');
+  });
+
   it('a new round clears the Trümmerfelder (#45)', () => {
     const ctx = testCtx();
     const a = addUser(ctx, 'Anna', { admin: true });
