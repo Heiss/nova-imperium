@@ -5,8 +5,9 @@
 import { UNIVERSE_SPECS } from '../../../core/universe.ts';
 import type { Universe } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
+import type { SettingsRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import { levels, type Row } from './rows.ts';
+import { allRows, levels } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** The filter of the audit list (built by `auditFilter` in audit.ts). */
@@ -91,9 +92,9 @@ class SqliteAdmin implements Admin {
   }
 
   universe(): Universe {
-    const rows = this.db
-      .prepare('SELECT key, value FROM settings')
-      .all() as Row[];
+    const rows = allRows<Pick<SettingsRow, 'key' | 'value'>>(
+      this.db.prepare('SELECT key, value FROM settings'),
+    );
     const stored = levels(rows, 'key', 'value');
     const out: Record<string, number> = {};
     for (const s of UNIVERSE_SPECS) out[s.key] = stored[s.key] ?? s.def;

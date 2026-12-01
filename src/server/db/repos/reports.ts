@@ -1,7 +1,8 @@
 // Reports (#117): the messages of a player, kept up to a limit.
 import type { Db } from '../database.ts';
+import type { ReportsRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { allRows, getRow } from './rows.ts';
 
 export interface Report {
   id: string;
@@ -30,11 +31,12 @@ class SqliteReports implements Reports {
 
   add(uid: string, report: Report, keep: number): void {
     const { id, time, type, title, ...body } = report;
-    const seq = this.db
-      .prepare(
+    const seq = getRow<{ n: number }>(
+      this.db.prepare(
         'SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM reports WHERE user_id = ?',
-      )
-      .get(uid) as Row;
+      ),
+      uid,
+    )!;
     this.db
       .prepare(
         'INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -49,9 +51,12 @@ class SqliteReports implements Reports {
   }
 
   ofPlayer(uid: string): Report[] {
-    const rows = this.db
-      .prepare('SELECT * FROM reports WHERE user_id = ? ORDER BY seq DESC')
-      .all(uid) as Row[];
+    const rows = allRows<ReportsRow>(
+      this.db.prepare(
+        'SELECT * FROM reports WHERE user_id = ? ORDER BY seq DESC',
+      ),
+      uid,
+    );
     return rows.map((r) => ({
       ...(JSON.parse(r.body as string) as Record<string, unknown>),
       id: r.id as string,

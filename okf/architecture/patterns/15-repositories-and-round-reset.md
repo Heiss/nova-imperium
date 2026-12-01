@@ -42,3 +42,25 @@ description: 'A repository exports repository, the tables a new round empties or
   guilds 20 (guilds off) and their chats 30, fleets 40, debris 50, last
   targets 60, surveys 70, market 80, push jobs 90, attack union invites 100,
   achievements 110.
+* **[E]** Row types (owner, 2026-12-01, #583, part 1): the types of the rows
+  are generated from the migrated database, `src/server/db/schema.gen.ts`,
+  one interface per table, written by `scripts/gen-features.ts`; the
+  repositories read rows through typed getters instead of `as Row`, so a
+  column the table does not have fails the type check („Property 'pw_hsh'
+  does not exist on type 'UsersRow'“).
+* **[V]** How it is built: `scripts/schema-types.ts` migrates a database in
+  memory with every migration (`openDatabase(':memory:')`), reads `PRAGMA
+  table_info` of each table and types each column by its declared type
+  (every table is STRICT): INTEGER and REAL a number, TEXT a string, BLOB a
+  `Uint8Array`; `| null` where the column has no NOT NULL (SQLite reports
+  the key of a STRICT table and the row id as NOT NULL). The file is
+  git-ignored like the other `.gen.ts` files, `Tables` maps every table to
+  its interface. `getRow<R>(stmt, …)` and `allRows<R>(stmt, …)`
+  (`repos/rows.ts`) read one row or all rows as `R`: a row of the schema,
+  a part of one (`Pick<FleetShipsRow, 'key' | 'count'>`) or a shape built
+  from them for a computed column (`FleetsRow & { at: number }`);
+  `countOf` reads a `COUNT(*) AS n`. The casts of the fields
+  (`r.id as string`) are gone where the column has that type; a cast that
+  narrows a text to a union of the game (`r.state as Fleet['state']`) stays.
+  `src/test/schema-types.test.ts` checks the types, the nullability and
+  that every table has its interface.

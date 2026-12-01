@@ -4,8 +4,23 @@ import type { Coords, Levels, Planet } from '../../../core/types.ts';
 import { isShip } from '../../../core/catalog.ts';
 import type { UsedSize } from '../../../core/universe.ts';
 import type { Db } from '../database.ts';
+import type {
+  JumpGatesRow,
+  PlanetBuildingsRow,
+  PlanetProductionRow,
+  PlanetsRow,
+  PlanetUnitsRow,
+  PositionLocksRow,
+  ShipyardQueueRow,
+} from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import { buildQueueOf, buildQueueParams, levels, type Row } from './rows.ts';
+import {
+  allRows,
+  buildQueueOf,
+  buildQueueParams,
+  getRow,
+  levels,
+} from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** A position locked after its colony was given up, until `until` (#224, D2). */
@@ -55,10 +70,10 @@ class SqlitePlanets implements Planets {
     this.db = db;
   }
 
-  private planetOf(r: Row | undefined): Planet | null {
+  private planetOf(r: PlanetsRow | undefined): Planet | null {
     if (!r) return null;
-    const q = (sql: string): Row[] => this.db.prepare(sql).all(r.id) as Row[];
-    const units = q(
+    const q = <R>(sql: string): R[] => allRows<R>(this.db.prepare(sql), r.id);
+    const units = q<Pick<PlanetUnitsRow, 'kind' | 'key' | 'count'>>(
       'SELECT kind, key, count FROM planet_units WHERE planet_id = ?',
     );
     const unitsOf = (kind: string): Levels =>
@@ -68,71 +83,78 @@ class SqlitePlanets implements Planets {
         'count',
       );
     return {
-      id: r.id as string,
+      id: r.id,
       kind: r.kind as Planet['kind'],
-      owner: r.owner as string,
-      name: r.name as string,
-      g: r.g as number,
-      s: r.s as number,
-      p: r.p as number,
-      temp: r.temp as number,
-      diameter: r.diameter as number,
+      owner: r.owner,
+      name: r.name,
+      g: r.g,
+      s: r.s,
+      p: r.p,
+      temp: r.temp,
+      diameter: r.diameter,
       unlimited: r.unlimited === 1,
-      res: { m: r.res_m as number, c: r.res_c as number, d: r.res_d as number },
+      res: { m: r.res_m, c: r.res_c, d: r.res_d },
       b: levels(
-        q('SELECT key, level FROM planet_buildings WHERE planet_id = ?'),
+        q<Pick<PlanetBuildingsRow, 'key' | 'level'>>(
+          'SELECT key, level FROM planet_buildings WHERE planet_id = ?',
+        ),
         'key',
         'level',
       ),
       ships: unitsOf('ship'),
       def: unitsOf('defense'),
       bq: buildQueueOf(r),
-      sq: q(
+      sq: q<Pick<ShipyardQueueRow, 'key' | 'n' | 'unit_ms'>>(
         'SELECT key, n, unit_ms FROM shipyard_queue WHERE planet_id = ? ORDER BY pos',
-      ).map((x) => ({
-        key: x.key as string,
-        n: x.n as number,
-        unit: Math.ceil(x.unit_ms as number),
-      })),
-      sqT: (r.sq_t as number | null) ?? null,
+      ).map((x) => ({ key: x.key, n: x.n, unit: Math.ceil(x.unit_ms) })),
+      sqT: r.sq_t ?? null,
       pct: levels(
-        q('SELECT key, pct FROM planet_production WHERE planet_id = ?'),
+        q<Pick<PlanetProductionRow, 'key' | 'pct'>>(
+          'SELECT key, pct FROM planet_production WHERE planet_id = ?',
+        ),
         'key',
         'pct',
       ),
-      t: r.t as number,
-      created: r.created as number,
+      t: r.t,
+      created: r.created,
     };
   }
 
   get(id: string): Planet | null {
     return this.planetOf(
-      this.db.prepare('SELECT * FROM planets WHERE id = ?').get(id) as Row,
+      getRow<PlanetsRow>(
+        this.db.prepare('SELECT * FROM planets WHERE id = ?'),
+        id,
+      ),
     );
   }
 
   home(uid: string): Planet | null {
     return this.planetOf(
-      this.db
-        .prepare(
+      getRow<PlanetsRow>(
+        this.db.prepare(
           // A moon is never the home planet (#53).
           "SELECT * FROM planets WHERE owner = ? AND kind = 'planet' ORDER BY created, id LIMIT 1",
-        )
-        .get(uid) as Row,
+        ),
+        uid,
+      ),
     );
   }
 
   ofOwner(uid: string): Planet[] {
-    const rows = this.db
-      .prepare('SELECT * FROM planets WHERE owner = ? ORDER BY created, id')
-      .all(uid) as Row[];
+    const rows = allRows<PlanetsRow>(
+      this.db.prepare(
+        'SELECT * FROM planets WHERE owner = ? ORDER BY created, id',
+      ),
+      uid,
+    );
     return rows.map((r) => this.planetOf(r)!);
   }
 
   all(): Planet[] {
-    const rows = this.db
-      .prepare('SELECT * FROM planets ORDER BY g, s, p')
-      .all() as Row[];
+    const rows = allRows<PlanetsRow>(
+      this.db.prepare('SELECT * FROM planets ORDER BY g, s, p'),
+    );
     return rows.map((r) => this.planetOf(r)!);
   }
 
@@ -198,10 +220,11 @@ class SqlitePlanets implements Planets {
   }
 
   gateReady(id: string): number {
-    const r = this.db
-      .prepare('SELECT ready FROM jump_gates WHERE moon_id = ?')
-      .get(id) as Row | undefined;
-    return (r?.ready as number | undefined) ?? 0;
+    const r = getRow<Pick<JumpGatesRow, 'ready'>>(
+      this.db.prepare('SELECT ready FROM jump_gates WHERE moon_id = ?'),
+      id,
+    );
+    return r?.ready ?? 0;
   }
 
   setGateReady(id: string, ready: number): void {
@@ -241,12 +264,15 @@ class SqlitePlanets implements Planets {
   }
 
   positionLock(c: Coords): number | null {
-    const r = this.db
-      .prepare(
+    const r = getRow<Pick<PositionLocksRow, 'until'>>(
+      this.db.prepare(
         'SELECT until FROM position_locks WHERE g = ? AND s = ? AND p = ?',
-      )
-      .get(c.g, c.s, c.p) as Row | undefined;
-    return r ? (r.until as number) : null;
+      ),
+      c.g,
+      c.s,
+      c.p,
+    );
+    return r ? r.until : null;
   }
 
   markActive(ids: readonly string[], at: number): void {
@@ -257,28 +283,30 @@ class SqlitePlanets implements Planets {
   }
 
   activeTimes(): Record<string, number> {
-    const rows = this.db
-      .prepare('SELECT id, active_at FROM planets WHERE active_at IS NOT NULL')
-      .all() as Row[];
+    const rows = allRows<Pick<PlanetsRow, 'id' | 'active_at'>>(
+      this.db.prepare(
+        'SELECT id, active_at FROM planets WHERE active_at IS NOT NULL',
+      ),
+    );
     return levels(rows, 'id', 'active_at');
   }
 
   activeAt(id: string): number | null {
-    const r = this.db
-      .prepare('SELECT active_at FROM planets WHERE id = ?')
-      .get(id) as Row | undefined;
-    return (r?.active_at as number | null | undefined) ?? null;
+    const r = getRow<Pick<PlanetsRow, 'active_at'>>(
+      this.db.prepare('SELECT active_at FROM planets WHERE id = ?'),
+      id,
+    );
+    return r?.active_at ?? null;
   }
 
   usedSize(): UsedSize {
-    const r = this.db
-      .prepare('SELECT MAX(g) AS g, MAX(s) AS s, MAX(p) AS p FROM planets')
-      .get() as Row;
-    return {
-      g: (r.g as number) ?? 0,
-      s: (r.s as number) ?? 0,
-      p: (r.p as number) ?? 0,
-    };
+    // MAX of an empty table is NULL.
+    const r = getRow<Record<'g' | 's' | 'p', number | null>>(
+      this.db.prepare(
+        'SELECT MAX(g) AS g, MAX(s) AS s, MAX(p) AS p FROM planets',
+      ),
+    );
+    return { g: r?.g ?? 0, s: r?.s ?? 0, p: r?.p ?? 0 };
   }
 }
 

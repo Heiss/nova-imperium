@@ -7,9 +7,10 @@
 // rows of `attack_union_invites`, both in the fleets repository.
 import type { Coords, Levels } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
+import type { AttackUnionsRow } from '../schema.gen.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { allRows, getRow } from './rows.ts';
 
 /** An attack union as its row holds it. */
 export interface Union {
@@ -58,13 +59,13 @@ export interface Unions {
   purge(now: number): number;
 }
 
-const unionOf = (r: Row): Union => ({
-  id: r.id as string,
-  leader: r.leader as string,
+const unionOf = (r: AttackUnionsRow): Union => ({
+  id: r.id,
+  leader: r.leader,
   ...(typeof r.lead === 'string' && { lead: r.lead }),
-  target: r.target as string,
-  toC: { g: r.to_g as number, s: r.to_s as number, p: r.to_p as number },
-  arr: r.arr as number,
+  target: r.target,
+  toC: { g: r.to_g, s: r.to_s, p: r.to_p },
+  arr: r.arr,
   ...(typeof r.start_at === 'number' && {
     start: {
       at: r.start_at,
@@ -82,9 +83,10 @@ class SqliteUnions implements Unions {
   }
 
   get(id: string): Union | null {
-    const row = this.db
-      .prepare('SELECT * FROM attack_unions WHERE id = ?')
-      .get(id) as Row | undefined;
+    const row = getRow<AttackUnionsRow>(
+      this.db.prepare('SELECT * FROM attack_unions WHERE id = ?'),
+      id,
+    );
     return row ? unionOf(row) : null;
   }
 
@@ -115,28 +117,33 @@ class SqliteUnions implements Unions {
   }
 
   dueStarts(now: number): Union[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<AttackUnionsRow>(
+      this.db.prepare(
         'SELECT * FROM attack_unions WHERE start_at <= ? ORDER BY start_at, id',
-      )
-      .all(now) as Row[];
+      ),
+      now,
+    );
     return rows.map(unionOf);
   }
 
   startsFrom(planet: string): Union[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<AttackUnionsRow>(
+      this.db.prepare(
         'SELECT * FROM attack_unions WHERE start_from = ? AND start_at IS NOT NULL ORDER BY start_at, id',
-      )
-      .all(planet) as Row[];
+      ),
+      planet,
+    );
     return rows.map(unionOf);
   }
 
   ledBy(uid: string): string[] {
-    const rows = this.db
-      .prepare('SELECT id FROM attack_unions WHERE leader = ? ORDER BY arr, id')
-      .all(uid) as Row[];
-    return rows.map((r) => r.id as string);
+    const rows = allRows<Pick<AttackUnionsRow, 'id'>>(
+      this.db.prepare(
+        'SELECT id FROM attack_unions WHERE leader = ? ORDER BY arr, id',
+      ),
+      uid,
+    );
+    return rows.map((r) => r.id);
   }
 
   delete(id: string): void {

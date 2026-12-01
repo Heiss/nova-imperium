@@ -10,8 +10,15 @@ import {
 } from '../../../core/explain.ts';
 import { levelMode, type LevelMode } from '../../../core/level-overview.ts';
 import type { Db } from '../database.ts';
+import type { SessionsRow, UserResearchRow, UsersRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import { levels, queueParams, researchQueueOf, type Row } from './rows.ts';
+import {
+  allRows,
+  getRow,
+  levels,
+  queueParams,
+  researchQueueOf,
+} from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface User {
@@ -73,55 +80,62 @@ class SqlitePlayers implements Players {
     this.db = db;
   }
 
-  private userOf(r: Row | undefined): User | null {
+  private userOf(r: UsersRow | undefined): User | null {
     if (!r) return null;
-    const research = this.db
-      .prepare('SELECT key, level FROM user_research WHERE user_id = ?')
-      .all(r.id) as Row[];
+    const research = allRows<Pick<UserResearchRow, 'key' | 'level'>>(
+      this.db.prepare('SELECT key, level FROM user_research WHERE user_id = ?'),
+      r.id,
+    );
     return {
-      id: r.id as string,
-      name: r.name as string,
-      email: (r.email as string | null) ?? null,
-      salt: r.salt as string,
-      pw: r.pw_hash as string,
+      id: r.id,
+      name: r.name,
+      email: r.email ?? null,
+      salt: r.salt,
+      pw: r.pw_hash,
       admin: r.admin === 1,
-      probes: r.probes as number,
+      probes: r.probes,
       // A stored „Immer anzeigen“ of #63 reads as the „?“ (#285 B2).
       explain: storedMode(r.explain_mode) ?? DEFAULT_EXPLAIN,
       levelTable: levelMode(r.level_table),
-      readAt: r.read_at as number,
-      created: r.created as number,
+      readAt: r.read_at,
+      created: r.created,
       research: levels(research, 'key', 'level'),
       rq: researchQueueOf(r),
-      mainPlanet: r.main_planet as string | null,
-      mainSwitched: r.main_switched as number | null,
-      mainLockEnd: r.main_lock_end as number | null,
-      vacation: r.vacation as number | null,
+      mainPlanet: r.main_planet,
+      mainSwitched: r.main_switched,
+      mainLockEnd: r.main_lock_end,
+      vacation: r.vacation,
     };
   }
 
   get(id: string): User | null {
     return this.userOf(
-      this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row,
+      getRow<UsersRow>(this.db.prepare('SELECT * FROM users WHERE id = ?'), id),
     );
   }
 
   byName(name: string): User | null {
     return this.userOf(
-      this.db.prepare('SELECT * FROM users WHERE name = ?').get(name) as Row,
+      getRow<UsersRow>(
+        this.db.prepare('SELECT * FROM users WHERE name = ?'),
+        name,
+      ),
     );
   }
 
   byEmail(email: string): User | null {
     return this.userOf(
-      this.db.prepare('SELECT * FROM users WHERE email = ?').get(email) as Row,
+      getRow<UsersRow>(
+        this.db.prepare('SELECT * FROM users WHERE email = ?'),
+        email,
+      ),
     );
   }
 
   all(): User[] {
-    const rows = this.db
-      .prepare('SELECT * FROM users ORDER BY created, id')
-      .all() as Row[];
+    const rows = allRows<UsersRow>(
+      this.db.prepare('SELECT * FROM users ORDER BY created, id'),
+    );
     return rows.map((r) => this.userOf(r)!);
   }
 
@@ -161,12 +175,14 @@ class SqlitePlayers implements Players {
   }
 
   sessionUser(tokenHash: string, now: number): string | null {
-    const r = this.db
-      .prepare(
+    const r = getRow<Pick<SessionsRow, 'user_id'>>(
+      this.db.prepare(
         'SELECT user_id FROM sessions WHERE token_hash = ? AND expires > ?',
-      )
-      .get(tokenHash, now) as Row | undefined;
-    return (r?.user_id as string | undefined) ?? null;
+      ),
+      tokenHash,
+      now,
+    );
+    return r?.user_id ?? null;
   }
 
   deleteSession(tokenHash: string): void {
@@ -196,9 +212,11 @@ class SqlitePlayers implements Players {
   }
 
   lastActive(): Record<string, number> {
-    const rows = this.db
-      .prepare('SELECT id, COALESCE(active_at, created) AS at FROM users')
-      .all() as Row[];
+    const rows = allRows<Pick<UsersRow, 'id'> & { at: number }>(
+      this.db.prepare(
+        'SELECT id, COALESCE(active_at, created) AS at FROM users',
+      ),
+    );
     return levels(rows, 'id', 'at');
   }
 }

@@ -112,7 +112,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
+import { openDatabase } from '../src/server/db/database.ts';
 import { runCli } from './cli.ts';
+import { readTables, renderSchemaTypes } from './schema-types.ts';
 
 export const FEATURES_DIR = 'src/features';
 export const INDEX_FILE = 'index.gen.ts';
@@ -468,6 +470,22 @@ export function generateRepositories(dir: string): boolean {
   );
 }
 
+/** The row types of the tables (#583): generated in src/server/db. */
+export const SCHEMA_TYPES_FILE = 'src/server/db/schema.gen.ts';
+
+/**
+ * Writes the row types of a database in memory that ran every migration
+ * (scripts/schema-types.ts) when they changed; true if they did.
+ */
+export function generateSchemaTypes(file: string): boolean {
+  const db = openDatabase(':memory:');
+  try {
+    return write(file, renderSchemaTypes(readTables(db)));
+  } finally {
+    db.close();
+  }
+}
+
 /** The files of the views folder that export `clientViews` (#317). */
 export const scanClientViews = (dir: string): string[] =>
   scanExporting(dir, VIEWS_EXPORT);
@@ -658,6 +676,7 @@ if (import.meta.main)
     generateClientFeatures(CLIENT_DIR);
     generateServerFeatures(SERVER_DIR);
     generateRepositories(REPOS_DIR);
+    generateSchemaTypes(SCHEMA_TYPES_FILE);
     generateRoundResets(SERVER_DIR);
     generateClientViews(VIEWS_DIR);
     generateOptionBoxes(OPTION_BOXES_DIR);

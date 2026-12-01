@@ -7,6 +7,8 @@
 // the address of the QR code at the setup.
 import { passwordMatches } from './auth.ts';
 import type { User } from './db/repos/players.ts';
+import { getRow } from './db/repos/rows.ts';
+import type { TotpRow } from './db/schema.gen.ts';
 import type { RoundReset } from './db/round-reset.ts';
 import { fail, type Ctx } from './game/context.ts';
 import { newSecret, otpauthUri, verifyTotp } from './totp.ts';
@@ -20,17 +22,8 @@ export const WRONG_APP_CODE = 'Der Code der Authenticator-App ist ungültig.';
 /** A request the page does not send: a setup while one is set up. */
 const REFUSED = 'Anfrage abgelehnt.';
 
-interface Row {
-  secret: string;
-  confirmed: number;
-  created: number;
-  last_step: number | null;
-  attempts: number;
-}
-
-const rowOf = (ctx: Ctx, uid: string): Row | undefined =>
-  ctx.db.prepare('SELECT * FROM totp WHERE user_id = ?').get(uid) as
-    Row | undefined;
+const rowOf = (ctx: Ctx, uid: string): TotpRow | undefined =>
+  getRow<TotpRow>(ctx.db.prepare('SELECT * FROM totp WHERE user_id = ?'), uid);
 
 /** Whether the account signs in with the code of its app. */
 export const hasAuthenticator = (ctx: Ctx, uid: string): boolean =>

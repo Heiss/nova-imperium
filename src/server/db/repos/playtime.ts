@@ -9,6 +9,8 @@ import type {
   Reason,
 } from '../../../core/playtime.ts';
 import type { Db } from '../database.ts';
+import type { PlaytimeEventsRow } from '../schema.gen.ts';
+import { allRows } from './rows.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { RoundReset } from '../round-reset.ts';
 
@@ -63,12 +65,13 @@ export interface Playtime {
   lastActiveEnds(): Record<string, number>;
 }
 
-type Row = {
-  start: number;
-  end: number;
-  user?: string;
-  method?: number;
-};
+/** An interval read under short names (`start_ms AS start`, …). */
+interface Span {
+  start: PlaytimeEventsRow['start_ms'];
+  end: PlaytimeEventsRow['end_ms'];
+}
+/** An interval with its player (`user_id AS user`). */
+type UserSpan = Span & { user: PlaytimeEventsRow['user_id'] };
 
 class SqlitePlaytime implements Playtime {
   private readonly db: Db;
@@ -133,41 +136,46 @@ class SqlitePlaytime implements Playtime {
   }
 
   active(user: string, from: number, to: number, round?: number): Interval[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<Span>(
+      this.db.prepare(
         `SELECT start_ms AS start, end_ms AS end FROM playtime_events
          WHERE user_id = @user AND end_ms > start_ms
            AND end_ms > @from AND start_ms < @to
            AND (@round IS NULL OR round = @round)
          ORDER BY start_ms`,
-      )
-      .all({ user, from, to, round: round ?? null }) as Row[];
+      ),
+      { user, from, to, round: round ?? null },
+    );
     return rows.map(({ start, end }) => ({ start, end }));
   }
 
   activeOfAll(from: number, to: number): [string, Interval][] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<UserSpan>(
+      this.db.prepare(
         `SELECT user_id AS user, start_ms AS start, end_ms AS end FROM playtime_events
          WHERE end_ms > start_ms AND end_ms > ? AND start_ms < ?
          ORDER BY user_id, start_ms`,
-      )
-      .all(from, to) as Row[];
-    return rows.map((r) => [r.user!, { start: r.start, end: r.end }]);
+      ),
+      from,
+      to,
+    );
+    return rows.map((r) => [r.user, { start: r.start, end: r.end }]);
   }
 
   activeInRound(round: number, to: number): [string, MeasuredInterval][] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<UserSpan & Pick<PlaytimeEventsRow, 'method'>>(
+      this.db.prepare(
         `SELECT user_id AS user, start_ms AS start, end_ms AS end, method
          FROM playtime_events
          WHERE round = ? AND end_ms > start_ms AND start_ms < ?
          ORDER BY user_id, start_ms`,
-      )
-      .all(round, to) as Row[];
+      ),
+      round,
+      to,
+    );
     return rows.map((r) => [
-      r.user!,
-      { start: r.start, end: r.end, method: r.method! },
+      r.user,
+      { start: r.start, end: r.end, method: r.method },
     ]);
   }
 

@@ -7,8 +7,9 @@
 // goes once both did.
 import { PM_HISTORY, PM_PAGE } from '../../../core/private-messages.ts';
 import type { Db } from '../database.ts';
+import type { MessageReportsRow, PrivateMessagesRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { allRows, getRow } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** A message as stored; `read` is the mark of the recipient. */
@@ -120,12 +121,12 @@ export interface PrivateMessages {
   setFriendsOnly(uid: string, on: boolean): void;
 }
 
-const messageOf = (r: Row): PrivateMessage => ({
-  id: r.id as number,
-  sender: r.sender as string | null,
-  recipient: r.recipient as string | null,
-  time: r.time as number,
-  text: r.text as string,
+const messageOf = (r: PrivateMessagesRow): PrivateMessage => ({
+  id: r.id,
+  sender: r.sender,
+  recipient: r.recipient,
+  time: r.time,
+  text: r.text,
   read: r.read === 1,
   hiddenSender: r.hidden_sender === 1,
   hiddenRecipient: r.hidden_recipient === 1,
@@ -163,21 +164,29 @@ class SqlitePrivateMessages implements PrivateMessages {
   }
 
   visibleTo(uid: string): PrivateMessage[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<PrivateMessagesRow>(
+      this.db.prepare(
         `SELECT * FROM private_messages
          WHERE (sender = ? AND hidden_sender = 0)
             OR (recipient = ? AND hidden_recipient = 0)
          ORDER BY id`,
-      )
-      .all(uid, uid) as Row[];
+      ),
+      uid,
+      uid,
+    );
     return rows.map(messageOf);
   }
 
   previews(uid: string): ConversationPreview[] {
     // `other` is the account on the far side; NULLs (deleted accounts) form one partition.
-    const rows = this.db
-      .prepare(
+    const rows = allRows<
+      PrivateMessagesRow & {
+        other: string | null;
+        unread: number;
+        total: number;
+      }
+    >(
+      this.db.prepare(
         `WITH mine AS (
            SELECT *, IIF(sender = @uid, recipient, sender) AS other
            FROM private_messages
@@ -191,12 +200,13 @@ class SqlitePrivateMessages implements PrivateMessages {
            FROM mine
          )
          SELECT * FROM ranked WHERE rn = 1 ORDER BY id DESC`,
-      )
-      .all({ uid }) as Row[];
+      ),
+      { uid },
+    );
     return rows.map((r) => ({
-      other: r.other as string | null,
-      unread: r.unread as number,
-      more: (r.total as number) > 1,
+      other: r.other,
+      unread: r.unread,
+      more: r.total > 1,
       last: messageOf(r),
     }));
   }
@@ -209,26 +219,28 @@ class SqlitePrivateMessages implements PrivateMessages {
   }
 
   newer(uid: string, other: string | null, after: number): PrivateMessage[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<PrivateMessagesRow>(
+      this.db.prepare(
         `SELECT * FROM private_messages
          WHERE id > @after
            AND ((sender = @uid AND hidden_sender = 0 AND recipient IS @other)
              OR (recipient = @uid AND hidden_recipient = 0 AND sender IS @other))
          ORDER BY id LIMIT @limit`,
-      )
-      .all({ uid, other, after, limit: PM_HISTORY }) as Row[];
+      ),
+      { uid, other, after, limit: PM_HISTORY },
+    );
     return rows.map(messageOf);
   }
 
   sent(uid: string, before: number): SentPage {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<PrivateMessagesRow>(
+      this.db.prepare(
         `SELECT * FROM private_messages
          WHERE sender = @uid AND hidden_sender = 0 AND id < @before
          ORDER BY id DESC LIMIT @limit`,
-      )
-      .all({ uid, before, limit: PM_PAGE + 1 }) as Row[];
+      ),
+      { uid, before, limit: PM_PAGE + 1 },
+    );
     return {
       messages: rows.slice(0, PM_PAGE).map(messageOf),
       more: rows.length > PM_PAGE,
@@ -240,15 +252,16 @@ class SqlitePrivateMessages implements PrivateMessages {
     other: string | null,
     before: number,
   ): { messages: PrivateMessage[]; more: boolean } {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<PrivateMessagesRow>(
+      this.db.prepare(
         `SELECT * FROM private_messages
          WHERE id < @before
            AND ((sender = @uid AND hidden_sender = 0 AND recipient IS @other)
              OR (recipient = @uid AND hidden_recipient = 0 AND sender IS @other))
          ORDER BY id DESC LIMIT @limit`,
-      )
-      .all({ uid, other, before, limit: PM_PAGE + 1 }) as Row[];
+      ),
+      { uid, other, before, limit: PM_PAGE + 1 },
+    );
     return {
       messages: rows.slice(0, PM_PAGE).map(messageOf).reverse(),
       more: rows.length > PM_PAGE,
@@ -256,9 +269,10 @@ class SqlitePrivateMessages implements PrivateMessages {
   }
 
   get(id: number): PrivateMessage | undefined {
-    const row = this.db
-      .prepare('SELECT * FROM private_messages WHERE id = ?')
-      .get(id) as Row | undefined;
+    const row = getRow<PrivateMessagesRow>(
+      this.db.prepare('SELECT * FROM private_messages WHERE id = ?'),
+      id,
+    );
     return row && messageOf(row);
   }
 
@@ -322,25 +336,31 @@ class SqlitePrivateMessages implements PrivateMessages {
   }
 
   reports(): MessageReport[] {
-    const rows = this.db
-      .prepare(
+    // A deleted account leaves no name (LEFT JOIN).
+    const rows = allRows<
+      MessageReportsRow & {
+        sender_name: string | null;
+        recipient_name: string | null;
+      }
+    >(
+      this.db.prepare(
         `SELECT r.*, s.name AS sender_name, c.name AS recipient_name
          FROM message_reports r
          LEFT JOIN users s ON s.id = r.sender
          LEFT JOIN users c ON c.id = r.recipient
          ORDER BY r.id DESC`,
-      )
-      .all() as Row[];
+      ),
+    );
     return rows.map((r) => ({
-      id: r.id as number,
-      message: r.message as number,
-      sender: r.sender as string | null,
-      senderName: r.sender_name as string | null,
-      recipient: r.recipient as string | null,
-      recipientName: r.recipient_name as string | null,
-      sent: r.sent as number,
-      reported: r.reported as number,
-      text: r.text as string,
+      id: r.id,
+      message: r.message,
+      sender: r.sender,
+      senderName: r.sender_name,
+      recipient: r.recipient,
+      recipientName: r.recipient_name,
+      sent: r.sent,
+      reported: r.reported,
+      text: r.text,
     }));
   }
 

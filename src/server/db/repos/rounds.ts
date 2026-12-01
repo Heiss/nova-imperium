@@ -5,8 +5,13 @@
 import { ENDZEIT_EVENT, EVENT_KIND } from '../../../core/round-events.ts';
 import type { RoundCoverage, RoundStatus } from '../../../core/round-report.ts';
 import type { Db } from '../database.ts';
+import type {
+  RoundEventsRow,
+  RoundParticipantsRow,
+  RoundsRow,
+} from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { allRows, getRow } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface RoundRow {
@@ -88,32 +93,32 @@ export interface RoundArchive {
   countEvents(round: number): number;
 }
 
-const rowOf = (r: Row): RoundRow => ({
-  number: r.number as number,
+const rowOf = (r: RoundsRow): RoundRow => ({
+  number: r.number,
   status: r.status as RoundStatus,
-  started: r.started as number,
-  closed: r.closed as number | null,
+  started: r.started,
+  closed: r.closed,
   coverage: r.coverage as RoundCoverage,
-  rules: JSON.parse(r.rules as string) as Record<string, unknown>,
-  events: r.events as number | null,
+  rules: JSON.parse(r.rules) as Record<string, unknown>,
+  events: r.events,
 });
 
-const participantOf = (r: Row): Participant => ({
-  round: r.round as number,
-  seat: r.seat as number,
-  player: r.player as string | null,
-  name: r.name as string,
+const participantOf = (r: RoundParticipantsRow): Participant => ({
+  round: r.round,
+  seat: r.seat,
+  player: r.player,
+  name: r.name,
 });
 
-const eventOf = (r: Row): RoundEvent => ({
-  id: r.id as number,
-  round: r.round as number,
-  at: r.at as number,
-  recorded: r.recorded as number,
-  kind: r.kind as string,
-  seat: r.seat as number | null,
-  version: r.version as number,
-  payload: JSON.parse(r.payload as string) as Record<string, unknown>,
+const eventOf = (r: RoundEventsRow): RoundEvent => ({
+  id: r.id,
+  round: r.round,
+  at: r.at,
+  recorded: r.recorded,
+  kind: r.kind,
+  seat: r.seat,
+  version: r.version,
+  payload: JSON.parse(r.payload) as Record<string, unknown>,
 });
 
 class SqliteRounds implements RoundArchive {
@@ -123,17 +128,16 @@ class SqliteRounds implements RoundArchive {
   }
 
   get(number: number): RoundRow | null {
-    const r = this.db
-      .prepare('SELECT * FROM rounds WHERE number = ?')
-      .get(number) as Row | undefined;
+    const r = getRow<RoundsRow>(
+      this.db.prepare('SELECT * FROM rounds WHERE number = ?'),
+      number,
+    );
     return r ? rowOf(r) : null;
   }
 
   all(): RoundRow[] {
-    return (
-      this.db
-        .prepare('SELECT * FROM rounds ORDER BY number DESC')
-        .all() as Row[]
+    return allRows<RoundsRow>(
+      this.db.prepare('SELECT * FROM rounds ORDER BY number DESC'),
     ).map(rowOf);
   }
 
@@ -199,12 +203,11 @@ class SqliteRounds implements RoundArchive {
   }
 
   participants(round: number): Participant[] {
-    return (
-      this.db
-        .prepare(
-          'SELECT * FROM round_participants WHERE round = ? ORDER BY seat',
-        )
-        .all(round) as Row[]
+    return allRows<RoundParticipantsRow>(
+      this.db.prepare(
+        'SELECT * FROM round_participants WHERE round = ? ORDER BY seat',
+      ),
+      round,
     ).map(participantOf);
   }
 
@@ -235,22 +238,22 @@ class SqliteRounds implements RoundArchive {
   }
 
   events(round: number, kind?: string): RoundEvent[] {
-    return (
-      this.db
-        .prepare(
-          `SELECT * FROM round_events WHERE round = ? AND (? IS NULL OR kind = ?)
+    return allRows<RoundEventsRow>(
+      this.db.prepare(
+        `SELECT * FROM round_events WHERE round = ? AND (? IS NULL OR kind = ?)
            ORDER BY at, id`,
-        )
-        .all(round, kind ?? null, kind ?? null) as Row[]
+      ),
+      round,
+      kind ?? null,
+      kind ?? null,
     ).map(eventOf);
   }
 
   eventsForSeat(round: number, seat: number): RoundEvent[] {
     const journal = Object.values(EVENT_KIND);
-    return (
-      this.db
-        .prepare(
-          `SELECT * FROM round_events WHERE round = ? AND (
+    return allRows<RoundEventsRow>(
+      this.db.prepare(
+        `SELECT * FROM round_events WHERE round = ? AND (
              seat = ?
              OR json_extract(payload, '$.target') = ?
              OR kind = ?
@@ -269,20 +272,18 @@ class SqliteRounds implements RoundArchive {
                       WHERE o.round = ? AND o.version < 2
                         AND o.kind IN (${journal.map(() => '?').join(', ')}))
            ) ORDER BY at, id`,
-        )
-        .all(
-          round,
-          seat,
-          seat,
-          ENDZEIT_EVENT,
-          seat,
-          seat,
-          round,
-          seat,
-          EVENT_KIND.action,
-          round,
-          ...journal,
-        ) as Row[]
+      ),
+      round,
+      seat,
+      seat,
+      ENDZEIT_EVENT,
+      seat,
+      seat,
+      round,
+      seat,
+      EVENT_KIND.action,
+      round,
+      ...journal,
     ).map(eventOf);
   }
 

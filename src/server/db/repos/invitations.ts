@@ -1,7 +1,8 @@
 // Invitations (#117): registration only by invitation.
 import type { Db } from '../database.ts';
+import type { InvitationsRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { allRows, getRow } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface Invitation {
@@ -31,17 +32,17 @@ class SqliteInvitations implements Invitations {
     this.db = db;
   }
 
-  private invitationOf(r: Row | undefined): Invitation | null {
+  private invitationOf(r: InvitationsRow | undefined): Invitation | null {
     if (!r) return null;
     return {
-      id: r.id as string,
-      email: r.email as string,
-      tokenHash: r.token_hash as string,
-      createdBy: (r.created_by as string | null) ?? null,
-      created: r.created as number,
-      expires: r.expires as number,
-      usedAt: (r.used_at as number | null) ?? null,
-      revokedAt: (r.revoked_at as number | null) ?? null,
+      id: r.id,
+      email: r.email,
+      tokenHash: r.token_hash,
+      createdBy: r.created_by ?? null,
+      created: r.created,
+      expires: r.expires,
+      usedAt: r.used_at ?? null,
+      revokedAt: r.revoked_at ?? null,
     };
   }
 
@@ -56,19 +57,21 @@ class SqliteInvitations implements Invitations {
 
   byToken(tokenHash: string): Invitation | null {
     return this.invitationOf(
-      this.db
-        .prepare('SELECT * FROM invitations WHERE token_hash = ?')
-        .get(tokenHash) as Row,
+      getRow<InvitationsRow>(
+        this.db.prepare('SELECT * FROM invitations WHERE token_hash = ?'),
+        tokenHash,
+      ),
     );
   }
 
   open(now: number): Invitation[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<InvitationsRow>(
+      this.db.prepare(
         `SELECT * FROM invitations WHERE used_at IS NULL AND revoked_at IS NULL AND expires > ?
          ORDER BY created DESC, id`,
-      )
-      .all(now) as Row[];
+      ),
+      now,
+    );
     return rows.map((r) => this.invitationOf(r)!);
   }
 

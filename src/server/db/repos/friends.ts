@@ -4,8 +4,9 @@
 // a second row for a pair in either direction.
 import type { FriendLink } from '../../../core/friends.ts';
 import type { Db } from '../database.ts';
+import type { FriendshipsRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { allRows } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface Friends {
@@ -19,9 +20,9 @@ export interface Friends {
   remove(a: string, b: string): void;
 }
 
-const linkOf = (r: Row): FriendLink => ({
-  from: r.requester as string,
-  to: r.addressee as string,
+const linkOf = (r: FriendshipsRow): FriendLink => ({
+  from: r.requester,
+  to: r.addressee,
   status: r.status as FriendLink['status'],
 });
 
@@ -32,12 +33,14 @@ class SqliteFriends implements Friends {
   }
 
   links(uid: string): FriendLink[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<FriendshipsRow>(
+      this.db.prepare(
         `SELECT * FROM friendships WHERE requester = ? OR addressee = ?
          ORDER BY requester, addressee`,
-      )
-      .all(uid, uid) as Row[];
+      ),
+      uid,
+      uid,
+    );
     return rows.map(linkOf);
   }
 

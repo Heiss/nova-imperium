@@ -1,8 +1,9 @@
 // The last hostile targets of a player (#292): the table `last_targets` of
 // migration 20261119T1830-last-targets, one row per player and target place.
 import type { Db } from '../database.ts';
+import type { LastTargetsRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { allRows } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** How many targets are kept per player [V]; the list shows five, the rest fills it up when one drops out. */
@@ -30,15 +31,16 @@ class SqliteLastTargets implements LastTargets {
   }
 
   of(uid: string): LastTarget[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<Pick<LastTargetsRow, 'place' | 'owner' | 'at'>>(
+      this.db.prepare(
         'SELECT place, owner, at FROM last_targets WHERE user_id = ? ORDER BY at DESC, place',
-      )
-      .all(uid) as Row[];
+      ),
+      uid,
+    );
     return rows.map((r) => ({
-      place: r.place as string,
-      owner: r.owner as string,
-      at: r.at as number,
+      place: r.place,
+      owner: r.owner,
+      at: r.at,
     }));
   }
 

@@ -4,8 +4,9 @@
 import type { SurveyValues } from '../../../core/survey.ts';
 import type { Coords } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
+import type { SurveysRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { allRows, getRow } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** The stored values of a position, with the id its reports name. */
@@ -26,14 +27,14 @@ export interface Surveys {
   deleteAll(): void;
 }
 
-const surveyOf = (r: Row): Survey => ({
-  id: r.id as string,
-  g: r.g as number,
-  s: r.s as number,
-  p: r.p as number,
-  temp: r.temp as number,
-  diameter: r.diameter as number,
-  created: r.created as number,
+const surveyOf = (r: SurveysRow): Survey => ({
+  id: r.id,
+  g: r.g,
+  s: r.s,
+  p: r.p,
+  temp: r.temp,
+  diameter: r.diameter,
+  created: r.created,
 });
 
 class SqliteSurveys implements Surveys {
@@ -43,9 +44,12 @@ class SqliteSurveys implements Surveys {
   }
 
   get(c: Coords): Survey | null {
-    const r = this.db
-      .prepare('SELECT * FROM surveys WHERE g = ? AND s = ? AND p = ?')
-      .get(c.g, c.s, c.p) as Row | undefined;
+    const r = getRow<SurveysRow>(
+      this.db.prepare('SELECT * FROM surveys WHERE g = ? AND s = ? AND p = ?'),
+      c.g,
+      c.s,
+      c.p,
+    );
     return r ? surveyOf(r) : null;
   }
 
@@ -64,10 +68,12 @@ class SqliteSurveys implements Surveys {
   }
 
   expire(cutoff: number): string[] {
-    const rows = this.db
-      .prepare('DELETE FROM surveys WHERE created < ? RETURNING id')
-      .all(cutoff) as Row[];
-    return rows.map((r) => r.id as string).sort();
+    return allRows<Pick<SurveysRow, 'id'>>(
+      this.db.prepare('DELETE FROM surveys WHERE created < ? RETURNING id'),
+      cutoff,
+    )
+      .map((r) => r.id)
+      .sort();
   }
 
   deleteAll(): void {

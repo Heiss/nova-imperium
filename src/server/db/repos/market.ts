@@ -3,8 +3,9 @@
 // on each UTC day, in the tables of migration 20261118T2324-marketplace.
 import type { Pair, PriceState } from '../../../core/market.ts';
 import type { Db } from '../database.ts';
+import type { MarketPricesRow, MarketUsageRow } from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { allRows, getRow } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface MarketStore {
@@ -27,15 +28,15 @@ class SqliteMarket implements MarketStore {
   }
 
   prices(): Partial<Record<Pair, PriceState>> {
-    const rows = this.db
-      .prepare('SELECT pair, price, changed FROM market_prices')
-      .all() as Row[];
+    const rows = allRows<Pick<MarketPricesRow, 'pair' | 'price' | 'changed'>>(
+      this.db.prepare('SELECT pair, price, changed FROM market_prices'),
+    );
     const out: Partial<Record<Pair, PriceState>> = {};
     // The column holds one of the six pairs only (a CHECK of the table).
     for (const r of rows)
       out[r.pair as Pair] = {
-        price: r.price as number,
-        at: r.changed as number,
+        price: r.price,
+        at: r.changed,
       };
     return out;
   }
@@ -51,10 +52,14 @@ class SqliteMarket implements MarketStore {
   }
 
   used(uid: string, day: number): number {
-    const row = this.db
-      .prepare('SELECT amount FROM market_usage WHERE user_id = ? AND day = ?')
-      .get(uid, day) as Row | undefined;
-    return (row?.amount as number | undefined) ?? 0;
+    const row = getRow<Pick<MarketUsageRow, 'amount'>>(
+      this.db.prepare(
+        'SELECT amount FROM market_usage WHERE user_id = ? AND day = ?',
+      ),
+      uid,
+      day,
+    );
+    return row?.amount ?? 0;
   }
 
   addUsed(uid: string, day: number, amount: number): void {

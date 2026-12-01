@@ -2,8 +2,13 @@
 import { missionRules } from '../../../core/missions.ts';
 import type { Coords, Fleet } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
+import type {
+  AttackUnionInvitesRow,
+  FleetShipsRow,
+  FleetsRow,
+} from '../schema.gen.ts';
 import type { RepositoryModule } from './contract.ts';
-import { levels, type Row } from './rows.ts';
+import { allRows, countOf, getRow, levels } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface Fleets {
@@ -50,7 +55,7 @@ export interface Fleets {
   reroute(from: string, to: string, keep?: readonly string[]): void;
 }
 
-const coordsOf = (r: Row, p: 'from' | 'to'): Coords => ({
+const coordsOf = (r: FleetsRow, p: 'from' | 'to'): Coords => ({
   g: r[`${p}_g`] as number,
   s: r[`${p}_s`] as number,
   p: r[`${p}_p`] as number,
@@ -81,117 +86,128 @@ class SqliteFleets implements Fleets {
     this.db = db;
   }
 
-  private fleetOf(r: Row | undefined): Fleet | null {
+  private fleetOf(r: FleetsRow | undefined): Fleet | null {
     if (!r) return null;
-    const ships = this.db
-      .prepare('SELECT key, count FROM fleet_ships WHERE fleet_id = ?')
-      .all(r.id) as Row[];
+    const ships = allRows<Pick<FleetShipsRow, 'key' | 'count'>>(
+      this.db.prepare('SELECT key, count FROM fleet_ships WHERE fleet_id = ?'),
+      r.id,
+    );
     return {
-      id: r.id as string,
-      owner: r.owner as string,
-      from: r.from_planet as string,
+      id: r.id,
+      owner: r.owner,
+      from: r.from_planet,
       fromC: coordsOf(r, 'from'),
-      to: r.to_planet as string,
+      to: r.to_planet,
       toC: coordsOf(r, 'to'),
       mission: r.mission as Fleet['mission'],
       ships: levels(ships, 'key', 'count'),
       cargo: {
-        m: r.cargo_m as number,
-        c: r.cargo_c as number,
-        d: r.cargo_d as number,
+        m: r.cargo_m,
+        c: r.cargo_c,
+        d: r.cargo_d,
       },
-      dep: r.dep as number,
-      arr: r.arr as number,
-      ret: r.ret as number,
+      dep: r.dep,
+      arr: r.arr,
+      ret: r.ret,
       state: r.state as Fleet['state'],
       recalled: r.recalled === 1,
-      fuel: r.fuel as number,
+      fuel: r.fuel,
       ...(r.gift === 1 && { gift: true as const }),
       ...(typeof r.aim === 'string' && { aim: r.aim }),
       ...(typeof r.union_id === 'string' && { union: r.union_id }),
       // Only a fleet that holds has a holding time (#55).
-      ...(missionRules(r.mission as string)?.holds && {
-        hold: r.hold as number,
+      ...(missionRules(r.mission)?.holds && {
+        hold: r.hold,
       }),
     };
   }
 
   get(id: string): Fleet | null {
     return this.fleetOf(
-      this.db.prepare('SELECT * FROM fleets WHERE id = ?').get(id) as Row,
+      getRow<FleetsRow>(
+        this.db.prepare('SELECT * FROM fleets WHERE id = ?'),
+        id,
+      ),
     );
   }
 
   all(): Fleet[] {
-    const rows = this.db
-      .prepare('SELECT * FROM fleets ORDER BY dep, id')
-      .all() as Row[];
+    const rows = allRows<FleetsRow>(
+      this.db.prepare('SELECT * FROM fleets ORDER BY dep, id'),
+    );
     return rows.map((r) => this.fleetOf(r)!);
   }
 
   count(owner: string, without?: readonly string[]): number {
-    const r = this.db
-      .prepare(
+    return countOf(
+      this.db.prepare(
         `SELECT COUNT(*) AS n FROM fleets WHERE owner = ? AND gift = 0
          AND mission NOT IN (SELECT value FROM json_each(?))`,
-      )
-      .get(owner, jsonOf(without)) as Row;
-    return r.n as number;
+      ),
+      owner,
+      jsonOf(without),
+    );
   }
 
   countMission(owner: string, mission: string): number {
-    const r = this.db
-      .prepare(
+    return countOf(
+      this.db.prepare(
         'SELECT COUNT(*) AS n FROM fleets WHERE owner = ? AND mission = ?',
-      )
-      .get(owner, mission) as Row;
-    return r.n as number;
+      ),
+      owner,
+      mission,
+    );
   }
 
   due(now: number): Fleet[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<FleetsRow & { at: number }>(
+      this.db.prepare(
         `SELECT *, CASE state WHEN 'out' THEN arr WHEN 'hold' THEN arr + hold ELSE ret END AS at
          FROM fleets WHERE at <= ? ORDER BY at, id`,
-      )
-      .all(now) as Row[];
+      ),
+      now,
+    );
     return rows.map((r) => this.fleetOf(r)!);
   }
 
   at(place: string): Fleet[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<FleetsRow>(
+      this.db.prepare(
         "SELECT * FROM fleets WHERE to_planet = ? AND state != 'back' ORDER BY dep, id",
-      )
-      .all(place) as Row[];
+      ),
+      place,
+    );
     return rows.map((r) => this.fleetOf(r)!);
   }
 
   ofUnion(union: string): Fleet[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<FleetsRow>(
+      this.db.prepare(
         "SELECT * FROM fleets WHERE union_id = ? AND state = 'out' ORDER BY dep, id",
-      )
-      .all(union) as Row[];
+      ),
+      union,
+    );
     return rows.map((r) => this.fleetOf(r)!);
   }
 
   invited(union: string): string[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<Pick<AttackUnionInvitesRow, 'user_id'>>(
+      this.db.prepare(
         'SELECT user_id FROM attack_union_invites WHERE union_id = ? ORDER BY rowid',
-      )
-      .all(union) as Row[];
-    return rows.map((r) => r.user_id as string);
+      ),
+      union,
+    );
+    return rows.map((r) => r.user_id);
   }
 
   invitedTo(uid: string): string[] {
-    const rows = this.db
-      .prepare(
+    const rows = allRows<Pick<AttackUnionInvitesRow, 'union_id'>>(
+      this.db.prepare(
         'SELECT union_id FROM attack_union_invites WHERE user_id = ? ORDER BY rowid',
-      )
-      .all(uid) as Row[];
-    return rows.map((r) => r.union_id as string);
+      ),
+      uid,
+    );
+    return rows.map((r) => r.union_id);
   }
 
   invite(union: string, uid: string): void {

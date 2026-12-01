@@ -6,6 +6,7 @@
 import { CLIENT_ERROR_KINDS, ERROR_FIELDS as MAX } from '../core/error-log.ts';
 import { DAY, pageWindow } from './audit.ts';
 import type { User } from './db/repos/players.ts';
+import type { ErrorEventsRow } from './db/schema.gen.ts';
 import { type Ctx, fail, int } from './game/context.ts';
 import type { RoundReset } from './db/round-reset.ts';
 
@@ -60,20 +61,23 @@ export function clean(value: unknown, max: number, lines = false): string {
 const requestId = (value: unknown): string | null =>
   typeof value === 'string' && UUID.test(value) ? value : null;
 
-interface Row {
+/** A new entry of `error_events`, by the names of the statement's parameters (#583). */
+interface NewError extends Pick<
+  ErrorEventsRow,
+  | 'player'
+  | 'action'
+  | 'page'
+  | 'version'
+  | 'browser'
+  | 'message'
+  | 'detail'
+  | 'report'
+> {
   kind: 'server' | 'client' | 'report';
-  player: string | null;
-  requestId: string | null;
-  action: string;
-  page: string;
-  version: string;
-  browser: string;
-  message: string;
-  detail: string;
-  report: string;
+  requestId: ErrorEventsRow['request_id'];
 }
 
-function insert(ctx: Ctx, row: Row): void {
+function insert(ctx: Ctx, row: NewError): void {
   ctx.db
     .prepare(
       `
@@ -161,7 +165,7 @@ export function recordClientError(
   const kind = String(body.kind);
   if (!(CLIENT_ERROR_KINDS as readonly string[]).includes(kind))
     fail('Unbekannte Fehlerart.');
-  const row: Row = {
+  const row: NewError = {
     kind: 'client',
     player: user.id,
     action: kind,
@@ -188,7 +192,7 @@ export function recordClientError(
   if (merged.changes === 0) insert(ctx, row);
 }
 
-export type Report = Omit<Row, 'kind' | 'player'>;
+export type Report = Omit<NewError, 'kind' | 'player'>;
 
 /** A problem report as the player sent it; refuses an empty text. */
 export function readReport(

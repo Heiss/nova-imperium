@@ -7,7 +7,8 @@ import { placeId } from '../../../core/place.ts';
 import type { Coords } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import type { DebrisRow } from '../schema.gen.ts';
+import { allRows, getRow } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface DebrisFields {
@@ -23,13 +24,13 @@ export interface DebrisFields {
   deleteAll(): void;
 }
 
-const fieldOf = (r: Row): DebrisField => ({
-  id: r.id as string,
-  g: r.g as number,
-  s: r.s as number,
-  p: r.p as number,
-  m: r.res_m as number,
-  c: r.res_c as number,
+const fieldOf = (r: DebrisRow): DebrisField => ({
+  id: r.id,
+  g: r.g,
+  s: r.s,
+  p: r.p,
+  m: r.res_m,
+  c: r.res_c,
 });
 
 class SqliteDebris implements DebrisFields {
@@ -39,16 +40,17 @@ class SqliteDebris implements DebrisFields {
   }
 
   get(id: string): DebrisField | null {
-    const r = this.db.prepare('SELECT * FROM debris WHERE id = ?').get(id) as
-      Row | undefined;
+    const r = getRow<DebrisRow>(
+      this.db.prepare('SELECT * FROM debris WHERE id = ?'),
+      id,
+    );
     return r ? fieldOf(r) : null;
   }
 
   all(): DebrisField[] {
-    const rows = this.db
-      .prepare('SELECT * FROM debris ORDER BY g, s, p')
-      .all() as Row[];
-    return rows.map(fieldOf);
+    return allRows<DebrisRow>(
+      this.db.prepare('SELECT * FROM debris ORDER BY g, s, p'),
+    ).map(fieldOf);
   }
 
   add(at: Coords, d: Debris): void {
