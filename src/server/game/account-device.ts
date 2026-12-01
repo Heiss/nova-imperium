@@ -26,7 +26,8 @@ const BROWSERS: readonly (readonly [string, RegExp])[] = [
   ['samsung', /\bSamsungBrowser\/\d/],
   ['firefox', /\b(?:Firefox|FxiOS)\/\d/],
   ['chrome', /\b(?:Chrome|CriOS)\/\d/],
-  ['safari', /\bVersion\/\d[^ ]* (?:Mobile\/\S+ )?Safari\//],
+  // Bounded parts, linear on any User-Agent (ReDoS lint).
+  ['safari', /\bVersion\/\d[^ ]{0,32} (?:Mobile\/[^ ]{1,32} )?Safari\//],
 ];
 
 /** The class of the device of a User-Agent. */

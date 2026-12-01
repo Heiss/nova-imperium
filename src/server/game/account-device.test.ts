@@ -33,6 +33,22 @@ const EDGE_ANDROID =
   'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 EdgA/131.0.0.0';
 
 describe('the device of a User-Agent', () => {
+  it('reads a long adversarial User-Agent in linear time (ReDoS lint)', () => {
+    const attacks = [
+      `Version/1${'a'.repeat(50_000)}`,
+      `Version/1 Mobile/${'a'.repeat(50_000)}`,
+      `Version/1 ${'Mobile/a '.repeat(10_000)}`,
+      'Version/1'.repeat(10_000),
+    ];
+    const start = performance.now();
+    for (const agent of attacks) expect(deviceOf(agent).family).toBe('other');
+    expect(performance.now() - start).toBeLessThan(500);
+    // A part longer than the bound is no Safari.
+    expect(
+      deviceOf(`Version/1${'x'.repeat(40)} Mobile/15E148 Safari/604.1`).family,
+    ).toBe('other');
+  });
+
   it('names the class and the browser family, no version', () => {
     expect(deviceOf(FIREFOX_LINUX)).toEqual({
       kind: 'desktop',
