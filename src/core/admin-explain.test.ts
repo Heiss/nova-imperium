@@ -278,10 +278,11 @@ describe('a table and the rules between settings (PR #471)', () => {
     ).toBeGreaterThan(1);
     const research = explainTable(byKey('roundColonyResearch'), on(5), round)!;
     expect(research.head).toEqual([
+      // „An“/„Aus“ since #579 (switchSetting).
       'Kolonieforschung aktivieren',
-      'Nein',
-      'Ja',
-      'Ja (jetzt)',
+      'Aus',
+      'An',
+      'An (jetzt)',
     ]);
     expect(research.rows.flatMap((r) => r.cells)).not.toContain(NONE);
   });

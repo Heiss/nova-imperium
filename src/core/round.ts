@@ -193,6 +193,11 @@ export interface RoundNumber<N extends string = string> extends Common<N> {
   /** Also a row of the universe settings, changed during the round (X1). */
   live?: true;
   /**
+   * A switch of a feature, made by `switchSetting` (live-switch.ts, #579):
+   * on at 1, off at 0; the test of the switches asks what it gates.
+   */
+  onOff?: true;
+  /**
    * Whether the value agrees with the other values of the round, a rule
    * between settings (#237); asked only once every value is in its range.
    * `round` holds every value by its stored key. The entry's `refusal` words

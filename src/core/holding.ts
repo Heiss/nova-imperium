@@ -4,7 +4,7 @@
 // an ally is the admin's value per round: guild members, friends or both
 // (owner, 2026-11-16, Q2). The server, the fleet form and the overview ask
 // these rules (patterns, section 7). The alliance depot comes later (D1).
-import { LIVE_SWITCH } from './live-switch.ts';
+import { switchSetting } from './live-switch.ts';
 import type { RoundSetting, SettingExplain } from './round.ts';
 import type { Fleet, Levels, Mission } from './types.ts';
 
@@ -74,6 +74,20 @@ const HELD_ROWS: SettingExplain['rows'] = HELD_LEVELS.map((spy) => ({
 }));
 
 /**
+ * The switch of „Wache stellen“ (#440, owner, 2026-11-27; switchSetting,
+ * #579): „An“ in a universe without the key (261a).
+ */
+export const holdSwitch = switchSetting({
+  key: 'roundHoldOn',
+  explain: {
+    text: 'Schaltet Wache stellen für die Runde ein oder aus. Aus: Der Auftrag wird nicht angeboten, ein Start wird abgelehnt, und alle laufenden Wachen kehren sofort um, mit einem Bericht an ihre Besitzer.',
+  },
+  name: 'holdOn',
+  label: 'Wache stellen',
+  order: 105,
+});
+
+/**
  * The two settings of holding as entries of the registry of the round
  * settings (#283, #310): selections and number fields of the dialog „Neue
  * Runde“ and, `live`, rows of the universe settings, changed during the
@@ -119,22 +133,9 @@ export const roundSettings = [
     refusal: `Bitte für „${HELD_SPY_LABEL}“ eine ganze Zahl von ${HELD_SPY.min} bis ${HELD_SPY.max} angeben.`,
     live: true,
   },
-  {
-    // The switch of the feature (#440, owner, 2026-11-27; the rule of
-    // okf/ops/feature-switches.md): a number of 1 („An“) and 0 („Aus“),
-    // because a switch of the registry cannot be live, as `roundMarketOn`.
-    // A universe without the key reads the default, „An“ (261a). Last in
-    // the list, so the places of the two before stay (the Lexicanum reads them).
-    kind: 'number',
-    key: 'roundHoldOn',
-    explain: {
-      text: 'Schaltet Wache stellen für die Runde ein oder aus. Aus: Der Auftrag wird nicht angeboten, ein Start wird abgelehnt, und alle laufenden Wachen kehren sofort um, mit einem Bericht an ihre Besitzer.',
-    },
-    name: 'holdOn',
-    label: 'Wache stellen',
-    order: 105,
-    ...LIVE_SWITCH,
-  },
+  // The switch of the feature (#440; switchSetting, #579). Last in the
+  // list, so the places of the two before stay (the Lexicanum reads them).
+  holdSwitch.setting,
 ] as const satisfies readonly RoundSetting[];
 
 /**
@@ -143,8 +144,7 @@ export const roundSettings = [
  * the update, reads „An“; only an explicit 0 is off, as the marketplace
  * reads a missing switch (#451).
  */
-export const holdOpen = (round: { holdOn?: number }): boolean =>
-  round.holdOn !== 0;
+export const holdOpen = holdSwitch.isOn;
 
 /**
  * The missions for which the noob protection lapses where a fleet of a third
