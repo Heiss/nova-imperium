@@ -55,6 +55,17 @@ const LISTS: Record<string, Record<string, Verdict>> = {
     i: index,
     r: index,
   },
+  'AdminAccounts.svelte': {
+    'found.id': source('account_cases.id, the primary key'),
+    '`${pair.one.id} ${pair.other.id}`': source(
+      'shared_connections (low, high), the primary key',
+    ),
+  },
+  'SharedConnectionBox.svelte': {
+    'row.uid': source(
+      'shared_connections of the player, one row per other player (primary key low, high)',
+    ),
+  },
   'AdminAutomation.svelte': {
     's.key': constant('the keys of BOT_SETTINGS'),
     'c.value': constant('the two values of an on/off switch'),
@@ -294,6 +305,11 @@ const LOOPS: Record<string, string[]> = {
     'page.table.rows as row, r (r)',
     'row as cell, i (i)',
   ],
+  'AdminAccounts.svelte': [
+    'watch.cases as found (found.id)',
+    'watch.connections as pair (`${pair.one.id} ${pair.other.id}`)',
+  ],
+  'SharedConnectionBox.svelte': ['page.connections as row (row.uid)'],
   'AdminAutomation.svelte': ['specs as s (s.key)', 's.choices as c (c.value)'],
   'AdminBotCheck.svelte': [
     'BOT_STAGES as s (s.stage)',

@@ -49,6 +49,8 @@ export const ADMIN_TABS = {
   universe: 'Universum',
   // [V] The tab of the server-wide settings of the check (#468, B1).
   automation: 'Automatisierung',
+  // [V] The tab of the account watch (#540): cases, pairs, proxy warning.
+  accounts: 'Mehrfachkonten',
   announce: 'Servernachricht',
 } as const;
 
@@ -174,6 +176,8 @@ export interface AdminPage {
   moonCap: number;
   /** The server-wide settings of the tab „Automatisierung“ (#468); null in a state without them. */
   automation: GameState['botSettings'];
+  /** The account watch of the tab „Mehrfachkonten“ (#540); null in a state without it. */
+  accounts: GameState['accountWatch'] | null;
 }
 
 const settingsOf = (
@@ -210,6 +214,7 @@ export function adminPage(v: V): AdminPage | null {
     players: v.s.players,
     moonCap: v.s.round.moonChanceMax,
     automation: v.s.botSettings,
+    accounts: v.s.accountWatch ?? null,
   };
 }
 
