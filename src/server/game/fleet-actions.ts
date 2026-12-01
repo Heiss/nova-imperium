@@ -29,6 +29,7 @@ import {
 import {
   type MissionRules,
   type SendError,
+  MISSION_RULES,
   missionRules,
   SILO_MISSIONS,
   sendError,
@@ -292,7 +293,7 @@ export function checkDestination(
       // lifts nothing.
       protects: (owner) =>
         !(
-          missionRules(mission)?.lapsesAtHold === true &&
+          MISSION_RULES[mission].lapsesAtHold === true &&
           heldByOthers(ctx, occupied!.id, owner, u.id)
         ) && isProtected(u.id, owner, exactPoints(ctx, [u.id, owner])),
       vacation: inVacation(ctx),

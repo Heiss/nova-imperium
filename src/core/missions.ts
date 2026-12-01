@@ -237,6 +237,11 @@ const ORDERED = [...INDEX].sort(([, a], [, b]) => a.order - b.order);
 
 const BY_NAME: ReadonlyMap<string, MissionRules> = new Map(INDEX);
 
+/** The rules of every mission by its name, for a name the type already checked. */
+export const MISSION_RULES = Object.fromEntries(INDEX) as Readonly<
+  Record<Mission, MissionRules>
+>;
+
 /** The rules of a mission; undefined for a name that is no mission. */
 export const missionRules = (m: string): MissionRules | undefined =>
   BY_NAME.get(m);

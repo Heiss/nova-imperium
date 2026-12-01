@@ -1,5 +1,5 @@
 // „Achtung“: the hostile fleets on their way to the shown place (#189, D5).
-import { MISSION, missionRules } from '../../../core/missions.ts';
+import { MISSION, MISSION_RULES } from '../../../core/missions.ts';
 import { coords } from '../format.ts';
 import { fleetEnd, nameOf, sortFleets } from '../game.ts';
 import { countdown } from '../overview.ts';
@@ -19,7 +19,7 @@ export const overviewLines: readonly OverviewLines[] = [
           (f) =>
             f.owner !== s.me.id &&
             f.state === 'out' &&
-            missionRules(f.mission)?.hostile === true,
+            MISSION_RULES[f.mission].hostile === true,
         ),
       );
       const items: CardItem[] = incoming.slice(0, MOST_ATTACKS).map((f) => ({
