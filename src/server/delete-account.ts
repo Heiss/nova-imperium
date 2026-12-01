@@ -1,6 +1,6 @@
 import { passwordMatches } from './auth.ts';
 import type { User } from './db/repos/players.ts';
-import { coords, type Ctx, fail } from './game/context.ts';
+import { coords, type Ctx, fail, str } from './game/context.ts';
 
 // Spy activity reports stored before the grimdark naming (#94) keep their
 // classic title, so both titles are matched. Battle reports are matched by
@@ -62,9 +62,12 @@ function detachIncomingFleets(ctx: Ctx, user: User): void {
     .run(now, now, now, user.id, user.id);
 }
 
-export function deleteAccount(ctx: Ctx, user: User, password: unknown): void {
-  if (typeof password !== 'string' || !passwordMatches(user, password))
-    fail('Das bisherige Passwort ist falsch.');
+/**
+ * The account and everything that hangs on it (#191): the player's own
+ * deletion and the admin's (#541) run this same code, so both leave the same
+ * database.
+ */
+function removeAccount(ctx: Ctx, user: User): void {
   ctx.tx(() => {
     const db = ctx.db;
     detachIncomingFleets(ctx, user);
@@ -84,4 +87,34 @@ export function deleteAccount(ctx: Ctx, user: User, password: unknown): void {
     ).run(user.id);
     db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
   });
+}
+
+/** The player deletes the own account with the password (#191). */
+export function deleteAccount(ctx: Ctx, user: User, password: unknown): void {
+  if (typeof password !== 'string' || !passwordMatches(user, password))
+    fail('Das bisherige Passwort ist falsch.');
+  removeAccount(ctx, user);
+}
+
+/**
+ * „Konto löschen“ by the admin (#541; owner, 2026-11-30): with the same
+ * consequences as the own deletion, a required reason and the player's name
+ * typed as the confirmation. Neither the admin's own account nor another
+ * admin's [V]. Answers the deleted account and the reason, for the mail.
+ */
+export function adminDeleteAccount(
+  ctx: Ctx,
+  admin: User,
+  body: Record<string, unknown>,
+): { user: User; reason: string } {
+  const user =
+    ctx.players.get(str(body.player, 40)) ?? fail('Spieler nicht gefunden.');
+  if (user.id === admin.id || user.admin)
+    fail('Dieses Konto kann nur auf dem Server verwaltet werden.');
+  const reason = str(body.reason, 200);
+  if (!reason) fail('Bitte einen Grund angeben.');
+  if (str(body.name, 40) !== user.name)
+    fail('Der eingegebene Name stimmt nicht mit dem Spieler überein.');
+  removeAccount(ctx, user);
+  return { user, reason };
 }

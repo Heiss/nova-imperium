@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Fleet } from '../core/types.ts';
-import { deleteAccount } from './delete-account.ts';
+import { adminDeleteAccount, deleteAccount } from './delete-account.ts';
 import { GameError } from './game/context.ts';
 import { addPlanet, addUser, testCtx } from './test-helpers.ts';
 
@@ -235,5 +235,119 @@ describe('deleteAccount', () => {
     ).toEqual([{ id: 'c-login' }, { id: 'c-stay' }]);
     expect(ctx.players.get(gone.id)).toBeNull();
     expect(ctx.players.get(stay.id)).not.toBeNull();
+  });
+});
+
+/** A world with something of the account in many tables, and an admin. */
+function richWorld() {
+  const w = setup();
+  const boss = addUser(w.ctx, 'Boss', { admin: true });
+  const db = w.ctx.db;
+  w.ctx.reports.add(w.stay.id, transport('to-gone', '[1:1:4]'), 10);
+  w.ctx.fleets.save(fleet({}));
+  db.prepare(
+    "INSERT INTO guilds (id, tag, name, description, founder) VALUES ('g1', 'GG', 'Gilde', '', ?)",
+  ).run(w.gone.id);
+  db.prepare("INSERT INTO friendships VALUES (?, ?, 'friend')").run(
+    w.gone.id,
+    w.stay.id,
+  );
+  db.prepare(
+    "INSERT INTO private_messages (sender, recipient, time, text) VALUES (?, ?, 1, 'Hallo')",
+  ).run(w.gone.id, w.stay.id);
+  db.prepare(
+    'INSERT INTO invitations (id, email, token_hash, created_by, created, expires) VALUES (?, ?, ?, NULL, 0, 9)',
+  ).run('i1', w.gone.email, 'h1');
+  db.prepare(
+    "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (0, ?, 'c', 'a', 'ok', ?, '{}')",
+  ).run(boss.id, w.gone.id);
+  db.prepare("INSERT INTO sessions VALUES ('s-gone', ?, 9e9)").run(w.gone.id);
+  return { ...w, boss };
+}
+
+/** Every row of every table, in a fixed order. */
+function dump(ctx: ReturnType<typeof testCtx>): Record<string, unknown[]> {
+  const tables = ctx.db
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    )
+    .pluck()
+    .all() as string[];
+  return Object.fromEntries(
+    tables.map((t) => [
+      t,
+      ctx.db
+        .prepare(`SELECT * FROM "${t}"`)
+        .all()
+        .map((r) => JSON.stringify(r))
+        .sort(),
+    ]),
+  );
+}
+
+describe('the deletion by the admin (#541)', () => {
+  const ask = (over: Record<string, unknown> = {}) => ({
+    player: 'u_Gone',
+    reason: 'Zweitkonto',
+    name: 'Gone',
+    ...over,
+  });
+
+  it('leaves the same database as the own deletion of the same account', () => {
+    const own = richWorld();
+    const byAdmin = richWorld();
+    deleteAccount(own.ctx, own.gone, 'secret1');
+    const done = adminDeleteAccount(byAdmin.ctx, byAdmin.boss, ask());
+    expect(done.user.id).toBe('u_Gone');
+    expect(done.reason).toBe('Zweitkonto');
+    expect(dump(byAdmin.ctx)).toEqual(dump(own.ctx));
+    expect(byAdmin.ctx.players.get('u_Gone')).toBeNull();
+    expect(
+      byAdmin.ctx.db.prepare('SELECT COUNT(*) FROM guilds').pluck().get(),
+    ).toBe(0);
+  });
+
+  it('takes the reason and the typed name cleaned of spaces, the reason cut at 200', () => {
+    const { ctx, boss } = richWorld();
+    const done = adminDeleteAccount(
+      ctx,
+      boss,
+      ask({ name: '  Gone ', reason: ` ${'x'.repeat(250)} ` }),
+    );
+    expect(done.reason).toBe('x'.repeat(200));
+    expect(ctx.players.get('u_Gone')).toBeNull();
+  });
+
+  it('refuses an unknown player, the own and an admin account, no reason and a wrong name', () => {
+    const { ctx, boss } = richWorld();
+    const other = addUser(ctx, 'Chef', { admin: true });
+    const cases: [Record<string, unknown>, string][] = [
+      [ask({ player: 'u_Nobody' }), 'Spieler nicht gefunden.'],
+      [ask({ player: undefined }), 'Spieler nicht gefunden.'],
+      [
+        ask({ player: boss.id, name: 'Boss' }),
+        'Dieses Konto kann nur auf dem Server verwaltet werden.',
+      ],
+      [
+        ask({ player: other.id, name: 'Chef' }),
+        'Dieses Konto kann nur auf dem Server verwaltet werden.',
+      ],
+      [ask({ reason: '   ' }), 'Bitte einen Grund angeben.'],
+      [ask({ reason: undefined }), 'Bitte einen Grund angeben.'],
+      [
+        ask({ name: 'gone' }),
+        'Der eingegebene Name stimmt nicht mit dem Spieler überein.',
+      ],
+      [
+        ask({ name: undefined }),
+        'Der eingegebene Name stimmt nicht mit dem Spieler überein.',
+      ],
+    ];
+    const before = dump(ctx);
+    for (const [body, message] of cases)
+      expect(() => adminDeleteAccount(ctx, boss, body)).toThrow(
+        new GameError(message),
+      );
+    expect(dump(ctx)).toEqual(before);
   });
 });

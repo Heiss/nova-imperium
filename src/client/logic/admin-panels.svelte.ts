@@ -244,6 +244,16 @@ export const resetTotp = (player: string, name: string): Promise<void> =>
     await loadPlayers();
   });
 
+/** „Konto löschen“ of the open record (#541): the note of the server, then the list without the record. */
+export const deleteAccountOf = (
+  values: Record<string, unknown>,
+): Promise<void> =>
+  run(async () => {
+    const result = await call('delete-account', values);
+    deps!.toast(String(result.msg));
+    await loadPlayers('');
+  });
+
 /** A moderation of the open record (revoke the sessions, ban, unban), then the record again. */
 export const moderate = (values: Record<string, unknown>): Promise<void> =>
   run(async () => {

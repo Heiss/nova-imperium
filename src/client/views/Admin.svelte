@@ -22,6 +22,7 @@
   import { isInvalid, isOpen, setOpen } from '../logic/admin-groups.svelte.ts';
   import { panels } from '../logic/admin-panels.svelte.ts';
   import AdminBotCheck from './AdminBotCheck.svelte';
+  import AdminDelete from './AdminDelete.svelte';
   import AdminTotp from './AdminTotp.svelte';
   import AdminAutomation from './AdminAutomation.svelte';
   import AdminDiagnostics from './AdminDiagnostics.svelte';
@@ -129,7 +130,7 @@
       ><div id="admin-diagnostics">
         <AdminDiagnostics players={page.players} moonCap={page.moonCap} />
       </div>
-      <AdminBotCheck /><AdminTotp /></Box
+      <AdminBotCheck /><AdminTotp /><AdminDelete /></Box
     >
   </section>
   <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->

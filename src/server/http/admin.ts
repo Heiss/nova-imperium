@@ -1,5 +1,6 @@
 import { audited, auditPage, type AuditEntry } from '../audit.ts';
 import { resetAuthenticator } from '../authenticator.ts';
+import { adminDeleteAccount } from '../delete-account.ts';
 import type { User } from '../db/repos/players.ts';
 import { errorExport, exportRange } from '../error-export.ts';
 import { errorPage } from '../error-log.ts';
@@ -11,6 +12,7 @@ import { adminGuildChat } from '../game/guild-chat.ts';
 import { adminMessageReports } from '../game/private-messages.ts';
 import { moderate } from '../game/moderation.ts';
 import { createMoon } from '../game/moons.ts';
+import { accountDeletedMail } from '../mail.ts';
 import { stateFor } from '../game/state.ts';
 import { VACATION_REFUSED } from '../game/vacation.ts';
 import { type ActionKeys, freshState, keyOf } from './action-keys.ts';
@@ -202,7 +204,45 @@ function moderationRoutes(
     'POST /api/admin/moon': moonCreation(ctx, admin),
     'POST /api/admin/bot-check': botCheckSwitch(ctx, admin),
     'POST /api/admin/totp-reset': totpReset(ctx, admin),
+    'POST /api/admin/delete-account': accountDeletion(d, admin),
   };
+}
+
+/**
+ * „Konto löschen“ in the player record (#541; owner, 2026-11-30), an admin
+ * write: the deletion and its entry commit together; the entry names who,
+ * whom and the reason, as a moderation does (okf/features/admin.md), never
+ * the name or the mail address of the deleted account [V]. The player gets a
+ * mail after the commit; without SMTP or when it fails, the admin is told.
+ */
+function accountDeletion(d: AppDeps, admin: Admin): Handler {
+  return admin(async (call, u) => {
+    const entry: AuditEntry = {
+      category: 'admin.write',
+      action: 'deleteAccount',
+      actor: u.id,
+      target: str(call.body.player, 40),
+      requestId: call.requestId,
+    };
+    const { user, reason } = audited(d.ctx, entry, () => {
+      const done = adminDeleteAccount(d.ctx, u, call.body);
+      entry.detail = { reason: done.reason };
+      return done;
+    });
+    let mailed = false;
+    try {
+      if (d.mailer && user.email) {
+        await d.mailer(accountDeletedMail(user.email, reason));
+        mailed = true;
+      }
+    } catch (e) {
+      d.log?.('Account deletion mail failed', e);
+    }
+    const msg = mailed
+      ? `Konto von ${user.name} gelöscht; die Mail an den Spieler ist gesendet.`
+      : `Konto von ${user.name} gelöscht; die Mail an den Spieler konnte nicht gesendet werden.`;
+    return { json: { ok: true, msg, mailed, state: stateFor(d.ctx, u) } };
+  });
 }
 
 /**

@@ -72,3 +72,12 @@ export function invitationMail(
     ].join('\n'),
   };
 }
+
+/** The mail to a player whose account the admin deleted (#541) [V]. */
+export function accountDeletedMail(to: string, reason: string): Mail {
+  return {
+    to,
+    subject: 'Dein Konto bei Nova Imperium wurde gelöscht',
+    text: `Dein Konto bei Nova Imperium wurde von der Spielleitung gelöscht. Grund: ${reason}.`,
+  };
+}
