@@ -1,6 +1,6 @@
 // The ratchet of the short names (#546, owner, 2026-11-30; #543): a name
 // has at least 4 characters. ESLint's `id-length` (minimum 4, the
-// exceptions in EXCEPTIONS, property names not counted) over the files
+// exceptions in EXCEPTIONS, property names counted too: owner, 2026-12-01) over the files
 // `eslint .` checks, and the key of every feature folder under
 // src/features/ and src/features/missions/ (the catalog keys) at least 4
 // characters too. Today's findings stand in name-floors.txt, one line per
@@ -31,7 +31,7 @@ export const FILE = 'name-floors.txt';
 /** The rule `id-length` as the ratchet counts it. */
 export const RULE: Linter.RuleEntry = [
   'error',
-  { min: MIN_LENGTH, exceptions: [...EXCEPTIONS], properties: 'never' },
+  { min: MIN_LENGTH, exceptions: [...EXCEPTIONS], properties: 'always' },
 ];
 
 /** The folders that hold features: their subfolders are the catalog keys. */

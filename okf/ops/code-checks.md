@@ -30,13 +30,22 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
   be higher; a moved file keeps the line of its old path (git's rename
   detection). Only the owner raises a line. When a list is empty the check
   says so, and the rule becomes a hard error.
+* **[E]** A raised line passes only with the label `owner-review` on the
+  pull request, like #555 (owner, 2026-12-01, #546 question 3). **[V]** As
+  built: the CI passes the labels of the pull request (`PR_LABELS`); the
+  check then names each raise as allowed, and a finding above its line
+  still fails. A push carries no labels: its raise passed the pull request
+  already and counts as allowed.
 * **[V]** Short names, `name-floors.txt` (`pnpm lint:names`,
   `scripts/name-ratchet.ts`): ESLint's `id-length` with a minimum of 4 and
-  the exceptions `i`, `j`, `k` and `id`, property names not counted, over
-  the files `eslint .` checks, generated files (`*.gen.ts`) left out; and
-  each folder under `src/features/` and `src/features/missions/` whose key
-  is shorter than 4, as `src/features/<key>/`. On 2026-12-01: 16,379
-  findings in 1,183 lines, 23 of them short keys. The guard test
+  the exceptions `i`, `j`, `k` and `id`, over the files `eslint .` checks,
+  tests and their helpers included, generated files (`*.gen.ts`) left out;
+  and each folder under `src/features/` and `src/features/missions/` whose
+  key is shorter than 4, as `src/features/<key>/`. **[E]** Property names
+  are counted too (owner, 2026-12-01, #546 question 1; a change from the
+  recommendation): the names a property is defined with, not its use
+  (`record.ab`). On 2026-12-01: 39,346 findings in 1,396 lines, 23 of
+  them short keys. The guard test
   `src/test/name-ratchet.test.ts` checks that the short keys of the
   checkout and of the list are the same.
 * **[V]** Core files of one feature, `core-single-use.txt`
