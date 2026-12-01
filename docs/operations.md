@@ -37,6 +37,36 @@ not run against a real installation (see `okf/open-points.md`).
 Set HSTS in your proxy if you want it; the game does not set it, because only
 the proxy knows that HTTPS is in place.
 
+### Client addresses and the account watch
+
+The detection of account sharing and multiple accounts (#540, tab
+„Automatisierung“ of the admin panel, off by default) needs the real address of
+every player. The game reads `X-Real-IP`, which our Caddy sets from the
+address it trusts (`NOVA_TRUST_PROXY=1` in `compose.yaml`). Every proxy in
+front of Caddy must pass the client address on:
+
+* An HTTP proxy (nginx, Caddy, NPMplus) sets `X-Forwarded-For`, and its address
+  is in `NOVA_TRUSTED_PROXIES`.
+* A TCP proxy (HAProxy in `mode tcp`, a WireGuard tunnel) cannot add a header:
+  it must send the PROXY protocol (`send-proxy` in HAProxy), and the next proxy
+  must accept it. Without it every player seems to come from the address of
+  the tunnel. [U] whether the owner's chain (HAProxy → WireGuard → NPMplus →
+  Caddy) has it.
+
+The game warns in the admin tab „Mehrfachkonten“ and in the error log when
+almost all requests of a day come from one address or from private addresses,
+or when `X-Forwarded-For`/`X-Real-IP` arrive while `NOVA_TRUST_PROXY` is off.
+While the warning stands (until a day after it was last seen) the detection
+pauses: nothing is kept, reported or suspended.
+
+Addresses, sessions and devices are kept only as keyed hashes (HMAC-SHA-256)
+for 30 days. The key is the file `address-salt` in the data volume, created at
+the first start (mode 0600). Without it the hashes cannot be checked against
+an address; with it they can, for every address one tries. Keep it out of
+anything you share, as you would the database; a backup of the volume holds
+both. Deleting it makes all kept hashes meaningless (they are gone after 30
+days anyway).
+
 ## Operator commands
 
 ```bash
