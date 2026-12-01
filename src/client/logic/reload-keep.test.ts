@@ -77,7 +77,12 @@ describe('what a page keeps over the reload of a new build (#560)', () => {
     const store = memory();
     keep(store, {
       forms: { guild: { tag: 'ABC', name: 'Die Abc' } },
-      drafts: { friendName: 'Bert', nope: 'x' },
+      drafts: {
+        friendName: 'Bert',
+        guildChat: 'Hallo Gilde',
+        windowChat: 'Hallo Fenster',
+        nope: 'x',
+      },
     });
     vi.stubGlobal('sessionStorage', store);
     const { guildForm } = await import('./guild-form.svelte.ts');
@@ -86,7 +91,11 @@ describe('what a page keeps over the reload of a new build (#560)', () => {
     expect(guildForm.tag).toBe('ABC');
     expect(guildForm.name).toBe('Die Abc');
     expect(drafts.get('friendName')).toBe('Bert');
-    expect(drafts.snapshot()).toEqual({ friendName: 'Bert' });
+    expect(drafts.snapshot()).toEqual({
+      friendName: 'Bert',
+      guildChat: 'Hallo Gilde',
+      windowChat: 'Hallo Fenster',
+    });
     expect(store.data.has(KEPT_KEY)).toBe(false);
     expect(snapshotForms().guild).toMatchObject({ tag: 'ABC' });
   });

@@ -21,8 +21,7 @@ const named = new Map<string, object>();
  */
 export function formState<T extends object>(name: string, start: () => T): T {
   const state = $state(start());
-  const saved = keptOnce()?.forms[name];
-  if (saved) Object.assign(state, saved);
+  Object.assign(state, keptOnce()?.forms[name]);
   named.set(name, state);
   resets.push(() => {
     for (const key of Object.keys(state)) delete (state as never)[key];
