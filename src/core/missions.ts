@@ -315,7 +315,6 @@ const OTHER: Partial<Record<TargetKind, SendError>> = {
   ally: 'notAlly',
 };
 
-/** The kinds that fly to a foreign planet, which the noob protection keeps. */
 /**
  * The kinds of target the noob protection keeps from a player: a foreign
  * one. A Halten (`ally`) is no longer one (#440, 238c): a hold at a weak host

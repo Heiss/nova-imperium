@@ -87,7 +87,6 @@ export interface GalaxyPlace extends Coords {
   owner: string;
   /** The words of the owner's inactivity (#229), empty without one. */
   inactivity: string;
-  /** The place of the owner in the highscore, „-“ when unknown. */
   /** The place in the highscore; empty while the highscore shows nothing (182a). */
   rank: string;
   /** The noob protection between the player and a foreign owner. */
@@ -154,7 +153,6 @@ function at(c: Coords, moon: boolean): Record<string, string> {
   return out;
 }
 
-/** The fleet form with a mission at a place, as a link or a button. */
 /** A link or button that opens the fleet form for a mission, named as the mission (#582). */
 const fleetTo = (
   kind: 'link' | 'button',

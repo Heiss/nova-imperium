@@ -432,7 +432,6 @@ function own(v: V, a: ArticleMeta): string | null {
   return null;
 }
 
-/** The article of an id with the player's state; null for an unknown id. */
 /** The sections of an article, the empty ones left out. */
 function sections(v: V, a: ArticleMeta): Section[] {
   const open = opens(v);
