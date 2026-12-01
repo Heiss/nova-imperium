@@ -472,3 +472,10 @@ tasks).
   pinning of #622). A migration stays alone (#606); issues waiting for the
   owner and parts that make the pull request hard to review are not
   bundled; the pull request closes every issue it finishes.
+* **[E]** Domains (owner, 2026-12-01): every open issue carries one or more
+  of the labels `domain:delivery` (loop, CI, tests, release, image, docs,
+  metrics), `domain:architecture` (structure, registries, typed access,
+  data model, determinism), `domain:security`, `domain:performance`,
+  `domain:gameplay`, `domain:social` and `domain:ui`. The loop looks up the
+  bundles of a pull request by them and decides itself what it takes in;
+  a bundle saves CI runs; every new issue gets at least one domain.

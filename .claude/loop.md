@@ -263,6 +263,13 @@ interface is German.
    hard to review, and issues still waiting for the owner. The pull request
    names every issue it closes (`Closes #a`, `Closes #b`); a bundled issue
    that is only partly done stays open with what remains.
+   Look the bundle up by the domain labels (`domain:delivery`,
+   `domain:architecture`, `domain:security`, `domain:performance`,
+   `domain:gameplay`, `domain:social`, `domain:ui`; an issue may carry
+   several): start with the issues of the same domain that touch the same
+   files. A bundle saves CI runs, since one run tests all of it; split it
+   when it grows hard to review or a red run cannot be traced to one part.
+   Every new issue gets at least one domain label.
    When you start it (also in a subagent), replace `ready` by
    `in progress`; when its pull request is marked ready and waits for CI
    or review, replace `in progress` by `in review`. A red CI or a review
