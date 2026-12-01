@@ -7,7 +7,7 @@ class Clock {
   t = 0;
   sent: Report[] = [];
   enabled = true;
-  private timers = new Map<number, { at: number; fn: () => void }>();
+  private readonly timers = new Map<number, { at: number; fn: () => void }>();
   private next = 1;
 
   env: Env = {

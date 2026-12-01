@@ -55,5 +55,33 @@ export default defineConfig(
     files: ['**/*.test.ts', 'e2e/**'],
     rules: { 'max-lines-per-function': 'off' },
   },
+  // Type-aware rules (#580, owner, 2026-12-01): the rules with few findings,
+  // each fixed. `pnpm lint` generates the .gen.ts files first, so the types
+  // are read from the current ones.
+  {
+    files: ['**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      // A `default` covers the rest of a union, as before.
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+      // A parameter the type asks for but the function does not read starts
+      // with `_`, as `noUnusedParameters` of tsconfig.json allows.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_' },
+      ],
+      '@typescript-eslint/prefer-readonly': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+    },
+  },
   prettier,
 );

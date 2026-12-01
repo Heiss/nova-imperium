@@ -316,7 +316,7 @@ const flightActs = ({
  * planet or moon, and the list goes back to „– wählen –“. The mission list
  * follows in `fleetCalc`.
  */
-function quickChoice(ctx: ClientCtx, field: HTMLSelectElement): void {
+function quickChoice(field: HTMLSelectElement): void {
   const place = client.game?.galaxy.find((p) => p.id === field.value);
   setField(field, '');
   if (!place) return;
@@ -327,12 +327,12 @@ function quickChoice(ctx: ClientCtx, field: HTMLSelectElement): void {
 
 /** The data-act handlers of the fleet; the form is calculated again on every input. */
 export const clientFeature = {
-  listen: (ctx) => {
+  listen: (_ctx) => {
     document.addEventListener('change', (e) => {
       if (client.ui.view !== 'fleet') return;
       const field = (e?.target ?? null) as HTMLSelectElement | null;
       rememberKind(field);
-      if (field?.id === 't_q') quickChoice(ctx, field);
+      if (field?.id === 't_q') quickChoice(field);
       fleetCalc();
     });
     document.addEventListener('input', (e) => {

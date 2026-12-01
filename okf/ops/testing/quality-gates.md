@@ -62,6 +62,22 @@ description: 'Mutation standard per file, coverage, ESLint complexity, the ReDoS
   length rule). The dense code of version 1 was rebuilt into small functions;
   no place is exempted.
 
+* **[E]** Stricter TypeScript and type-aware lint (owner, 2026-12-01, #580),
+  part 1, the rules with few findings, each fixed in the same change:
+  `tsconfig.json` sets `noImplicitOverride`, `noFallthroughCasesInSwitch`,
+  `noUnusedLocals`, `noUnusedParameters` and `noImplicitReturns`; ESLint
+  reads the types (`projectService`) for every `.ts` file and blocks
+  `switch-exhaustiveness-check`, `prefer-readonly`, `no-misused-promises`
+  and `no-floating-promises`. `no-unnecessary-condition`,
+  `exactOptionalPropertyTypes` and `strict-boolean-expressions` follow as
+  ratchets per directory (part 2); `noPropertyAccessFromIndexSignature`
+  stays off. **[V]** How it is built: `pnpm lint` runs `gen-features`
+  first, so the types come from current `.gen.ts` files; a `default`
+  covers the rest of a union in a `switch`; a parameter the type asks for
+  but the function does not read starts with `_`, in TypeScript and in
+  ESLint alike; a promise a test leaves running on purpose (a lock, a
+  race) is marked with `void`, a promise of the client is awaited.
+
 * **[E]** ReDoS lint (owner, 2026-11-25, 80a/81a, #367): the rule
   `redos/no-vulnerable` of `eslint-plugin-redos` (recheck, MIT, pinned
   exactly) runs over every file `eslint .` covers and blocks in its own CI

@@ -440,7 +440,7 @@ describe('the order of the refusals of the chat actions (#214)', () => {
 
   it('sending: the actor, the right, the text, then the pause', () => {
     const s = setup();
-    const say = (who: string, text: unknown): Data => ({
+    const say = (_who: string, text: unknown): Data => ({
       type: 'sendGuildChat',
       text,
     });

@@ -77,6 +77,7 @@ export const clientFeature = {
     guildChatDelete: (d) => {
       if (window.confirm('Nachricht löschen?'))
         return act('deleteGuildChat', { id: Number(d.id) });
+      return undefined;
     },
     friend: (d) => friend(act, d),
   }),
