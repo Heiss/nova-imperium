@@ -22,7 +22,8 @@ function detachIncomingFleets(ctx: Ctx, user: User): void {
       .map((p) => p.id),
   );
   for (const f of ctx.fleets.all()) {
-    if (f.owner === user.id || !owned.has(f.to)) continue;
+    // The account's own fleets go with it (cascade), whatever is done here.
+    if (!owned.has(f.to)) continue;
     // One already on its way home keeps its return; it only points home.
     if (f.state !== 'back') turnBack(ctx, f, turnHomeAt(f, now));
     ctx.fleets.pointHome(f.id);

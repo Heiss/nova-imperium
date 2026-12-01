@@ -106,6 +106,15 @@ function turnHome(ctx: Ctx, f: Fleet, at: number = ctx.now()): void {
   turnBack(ctx, f, turnHomeAt(f, at));
 }
 
+/**
+ * The players a report about the hold `f` concerns (#578): its guest and,
+ * while the place is there, its host, whoever of them the report names.
+ */
+export function partiesOf(ctx: Ctx, f: Fleet): string[] {
+  const host = ctx.planets.get(f.to)?.owner;
+  return host === undefined ? [f.owner] : [f.owner, host];
+}
+
 /** An info report about a hold to `uid`, pushed under „Wachen“ (#440, 243b and 283a). */
 function holdReport(
   ctx: Ctx,
@@ -115,13 +124,10 @@ function holdReport(
   title: string,
   text: string,
 ): void {
-  // The guest and the host of the hold (#578), whoever the report names.
-  const host = ctx.planets.get(f.to)?.owner;
-  const participants = host ? [f.owner, host] : [f.owner];
   addReport(
     ctx,
     uid,
-    { time: at, type: 'info', title, text, participants },
+    { time: at, type: 'info', title, text, participants: partiesOf(ctx, f) },
     { topic: 'holds' },
   );
 }
@@ -136,7 +142,6 @@ function holdReport(
  */
 export function sendHome(ctx: Ctx, f: Fleet, at: number = ctx.now()): void {
   turnBack(ctx, f, { ret: homeAt(f, at) });
-  const host = ctx.planets.get(f.to)?.owner;
   addReport(
     ctx,
     f.owner,
@@ -144,7 +149,7 @@ export function sendHome(ctx: Ctx, f: Fleet, at: number = ctx.now()): void {
       time: at,
       type: 'info',
       title: `Wache heimgeschickt ${coords(f.toC)}`,
-      participants: host ? [f.owner, host] : [f.owner],
+      participants: partiesOf(ctx, f),
       text: `Deine Wache bei ${placeOf(ctx, f)} wurde heimgeschickt: Der Gastgeber hat den Urlaubsmodus begonnen.`,
     },
     { topic: 'fleet' },

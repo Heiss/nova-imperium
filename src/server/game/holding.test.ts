@@ -14,7 +14,15 @@ import { type TestCtx, addPlanet, addUser, testCtx } from '../test-helpers.ts';
 import { arrive, tick } from './arrival.ts';
 import { runAction } from './dispatch.ts';
 import { recall, send } from './fleet-actions.ts';
-import { areFriends, heldAt, holdersAt, isAllyOf } from './holding.ts';
+import {
+  areFriends,
+  endNotAllowed,
+  heldAt,
+  holdersAt,
+  isAllyOf,
+  partiesOf,
+  sendHome,
+} from './holding.ts';
 import { roundRules } from './round.ts';
 import { stateFor } from './state.ts';
 
@@ -472,6 +480,25 @@ describe('no fuel back for unused holding hours (#55, owner, 2026-11-19)', () =>
     expect(ctx.fleets.get(f.id)).toBeNull();
     expect(ctx.planets.home('u_Anna')!.ships.lf).toBe(20);
   }
+
+  it('names the guest and the host in its reports, the guest alone when the place is gone (#578)', () => {
+    const { ctx, f } = launched();
+    expect(partiesOf(ctx, f)).toEqual(['u_Anna', 'u_Bert']);
+    const report = () =>
+      ctx.reports.ofPlayer('u_Anna')[0] as unknown as {
+        participants: string[];
+      };
+    sendHome(ctx, { ...f });
+    expect(report().participants).toEqual(['u_Anna', 'u_Bert']);
+    endNotAllowed(ctx, { ...f }, 'bond');
+    expect(report().participants).toEqual(['u_Anna', 'u_Bert']);
+    const gone = { ...f, to: 'p9_9_9', id: 'gone' };
+    expect(partiesOf(ctx, gone)).toEqual(['u_Anna']);
+    sendHome(ctx, gone);
+    expect(report().participants).toEqual(['u_Anna']);
+    endNotAllowed(ctx, { ...gone }, 'bond');
+    expect(report().participants).toEqual(['u_Anna']);
+  });
 
   it('refunds nothing after a recall while the fleet holds', () => {
     const { ctx, f } = launched();
