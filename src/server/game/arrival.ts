@@ -192,33 +192,66 @@ function runFleet(
 /** What a due fleet is about to do: the same twice means it did not move on. */
 const stepOf = (f: Fleet): string => `${f.id} ${f.state} ${dueAt(f)}`;
 
-/** The next due event of a tick: its name, how it runs and how it goes when it cannot move on. */
+/** The next due event of a tick: its name, what it is, and how it runs. */
 interface DueEvent {
   key: string;
+  /** The fleet or the union it belongs to. */
+  id: string;
+  start: boolean;
   run(): Run;
-  remove(): void;
 }
 
-/** The earliest due event; a planned start after the fleets of the same second (#556, 3). */
+/** The events a tick passes over: they ran and were due again unchanged. */
+interface Stuck {
+  fleets: string[];
+  starts: Set<string>;
+}
+
+/** The earliest due event but the stuck ones; a planned start after the fleets of the same second (#556, 3). */
 function nextEvent(
   ctx: Ctx,
   now: number,
   log: (msg: string, e: unknown) => void,
+  stuck: Stuck,
 ): DueEvent | null {
-  const f = ctx.fleets.nextDue(now);
-  const start = ctx.unions.dueStarts(now)[0];
+  const f = ctx.fleets.nextDue(now, stuck.fleets);
+  const start = ctx.unions.dueStarts(now).find((u) => !stuck.starts.has(u.id));
   if (start && (!f || start.start!.at < dueAt(f)))
     return {
       key: `union ${start.id} start`,
+      id: start.id,
+      start: true,
       run: () => runStart(ctx, start.id, now, log),
-      remove: () => failedStart(ctx, start.id, log),
     };
   if (!f) return null;
   return {
     key: `fleet ${stepOf(f)}`,
+    id: f.id,
+    start: false,
     run: () => runFleet(ctx, f, now, log),
-    remove: () => ctx.fleets.delete(f.id),
   };
+}
+
+/**
+ * The events this server already alarmed the admin about: one entry in the
+ * error log per stuck event, not one per second of the clock [V].
+ */
+const alarmed = new Set<string>();
+
+/** Passes over an event that did not move on for the rest of the tick, and alarms the admin once. */
+function passOver(
+  e: DueEvent,
+  stuck: Stuck,
+  log: (msg: string, e: unknown) => void,
+): void {
+  if (e.start) stuck.starts.add(e.id);
+  else stuck.fleets.push(e.id);
+  if (alarmed.has(e.key)) return;
+  alarmed.add(e.key);
+  log(
+    `The ${e.key} did not move on; it is kept and skipped`,
+    new Error(`Stuck event: ${e.key}`),
+  );
 }
 
 /**
@@ -227,8 +260,10 @@ function nextEvent(
  * (a return started by an arrival) runs in this tick at its place in time
  * (#556, 2). The planned starts of attack unions (#478) go in the order of
  * time with the fleets, after the fleets of the same second (#556, 3). A
- * broken fleet is logged and removed; one that would run twice without
- * moving on is too. Answers the number of events that ran.
+ * broken fleet is logged and removed. An event that ran and is due again
+ * unchanged is passed over for the rest of this tick and kept, and the admin
+ * gets an alarm in the error log, once (owner, 2026-12-01). Answers the
+ * number of events that ran.
  */
 export function tick(
   ctx: Ctx,
@@ -236,16 +271,18 @@ export function tick(
 ): number {
   const now = ctx.now();
   const seen = new Map<string, Run>();
+  const stuck: Stuck = { fleets: [], starts: new Set() };
   let done = 0;
-  for (let e = nextEvent(ctx, now, log); e; e = nextEvent(ctx, now, log)) {
+  for (
+    let e = nextEvent(ctx, now, log, stuck);
+    e;
+    e = nextEvent(ctx, now, log, stuck)
+  ) {
     const before = seen.get(e.key);
     // Listed again after it was no longer due: the list is behind, stop.
-    if (before === 'skipped' || before === 'busy') return done;
+    if (before === 'skipped') return done;
     if (before === 'ran') {
-      // It ran and is due again unchanged: it would never move on.
-      seen.set(e.key, 'busy');
-      log(`The ${e.key} did not move on and was removed`, null);
-      e.remove();
+      passOver(e, stuck, log);
       continue;
     }
     const run = e.run();

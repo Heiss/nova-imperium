@@ -53,7 +53,7 @@ describe('fleets repository', () => {
     expect(ctx.db.prepare('SELECT recalled FROM fleets').pluck().get()).toBe(1);
   });
 
-  it('orders the fleets of the same second: return, hold, arrival, then the start, then the writing (#556, 3)', () => {
+  it('orders the fleets of the same second: return, hold, arrival, then the start, then the sequence number (#556, 3)', () => {
     const ctx = testCtx();
     addUser(ctx, 'Anna');
     // All due at 50; the ids sort against the expected order.
@@ -75,6 +75,20 @@ describe('fleets repository', () => {
       'y',
       'a',
     ]);
+    // The sequence number is a column of its own (owner, 2026-12-01).
+    expect(
+      ctx.db.prepare('SELECT id, seq FROM fleets ORDER BY seq').all(),
+    ).toEqual([
+      { id: 'a', seq: 1 },
+      { id: 'b', seq: 2 },
+      { id: 'z', seq: 3 },
+      { id: 'y', seq: 4 },
+      { id: 'c', seq: 5 },
+      { id: 'd', seq: 6 },
+    ]);
+    // The next due fleet but those passed over (#556, 2).
+    expect(ctx.fleets.nextDue(50, ['d', 'c'])?.id).toBe('b');
+    expect(ctx.fleets.nextDue(50, ['d', 'c', 'b', 'z', 'y', 'a'])).toBeNull();
   });
 
   it('finds the due fleets in time order and counts them per player', () => {

@@ -103,24 +103,41 @@ describe('a tick that does not move on (#556, 2)', () => {
     return ctx;
   }
 
-  it('removes a fleet that ran and is due again unchanged, and logs it', () => {
-    const ctx = world();
-    const f = due(ctx.now());
-    ctx.fleets.save(f);
-    const logs: string[] = [];
-    // A transaction that does nothing: the fleet stays as it was.
-    const tx = (() => undefined) as typeof ctx.tx;
-    expect(tick({ ...ctx, tx }, (m) => logs.push(m))).toBe(1);
-    expect(logs).toEqual([
-      `The fleet f1 out ${f.arr} did not move on and was removed`,
-    ]);
-    expect(ctx.fleets.get('f1')).toBeNull();
-  });
-
-  it('stops at a planned start that ran and is due again, after one try to dissolve it', () => {
+  it('keeps a fleet that ran and is due again unchanged, passes over it and alarms the admin once', () => {
     const ctx = world();
     const now = ctx.now();
-    const row = { id: 'u1', start: { at: now - 1 } };
+    const f = { ...due(now), id: 'stuck' };
+    ctx.fleets.save(f);
+    // A later fleet, due after the stuck one: it still runs in this tick.
+    ctx.fleets.save({ ...due(now), id: 'next', arr: now - 100 });
+    // Every save of the stuck fleet is lost: it stays as it was.
+    const fleets = Object.create(ctx.fleets, {
+      save: {
+        value: (x: Fleet) =>
+          x.id === 'stuck' ? undefined : ctx.fleets.save(x),
+      },
+    });
+    const logs: [string, unknown][] = [];
+    const log = (m: string, e: unknown) => logs.push([m, e]);
+    expect(tick({ ...ctx, fleets }, log)).toBe(2);
+    expect(ctx.fleets.get('stuck')).toEqual(f);
+    expect(ctx.fleets.get('next')!.state).toBe('back');
+    expect(logs).toEqual([
+      [
+        `The fleet stuck out ${f.arr} did not move on; it is kept and skipped`,
+        new Error(`Stuck event: fleet stuck out ${f.arr}`),
+      ],
+    ]);
+    // The next tick tries again and alarms no second time.
+    expect(tick({ ...ctx, fleets }, log)).toBe(1);
+    expect(logs).toHaveLength(1);
+    expect(ctx.fleets.get('stuck')).toEqual(f);
+  });
+
+  it('keeps a planned start that ran and is due again, and alarms once', () => {
+    const ctx = world();
+    const now = ctx.now();
+    const row = { id: 'u-stuck', start: { at: now - 1 } };
     const unions = Object.create(ctx.unions, {
       dueStarts: { value: () => [row] },
       get: { value: () => null },
@@ -129,7 +146,7 @@ describe('a tick that does not move on (#556, 2)', () => {
     const tx = (() => undefined) as typeof ctx.tx;
     expect(tick({ ...ctx, tx, unions }, (m) => logs.push(m))).toBe(1);
     expect(logs).toEqual([
-      'The union u1 start did not move on and was removed',
+      'The union u-stuck start did not move on; it is kept and skipped',
     ]);
   });
 
