@@ -14,6 +14,7 @@ import {
   roundRequest,
   roundValues,
   storedValues,
+  switchOn,
 } from './round.ts';
 
 type Values = Record<string, number | boolean>;
@@ -268,5 +269,23 @@ describe('the default of a new round where the running round has no value (#237)
     });
     expect(freshValues(() => 0, [entry(), plain])).toEqual({});
     expect(freshValues(() => 3, [entry(), plain])).toEqual({});
+  });
+});
+
+describe('switchOn (#579)', () => {
+  it('reads the value of the round, or the default when the round has none', () => {
+    // Night protection is off by default: a value of 1 turns it on.
+    expect(switchOn({}, 'nightProtectionOn')).toBe(false);
+    expect(switchOn({ nightProtectionOn: 1 }, 'nightProtectionOn')).toBe(true);
+    expect(switchOn({ marketOn: 0 }, 'marketOn')).toBe(false);
+    expect(switchOn({}, 'marketOn')).toBe(true);
+    expect(switchOn({ guilds: false }, 'guilds')).toBe(false);
+    expect(switchOn({ guilds: true }, 'guilds')).toBe(true);
+  });
+
+  it('throws for a name that is no switch', () => {
+    expect(() => switchOn({}, 'abandonLock')).toThrow(
+      '"abandonLock" is no switch of the round settings (#579).',
+    );
   });
 });
