@@ -13,6 +13,7 @@
 //   the admin's confirmation is no case.
 // While the proxy check warns (proxy-watch.ts), nothing is reported and
 // nothing suspended. Every new case and every suspension is in the audit log.
+import { ACCOUNT_DETECT, ACCOUNT_SUSPEND } from '../../core/bot-brake.ts';
 import { DAY, record } from '../audit.ts';
 import type { CaseKind, Contact, Mark } from '../db/repos/account-watch.ts';
 import type { User } from '../db/repos/players.ts';
@@ -23,9 +24,9 @@ export const MINUTE = 60_000;
 /** How long the marks and contacts are kept, and closed cases after closing. */
 export const KEEP = 30 * DAY;
 
-/** The keys of the switches in the table `settings`. */
-export const DETECT = 'accountDetect';
-export const SUSPEND = 'accountSuspend';
+/** The keys of the switches in the table `settings` (core/bot-brake.ts). */
+export const DETECT = ACCOUNT_DETECT;
+export const SUSPEND = ACCOUNT_SUSPEND;
 
 /** The last sweep of the multiple accounts (a time in the table `settings`). */
 export const SWEPT = 'accountSwept';

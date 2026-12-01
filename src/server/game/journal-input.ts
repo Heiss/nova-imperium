@@ -80,6 +80,9 @@ export const INPUT: Readonly<Record<string, Spec>> = {
   // Friends.
   requestFriend: { name: 'seatByName' },
   answerFriend: { uid: 'seat', accept: 'keep' },
+  askSharedConnection: { name: 'seatByName' },
+  answerSharedConnection: { uid: 'seat', accept: 'keep' },
+  endSharedConnection: { uid: 'seat' },
   cancelFriend: { uid: 'seat' },
   removeFriend: { uid: 'seat' },
   // Guilds and their chat: names, tags, descriptions and texts only as length.
@@ -121,6 +124,8 @@ export const INPUT: Readonly<Record<string, Spec>> = {
   // The admin.
   settings: { settings: 'keep' },
   botSettings: { settings: 'keep' },
+  confirmSharedConnection: { one: 'seat', other: 'seat' },
+  closeAccountCase: { id: 'keep' },
   reset: 'scalars',
   endzeit: { minutes: 'keep' },
   closeRound: {},

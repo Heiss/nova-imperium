@@ -1,0 +1,230 @@
+// The shared connections and the admin's view of the account watch (#540):
+// asked, agreed, confirmed, ended; the cases with names; the audit entries of
+// the admin's actions.
+import { describe, expect, it } from 'vitest';
+import type { AuditEntry } from '../audit.ts';
+import { reportCase, raiseWarning, WARNINGS } from './account-watch.ts';
+import { runAction } from './dispatch.ts';
+import { addUser, testCtx, type TestCtx } from '../test-helpers.ts';
+import {
+  CONNECTION_ERROR,
+  connectionsOf,
+  watchView,
+} from './shared-connections.ts';
+import { stateFor } from './state.ts';
+
+const NOON = Date.UTC(2026, 11, 1, 12, 0, 0);
+
+function world(): TestCtx {
+  const ctx = testCtx(NOON);
+  addUser(ctx, 'Anna');
+  addUser(ctx, 'Bert');
+  addUser(ctx, 'Ada', { admin: true });
+  return ctx;
+}
+
+/** The entry the app audits an admin action with; the handler fills in its detail. */
+const audited = (action: string): AuditEntry => ({
+  category: 'admin.write',
+  action,
+  actor: 'u_Ada',
+});
+
+const act = (ctx: TestCtx, who: string, action: Record<string, unknown>) =>
+  runAction(ctx, `u_${who}`, action as never);
+
+describe('a shared connection', () => {
+  it('is asked by name, agreed by the other and confirmed by the admin', () => {
+    const ctx = world();
+    expect(
+      act(ctx, 'Anna', { type: 'askSharedConnection', name: 'bert' }),
+    ).toBe(
+      'Gemeinsamer Anschluss mit Bert gemeldet. Bert muss ihn noch bestätigen.',
+    );
+    expect(connectionsOf(ctx, 'u_Anna')).toEqual([
+      { uid: 'u_Bert', asker: true, agreed: false, confirmed: false },
+    ]);
+    expect(connectionsOf(ctx, 'u_Bert')).toEqual([
+      { uid: 'u_Anna', asker: false, agreed: false, confirmed: false },
+    ]);
+    expect(() =>
+      act(ctx, 'Ada', {
+        type: 'confirmSharedConnection',
+        one: 'u_Anna',
+        other: 'u_Bert',
+      }),
+    ).toThrow(CONNECTION_ERROR.notAgreed);
+    expect(
+      act(ctx, 'Bert', {
+        type: 'answerSharedConnection',
+        uid: 'u_Anna',
+        accept: true,
+      }),
+    ).toBe('Gemeinsamen Anschluss bestätigt. Die Spielleitung prüft ihn noch.');
+    // The app audits the action with its entry; the handler names the pair.
+    const event = audited('confirmSharedConnection');
+    expect(
+      runAction(
+        ctx,
+        'u_Ada',
+        { type: 'confirmSharedConnection', one: 'u_Bert', other: 'u_Anna' },
+        event,
+      ),
+    ).toBe('Gemeinsamer Anschluss von Bert und Anna bestätigt.');
+    expect(event.detail).toEqual({ pair: ['u_Anna', 'u_Bert'] });
+    expect(connectionsOf(ctx, 'u_Bert')).toEqual([
+      { uid: 'u_Anna', asker: false, agreed: true, confirmed: true },
+    ]);
+  });
+
+  it('is refused for an unknown player, oneself, twice, and answered only by the other', () => {
+    const ctx = world();
+    expect(() =>
+      act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Nobody' }),
+    ).toThrow(CONNECTION_ERROR.unknown);
+    expect(() =>
+      act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Anna' }),
+    ).toThrow(CONNECTION_ERROR.self);
+    act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Bert' });
+    expect(() =>
+      act(ctx, 'Bert', { type: 'askSharedConnection', name: 'Anna' }),
+    ).toThrow(CONNECTION_ERROR.exists);
+    expect(() =>
+      act(ctx, 'Anna', {
+        type: 'answerSharedConnection',
+        uid: 'u_Bert',
+        accept: true,
+      }),
+    ).toThrow(CONNECTION_ERROR.notAsked);
+    expect(() =>
+      act(ctx, 'Anna', { type: 'endSharedConnection', uid: 'u_Ada' }),
+    ).toThrow(CONNECTION_ERROR.none);
+  });
+
+  it('is refused by the other, or ended by either player', () => {
+    const ctx = world();
+    act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Bert' });
+    expect(
+      act(ctx, 'Bert', {
+        type: 'answerSharedConnection',
+        uid: 'u_Anna',
+        accept: false,
+      }),
+    ).toBe('Gemeinsamen Anschluss abgelehnt.');
+    expect(connectionsOf(ctx, 'u_Anna')).toEqual([]);
+    act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Bert' });
+    expect(
+      act(ctx, 'Bert', { type: 'endSharedConnection', uid: 'u_Anna' }),
+    ).toBe('Gemeinsamer Anschluss beendet.');
+    expect(connectionsOf(ctx, 'u_Bert')).toEqual([]);
+  });
+
+  it('is confirmed only by the admin, for players that exist', () => {
+    const ctx = world();
+    expect(() =>
+      act(ctx, 'Anna', {
+        type: 'confirmSharedConnection',
+        one: 'u_Anna',
+        other: 'u_Bert',
+      }),
+    ).toThrow('Nur der Admin darf das.');
+    expect(() =>
+      act(ctx, 'Ada', {
+        type: 'confirmSharedConnection',
+        one: 'u_Gone',
+        other: 'u_Bert',
+      }),
+    ).toThrow(CONNECTION_ERROR.unknown);
+  });
+});
+
+describe('the admin view of the account watch', () => {
+  it('names the accounts of the cases and the pairs, the contacts by sender, and the warning', () => {
+    const ctx = world();
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {
+      contacts: [{ sender: 'u_Bert', kind: 'transport', at: NOON - 5 }],
+    });
+    reportCase(ctx, 'sharing', ['u_Gone'], { minute: NOON });
+    act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Bert' });
+    act(ctx, 'Bert', {
+      type: 'answerSharedConnection',
+      uid: 'u_Anna',
+      accept: true,
+    });
+    raiseWarning(ctx, 2, () => {});
+    const view = watchView(ctx);
+    expect(view.cases).toEqual([
+      {
+        id: 2,
+        kind: 'sharing',
+        members: [{ id: 'u_Gone', name: '(gelöscht)' }],
+        first: NOON,
+        last: NOON,
+        times: 1,
+        contacts: [],
+        closed: null,
+      },
+      {
+        id: 1,
+        kind: 'multiple',
+        members: [
+          { id: 'u_Anna', name: 'Anna' },
+          { id: 'u_Bert', name: 'Bert' },
+        ],
+        first: NOON,
+        last: NOON,
+        times: 1,
+        contacts: [{ sender: 'Bert', kind: 'transport', at: NOON - 5 }],
+        closed: null,
+      },
+    ]);
+    expect(view.connections).toEqual([
+      {
+        one: { id: 'u_Anna', name: 'Anna' },
+        other: { id: 'u_Bert', name: 'Bert' },
+        agreed: NOON,
+        confirmed: null,
+      },
+    ]);
+    expect(view.warning).toEqual({ text: WARNINGS[2], at: NOON });
+  });
+
+  it('reaches only the admin in the state; every player gets the own connections', () => {
+    const ctx = world();
+    act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Bert' });
+    const anna = stateFor(ctx, ctx.players.get('u_Anna')!) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(anna.accountWatch).toBeNull();
+    expect(anna.sharedConnections).toEqual([
+      { uid: 'u_Bert', asker: true, agreed: false, confirmed: false },
+    ]);
+    const ada = stateFor(ctx, ctx.players.get('u_Ada')!) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(ada.accountWatch).toEqual({
+      cases: [],
+      connections: [],
+      warning: null,
+    });
+  });
+
+  it('closes a case once, audited', () => {
+    const ctx = world();
+    reportCase(ctx, 'sharing', ['u_Anna'], {});
+    const event = audited('closeAccountCase');
+    expect(
+      runAction(ctx, 'u_Ada', { type: 'closeAccountCase', id: 1 }, event),
+    ).toBe('Fall erledigt.');
+    expect(event.detail).toEqual({ case: 1 });
+    expect(watchView(ctx).cases[0]!.closed).toBe(NOON);
+    expect(() => act(ctx, 'Ada', { type: 'closeAccountCase', id: 1 })).toThrow(
+      'Diesen offenen Fall gibt es nicht.',
+    );
+    expect(() => act(ctx, 'Anna', { type: 'closeAccountCase', id: 1 })).toThrow(
+      'Nur der Admin darf das.',
+    );
+  });
+});

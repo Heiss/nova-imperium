@@ -41,6 +41,10 @@ export interface BotSetting {
   explain: string;
 }
 
+/** The switches of the account watch (#540), off by default; the labels are [V]. */
+export const ACCOUNT_DETECT = 'accountDetect';
+export const ACCOUNT_SUSPEND = 'accountSuspend';
+
 const SWITCH = [
   { value: 1, label: 'An' },
   { value: 0, label: 'Aus' },
@@ -97,6 +101,26 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     choices: SWITCH,
     explain:
       'An: Der Spieler erhält einen Bericht, wenn eine Bremse eingeschaltet wird, und eine abgelehnte Aktion nennt die Bremse. Aus: Eine abgelehnte Aktion zeigt nur den allgemeinen Hinweis auf zu viele Aktionen; nichts verrät die Bremse.',
+  },
+  {
+    key: ACCOUNT_DETECT,
+    label: 'Erkennung von Kontoteilung und Mehrfachkonten',
+    min: 0,
+    max: 1,
+    def: 0,
+    choices: SWITCH,
+    explain:
+      'An: Der Server speichert zu jeder Aktion nur gesalzene Prüfsummen von Adresse, Sitzung und Gerät, 30 Tage lang, und meldet Verdachtsfälle im Bereich „Mehrfachkonten“. Aus: Nichts wird gespeichert oder gemeldet.',
+  },
+  {
+    key: ACCOUNT_SUSPEND,
+    label: 'Automatisch sperren',
+    min: 0,
+    max: 1,
+    def: 0,
+    choices: SWITCH,
+    explain:
+      'An: Bei einem neuen Verdachtsfall werden die beteiligten Konten gesperrt, bis die Spielleitung entscheidet. Wirkt nur, wenn die Erkennung an ist.',
   },
 ];
 
