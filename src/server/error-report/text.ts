@@ -23,17 +23,43 @@ const IPV4 = /(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/g;
 const IPV6 = /(?<![\w:])[0-9a-f:]{3,39}(?![\w:])/gi;
 const ipv6 = (run: string): string =>
   run.includes('::') || run.split(':').length === 8 ? '[IP]' : run;
-// Any address with an @ and a dot after it, the odd ones too; not a frame of
-// a browser stack (`fn@/assets/app.js`), whose @ is followed by a slash.
-const EMAIL = /[^\s@]*@(?!\/)[^\s@]+\.[^\s@]+/g;
-const QUERY_URL = /\b[a-z][a-z\d+.-]*:\/\/[^\s?#]*\?\S*/gi;
-const ORIGIN = /\b[a-z][a-z\d+.-]*:\/\/[^\s/?#]+/gi;
 // The ids of the game: players `u_…`, guilds `g_…`, planets and moons by
 // their place (`p1_2_3`, `m1_2_3`).
 const GAME_ID = /(?<![\w-])(?:[ug]_[\w-]+|[pm]\d+_\d+_\d+)(?![\w-])/g;
 // The folders of the game in a path: a path of the machine before them
 // (`/home/someone/nova/`) is cut, so it names no person.
 const CODE_DIR = /\/(?:src|dist|node_modules)\//;
+
+const SCHEME = /[a-z\d+.-]/i;
+
+/**
+ * A word with a URL: a URL with a query becomes „[URL]“, any other loses its
+ * scheme and host, the address of the instance. Word by word, so it stays
+ * linear (the rule of #367).
+ */
+function urlWord(word: string): string {
+  const at = word.indexOf('://');
+  if (at < 0) return word;
+  let start = at;
+  while (start > 0 && SCHEME.test(word[start - 1]!)) start--;
+  if (start === at) return word;
+  const rest = word.slice(at + 3);
+  if (rest.includes('?')) return `${word.slice(0, start)}[URL]`;
+  const host = rest.search(/[/#]/);
+  return word.slice(0, start) + (host < 0 ? '' : rest.slice(host));
+}
+
+/**
+ * A word with an @ and a dot after it is an email address, the odd ones too;
+ * not a frame of a browser stack (`fn@/assets/app.js`), whose @ is followed
+ * by a slash.
+ */
+function emailWord(word: string): string {
+  const after = word.slice(word.indexOf('@') + 1);
+  return word.includes('@') && !after.startsWith('/') && /.\../.test(after)
+    ? '[email]'
+    : word;
+}
 
 /** A word of a stack without the path of the machine before the code of the game. */
 function shortPath(word: string): string {
@@ -64,16 +90,13 @@ export function namesPattern(names: readonly string[]): RegExp | null {
 /** A text of the error log as it may stand in a public report. */
 export function publicText(text: string, names: RegExp | null): string {
   let out = scrub(text)
-    .replace(QUERY_URL, '[URL]')
-    .replace(ORIGIN, '')
     .split(/(\s+)/)
-    .map(shortPath)
+    .map((word) => emailWord(shortPath(urlWord(word))))
     .join('')
     .replace(GAME_ID, '[id]')
     .replace(COORDS, '[Koordinaten]')
     .replace(IPV4, '[IP]')
     .replace(IPV6, ipv6)
-    .replace(EMAIL, '[email]')
     .replace(LONG_NUMBER, '[Zahl]');
   if (names) out = out.replace(names, '[Name]');
   return out;

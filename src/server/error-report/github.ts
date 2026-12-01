@@ -50,37 +50,29 @@ const GITHUB: Endpoints = {
 
 type Json = Record<string, unknown>;
 
-/** The client of the App with its client ID and secret, through `fetch`. */
-export function githubApi(
-  clientId: string,
-  clientSecret: string,
-  fetcher: Fetch,
-  now: () => number,
-  at: Endpoints = GITHUB,
-): GithubApi {
-  const call = async (
-    what: string,
-    url: string,
-    init: RequestInit,
-  ): Promise<Json> => {
+type Call = (what: string, url: string, init: RequestInit) => Promise<Json>;
+
+/** A call of GitHub: its JSON, or a GithubError with the status of a refusal. */
+const caller =
+  (fetcher: Fetch): Call =>
+  async (what, url, init) => {
     const res = await fetcher(url, init);
     if (!res.ok) throw new GithubError(res.status, what);
     return (await res.json()) as Json;
   };
-  const api = (what: string, token: string, path: string, body?: Json) =>
-    call(what, `${at.api}${path}`, {
-      method: body ? 'POST' : 'GET',
-      headers: {
-        accept: 'application/vnd.github+json',
-        authorization: `Bearer ${token}`,
-        'x-github-api-version': '2022-11-28',
-        'user-agent': 'nova-imperium',
-        ...(body ? { 'content-type': 'application/json' } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-  const tokens = async (what: string, form: Record<string, string>) => {
-    const j = await call(what, `${at.web}/login/oauth/access_token`, {
+
+/** The OAuth of the App: the way to GitHub and the tokens. */
+function oauth(
+  call: Call,
+  web: string,
+  client: { id: string; secret: string },
+  now: () => number,
+): Pick<GithubApi, 'authorizeUrl' | 'exchange' | 'refresh'> {
+  const tokens = async (
+    what: string,
+    form: Record<string, string>,
+  ): Promise<Tokens> => {
+    const j = await call(what, `${web}/login/oauth/access_token`, {
       method: 'POST',
       headers: {
         accept: 'application/json',
@@ -88,8 +80,8 @@ export function githubApi(
         'user-agent': 'nova-imperium',
       },
       body: JSON.stringify({
-        client_id: clientId,
-        client_secret: clientSecret,
+        client_id: client.id,
+        client_secret: client.secret,
         ...form,
       }),
     });
@@ -104,13 +96,39 @@ export function githubApi(
   };
   return {
     authorizeUrl: (state) =>
-      `${at.web}/login/oauth/authorize?client_id=${encodeURIComponent(clientId)}&state=${encodeURIComponent(state)}`,
+      `${web}/login/oauth/authorize?client_id=${encodeURIComponent(client.id)}&state=${encodeURIComponent(state)}`,
     exchange: (code) => tokens('the connection', { code }),
     refresh: (refresh) =>
       tokens('the renewal', {
         grant_type: 'refresh_token',
         refresh_token: refresh,
       }),
+  };
+}
+
+/** A call of the REST API with the token: a GET, or a POST of `body`. */
+const restOf =
+  (call: Call, apiUrl: string) =>
+  (what: string, token: string, path: string, body?: Json) =>
+    call(what, `${apiUrl}${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: `Bearer ${token}`,
+        'x-github-api-version': '2022-11-28',
+        'user-agent': 'nova-imperium',
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+
+/** The issues of the repository of the game. */
+function issues(
+  call: Call,
+  apiUrl: string,
+): Pick<GithubApi, 'find' | 'create' | 'comment'> {
+  const api = restOf(call, apiUrl);
+  return {
     async find(token, fingerprint) {
       const q = `repo:${REPORT_REPO} is:issue label:${REPORT_LABEL} "${fingerprint}" in:body`;
       const j = await api(
@@ -145,5 +163,20 @@ export function githubApi(
         { body },
       );
     },
+  };
+}
+
+/** The client of the App with its client ID and secret, through `fetch`. */
+export function githubApi(
+  clientId: string,
+  clientSecret: string,
+  fetcher: Fetch,
+  now: () => number,
+  at: Endpoints = GITHUB,
+): GithubApi {
+  const call = caller(fetcher);
+  return {
+    ...oauth(call, at.web, { id: clientId, secret: clientSecret }, now),
+    ...issues(call, at.api),
   };
 }

@@ -57,6 +57,20 @@ describe('the public text of a report (#549)', () => {
     ).toBe('GET [URL] failed; at fn (/assets/app-1.js:2:3)');
   });
 
+  it('removes the host of a URL without a path, and leaves a word without a scheme', () => {
+    expect(publicText('see https://nova.example.org now', null)).toBe(
+      'see  now',
+    );
+    expect(publicText('see https://nova.example.org#top', null)).toBe(
+      'see #top',
+    );
+    expect(publicText('a ://b and (x://h/p)', null)).toBe('a ://b and (/p)');
+    expect(publicText('fn@https://h.test/a.js:1:2', null)).toBe('fn@/a.js:1:2');
+    expect(publicText('mail me@host.tld and fn@/x.js and a@b', null)).toBe(
+      'mail [email] and fn@/x.js and a@b',
+    );
+  });
+
   it('cuts the path of the machine before the code of the game', () => {
     expect(
       publicText(

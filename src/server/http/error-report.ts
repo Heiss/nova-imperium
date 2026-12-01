@@ -68,76 +68,94 @@ async function written<T>(
   }
 }
 
+type AdminWork = (
+  work: (call: Call, u: User) => ReturnType<Handler>,
+) => Handler;
+
+/** The audit entry of an admin write of the reports. */
+const entry = (action: string, u: User, call: Call): AuditEntry => ({
+  category: 'admin.write',
+  action,
+  actor: u.id,
+  requestId: call.requestId,
+});
+
+/** The routes of the connection: its state, to GitHub and back, its end and the switch. */
+function connectionRoutes(
+  ctx: Ctx,
+  deps: ReportDeps,
+  admin: AdminWork,
+): Record<string, Handler> {
+  const status = () => ({ json: { github: reportStatus(ctx, deps) } });
+  return {
+    'POST /api/admin/github': admin(status),
+    'POST /api/admin/github/start': admin((_call, u) => ({
+      json: { url: connectUrl(ctx, deps, u.id) },
+    })),
+    'POST /api/admin/github/connect': admin(async (call, u) => {
+      await written(ctx, entry('githubConnect', u, call), () =>
+        github(() =>
+          connect(
+            ctx,
+            deps,
+            u.id,
+            str(call.body.code, 100),
+            str(call.body.state, 100),
+          ),
+        ),
+      );
+      return status();
+    }),
+    'POST /api/admin/github/disconnect': admin(async (call, u) => {
+      await written(ctx, entry('githubDisconnect', u, call), () =>
+        disconnect(ctx),
+      );
+      return status();
+    }),
+    'POST /api/admin/github/auto': admin(async (call, u) => {
+      const e = entry('githubAuto', u, call);
+      await written(ctx, e, () => {
+        const on = call.body.on;
+        if (typeof on !== 'boolean') return fail('Bitte an oder aus wählen.');
+        e.detail = { on };
+        setAuto(ctx, on);
+      });
+      return status();
+    }),
+  };
+}
+
+/** „Jetzt an GitHub melden“ of the tab „Fehler“: every kind, or the kind of one error of the list by its id. */
+function reportRoute(ctx: Ctx, deps: ReportDeps, admin: AdminWork): Handler {
+  return admin(async (call, u) => {
+    let kind: string | undefined;
+    if (call.body.id !== undefined) {
+      const id = Number(call.body.id);
+      kind =
+        (Number.isInteger(id) && errorKindOf(ctx, id)) ||
+        fail('Diesen Fehler gibt es nicht mehr.');
+    }
+    const result = await github(() => reportErrors(ctx, deps, u.id, kind));
+    return { json: { msg: reportNote(result) } };
+  });
+}
+
 export function errorReportRoutes(
   d: AppDeps,
   sessionUser: (call: Call) => User,
   deps: ReportDeps = reportDeps(d),
 ): { routes: Record<string, Handler>; sweep: () => void } {
   const { ctx } = d;
-  const admin =
-    (work: (call: Call, u: User) => ReturnType<Handler>): Handler =>
-    (call) => {
-      const u = sessionUser(call);
-      requireAdmin(u);
-      if (u.vacation !== null) fail(VACATION_REFUSED);
-      return work(call, u);
-    };
-  const entry = (action: string, u: User, call: Call): AuditEntry => ({
-    category: 'admin.write',
-    action,
-    actor: u.id,
-    requestId: call.requestId,
-  });
-  const status = () => ({ json: { github: reportStatus(ctx, deps) } });
+  const admin: AdminWork = (work) => (call) => {
+    const u = sessionUser(call);
+    requireAdmin(u);
+    if (u.vacation !== null) fail(VACATION_REFUSED);
+    return work(call, u);
+  };
   return {
     routes: {
-      'POST /api/admin/github': admin(status),
-      'POST /api/admin/github/start': admin((_call, u) => ({
-        json: { url: connectUrl(ctx, deps, u.id) },
-      })),
-      'POST /api/admin/github/connect': admin(async (call, u) => {
-        await written(ctx, entry('githubConnect', u, call), () =>
-          github(() =>
-            connect(
-              ctx,
-              deps,
-              u.id,
-              str(call.body.code, 100),
-              str(call.body.state, 100),
-            ),
-          ),
-        );
-        return status();
-      }),
-      'POST /api/admin/github/disconnect': admin(async (call, u) => {
-        await written(ctx, entry('githubDisconnect', u, call), () =>
-          disconnect(ctx),
-        );
-        return status();
-      }),
-      'POST /api/admin/github/auto': admin(async (call, u) => {
-        const e = entry('githubAuto', u, call);
-        await written(ctx, e, () => {
-          const on = call.body.on;
-          if (typeof on !== 'boolean') return fail('Bitte an oder aus wählen.');
-          e.detail = { on };
-          setAuto(ctx, on);
-        });
-        return status();
-      }),
-      // „Jetzt an GitHub melden“ of the tab „Fehler“: every kind, or the
-      // kind of one error of the list by its id.
-      'POST /api/admin/github/report': admin(async (call, u) => {
-        let kind: string | undefined;
-        if (call.body.id !== undefined) {
-          const id = Number(call.body.id);
-          kind =
-            (Number.isInteger(id) && errorKindOf(ctx, id)) ||
-            fail('Diesen Fehler gibt es nicht mehr.');
-        }
-        const result = await github(() => reportErrors(ctx, deps, u.id, kind));
-        return { json: { msg: reportNote(result) } };
-      }),
+      ...connectionRoutes(ctx, deps, admin),
+      'POST /api/admin/github/report': reportRoute(ctx, deps, admin),
     },
     // The switch „Fehler automatisch an GitHub melden“: the hourly sweep
     // reports; a failure goes into the error log, never to the admin.

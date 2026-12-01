@@ -13,7 +13,7 @@ export interface SmtpConfig {
 }
 
 /** The GitHub App of the error reports (#549); the owner creates it. */
-export interface GithubAppConfig {
+interface GithubAppConfig {
   clientId: string;
   clientSecret: string;
 }

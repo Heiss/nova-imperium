@@ -40,7 +40,7 @@ const STATE_MS = 10 * 60_000;
 /** The token is renewed this long before it expires. */
 const RENEW_MS = 60_000;
 /** The key of the admin switch in `settings`. */
-export const AUTO_KEY = 'errorReportAuto';
+const AUTO_KEY = 'errorReportAuto';
 
 /** The state of the reports as the admin's tab „Fehler“ shows it; never a token. */
 export interface ReportStatus {
@@ -278,45 +278,74 @@ interface Reported {
   written: number;
 }
 
-/** One kind reported: a new issue, a comment on the issue another instance opened, or a comment on a repetition. */
+/** The occurrences of a kind after `after`. */
+const countAfter = (kind: Kind, after: number): number =>
+  kind.rows.filter((r) => r.time > after).reduce((n, r) => n + r.count, 0);
+
+type Outcome = 'created' | 'commented' | 'waiting' | 'none';
+
+/** A kind this instance reported before: a comment on what is new, at most one an hour. */
+async function repeat(
+  ctx: Ctx,
+  github: GithubApi,
+  token: string,
+  kind: Kind,
+  done: Reported,
+): Promise<{ outcome: Outcome; issue: number }> {
+  const again = countAfter(kind, done.covered);
+  if (!again) return { outcome: 'none', issue: done.issue };
+  if (ctx.now() - done.written < HOUR)
+    return { outcome: 'waiting', issue: done.issue };
+  await github.comment(token, done.issue, repeatComment(kind.facts, again));
+  return { outcome: 'commented', issue: done.issue };
+}
+
+/** A kind new to this instance: within the day's limit, a comment on the issue another instance opened, or a new issue. */
+async function first(
+  ctx: Ctx,
+  github: GithubApi,
+  token: string,
+  kind: Kind,
+): Promise<{ outcome: Outcome; issue: number }> {
+  const now = ctx.now();
+  const today = ctx.db
+    .prepare('SELECT COUNT(*) AS n FROM error_reports WHERE first >= ?')
+    .get(now - (now % DAY)) as { n: number };
+  if (today.n >= NEW_KINDS_PER_DAY) return { outcome: 'waiting', issue: 0 };
+  const f = kind.facts;
+  const found = await github.find(token, f.fingerprint);
+  if (found === null)
+    return {
+      outcome: 'created',
+      issue: await github.create(token, issueTitle(f), issueBody(f)),
+    };
+  await github.comment(
+    token,
+    found,
+    repeatComment(f, countAfter(kind, -Infinity)),
+  );
+  return { outcome: 'commented', issue: found };
+}
+
+/** One kind reported, remembered and written into the audit log. */
 async function reportKind(
   ctx: Ctx,
   github: GithubApi,
   token: string,
   kind: Kind,
   actor: string | null,
-): Promise<'created' | 'commented' | 'waiting' | 'none'> {
+): Promise<Outcome> {
   const f = kind.facts;
-  const now = ctx.now();
   const done = ctx.db
     .prepare(
       'SELECT issue, covered, written FROM error_reports WHERE fingerprint = ?',
     )
     .get(f.fingerprint) as Reported | undefined;
-  const count = (after: number): number =>
-    kind.rows.filter((r) => r.time > after).reduce((n, r) => n + r.count, 0);
-  let issue: number;
-  let made = false;
-  if (done) {
-    const again = count(done.covered);
-    if (!again) return 'none';
-    if (now - done.written < HOUR) return 'waiting';
-    await github.comment(token, done.issue, repeatComment(f, again));
-    issue = done.issue;
-  } else {
-    const today = ctx.db
-      .prepare('SELECT COUNT(*) AS n FROM error_reports WHERE first >= ?')
-      .get(now - (now % DAY)) as { n: number };
-    if (today.n >= NEW_KINDS_PER_DAY) return 'waiting';
-    const found = await github.find(token, f.fingerprint);
-    if (found !== null) {
-      await github.comment(token, found, repeatComment(f, count(-Infinity)));
-      issue = found;
-    } else {
-      issue = await github.create(token, issueTitle(f), issueBody(f));
-      made = true;
-    }
-  }
+  const { outcome, issue } = done
+    ? await repeat(ctx, github, token, kind, done)
+    : await first(ctx, github, token, kind);
+  if (outcome === 'none' || outcome === 'waiting') return outcome;
+  const now = ctx.now();
   ctx.db
     .prepare(
       `INSERT INTO error_reports (fingerprint, issue, first, covered, written)
@@ -329,9 +358,9 @@ async function reportKind(
     category: 'admin.write',
     action: 'errorReport',
     actor,
-    detail: { fingerprint: f.fingerprint, issue, made },
+    detail: { fingerprint: f.fingerprint, issue, made: outcome === 'created' },
   });
-  return made ? 'created' : 'commented';
+  return outcome;
 }
 
 // One report at a time, so a kind never gets two issues from this instance.
