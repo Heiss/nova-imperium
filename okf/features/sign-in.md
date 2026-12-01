@@ -66,7 +66,10 @@ gave `0`). Own pull request after #395 (98a).
   authenticator is reset only by the admin (103c); „Passwort vergessen“ with
   an authenticator asks for its code too (104). **[E]** The secret is stored
   plain in the database, like the VAPID key, never in the journal, the audit
-  log, the error log, an export or the state (127a). **[V]** Own RFC 6238 on
+  log, the error log, an export or the state (127a). **[E]** Replaced on
+  2026-12-01 (owner, #620): the TOTP secret and the VAPID private key are
+  encrypted with AES-GCM under a key from `NOVA_DATA_KEY_FILE`, never kept
+  in `/data`. **[V]** Own RFC 6238 on
   node:crypto (SHA-1, 6 digits, 30 s, ±1 step, five attempts, a used step
   refused again); the QR code by `qrcode-generator` on the client after the
   supply-chain check, pinned exactly.
