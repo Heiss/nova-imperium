@@ -256,10 +256,10 @@ class SqliteAccountWatch implements AccountWatch {
     field: 'agreed' | 'confirmed',
     at: number,
   ): void {
-    const column = field === 'agreed' ? 'agreed' : 'confirmed';
+    // `field` is one of the two column names (its type).
     this.db
       .prepare(
-        `UPDATE shared_connections SET ${column} = ? WHERE low = ? AND high = ?`,
+        `UPDATE shared_connections SET ${field} = ? WHERE low = ? AND high = ?`,
       )
       .run(at, ...pair(one, other));
   }

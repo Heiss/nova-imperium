@@ -200,6 +200,13 @@ describe('the private addresses', () => {
       'fec0::1',
       '::ffff:8.8.8.8',
       'unknown',
+      // Anchored: an address with something before or after is no IPv4
+      // address, and the IPv6 prefixes count only at the start.
+      'x10.0.0.1',
+      '10.0.0.1x',
+      '10.0.0.1::ffff:',
+      '2001:fc::1',
+      '2001:fe80::1',
     ])
       expect(isPrivateAddress(address), address).toBe(false);
   });

@@ -66,17 +66,16 @@ export function isSharing(
   marks: readonly Mark[],
   known: (device: string) => boolean,
 ): boolean {
-  return marks.some((one, index) =>
-    marks
-      .slice(index + 1)
-      .some(
-        (other) =>
-          one.session !== other.session &&
-          one.address !== other.address &&
-          (!known(one.device) ||
-            !known(other.device) ||
-            (one.device === other.device && one.version !== other.version)),
-      ),
+  // Each pair is seen twice, and a mark with itself never counts: one session.
+  return marks.some((one) =>
+    marks.some(
+      (other) =>
+        one.session !== other.session &&
+        one.address !== other.address &&
+        (!known(one.device) ||
+          !known(other.device) ||
+          (one.device === other.device && one.version !== other.version)),
+    ),
   );
 }
 

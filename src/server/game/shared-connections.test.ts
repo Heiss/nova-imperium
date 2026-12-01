@@ -138,6 +138,50 @@ describe('a shared connection', () => {
   });
 });
 
+describe('the words and the plain calls (#540)', () => {
+  it('pin every refusal', () => {
+    expect(CONNECTION_ERROR).toEqual({
+      unknown: 'Spieler nicht gefunden.',
+      self: 'Das bist du selbst.',
+      exists:
+        'Mit diesem Spieler ist bereits ein gemeinsamer Anschluss gemeldet.',
+      none: 'Diesen gemeinsamen Anschluss gibt es nicht.',
+      notAsked: 'Diese Anfrage gibt es nicht.',
+      notAgreed:
+        'Beide Spieler müssen den gemeinsamen Anschluss erst bestätigen.',
+      confirmed: 'Dieser gemeinsame Anschluss ist bereits bestätigt.',
+    });
+  });
+
+  it('confirm and close without an audit entry, and refuse a second confirmation', () => {
+    const ctx = world();
+    act(ctx, 'Anna', { type: 'askSharedConnection', name: 'Bert' });
+    act(ctx, 'Bert', {
+      type: 'answerSharedConnection',
+      uid: 'u_Anna',
+      accept: true,
+    });
+    expect(
+      act(ctx, 'Ada', {
+        type: 'confirmSharedConnection',
+        one: 'u_Anna',
+        other: 'u_Bert',
+      }),
+    ).toBe('Gemeinsamer Anschluss von Anna und Bert bestätigt.');
+    expect(() =>
+      act(ctx, 'Ada', {
+        type: 'confirmSharedConnection',
+        one: 'u_Anna',
+        other: 'u_Bert',
+      }),
+    ).toThrow('Dieser gemeinsame Anschluss ist bereits bestätigt.');
+    reportCase(ctx, 'sharing', ['u_Anna'], {});
+    expect(act(ctx, 'Ada', { type: 'closeAccountCase', id: 1 })).toBe(
+      'Fall erledigt.',
+    );
+  });
+});
+
 describe('the admin view of the account watch', () => {
   it('names the accounts of the cases and the pairs, the contacts by sender, and the warning', () => {
     const ctx = world();

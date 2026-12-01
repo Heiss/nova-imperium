@@ -183,6 +183,51 @@ describe('the watch of the requests', () => {
     ]);
   });
 
+  it('reads the device from the User-Agent', () => {
+    const { ctx, watch } = world();
+    watch.action(
+      ctx.players.get('u_Anna')!,
+      request('203.0.113.5', { 'user-agent': PHONE }),
+      't',
+    );
+    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))[0]!.device).toBe(
+      keyed(SALT, 'device:mobile:safari'),
+    );
+  });
+
+  it('counts the requests of each address apart', () => {
+    const { ctx, watch } = world();
+    watch.action(ctx.players.get('u_Anna')!, request('203.0.113.1'), undefined);
+    watch.action(ctx.players.get('u_Bert')!, request('203.0.113.2'), undefined);
+    for (let index = 0; index < 220; index++)
+      watch.request(request(`198.51.100.${index % 200}`));
+    expect(proxyWarning(ctx)).toBeNull();
+  });
+
+  it('sweeps nothing while the warning stands', () => {
+    const { ctx, watch } = world();
+    const anna = ctx.players.get('u_Anna')!;
+    const bert = ctx.players.get('u_Bert')!;
+    watch.action(anna, request('203.0.113.9'), 'a');
+    watch.action(bert, request('203.0.113.9'), 'b');
+    ctx.accountWatch.contact({
+      sender: 'u_Anna',
+      receiver: 'u_Bert',
+      kind: 'attack',
+      at: NOON,
+    });
+    // A warning that stands, raised after the marks (they stay here).
+    ctx.admin.putSettings([
+      ['proxyWarning', 1],
+      ['proxyWarningAt', NOON],
+    ]);
+    watch.sweep();
+    expect(ctx.accountWatch.cases()).toEqual([]);
+    ctx.clock.t = NOON + DAY + 1;
+    watch.sweep();
+    expect(ctx.accountWatch.cases()).toHaveLength(1);
+  });
+
   it('keeps no mark without a session token', () => {
     const { ctx, watch } = world();
     watch.action(ctx.players.get('u_Anna')!, request('203.0.113.5'), undefined);

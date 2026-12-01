@@ -3,7 +3,7 @@
 // minute, judged by the known devices; one address and a contact; a
 // confirmed pair; the automatic suspension on and off; the pause behind a
 // proxy; nothing kept while the detection is off; 30 days.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DAY } from '../audit.ts';
 import type { Mark } from '../db/repos/account-watch.ts';
 import type { Fleet } from '../../core/types.ts';
@@ -497,5 +497,72 @@ describe('a fleet that arrives (#540)', () => {
     acts(own, NOON, mark('s1', 'same'));
     transportTo(own, 'u_Anna');
     expect(own.db.prepare('SELECT * FROM account_contacts').all()).toEqual([]);
+  });
+});
+
+describe('the fixed words and keys (#540)', () => {
+  it('pin the reasons of a suspension and the keys of the settings', () => {
+    expect(REASONS).toEqual({
+      sharing:
+        'Automatisch gesperrt: Verdacht auf ein geteiltes Konto. Die Spielleitung prüft den Fall.',
+      multiple:
+        'Automatisch gesperrt: Verdacht auf Mehrfachkonten. Die Spielleitung prüft den Fall.',
+    });
+    expect([DETECT, SUSPEND, SWEPT, WARNING, WARNING_AT]).toEqual([
+      'accountDetect',
+      'accountSuspend',
+      'accountSwept',
+      'proxyWarning',
+      'proxyWarningAt',
+    ]);
+  });
+
+  it('audit a suspension as a system event and end the login codes too', () => {
+    const ctx = world(1, 1);
+    const tokens = vi.spyOn(ctx.players, 'deleteLoginTokens');
+    reportCase(ctx, 'sharing', ['u_Anna'], {});
+    expect(tokens).toHaveBeenCalledWith('u_Anna');
+    expect(audits(ctx, 'accountSuspend')).toMatchObject([
+      { category: 'system', target: 'u_Anna' },
+    ]);
+  });
+
+  it('takes a contact at the very time of the last sweep', () => {
+    const ctx = world();
+    acts(ctx, NOON, mark('s1', 'same'));
+    acts(ctx, NOON, mark('s2', 'same'), 'Bert');
+    sweepWatch(ctx, false);
+    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack', NOON + 1);
+    ctx.clock.t = NOON + 2;
+    sweepWatch(ctx, false);
+    expect(ctx.accountWatch.cases()).toHaveLength(1);
+  });
+});
+
+describe('the repository of the watch (#540)', () => {
+  it('keeps the accounts of a case sorted, one open case for either order', () => {
+    const ctx = world();
+    expect(
+      ctx.accountWatch.report('multiple', ['u_Bert', 'u_Anna'], NOON, {}),
+    ).toBe(true);
+    expect(
+      ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 1, {}),
+    ).toBe(false);
+    expect(ctx.accountWatch.cases()).toMatchObject([
+      { members: ['u_Anna', 'u_Bert'], times: 2, last: NOON + 1 },
+    ]);
+  });
+
+  it('says whether it asked or ended a shared connection', () => {
+    const ctx = world();
+    expect(ctx.accountWatch.ask('u_Bert', 'u_Anna', NOON)).toBe(true);
+    expect(ctx.accountWatch.ask('u_Anna', 'u_Bert', NOON)).toBe(false);
+    expect(ctx.accountWatch.connection('u_Anna', 'u_Bert')).toMatchObject({
+      low: 'u_Anna',
+      high: 'u_Bert',
+      asker: 'u_Bert',
+    });
+    expect(ctx.accountWatch.end('u_Bert', 'u_Anna')).toBe(true);
+    expect(ctx.accountWatch.end('u_Bert', 'u_Anna')).toBe(false);
   });
 });
