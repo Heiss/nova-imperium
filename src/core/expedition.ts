@@ -323,10 +323,8 @@ export function raidFleet(
   const out: Levels = {};
   // One draw per ship type by the name of the type, whatever order the
   // fleet was read in (#556, 4).
-  const types = Object.entries(fleet).sort(([a], [b]) =>
-    a < b ? -1 : a > b ? 1 : 0,
-  );
-  for (const [key, n] of types) {
+  for (const key of Object.keys(fleet).sort()) {
+    const n = fleet[key]!;
     if (n <= 0) continue;
     const share = spec.share * (1 - SPREAD + 2 * SPREAD * rng());
     const count = round(n * share);

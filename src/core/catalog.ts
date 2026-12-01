@@ -223,11 +223,14 @@ const PLACE = new Map(ALL.map(([key], i) => [key, i]));
 export const inGameOrder = <T>(
   levels: Readonly<Record<string, T>>,
 ): [string, T][] =>
-  Object.entries(levels).sort(
-    ([a], [b]) =>
-      (PLACE.get(a) ?? Infinity) - (PLACE.get(b) ?? Infinity) ||
-      (a < b ? -1 : a > b ? 1 : 0),
-  );
+  // By name first; the sort by place is stable, so unknown keys stay so.
+  Object.keys(levels)
+    .sort()
+    .sort((a, b) => rankOf(a) - rankOf(b))
+    .map((key) => [key, levels[key]!]);
+
+/** The place of a key in the order of the game; an unknown one after all. */
+const rankOf = (key: string): number => PLACE.get(key) ?? PLACE.size;
 
 /**
  * The entries with the components `unit` and `combat` (ships, defense) that
