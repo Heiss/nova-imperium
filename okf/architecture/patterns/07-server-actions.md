@@ -107,14 +107,19 @@ description: 'Server actions as commands, their checks in pure functions of the 
   of the limit of actions and of the brake (`LimitRefusal`, so a flood of
   fresh keys writes no rows), and an outcome above `MAX_OUTCOME` (2,000
   characters [V]); those stay in memory only, as before. At most
-  `KEYS_PER_PLAYER` rows per player, the newest. A final outcome is written
-  right after the run ended, in the same synchronous step, not inside the
-  transaction of the action: that transaction also holds what a refusal
-  writes (the notes of the limit of actions) and the answer of a busy
-  database, so the run is not wrapped; between the commit of the action
-  and the row there is no await. Writing the row is best effort: a failure
-  is logged and the answer goes out as it is. The refusal of the game is
-  stored as its message and thrown again.
+  `KEYS_PER_PLAYER` rows per player, the newest.
+  **[E]** The row of a game action is written inside the transaction of the
+  action (owner, 2026-12-01, #551 Geklärt): the run gets a `seal`, which
+  `playerAction` calls after the action ran and before its audit entry and
+  commit, so the action, its audit entry and its key commit together or not
+  at all. A row that cannot be written throws and rolls the action back; an
+  action that rolls back after its seal (a failed audit entry) leaves no
+  row, so a resend runs. **[V]** What is not sealed is written right after
+  the run, best effort (a failure is logged): the refusal of the game,
+  stored as its message and thrown again (its audit note of #328/#468
+  commits on its own, as before), and the admin writes, whose routes do
+  not pass the seal on. The answer of a busy database (503) is not final
+  and stored nowhere.
   `src/server/http/action-keys.restart.test.ts` runs an action, starts a new
   server on the same database and repeats the key: the first outcome,
   nothing twice. An invitation repeated after a restart runs again [V]: its

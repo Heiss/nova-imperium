@@ -19,10 +19,14 @@
 // invitation link, a page of messages, a report: what an action read or a
 // token), a cookie or a file, the refusals of the limit of actions and of
 // the brake, and an outcome above MAX_OUTCOME characters; those stay in
-// memory only, as before #551. At most KEYS_PER_PLAYER rows per player. The
-// row is written right after the run ended, in the same synchronous step,
-// with no await between the action's commit and it [V]; a failure to write
-// it is logged and the answer goes out as it is.
+// memory only, as before #551. At most KEYS_PER_PLAYER rows per player.
+// The answer of a game action is written inside the action's own
+// transaction (owner, 2026-12-01, #551): the run gets a `seal` and calls it
+// right before its commit, so the action and its key commit together or not
+// at all. A refusal rolls the action back; it is written after the run, as
+// before, and so is an outcome of a run that does not seal (an admin
+// write, an invitation); a failure to write one of those is logged and the answer
+// goes out as it is.
 import type { IncomingMessage } from 'node:http';
 import type { ActionKeyRows } from '../db/repos/action-keys.ts';
 import { GameError } from '../game/context.ts';
@@ -99,6 +103,13 @@ export function freshState(reply: Reply, state: () => unknown): Reply {
     : reply;
 }
 
+/**
+ * Writes the answer of a run to the table, called by the run inside its own
+ * transaction right before the commit (#551); a failure throws and rolls
+ * the action back.
+ */
+export type Seal = (reply: Reply) => void;
+
 export interface ActionKeys {
   /**
    * Runs `run` for the player's key once: a repeat of a kept key gets the
@@ -108,7 +119,7 @@ export interface ActionKeys {
   once(
     player: string,
     key: string | null,
-    run: () => Reply | Promise<Reply>,
+    run: (seal: Seal) => Reply | Promise<Reply>,
     fresh?: (reply: Reply) => Reply,
   ): Reply | Promise<Reply>;
   /** How many players and keys are kept now (for the tests of the memory). */
@@ -251,12 +262,40 @@ function replay(
   return fresh(unwrap(outcome));
 }
 
-/** Keeps an outcome that is final, in memory and in the table. */
-function settle(s: Store, player: string, key: string, o: Outcome): void {
+/**
+ * Keeps an outcome that is final, in memory and, unless the run sealed it
+ * inside its transaction, in the table.
+ */
+function settle(
+  s: Store,
+  player: string,
+  key: string,
+  o: Outcome,
+  sealed: boolean,
+): void {
   if (!final(o)) return;
   const kept = slim(o);
   keep(s, player, key, { at: s.now(), outcome: kept });
-  persist(s, player, key, kept);
+  if (!sealed) persist(s, player, key, kept);
+}
+
+/**
+ * The seal of a run: writes its answer as the table keeps it, inside the
+ * run's transaction; nothing for an answer the table does not keep.
+ */
+function sealOf(
+  s: Store,
+  player: string,
+  routeKey: string,
+  sealed: () => void,
+): Seal {
+  return (reply) => {
+    const text = encode(slim({ reply }));
+    if (!s.stored || text === null) return;
+    const { route, key } = split(routeKey);
+    s.stored.put(player, route, key, text, s.now(), KEYS_PER_PLAYER);
+    sealed();
+  };
 }
 
 /** The first run of a key: its outcome is kept when it is final. */
@@ -264,17 +303,19 @@ function first(
   store: Store,
   player: string,
   key: string,
-  run: () => Reply | Promise<Reply>,
+  run: (seal: Seal) => Reply | Promise<Reply>,
 ): Reply | Promise<Reply> {
+  let sealed = false;
   let result: Reply | Promise<Reply>;
   try {
-    result = run();
+    result = run(sealOf(store, player, key, () => (sealed = true)));
   } catch (error) {
-    settle(store, player, key, { error });
+    // A thrown run rolled back, its seal too.
+    settle(store, player, key, { error }, false);
     throw error;
   }
   if (!(result instanceof Promise)) {
-    settle(store, player, key, { reply: result });
+    settle(store, player, key, { reply: result }, sealed);
     return result;
   }
   // A run that awaits (the mail of an invitation): a repeat meanwhile waits
@@ -290,7 +331,7 @@ function first(
     if (final(o)) {
       kept.at = store.now();
       kept.outcome = slim(o);
-      persist(store, player, key, kept.outcome);
+      if (!sealed) persist(store, player, key, kept.outcome);
     } else forget(store, player, key, kept);
     return unwrap(o);
   });
@@ -308,7 +349,8 @@ export function actionKeys(
   const store: Store = { players: new Map(), now, stored, log };
   return {
     once(player, key, run, fresh = (reply) => reply) {
-      if (key === null) return run();
+      // Without a key there is nothing to keep, and nothing to seal.
+      if (key === null) return run(() => {});
       sweep(store);
       const kept = store.players.get(player)?.get(key);
       if (kept) return replay(kept.outcome, fresh);

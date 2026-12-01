@@ -530,6 +530,88 @@ describe('the stored keys (#551)', () => {
     t += 1;
   });
 
+  it('writes the row of a sealed answer within the run, once, and not again after it (owner, #551)', () => {
+    const s = stored();
+    let during = -1;
+    const run = vi.fn((seal: (reply: Reply) => void) => {
+      seal(ok(1));
+      during = s.rows.rows.size;
+      return { json: { ok: true, msg: 'm1', state: { big: 1 } } };
+    });
+    const keys = s.boot();
+    keys.once('p', K, run);
+    expect(during).toBe(1);
+    expect(s.rows.maxes).toEqual([KEYS_PER_PLAYER]);
+    expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
+      reply: { json: { ok: true, msg: 'm1' } },
+    });
+    expect(keys.once('p', K, run)).toMatchObject({ json: { ok: true } });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it('keeps no row of a run that throws after its seal: the seal rolled back with it (owner, #551)', () => {
+    const s = stored();
+    const rolledBack = new Map(s.rows.rows);
+    const run = vi.fn((seal: (reply: Reply) => void): Reply => {
+      seal(ok(1));
+      // The transaction of the action rolls back: the row goes with it.
+      s.rows.rows.clear();
+      for (const [k, v] of rolledBack) s.rows.rows.set(k, v);
+      throw new Error('audit failed');
+    });
+    expect(() => s.boot().once('p', K, run)).toThrow('audit failed');
+    expect(s.rows.rows.size).toBe(0);
+    s.boot().once('p', K, () => ok(2));
+    expect(s.rows.rows.size).toBe(1);
+  });
+
+  it('throws when a sealed row cannot be written, so the action rolls back (owner, #551)', () => {
+    const broken = {
+      get: () => null,
+      put: () => {
+        throw new Error('disk full');
+      },
+      purge: () => 0,
+    };
+    const keys = actionKeys(() => 1, broken);
+    const after = vi.fn();
+    expect(() =>
+      keys.once('p', K, (seal) => {
+        seal(ok(1));
+        after();
+        return ok(1);
+      }),
+    ).toThrow('disk full');
+    expect(after).not.toHaveBeenCalled();
+  });
+
+  it('seals nothing it would not store, and a run without a key gets a seal that writes nothing', () => {
+    const s = stored();
+    const big = { json: { ok: true, msg: 'x'.repeat(MAX_OUTCOME) } };
+    s.boot().once('p', K, (seal) => {
+      seal(big);
+      return big;
+    });
+    expect(s.rows.rows.size).toBe(0);
+    s.boot().once('p', null, (seal) => {
+      seal(ok(1));
+      return ok(1);
+    });
+    expect(s.rows.rows.size).toBe(0);
+  });
+
+  it('stores the answer of a sealed run that awaits only through its seal', async () => {
+    const s = stored();
+    await s.boot().once('p', K, (seal) => {
+      seal(ok(1));
+      return Promise.resolve(ok(9));
+    });
+    expect(s.rows.maxes).toEqual([KEYS_PER_PLAYER]);
+    expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
+      reply: { json: { ok: true, msg: 'm1' } },
+    });
+  });
+
   it('sweeps nothing without a table', () => {
     expect(() => actionKeys(() => 0).sweep()).not.toThrow();
   });

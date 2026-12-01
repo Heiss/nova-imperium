@@ -331,3 +331,69 @@ describe('what the table of keys never holds (#551, review of #557)', () => {
     expect(routes).toEqual(['k-send']);
   });
 });
+
+describe('the key commits with its action (owner, #551)', () => {
+  const rows = (s: Awaited<ReturnType<typeof anna>>) =>
+    (
+      s.ctx.db.prepare('SELECT COUNT(*) AS n FROM action_keys').get() as {
+        n: number;
+      }
+    ).n;
+  const build = (s: Awaited<ReturnType<typeof anna>>, key: string) =>
+    s.call(
+      'POST',
+      '/api/action',
+      { type: 'build', key: 'metal' },
+      { [KEY]: key },
+    );
+
+  it('writes the row before the action commits: it is there when the audit entry is written', async () => {
+    const s = await anna();
+    s.ctx.db.exec(`CREATE TABLE seen (n INTEGER);
+      CREATE TRIGGER seen_keys AFTER INSERT ON audit_events
+      WHEN NEW.action = 'build' AND NEW.outcome = 'ok'
+      BEGIN INSERT INTO seen SELECT COUNT(*) FROM action_keys; END;`);
+    expect((await build(s, 'k-in')).status).toBe(200);
+    expect(s.ctx.db.prepare('SELECT n FROM seen').all()).toEqual([{ n: 1 }]);
+  });
+
+  it('keeps no row when the action rolls back after its seal, and a resend runs', async () => {
+    const s = await anna();
+    const paid = s.ctx.planets.home('u_Anna')!.res;
+    s.ctx.db.exec(`CREATE TRIGGER no_ok AFTER INSERT ON audit_events
+      WHEN NEW.action = 'build' AND NEW.outcome = 'ok'
+      BEGIN SELECT RAISE(ABORT, 'audit broken'); END;`);
+    const failed = await build(s, 'k-back');
+    expect(failed.status).toBe(500);
+    expect(rows(s)).toBe(0);
+    expect(s.ctx.planets.home('u_Anna')!.res).toEqual(paid);
+    s.ctx.db.exec('DROP TRIGGER no_ok');
+    s.ctx.clock.t += 3000;
+    expect((await build(s, 'k-back')).status).toBe(200);
+    expect(rows(s)).toBe(1);
+    expect(audits(s, 'build')).toEqual(['error', 'ok']);
+  });
+
+  it('rolls the action back when its row cannot be written', async () => {
+    const s = await anna();
+    const paid = s.ctx.planets.home('u_Anna')!.res;
+    s.ctx.db.exec(`CREATE TRIGGER no_keys BEFORE INSERT ON action_keys
+      BEGIN SELECT RAISE(ABORT, 'keys broken'); END;`);
+    expect((await build(s, 'k-full')).status).toBe(500);
+    expect(s.ctx.planets.home('u_Anna')!.res).toEqual(paid);
+    expect(audits(s, 'build')).toEqual(['error']);
+  });
+
+  it('still stores a refusal after its run, with its audit note (#328)', async () => {
+    const s = await anna();
+    const refused = await s.call(
+      'POST',
+      '/api/action',
+      { type: 'build', key: 'nothing' },
+      { [KEY]: 'k-no' },
+    );
+    expect(refused.status).toBe(400);
+    expect(rows(s)).toBe(1);
+    expect(audits(s, 'build')).toEqual(['rejected']);
+  });
+});

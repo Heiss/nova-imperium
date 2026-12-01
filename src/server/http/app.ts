@@ -29,6 +29,7 @@ import {
   actionKeys,
   freshState,
   keyOf,
+  type Seal,
 } from './action-keys.ts';
 import { actionLimit, type ActionLimit } from './action-limit.ts';
 import { RateLimiter } from './rate-limit.ts';
@@ -397,11 +398,25 @@ function pushRoutes(d: AppDeps): Record<string, Handler> {
 const DATABASE_BUSY =
   'Die Datenbank ist gerade beschäftigt. Bitte versuche es gleich noch einmal.';
 
-function actionReply(ctx: Ctx, u: User, call: Call): Reply {
+/** The body of the answer to an action, with the state given. */
+const answerBody = (answer: ReturnType<typeof answerOf>, state: unknown) => ({
+  ok: true,
+  msg: answer.msg,
+  ...(answer.data ? { data: answer.data } : {}),
+  state,
+});
+
+function actionReply(ctx: Ctx, u: User, call: Call, seal: Seal): Reply {
   let answer: ReturnType<typeof answerOf>;
   try {
     recordActivity(ctx, u, 'action');
-    answer = answerOf(playerAction(ctx, u, call));
+    // The key of the action is written inside its transaction (#551): the
+    // answer without its state, which a repeat builds anew.
+    answer = answerOf(
+      playerAction(ctx, u, call, (result) =>
+        seal({ json: answerBody(answerOf(result), undefined) }),
+      ),
+    );
     // The end of a vacation records the activity from this action on (#223).
     if (u.vacation !== null)
       recordActivity(ctx, ctx.players.get(u.id)!, 'action');
@@ -413,14 +428,7 @@ function actionReply(ctx: Ctx, u: User, call: Call): Reply {
       json: { error: DATABASE_BUSY, code: 'ACTION_DB_BUSY' },
     };
   }
-  return {
-    json: {
-      ok: true,
-      msg: answer.msg,
-      ...(answer.data ? { data: answer.data } : {}),
-      state: actionState(ctx, u, call),
-    },
-  };
+  return { json: answerBody(answer, actionState(ctx, u, call)) };
 }
 
 /** The state an action answers with, for the place the request shows. */
@@ -455,12 +463,12 @@ function actionRoute(
     return keys.once(
       user.id,
       keyOf(call.req),
-      () => {
+      (seal) => {
         // Per account; every action counts, refused ones too (#328); a
         // braked account is braked on top (#468).
         actions.check(user, call.requestId);
         actions.brake(user, call.requestId, String(call.body.type));
-        return actionReply(ctx, user, call);
+        return actionReply(ctx, user, call, seal);
       },
       (reply) => freshState(reply, () => actionState(ctx, user, call)),
     );
@@ -518,6 +526,7 @@ function playerAction(
   ctx: Ctx,
   u: User,
   call: Call,
+  beforeCommit: (result: ReturnType<typeof runAction>) => void = () => {},
 ): ReturnType<typeof runAction> {
   const name = String(call.body.type);
   const action = Object.hasOwn(ACTIONS, name) ? name : 'unknown';
@@ -540,6 +549,7 @@ function playerAction(
       action === 'settings' && u.admin ? ctx.admin.universe() : null;
     const msg = runAction(ctx, u.id, call.body, entry);
     if (before) entry.detail = { before, after: ctx.admin.universe() };
+    beforeCommit(msg);
     return msg;
   });
 }
