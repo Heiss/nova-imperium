@@ -36,9 +36,18 @@ name: CI
 # any other file, and it runs no expensive job; it relies on the results of
 # its base (owner, 2026-11-23 and 2026-11-24, #387).
 # The documentation website is built when its sources change (#144).
+# The merge queue of main (owner, 2026-12-01, #553) runs this workflow on
+# its merge_group event: the merged result of main and the queued pull
+# requests, with the same change detection as a pull request into main,
+# against the base of the group; the changelog fragments and the release
+# head are checked in the pull request only, and a group takes over no
+# mutation result (#167). The check of the head of #431 stays until the
+# owner has switched the queue on (#553, owner, 2026-12-01); then a
+# follow-up removes it, since the queue tests the merged result.
 # A pull request into main whose head lacks the base of its event fails in
 # "Detect changes" before any expensive job (#431).
-# Only the gate job "CI Gate" is the required check of main.
+# The gate job "CI Gate" is the required check of main, in the pull request
+# and in the merge queue, with CodeQL (#553).
 on:
   pull_request:
     # labeled/unlabeled: the label "kein-changelog" changes the fragment
@@ -46,6 +55,10 @@ on:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main, 'hotfix/**']
+  # The merge queue of main (#553): the CI Gate of the group decides
+  # whether it lands.
+  merge_group:
+    types: [checks_requested]
   # The complete run every night on main (owner, 2026-11-23 and 2026-11-24,
   # #387 part 3): the unit suite, the E2E suite and the image with the
   # Compose stack and the upgrade test; the complete mutation run is
@@ -64,8 +77,9 @@ permissions:
   contents: read
 
 jobs:
-  # Only pull requests use changed files to decide which checks to run; a
-  # push looks for the proofs of the identical tree (#342).
+  # Only pull requests and the merge queue use changed files to decide which
+  # checks to run (#553); a push looks for the proofs of the identical tree
+  # (#342).
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
@@ -93,7 +107,7 @@ jobs:
       proof-site: ${{ steps.proof.outputs.proof-site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -142,7 +156,7 @@ jobs:
       # result never reaches a plan or a weight. Without it the parts are
       # weighed by their lines.
       - name: Weights of the last complete run on main (read only)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/mutation-state.json
@@ -152,14 +166,20 @@ jobs:
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_REF: ${{ github.head_ref }}
-          PR_BASE_REF: ${{ github.base_ref }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          # A group of the merge queue: its base and its own commit, the
+          # refs in full (#553).
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_HEAD_REF: ${{ github.head_ref || github.event.merge_group.head_ref }}
+          PR_BASE_REF: ${{ github.base_ref || github.event.merge_group.base_ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
           HEAD_SHA: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The merge queue names its refs in full: refs/heads/main and
+          # refs/heads/gh-readonly-queue/main/… (#553).
+          PR_BASE_REF=${PR_BASE_REF#refs/heads/}
+          PR_HEAD_REF=${PR_HEAD_REF#refs/heads/}
           # The nightly run: everything but the mutation jobs, which
           # mutation.yml runs complete the same night (#387).
           if [ "$EVENT" = "schedule" ]; then
@@ -194,7 +214,10 @@ jobs:
           # update. Head and base are commits of the event, not the merge
           # commit; the checkout has the whole history, and an error of the
           # check fails it too. Pull requests into hotfix/** and release
-          # pull requests keep their own rules.
+          # pull requests keep their own rules. A group of the merge queue
+          # always contains its base. The guard stays until the owner has
+          # switched the merge queue on (#553, owner, 2026-12-01); then a
+          # follow-up removes it.
           case "$PR_BASE_REF:$PR_HEAD_REF" in
             main:release/*) ;;
             main:*)
@@ -313,8 +336,10 @@ jobs:
           # over the green mutation result of the head before (output
           # "reuse", scripts/mutation-reuse.ts, owner, 2026-11-13, #167).
           # $HEAD_SHA is the merge commit the CI tests, $PR_HEAD the head
-          # commit of the branch, on which the check runs are.
-          if [ "$mutation" = true ] && [ "$PR_BASE_REF" = main ]; then
+          # commit of the branch, on which the check runs are. A group of
+          # the merge queue takes over nothing: it is a tree of its own
+          # (#553).
+          if [ "$mutation" = true ] && [ "$PR_BASE_REF" = main ] && [ "$EVENT" = pull_request ]; then
             mutation=$(node scripts/mutation-reuse.ts decide "$PR_BASE" "$HEAD_SHA" "$PR_HEAD")
           fi
           {
@@ -799,7 +824,8 @@ jobs:
       # run blocks on Critical; a pull request only on the Critical holes
       # it brings in: the image of its base branch is scanned too, so two
       # Renovate pull requests that each fix one of two holes do not block
-      # each other (scripts/trivy-gate.ts).
+      # each other (scripts/trivy-gate.ts). A group of the merge queue, the
+      # same against the base of the group (#553, [V]).
       - name: Trivy gate mode
         id: gate
         env:
@@ -810,7 +836,7 @@ jobs:
         run: |
           severity=CRITICAL
           mode=new
-          [ "$EVENT" = pull_request ] || mode=all
+          case "$EVENT" in pull_request|merge_group) ;; *) mode=all ;; esac
           case "$BASE_REF" in hotfix/*) severity=HIGH,CRITICAL; mode=all ;; esac
           case "$REF" in refs/heads/hotfix/*) severity=HIGH,CRITICAL; mode=all ;; esac
           echo "severity=$severity" >> "$GITHUB_OUTPUT"
@@ -819,7 +845,7 @@ jobs:
       - name: Build the image of the base branch
         if: steps.gate.outputs.mode == 'new'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           git worktree add --detach ../base "$BASE_SHA"
           docker build --target app --tag nova-base:ci ../base
@@ -895,7 +921,9 @@ jobs:
       # A pull request scans its own commits only, so a branch of someone else
       # among the fetched refs fails no other pull request; a push and the
       # nightly run scan the whole history of all refs (owner, 2026-11-25,
-      # 143a). The range comes from the event as data, never as code.
+      # 143a); a group of the merge queue scans the commits of its group
+      # beyond its base (#553, [V]). The range comes from the event as data,
+      # never as code.
       # The log names a finding by its rule, file, line and commit only, never
       # its line (owner, 2026-11-26, 153a): gitleaks writes a JSON report
       # into a directory of the runner, jq prints those four fields, and the
@@ -906,11 +934,11 @@ jobs:
       - name: No secrets in the history (gitleaks, exceptions in .gitleaksignore)
         env:
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
           range=
-          if [ "$EVENT" = pull_request ]; then range="$BASE_SHA..$HEAD_SHA"; fi
+          case "$EVENT" in pull_request|merge_group) range="$BASE_SHA..$HEAD_SHA" ;; esac
           out="$RUNNER_TEMP/gitleaks"
           rm -rf "$out" && mkdir -p "$out"
           trap 'rm -rf "$out"' EXIT
@@ -941,7 +969,9 @@ jobs:
   # existing databases would skip it silently. A new migration sorts after
   # the newest migration of the last release (#213, owner, 2026-11-16).
   # Compares the checked-out change (the merge result of a pull request)
-  # with the base of the pull request, a push to main with the previous
+  # with the base of the pull request, a group of the merge queue with the
+  # base of the group (#553), a push to main with the previous
+
   # tip of main, the nightly run with itself, and with the last release tag (the newest of all refs; on a
   # hotfix branch its own, and no new migration, O19). Runs for every change.
   migrations:
@@ -957,7 +987,8 @@ jobs:
           node-version-file: .node-version
       - name: Released migrations are unchanged
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+
           BASE_REF: ${{ github.base_ref }}
           CREATED: ${{ github.event.created }}
           REF: ${{ github.ref }}

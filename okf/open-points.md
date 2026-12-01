@@ -31,7 +31,9 @@ their result.
 | O7 | GHCR | After the first tag the package is private; set it public or log in on the server. |
 | O8 | First run on the server | Domain, reverse proxy, `.env`, SMTP password file, first invitation and `nova admin`. |
 | O10 | Release App and labels | The release App needs „Pull requests: Read and write“ for the release pull request (until then the workflow fails when it opens it). Create the label `kein-changelog`; the label `voller-lauf` of #147 is gone with #387 (2026-11-23) and can be deleted. Allow force pushes to `release/*` for the App; protect `hotfix/**` like `main` (decided 2026-11-12: only pull requests with a green CI Gate) ([Branching and release](/ops/branching-release.md)). |
-| O9 | Up-to-date branches | Settled 2026-11-10: "Require branches to be up to date before merging" is enabled for `main` (owner), so the migration check and all other checks run against the current `main` ([SQLite storage](/data/sqlite.md)). |
+| O9 | Up-to-date branches | Settled 2026-11-10: "Require branches to be up to date before merging" is enabled for `main` (owner), so the migration check and all other checks run against the current `main` ([SQLite storage](/data/sqlite.md)). It stays on beside the merge queue of `main` (O33, #553, owner, 2026-12-01); the queue tests every pull request merged into the current `main` before it lands. |
+| O33 | Merge queue of `main` (#553) | The owner switches the merge queue on in the ruleset of `main` (the repository cannot do it itself); the steps are in [Branching and release](/ops/branching-release.md#merge-queue-of-main-553). Right after #565 is merged (owner, 2026-12-01); the check of the head of #431 goes with a follow-up after that. |
+
 
 # C. Unverified
 
