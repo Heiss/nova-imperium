@@ -142,6 +142,9 @@ interface is German.
    points of the design patterns): give the subagents tasks to improve
    that, or file issues for it, and order the work so that subagents do not
    collide.
+   Every subagent that builds runs on Sonnet with high effort (owner,
+   2026-12-01); you, on Opus, supervise them. The pull request names the
+   model, the effort and whether the issue is `pilot-fog`.
    Write each task for a subagent as `okf/ops/subagent-briefs.md` says
    (owner, 2026-11-18), and add there what a result teaches.
    Subagents run only the cheap local checks (owner, 2026-11-17):
