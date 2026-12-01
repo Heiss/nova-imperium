@@ -244,6 +244,33 @@ describe('sending, recalling and jumping', () => {
     );
   });
 
+  it('refuses a stay above the research with the message of the server and sends nothing (#558)', async () => {
+    client.view = {
+      ...client.view!,
+      R: { research: { expo: 1 }, rq: null },
+    } as unknown as V;
+    Object.assign(fleetForm, {
+      to: { g: '2', s: '30', p: '16' },
+      kind: 'planet',
+      mission: 'expedition',
+      stay: '4',
+    });
+    const ctx = fakeCtx();
+    await acts(ctx).send!({});
+    expect(ctx.actHere).not.toHaveBeenCalled();
+    expect(ctx.toast).toHaveBeenCalledWith(
+      'Die Haltezeit beträgt höchstens 1 Stunde.',
+      true,
+    );
+    // At the limit it goes.
+    fleetForm.stay = '1';
+    await acts(ctx).send!({});
+    expect(ctx.actHere).toHaveBeenCalledWith(
+      'send',
+      expect.objectContaining({ mission: 'expedition', stay: 1 }),
+    );
+  });
+
   it('adds the attack union chosen in the form to the order, and forgets the choice once sent (#225)', async () => {
     client.game!.unions = [
       {
