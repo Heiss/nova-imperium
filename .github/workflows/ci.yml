@@ -392,16 +392,25 @@ jobs:
       - run: pnpm lint:size HEAD^1
       # The short names (scripts/name-ratchet.ts, #546): name-floors.txt
       # holds today's names shorter than 4 per file and the short feature
-      # keys; it may only shrink, against the same base HEAD^1.
+      # keys; it may only shrink, against the same base HEAD^1. A raise
+      # passes only with the label "owner-review" (owner, 2026-12-01, #546).
       - run: pnpm lint:names HEAD^1
+        env:
+          # A push carries no labels: its raise passed the pull request
+          # already, so it counts as allowed there [V].
+          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
       # The files of src/core that exactly one feature imports
       # (scripts/core-single-use.ts, #546): core-single-use.txt may only
-      # shrink, against the base HEAD^1.
+      # shrink, against the base HEAD^1; a raise only with "owner-review".
       - run: pnpm lint:core HEAD^1
+        env:
+          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
       # The older patterns (scripts/pattern-checks.ts, #546): the findings
       # of patterns 2, 3, 4, 5, 6 and 8 per file in ratchets/ may only
-      # shrink, against the base HEAD^1.
+      # shrink, against the base HEAD^1; a raise only with "owner-review".
       - run: pnpm lint:patterns HEAD^1
+        env:
+          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
       - run: pnpm format:check
       - run: pnpm typecheck
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).

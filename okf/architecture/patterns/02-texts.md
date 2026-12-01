@@ -58,7 +58,7 @@ description: 'Display texts live in their own files per entry, apart from the ru
   tests. Stryker leaves the mission texts out through the existing glob
   `src/features/**/texts.de.ts`.
 
-## Geprüft durch
+## Checked by
 
-* `scripts/pattern-checks.ts`, ratchet `ratchets/pattern-02-texts.txt`: German strings outside the text files (#546).
+* `scripts/pattern-checks.ts`, ratchet `ratchets/pattern-02-texts.txt`: German strings outside the text files, Svelte files included (#546; owner, 2026-12-01).
 * `src/core/text.test.ts`: the texts of the entries.

@@ -30,13 +30,22 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
   be higher; a moved file keeps the line of its old path (git's rename
   detection). Only the owner raises a line. When a list is empty the check
   says so, and the rule becomes a hard error.
+* **[E]** A raised line passes only with the label `owner-review` on the
+  pull request, like #555 (owner, 2026-12-01, #546 question 3). **[V]** As
+  built: the CI passes the labels of the pull request (`PR_LABELS`); the
+  check then names each raise as allowed, and a finding above its line
+  still fails. A push carries no labels: its raise passed the pull request
+  already and counts as allowed.
 * **[V]** Short names, `name-floors.txt` (`pnpm lint:names`,
   `scripts/name-ratchet.ts`): ESLint's `id-length` with a minimum of 4 and
-  the exceptions `i`, `j`, `k` and `id`, property names not counted, over
-  the files `eslint .` checks, generated files (`*.gen.ts`) left out; and
-  each folder under `src/features/` and `src/features/missions/` whose key
-  is shorter than 4, as `src/features/<key>/`. On 2026-12-01: 16,379
-  findings in 1,183 lines, 23 of them short keys. The guard test
+  the exceptions `i`, `j`, `k` and `id`, over the files `eslint .` checks,
+  tests and their helpers included, generated files (`*.gen.ts`) left out;
+  and each folder under `src/features/` and `src/features/missions/` whose
+  key is shorter than 4, as `src/features/<key>/`. **[E]** Property names
+  are counted too (owner, 2026-12-01, #546 question 1; a change from the
+  recommendation): the names a property is defined with, not its use
+  (`record.ab`). On 2026-12-01: 39,346 findings in 1,396 lines, 23 of
+  them short keys. The guard test
   `src/test/name-ratchet.test.ts` checks that the short keys of the
   checkout and of the list are the same.
 * **[V]** Core files of one feature, `core-single-use.txt`
@@ -73,26 +82,31 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
 
 * **[E]** Owner, 2026-11-30, #546: the older patterns are checked in the CI
   too, as ratchets where today's code has findings; every page in
-  `okf/architecture/patterns/` names under „Geprüft durch“ the checks that
+  `okf/architecture/patterns/` names under „Checked by“ the checks that
   hold it, and a meta-test fails when a named check file does not exist.
   Pattern 7 is held by the guard of #544, patterns 10 to 16 by their
   existing checks.
 * **[V]** `scripts/pattern-checks.ts` (`pnpm lint:patterns`, in
   `pnpm check` and in the CI against `HEAD^1`): one pass of the TypeScript
   parser over the production files of `src/` (no tests, no `src/test/`, no
-  generated files, not `src/server/test-helpers.ts`; Svelte files are not
-  read). A ratchet file per pattern in `ratchets/`, today's findings per
-  file:
-  * 2, texts (`ratchets/pattern-02-texts.txt`, 819 in 157 files): a string
+  generated files, not `src/server/test-helpers.ts`), for pattern 2 the
+  Svelte files of `src/` too. A ratchet file per pattern in `ratchets/`,
+  today's findings per file:
+  * 2, texts (`ratchets/pattern-02-texts.txt`, 992 in 210 files): a string
     or template part with a German letter or a German function word
     (`der`, `die`, `und`, `nicht`, `ist`, `ein`, `mit`, …, lower case,
     whole words) outside `*.de.ts`, `*-texts.ts` and `src/core/lexicon/`.
-    A capitalised German word alone is not recognised.
-  * 3, economy (`ratchets/pattern-03-economy.txt`, 19 in 6 files): an
+    A capitalised German word alone is not recognised. **[E]** The Svelte
+    files count too (owner, 2026-12-01, #546 question 6): their texts,
+    attribute values and the strings of their scripts, parsed with
+    `svelte/compiler`; no comment and no module name.
+  * 3, economy (`ratchets/pattern-03-economy.txt`, 14 in 5 files): an
     assignment, `++`/`--` or `Object.assign` on `x.res`, `x.res.m` or
-    `x.res[k]` outside `src/core/settle.ts`; `src/core/economy.ts` (the
-    step of `settle` and `pay`) counts too. A write through another name of
-    the stock is not recognised.
+    `x.res[k]` outside `src/core/economy.ts` and `src/core/settle.ts`
+    (owner, 2026-12-01, #546 question 7). A write through another name of
+    the stock is not recognised. The booking of every change of a stock is
+    #575 (Production, Pricing and Stock as bounded contexts); [V] once the
+    Stock context is built, the check counts the writes outside it.
   * 4, missions (`ratchets/pattern-04-missions.txt`, 5 in 3 files):
     `switch` on `mission` or a comparison of `mission` with a string
     outside `src/features/missions/`.
@@ -103,12 +117,13 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
     its parts, or a regular expression with `\d` and `_`. The ids are
     `p1_2_3`, `m…`, `d…`, so the `.split(':')` of the decision would never
     match.
-  * 8, store (`ratchets/pattern-08-store.txt`, 159 in 18 files): `ctx.db`
-    and `.prepare(` outside `src/server/db/` (the repositories, the
-    migrations, whose files never change, and the database itself); the
-    `ctx.db` alone are 79, the 77 of the decision.
+  * 8, store (`ratchets/pattern-08-store.txt`, 166 in 20 files): `ctx.db`
+    and `.prepare(` outside the repositories `src/server/db/repos/` and
+    the migrations `src/server/db/migrations/` (owner, 2026-12-01, #546
+    question 9); the rest of `src/server/db/`, `database.ts` too, is
+    checked.
 * **[V]** Every numbered pattern page ends with the section
-  „Geprüft durch“; `src/test/pattern-pages.test.ts` checks that each page
+  „Checked by“; `src/test/pattern-pages.test.ts` checks that each page
   has it, names at least one file, that every named file exists, and that
   the pages of patterns 2, 3, 4, 5, 6 and 8 name their ratchet. Page 7
   names the guard of #544 as not built yet.

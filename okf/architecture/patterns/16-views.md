@@ -176,6 +176,6 @@ description: 'A view exports clientViews (key, mount or html, anew or fresh, men
   element for a new end, so a kept view never carries the clock's mark of a
   fired countdown (`data-fired`) into the next one.
 
-## Geprüft durch
+## Checked by
 
 * `src/client/views/registry.test.ts` and `src/client/views/keyed-lists.test.ts`: the views register themselves.

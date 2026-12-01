@@ -131,6 +131,6 @@ description: 'A server module exports its actions and its part of the state as s
   `logic/guilds.ts` now treats `null` like a missing time. `AdminState.specs`
   is `readonly`. Nothing else differed.
 
-## Geprüft durch
+## Checked by
 
 * `src/server/game/registry.test.ts` and `src/server/game/action-contract.test.ts`: the server features and their actions.

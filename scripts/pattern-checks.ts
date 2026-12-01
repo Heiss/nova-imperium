@@ -3,20 +3,25 @@
 // ratchet of its findings per file in ratchets/, which may only shrink
 // (scripts/ratchet.ts). One pass of the TypeScript parser over the
 // production files of src/ (no tests, src/test/, generated files or
-// src/server/test-helpers.ts; Svelte files are not read [V]):
+// src/server/test-helpers.ts), and for pattern 2 the Svelte files too:
 //   2 texts     a string with German in it (a German letter or a German
 //               function word, [V] the heuristic) outside the text files
-//               (*.de.ts, *-texts.ts, src/core/lexicon/)
+//               (*.de.ts, *-texts.ts, src/core/lexicon/); in a Svelte file
+//               its texts, attribute values and the strings of its scripts
+//               (owner, 2026-12-01)
 //   3 economy   a write to a stock (`x.res`, `x.res.m`, `x.res[k]`:
-//               assignment, ++/--, Object.assign) outside src/core/settle.ts
+//               assignment, ++/--, Object.assign) outside src/core/economy.ts
+//               and src/core/settle.ts (owner, 2026-12-01; [V] until the
+//               Stock context of #575 is built, then outside it)
 //   4 missions  `switch (mission)` or `mission === '…'` outside the mission
 //               folders src/features/missions/
 //   5 battle    Math.random in src/core and src/features
 //   6 places    a place id built or read by hand outside src/core/place.ts:
 //               `.split('_')`, a template `${…}_${…}_${…}`, a regular
 //               expression with \d and _ (the ids are p1_2_3, m…, d…)
-//   8 store     `ctx.db` or `.prepare(` outside src/server/db/ [V: the
-//               repositories, the migrations and the database itself]
+//   8 store     `ctx.db` or `.prepare(` outside the repositories
+//               src/server/db/repos/ and the migrations
+//               src/server/db/migrations/ (owner, 2026-12-01)
 //
 //   node scripts/pattern-checks.ts [<base>]   checks every ratchet against
 //        the base (the CI passes HEAD^1; locally the merge base with
@@ -24,6 +29,7 @@
 //   node scripts/pattern-checks.ts --write    lowers the ratchet files
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'svelte/compiler';
 import typescript from 'typescript';
 import { runCli } from './cli.ts';
 import { type Counts, type Ratchet, ratchetCommand } from './ratchet.ts';
@@ -41,6 +47,18 @@ export interface Pattern {
   /** Whether the node is a finding. */
   finds: (node: typescript.Node) => boolean;
 }
+
+/** The files that may write a stock (pattern 3, until #575). */
+export const STOCK_FILES: ReadonlySet<string> = new Set([
+  'src/core/economy.ts',
+  'src/core/settle.ts',
+]);
+
+/** The folders that may use the database (pattern 8). */
+export const STORE_FOLDERS = [
+  'src/server/db/repos/',
+  'src/server/db/migrations/',
+] as const;
 
 /** The German letters, and German function words as whole words ([V]). */
 export const GERMAN =
@@ -203,8 +221,8 @@ export const PATTERNS: readonly Pattern[] = [
   {
     number: 3,
     file: 'ratchets/pattern-03-economy.txt',
-    what: 'writes to a stock outside settle',
-    reads: (file) => file !== 'src/core/settle.ts',
+    what: 'writes to a stock outside the economy and settle',
+    reads: (file) => !STOCK_FILES.has(file),
     finds: writesStock,
   },
   {
@@ -231,16 +249,16 @@ export const PATTERNS: readonly Pattern[] = [
   {
     number: 8,
     file: 'ratchets/pattern-08-store.txt',
-    what: 'database accesses outside src/server/db',
-    reads: (file) => !file.startsWith('src/server/db/'),
+    what: 'database accesses outside the repositories and the migrations',
+    reads: (file) => !STORE_FOLDERS.some((folder) => file.startsWith(folder)),
     finds: usesDatabase,
   },
 ];
 
-/** Whether a file of src/ is production code the checks read. */
+/** Whether a file of src/ is production code the checks read (TypeScript or Svelte). */
 export function isProduction(file: string): boolean {
   return (
-    file.endsWith('.ts') &&
+    /\.(ts|svelte)$/.test(file) &&
     !/\.(test|gen|d)\.ts$/.test(file) &&
     !file.startsWith('src/test/') &&
     file !== 'src/server/test-helpers.ts'
@@ -256,6 +274,42 @@ export function productionFiles(root: string): string[] {
     .map((file) => `src/${file.split(path.sep).join('/')}`)
     .filter(isProduction)
     .sort();
+}
+
+/** The keys of a Svelte node that hold no text of the page. */
+const NOT_TEXT = new Set(['source', 'leadingComments', 'trailingComments']);
+
+/** A text of a Svelte node: a text of the markup, a string or a template part. */
+function svelteText(node: Record<string, unknown>): string | undefined {
+  if (node.type === 'Text') return String(node.data);
+  if (node.type === 'Literal' && typeof node.value === 'string')
+    return node.value;
+  if (node.type === 'TemplateElement')
+    return String((node.value as { cooked?: string }).cooked ?? '');
+  return undefined;
+}
+
+/**
+ * The German texts of a Svelte file (pattern 2): its markup, its attribute
+ * values and the strings of its scripts, not the module names of imports.
+ */
+export function germanInSvelte(text: string): number {
+  let count = 0;
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (value === null || typeof value !== 'object') return;
+    const node = value as Record<string, unknown>;
+    if (node.type === 'Comment') return;
+    const found = svelteText(node);
+    if (found !== undefined && GERMAN.test(found)) count++;
+    for (const [field, child] of Object.entries(node))
+      if (!NOT_TEXT.has(field)) visit(child);
+  };
+  visit(parse(text, { modern: true }));
+  return count;
 }
 
 /** The findings of each pattern in one source text. */
@@ -291,8 +345,11 @@ export function findAll(root: string): Map<number, Map<string, number>> {
   );
   for (const file of productionFiles(root)) {
     const text = readFileSync(path.join(root, file), 'utf8');
-    for (const [number, count] of findIn(file, text))
-      everything.get(number)!.set(file, count);
+    const counts = file.endsWith('.svelte')
+      ? new Map([[2, germanInSvelte(text)]])
+      : findIn(file, text);
+    for (const [number, count] of counts)
+      if (count) everything.get(number)!.set(file, count);
   }
   return everything;
 }
@@ -321,10 +378,14 @@ export async function main(
   root: string,
   args: readonly string[],
   onCi: boolean,
+  labels?: string,
 ): Promise<number> {
   let code = 0;
   for (const ratchet of ratchets())
-    code = Math.max(code, await ratchetCommand(ratchet, root, args, onCi));
+    code = Math.max(
+      code,
+      await ratchetCommand(ratchet, root, args, onCi, labels),
+    );
   return code;
 }
 
@@ -333,6 +394,7 @@ if (import.meta.main) {
     process.cwd(),
     process.argv.slice(2),
     process.env.CI === 'true',
+    process.env.PR_LABELS,
   ).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     return 1;

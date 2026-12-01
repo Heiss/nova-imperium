@@ -1,5 +1,5 @@
 // Every pattern page names the checks that hold it (#546, owner,
-// 2026-11-30): a section „Geprüft durch“ on each numbered page of
+// 2026-11-30): a section „Checked by“ on each numbered page of
 // okf/architecture/patterns/, and every file it names exists. The pages of
 // the patterns with a ratchet name their ratchet file.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -13,9 +13,9 @@ const pages = readdirSync(FOLDER)
   .filter((file) => /^\d\d-.*\.md$/.test(file))
   .sort();
 
-/** The section „Geprüft durch“ of a page, up to the next heading; undefined without one. */
+/** The section „Checked by“ of a page, up to the next heading; undefined without one. */
 function checkedBy(text: string): string | undefined {
-  const parts = text.split(/^## Geprüft durch$/m);
+  const parts = text.split(/^## Checked by$/m);
   if (parts.length !== 2) return undefined;
   return parts[1]!.split(/^#/m)[0];
 }
@@ -38,7 +38,7 @@ describe('the pattern pages (#546)', () => {
     '%s names the checks that hold it, and each exists',
     (page) => {
       const section = checkedBy(readFileSync(`${FOLDER}/${page}`, 'utf8'));
-      expect(section, `${page} has one section „Geprüft durch“`).toBeDefined();
+      expect(section, `${page} has one section „Checked by“`).toBeDefined();
       const files = namedFiles(section!);
       expect(files.length, `${page} names at least one check`).toBeGreaterThan(
         0,
@@ -64,12 +64,12 @@ describe('reading a page', () => {
   it('finds the section up to the next heading, and none or two as missing', () => {
     expect(
       checkedBy(
-        '# T\n\n## Geprüft durch\n\n* `a/b.ts`\n\n## Next\n\n* `c/d.ts`\n',
+        '# T\n\n## Checked by\n\n* `a/b.ts`\n\n## Next\n\n* `c/d.ts`\n',
       ),
     ).toBe('\n\n* `a/b.ts`\n\n');
     expect(checkedBy('# T\n\n* `a/b.ts`\n')).toBeUndefined();
-    expect(checkedBy('## Geprüft durch\n\n## Geprüft durch\n')).toBeUndefined();
-    expect(checkedBy('### Geprüft durch extra\n')).toBeUndefined();
+    expect(checkedBy('## Checked by\n\n## Checked by\n')).toBeUndefined();
+    expect(checkedBy('### Checked by extra\n')).toBeUndefined();
   });
 
   it('takes only code spans that look like a path', () => {

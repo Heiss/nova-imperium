@@ -20,6 +20,7 @@ import {
   movedSince,
   parseCounts,
   type Ratchet,
+  ownerAllows,
   raised,
   runRatchet,
   textAt,
@@ -221,6 +222,41 @@ describe('a ratchet check in a repository', () => {
     expect(textAt(root, base, 'floors.txt')).toBe('src/a.ts 2\nsrc/old.ts 3\n');
   });
 
+  it('passes a raised line with the label owner-review, and says so (owner, #546 3)', async () => {
+    const base = gitIn('rev-parse', 'HEAD');
+    putFile('floors.txt', 'src/a.ts 4\nsrc/old.ts 3\n');
+    const found = counts({ 'src/a.ts': 4, 'src/old.ts': 3 });
+    const outcome = await runRatchet(
+      root,
+      fixed(found),
+      { base, write: false, ownerRaise: true },
+      files,
+    );
+    expect(outcome).toEqual({
+      code: 0,
+      lines: [
+        'src/a.ts: floors.txt allows 4, 2 on the base. A ratchet only goes down; only the owner raises it (#546). Allowed: the label owner-review.',
+        'floors.txt: 7 findings, as the ratchet allows.',
+      ],
+    });
+    // The label allows a raise, not a finding above its line.
+    const above = await runRatchet(
+      root,
+      fixed(counts({ 'src/a.ts': 5, 'src/old.ts': 3 })),
+      { base, write: false, ownerRaise: true },
+      files,
+    );
+    expect(above.code).toBe(1);
+  });
+
+  it('reads the label from the labels of the pull request', () => {
+    expect(ownerAllows('owner-review')).toBe(true);
+    expect(ownerAllows('kein-changelog,owner-review')).toBe(true);
+    expect(ownerAllows('owner-reviewed,x')).toBe(false);
+    expect(ownerAllows('')).toBe(false);
+    expect(ownerAllows(undefined)).toBe(false);
+  });
+
   it('fails a finding above its line and one the list still holds', async () => {
     const base = gitIn('rev-parse', 'HEAD');
     const outcome = await runRatchet(
@@ -260,9 +296,7 @@ describe('a ratchet check in a repository', () => {
       await runRatchet(root, fixed(new Map()), { base, write: false }, files),
     ).toEqual({
       code: 0,
-      lines: [
-        'floors.txt: no findings left: every new one fails (#546).',
-      ],
+      lines: ['floors.txt: no findings left: every new one fails (#546).'],
     });
   });
 

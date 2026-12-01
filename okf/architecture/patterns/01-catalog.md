@@ -213,7 +213,7 @@ description: 'Catalog entries as typed data with components (produces, consumes,
   compares every rule with its form before, for every key of the catalog and
   inherited names.
 
-## Geprüft durch
+## Checked by
 
 * `src/core/catalog.test.ts`: the catalog built from the entries.
 * `src/core/components/combat.test.ts`, `src/core/components/unit.test.ts`, `src/core/components/limit.test.ts`, `src/core/components/mobile.test.ts`, `src/core/components/energy-threshold.test.ts`: the contract tests of the components.

@@ -1,6 +1,5 @@
-# Pattern 3 (okf/architecture/patterns/): the writes to a stock outside settle per file (#546).
+# Pattern 3 (okf/architecture/patterns/): the writes to a stock outside the economy and settle per file (#546).
 # The list may only shrink; only the owner raises a line. Lower it with: node scripts/pattern-checks.ts --write
-src/core/economy.ts 5
 src/server/game/achievements.ts 3
 src/server/game/fight.ts 3
 src/server/game/fleet-actions.ts 3

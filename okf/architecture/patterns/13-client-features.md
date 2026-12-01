@@ -310,6 +310,6 @@ the amounts of the lists).
   derived from the shapes of the parts in `src/core/state/` and no longer
   written by hand; `logic/types.ts` re-exports the names the views use.
 
-## Geprüft durch
+## Checked by
 
 * `src/client/features/registry.test.ts`: the client features register themselves.

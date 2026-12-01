@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 describe('the short names', () => {
-  it('counts the names below 4 per file, not the exceptions, the properties or the generated files', async () => {
+  it('counts the names below 4 per file, property names too (owner, 2026-12-01), not the exceptions, a use of a property or the generated files', async () => {
     putFile(
       'src/a.ts',
       [
@@ -57,7 +57,8 @@ describe('the short names', () => {
     putFile('src/c.mjs', 'export const ab = 1;\n');
     expect(await shortNames(root)).toEqual(
       new Map([
-        ['src/a.ts', 3],
+        // xy, sum, abc and the properties ab and cd; `record.ab` only uses one.
+        ['src/a.ts', 5],
         ['src/c.mjs', 1],
       ]),
     );

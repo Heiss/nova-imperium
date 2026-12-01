@@ -101,7 +101,7 @@ description: 'Server actions as commands, their checks in pure functions of the 
   is required (#408). No new German text: a repeat shows the answer of the
   first.
 
-## Geprüft durch
+## Checked by
 
 * `src/core/economy-checks.test.ts`: the checks of the actions as pure functions.
 * `src/server/game/action-contract.test.ts`: the answers of the actions.

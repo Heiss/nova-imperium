@@ -127,7 +127,7 @@ description: 'Every mission is a folder with its rules, its name and its arrival
   own action with its own pure check, `launchError` of
   `src/core/missiles.ts` ([Missiles](/features/missiles.md)).
 
-## Geprüft durch
+## Checked by
 
 * `scripts/pattern-checks.ts`, ratchet `ratchets/pattern-04-missions.txt`: branches on the mission outside the mission folders (#546).
 * `src/core/missions.test.ts`: the missions of the index.

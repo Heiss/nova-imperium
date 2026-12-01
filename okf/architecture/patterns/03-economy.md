@@ -59,7 +59,7 @@ description: 'Settling of a planet as piecewise linear segments that end at gene
   differently from one, so it is not bit-identical even without a
   consumer. The comparison with the code before #115 stays bit for bit.
 
-## Geprüft durch
+## Checked by
 
-* `scripts/pattern-checks.ts`, ratchet `ratchets/pattern-03-economy.txt`: writes to a stock outside `settle` (#546).
+* `scripts/pattern-checks.ts`, ratchet `ratchets/pattern-03-economy.txt`: writes to a stock outside `src/core/economy.ts` and `src/core/settle.ts` (#546; owner, 2026-12-01). [V] Once the Stock context of #575 is built, outside it.
 * `src/core/settle.test.ts` and `src/core/settle-reference.test.ts`: `settle` in segments and against the frozen version.

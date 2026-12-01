@@ -85,6 +85,6 @@ src/client/                state, components (generic), views
   out; Stryker leaves the `lexicon.de.ts` files out like the text files
   (see [Lexicanum](/features/lexicanum.md)).
 
-## Geprüft durch
+## Checked by
 
 * `src/test/gen-features.test.ts`: the generated indexes of the feature folders.

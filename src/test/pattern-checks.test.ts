@@ -15,6 +15,7 @@ import {
   findAll,
   findIn,
   GERMAN,
+  germanInSvelte,
   isProduction,
   main,
   PATTERNS,
@@ -53,6 +54,23 @@ describe('pattern 2, texts apart from rules', () => {
     ])
       expect(count(2, "export const a = 'schön';", file), file).toBe(0);
   });
+
+  it('reads the Svelte files: markup, attribute values and script strings (owner, 2026-12-01)', () => {
+    const svelte = [
+      '<script lang="ts">',
+      "  import Box from './Größe.svelte';",
+      "  const title: string = 'Flotte gestartet für dich';",
+      '  const tpl = `Größe ${1}`;',
+      '</script>',
+      '<!-- Ein Kommentar für niemanden -->',
+      '<p title="Schließen">Die Flotte ist unterwegs</p>',
+      '<Box label="fleet" />',
+      '<p>fleet sent</p>',
+    ].join('\n');
+    // The string, the template, the attribute and the text; no import, no comment.
+    expect(germanInSvelte(svelte)).toBe(4);
+    expect(germanInSvelte('<p>fleet</p>')).toBe(0);
+  });
 });
 
 describe('pattern 3, the economy', () => {
@@ -71,7 +89,7 @@ describe('pattern 3, the economy', () => {
       expect(count(3, code), code).toBe(1);
   });
 
-  it('finds no read, no other object and nothing in settle', () => {
+  it('finds no read, no other object and nothing in the economy or settle (owner, 2026-12-01)', () => {
     for (const code of [
       'const a = p.res.m + 1;',
       'p.cargo.m -= 1;',
@@ -86,6 +104,8 @@ describe('pattern 3, the economy', () => {
     ])
       expect(count(3, code), code).toBe(0);
     expect(count(3, 'p.res.m -= 1;', 'src/core/settle.ts')).toBe(0);
+    expect(count(3, 'p.res.m -= 1;', 'src/core/economy.ts')).toBe(0);
+    expect(count(3, 'p.res.m -= 1;', 'src/core/economy-more.ts')).toBe(1);
   });
 });
 
@@ -154,7 +174,7 @@ describe('pattern 6, the places', () => {
 });
 
 describe('pattern 8, the store', () => {
-  it('finds ctx.db and .prepare( outside src/server/db', () => {
+  it('finds ctx.db and .prepare( outside the repositories and the migrations (owner, 2026-12-01)', () => {
     expect(count(8, 'ctx.db.prepare("SELECT 1").get();')).toBe(2);
     expect(count(8, 'this.ctx.db.exec("x");')).toBe(1);
     expect(count(8, 'other.db.exec("x"); ctx.repos.planets;')).toBe(0);
@@ -164,6 +184,11 @@ describe('pattern 8, the store', () => {
     expect(
       count(8, 'db.prepare("x");', 'src/server/db/migrations/1/m.ts'),
     ).toBe(0);
+    // The rest of src/server/db is checked: the database itself too.
+    expect(count(8, 'ctx.db.exec("x");', 'src/server/db/database.ts')).toBe(1);
+    expect(count(8, 'db.prepare("x");', 'src/server/db/round-reset.ts')).toBe(
+      1,
+    );
   });
 });
 
@@ -181,7 +206,7 @@ describe('the files the checks read', () => {
     vi.restoreAllMocks();
   });
 
-  it('are the production files of src, no tests, generated files or test helpers', () => {
+  it('are the production files of src, Svelte files too, no tests, generated files or test helpers', () => {
     for (const file of [
       'src/core/a.ts',
       'src/core/a.test.ts',
@@ -190,10 +215,12 @@ describe('the files the checks read', () => {
       'src/types.d.ts',
       'src/server/test-helpers.ts',
       'src/client/View.svelte',
+      'src/test/catalog/Page.svelte',
       'src/server/game/c.ts',
     ])
       putFile(file, '');
     expect(productionFiles(root)).toEqual([
+      'src/client/View.svelte',
       'src/core/a.ts',
       'src/server/game/c.ts',
     ]);
@@ -206,9 +233,17 @@ describe('the files the checks read', () => {
       "export const r = Math.random();\nexport const t = 'schön';\n",
     );
     putFile('src/server/game/x.ts', 'ctx.db.exec("x");\n');
+    putFile('src/client/View.svelte', '<p>Schön</p>\n');
+    putFile('src/client/Plain.svelte', '<p>fine</p>\n');
     expect(findAll(root)).toEqual(
       new Map([
-        [2, new Map([['src/core/battle.ts', 1]])],
+        [
+          2,
+          new Map([
+            ['src/client/View.svelte', 1],
+            ['src/core/battle.ts', 1],
+          ]),
+        ],
         [3, new Map()],
         [4, new Map()],
         [5, new Map([['src/core/battle.ts', 1]])],
@@ -225,7 +260,7 @@ describe('the files the checks read', () => {
       (line: string) => void said.push(line),
     );
     expect(await main(root, [], false)).toBe(1);
-    expect(said.filter((line) => line.includes('allows 0'))).toHaveLength(3);
+    expect(said.filter((line) => line.includes('allows 0'))).toHaveLength(4);
     expect(await main(root, ['--write'], false)).toBe(0);
     // --write never adds a line.
     expect(

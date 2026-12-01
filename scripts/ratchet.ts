@@ -184,7 +184,19 @@ export interface Options {
   base: string | undefined;
   /** Lower the ratchet file to the findings instead of checking it. */
   write: boolean;
+  /**
+   * The owner allowed a raise: the pull request carries the label
+   * OWNER_REVIEW (owner, 2026-12-01, #546 3, like #555).
+   */
+  ownerRaise?: boolean;
 }
+
+/** The label of a pull request with which the owner allows a raise. */
+export const OWNER_REVIEW = 'owner-review';
+
+/** Whether the labels (comma-separated, as the CI passes them) allow a raise. */
+export const ownerAllows = (labels: string | undefined): boolean =>
+  (labels ?? '').split(',').includes(OWNER_REVIEW);
 
 /** The result of a check: its exit code and what it says. */
 export interface Outcome {
@@ -199,7 +211,7 @@ const total = (counts: Counts): number =>
 export async function runRatchet(
   root: string,
   ratchet: Ratchet,
-  { base, write }: Options,
+  { base, write, ownerRaise = false }: Options,
   files: {
     read: (file: string) => string;
     save: (file: string, text: string) => void;
@@ -218,22 +230,28 @@ export async function runRatchet(
   }
   const baseText =
     base === undefined ? undefined : textAt(root, base, ratchet.file);
-  const errors = [
-    ...mismatches(found, stored, ratchet.file, ratchet.what),
-    ...(baseText === undefined
+  const raises =
+    baseText === undefined
       ? []
       : raised(
           stored,
           parseCounts(baseText, `${base}:${ratchet.file}`),
           moved,
           ratchet.file,
-        )),
+        );
+  const errors = [
+    ...mismatches(found, stored, ratchet.file, ratchet.what),
+    ...(ownerRaise ? [] : raises),
   ];
   if (errors.length) return { code: 1, lines: errors };
+  const allowed = raises.map(
+    (line) => `${line} Allowed: the label ${OWNER_REVIEW}.`,
+  );
   const count = total(found);
   return {
     code: 0,
     lines: [
+      ...allowed,
       count
         ? `${ratchet.file}: ${count} ${ratchet.what}, as the ratchet allows${base === undefined ? ' (no base to compare with)' : ''}.`
         : `${ratchet.file}: no ${ratchet.what} left: every new one fails (#546).`,
@@ -251,13 +269,18 @@ export async function ratchetCommand(
   root: string,
   args: readonly string[],
   onCi: boolean,
+  labels?: string,
 ): Promise<number> {
   const write = args.includes('--write');
   const given = args.find((value) => value !== '--write');
   const { code, lines } = await runRatchet(
     root,
     ratchet,
-    { base: baseOf(root, given, onCi), write },
+    {
+      base: baseOf(root, given, onCi),
+      write,
+      ownerRaise: ownerAllows(labels),
+    },
     {
       read: (file) => readFileSync(path.join(root, file), 'utf8'),
       save: (file, text) => writeFileSync(path.join(root, file), text),
@@ -274,6 +297,7 @@ export async function ratchetCli(ratchet: Ratchet): Promise<void> {
     process.cwd(),
     process.argv.slice(2),
     process.env.CI === 'true',
+    process.env.PR_LABELS,
   ).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     return 1;

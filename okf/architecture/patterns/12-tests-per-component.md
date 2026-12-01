@@ -106,6 +106,6 @@ description: 'Which tests each component of the patterns brings: contract tests,
   worlds and fleets: the answer or message, every table and the next random
   number.
 
-## Geprüft durch
+## Checked by
 
 * `src/core/components/combat.test.ts`, `src/core/components/unit.test.ts`, `src/core/components/limit.test.ts`, `src/core/components/mobile.test.ts`, `src/core/components/energy-threshold.test.ts`: the contract tests per component.
