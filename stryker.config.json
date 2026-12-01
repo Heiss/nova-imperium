@@ -37,6 +37,7 @@
     "!src/features/**/lexicon.de.ts",
     "!src/test/**"
   ],
+  "disableTypeChecks": "**/!(*.gen).{js,ts,jsx,tsx,html,vue,mjs,mts,cts,cjs}",
   "coverageAnalysis": "perTest",
   "incremental": true,
   "incrementalFile": "reports/stryker-incremental.json",

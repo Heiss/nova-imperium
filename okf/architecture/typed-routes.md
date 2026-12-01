@@ -56,6 +56,12 @@ the server's security depending on the client.
   would refuse the forged `player` field one of its tests sends today.
 * **[E]** A test (`contracts.test.ts`) checks that every contract is a
   route the server answers, once, and that `sdk.gen.ts` is current.
+* **[E]** Stryker no longer puts `// @ts-nocheck` atop the generated
+  `*.gen.ts` files (`disableTypeChecks` of `stryker.config.json`): they are
+  not mutated, and the tests that compare them with their source fail with
+  the line. Mutating `scripts/gen-sdk.ts` runs those tests, because
+  `scripts/gen-features.ts` imports it. No checker runs in the mutation
+  run, so the other files keep the line as before.
 
 # The ratchet of the type escapes
 
