@@ -105,33 +105,8 @@ describe('the list of the server features', () => {
   it('refuses every action of a switch that is off with its refusal, and leaves every key of a feature behind one switch null (#374, #579)', () => {
     const switched = features.filter(([, f]) => f.switch !== undefined);
     expect(switched.length).toBeGreaterThan(0);
-    /** A world with Anna where the switch <name> of the round is off. */
-    const world = (name?: string) => {
-      const ctx = testCtx();
-      const anna = addUser(ctx, 'Anna');
-      addPlanet(ctx, anna.id);
-      const setting = ROUND_SETTINGS.find((x) => x.name === name);
-      if (setting) ctx.admin.putSettings([[setting.key, 0]]);
-      return { ctx, anna };
-    };
-    for (const [name, feature] of switched) {
-      const all = listOf(feature);
-      for (const one of all) {
-        expect(switchOn(roundRules(world().ctx), one.name), name).toBe(true);
-        const { ctx, anna } = world(one.name);
-        const types = one.actions ?? Object.keys(feature.actions ?? {});
-        expect(types.length, name).toBeGreaterThan(0);
-        for (const type of types)
-          expect(() => runAction(ctx, anna.id, { type }), type).toThrow(
-            one.off,
-          );
-        if (all.length === 1 && !one.actions) {
-          const state = stateFor(ctx, anna);
-          for (const key of feature.state?.keys ?? [])
-            expect(state[key], `${name}: ${key}`).toBeNull();
-        }
-      }
-    }
+    for (const [name, feature] of switched)
+      for (const one of listOf(feature)) expectOff(name, feature, one);
   });
 
   it('gives every part a number, plain keys and a build function', () => {
@@ -182,6 +157,34 @@ describe('the list of the server features', () => {
     expect(declared.filter((key) => locked.includes(key))).toEqual(locked);
   });
 });
+
+/** A world with Anna where the switch <name> of the round is off. */
+function worldOff(name?: string) {
+  const ctx = testCtx();
+  const anna = addUser(ctx, 'Anna');
+  addPlanet(ctx, anna.id);
+  const setting = ROUND_SETTINGS.find((x) => x.name === name);
+  if (setting) ctx.admin.putSettings([[setting.key, 0]]);
+  return { ctx, anna };
+}
+
+/** The switch `one` of a feature is on by default, and off refuses its actions and empties its state. */
+function expectOff(
+  name: string,
+  feature: ServerFeature,
+  one: FeatureSwitch,
+): void {
+  expect(switchOn(roundRules(worldOff().ctx), one.name), name).toBe(true);
+  const { ctx, anna } = worldOff(one.name);
+  const types = one.actions ?? Object.keys(feature.actions ?? {});
+  expect(types.length, name).toBeGreaterThan(0);
+  for (const type of types)
+    expect(() => runAction(ctx, anna.id, { type }), type).toThrow(one.off);
+  if (listOf(feature).length > 1 || one.actions) return;
+  const state = stateFor(ctx, anna);
+  for (const key of feature.state?.keys ?? [])
+    expect(state[key], `${name}: ${key}`).toBeNull();
+}
 
 describe('the table of the actions', () => {
   const a = () => 'a';

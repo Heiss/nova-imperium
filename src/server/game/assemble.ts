@@ -44,7 +44,9 @@ function gateOf(name: string, one: FeatureSwitch): Gate {
   try {
     enabled({} as Parameters<Gate['enabled']>[0]);
   } catch (error) {
-    throw new Error(`${fileOf(name)}: ${(error as Error).message}`);
+    throw new Error(`${fileOf(name)}: ${(error as Error).message}`, {
+      cause: error,
+    });
   }
   return { enabled, off: one.off, name: one.name };
 }
