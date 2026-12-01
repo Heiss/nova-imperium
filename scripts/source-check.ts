@@ -34,50 +34,61 @@ export interface Block {
 const ITEM = /^(\s*)(?:[*+-]|\d+\.)\s/;
 const FENCE = /^\s*(?:```|~~~)/;
 
+/** The first line after the front matter, counted from 0. */
+function bodyStart(lines: readonly string[]): number {
+  if (lines[0] !== '---') return 0;
+  return lines.indexOf('---', 1) + 1;
+}
+
+/** Reads the lines of a Markdown text into blocks, one line at a time. */
+class BlockReader {
+  blocks: Block[] = [];
+  // The open list items by indent, for the context of a nested one.
+  private parents: { indent: number; block: Block }[] = [];
+  private current: Block | null = null;
+  private fenced = false;
+
+  read(line: string, n: number): void {
+    if (FENCE.test(line)) this.fenced = !this.fenced;
+    if (this.fenced || FENCE.test(line) || !line.trim()) {
+      this.current = null;
+      return;
+    }
+    const item = ITEM.exec(line);
+    if (item || line.trimStart().startsWith('|') || !this.current)
+      this.open(line, n, item ? item[1]!.length : null);
+    else {
+      this.current.text += `\n${line}`;
+      this.current.to = n;
+    }
+  }
+
+  /** A new block; `indent` is that of a list item, null for any other. */
+  private open(line: string, n: number, indent: number | null): void {
+    const level = indent ?? 0;
+    while (this.parents.length && this.parents.at(-1)!.indent >= level)
+      this.parents.pop();
+    const block: Block = {
+      from: n,
+      to: n,
+      text: line,
+      context:
+        indent === null ? '' : this.parents.map((p) => p.block.text).join('\n'),
+    };
+    this.blocks.push(block);
+    this.current = block;
+    if (indent === null) this.parents.length = 0;
+    else this.parents.push({ indent, block });
+  }
+}
+
 /** The blocks of a Markdown text, without its front matter and code. */
 export function blocksOf(markdown: string): Block[] {
   const lines = markdown.split('\n');
-  const blocks: Block[] = [];
-  // The open list items by indent, for the context of a nested one.
-  const parents: { indent: number; block: Block }[] = [];
-  let current: Block | null = null;
-  let fenced = false;
-  let start = 0;
-  if (lines[0] === '---') {
-    const end = lines.indexOf('---', 1);
-    if (end > 0) start = end + 1;
-  }
-  for (let i = start; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (FENCE.test(line)) {
-      fenced = !fenced;
-      current = null;
-      continue;
-    }
-    if (fenced) continue;
-    if (!line.trim()) {
-      current = null;
-      continue;
-    }
-    const item = ITEM.exec(line);
-    if (item || line.trimStart().startsWith('|') || !current) {
-      const indent = item ? item[1]!.length : 0;
-      while (parents.length && parents.at(-1)!.indent >= indent) parents.pop();
-      current = {
-        from: i + 1,
-        to: i + 1,
-        text: line,
-        context: item ? parents.map((p) => p.block.text).join('\n') : '',
-      };
-      blocks.push(current);
-      if (item) parents.push({ indent, block: current });
-      else parents.length = 0;
-      continue;
-    }
-    current.text += `\n${line}`;
-    current.to = i + 1;
-  }
-  return blocks;
+  const reader = new BlockReader();
+  for (let i = bodyStart(lines); i < lines.length; i++)
+    reader.read(lines[i]!, i + 1);
+  return reader.blocks;
 }
 
 /** Whether a text is a decision of the owner, [E]. */
@@ -93,27 +104,40 @@ export const hasSource = (text: string): boolean =>
   ISSUE_URL.test(text) ||
   (/\bowner\b/i.test(text) && DATE.test(text));
 
+/** The lines of a hunk header of `-U0` on the new side: the added ones, or those around a removal. */
+function hunkLines(line: string): number[] {
+  const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
+  if (!hunk) return [];
+  const at = Number(hunk[1]);
+  const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
+  // A removal touches the lines around the place it left.
+  if (count === 0) return [at, at + 1];
+  return Array.from({ length: count }, (_, k) => at + k);
+}
+
+/** The file of a line `+++ b/…` of a diff, or undefined for any other line. */
+const newFile = (line: string): string | undefined =>
+  line.startsWith('+++ ') ? line.slice(4).replace(/^b\//, '') : undefined;
+
+/** The set of the lines of `file`, none for a removed file. */
+function track(
+  out: Map<string, Set<number>>,
+  file: string,
+): Set<number> | null {
+  if (file === '/dev/null') return null;
+  const lines = new Set<number>();
+  out.set(file, lines);
+  return lines;
+}
+
 /** The lines of the new side of a diff with `-U0` that were added or next to a removal, by file. */
 export function changedLines(diff: string): Map<string, Set<number>> {
   const out = new Map<string, Set<number>>();
   let lines: Set<number> | null = null;
   for (const line of diff.split('\n')) {
-    if (line.startsWith('+++ ')) {
-      const file = line.slice(4).replace(/^b\//, '');
-      lines = file === '/dev/null' ? null : new Set();
-      if (lines) out.set(file, lines);
-      continue;
-    }
-    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
-    if (!hunk || !lines) continue;
-    const at = Number(hunk[1]);
-    const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
-    // A removal touches the lines around the place it left.
-    if (count === 0) {
-      lines.add(at);
-      lines.add(at + 1);
-    }
-    for (let n = at; n < at + count; n++) lines.add(n);
+    const file = newFile(line);
+    if (file !== undefined) lines = track(out, file);
+    else for (const n of hunkLines(line)) lines?.add(n);
   }
   return out;
 }
