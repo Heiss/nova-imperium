@@ -17,11 +17,11 @@ import {
   countCode,
   counted,
   countFile,
+  countSvelte,
   grown,
   parseStatus,
   report,
   run,
-  scriptsOf,
 } from '../../scripts/type-escapes.ts';
 
 const made: string[] = [];
@@ -90,19 +90,23 @@ describe('type escapes', () => {
     expect(countCode('// ts-ignore is fine as a word\n')).toBe(0);
   });
 
-  it('counts of a Svelte component only its scripts', () => {
+  it('counts a Svelte component whole: its scripts and its markup (owner, 2026-12-01)', () => {
     const svelte = [
-      '<script lang="ts" module>const a = b as number;</script>',
-      '<p>{#each items as item}{item!}{/each}</p>',
+      '<script lang="ts" module>const a = b as number; const k = [1] as const;</script>',
+      '<p>{#each items as item}{item!}{/each}{x as string}{<number>y}</p>',
       '<script lang="ts">let c: any;</script>',
+      '<!-- eslint-disable -->',
       '<style>p { color: red; }</style>',
     ].join('\n');
-    expect(scriptsOf(svelte)).toBe('const a = b as number;\nlet c: any;');
-    expect(countFile('src/client/A.svelte', svelte)).toBe(2);
+    // b as number, item!, x as string, <number>y, any, the switched-off
+    // check; not `as const` and not the `as` of an each block.
+    expect(countSvelte(svelte)).toBe(6);
+    expect(countFile('src/client/A.svelte', svelte)).toBe(6);
     expect(countFile('src/client/a.ts', 'const a = b!;')).toBe(1);
-    expect(scriptsOf('<p>none</p>')).toBe('');
-    expect(scriptsOf('<script>const a = 1;')).toBe('');
-    expect(scriptsOf('<script')).toBe('');
+    expect(countSvelte('<p>none</p>')).toBe(0);
+    expect(countSvelte('<script lang="ts">let a = 1;</script><b>{a}</b>')).toBe(
+      0,
+    );
   });
 
   it('counts the code of the client, the server and the core, without tests', () => {

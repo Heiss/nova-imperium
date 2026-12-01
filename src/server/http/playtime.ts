@@ -21,8 +21,8 @@ export function playtimeRoutes(
       return { json: { ok: true } };
     },
     ...Object.fromEntries([
-      route(contracts.ownActivity, (call) =>
-        ownActivity(ctx, sessionUser(call)),
+      route(contracts.ownActivity, sessionUser, (_call, _input, user) =>
+        ownActivity(ctx, user),
       ),
     ]),
   };

@@ -4,8 +4,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { describe, expect, it, vi } from 'vitest';
 import * as z from 'zod';
 import type { Call } from './app.ts';
-import { contract } from './contracts/contract.ts';
-import { REFUSAL, route } from './route.ts';
+import { contract, publicContract } from './contracts/contract.ts';
+import type { User } from '../db/repos/players.ts';
+import { publicRoute, REFUSAL, route } from './route.ts';
 
 /** A call with a body; the rest of the request is not read. */
 const call = (body: Record<string, unknown>): Call => ({
@@ -16,6 +17,13 @@ const call = (body: Record<string, unknown>): Call => ({
   token: undefined,
 });
 
+/** The player of every call, and a session that is gone. */
+const anna = { id: 'u_Anna' } as User;
+const session = () => anna;
+const signedOut = (): User => {
+  throw new Error('Bitte einloggen.');
+};
+
 const echo = contract({
   method: 'POST',
   path: '/api/echo',
@@ -25,7 +33,7 @@ const echo = contract({
 
 describe('a route of a contract (#560)', () => {
   it('is the entry of the method and path in the API table', () => {
-    const [key] = route(echo, () => ({ twice: 0 }));
+    const [key] = route(echo, session, () => ({ twice: 0 }));
     expect(key).toBe('POST /api/echo');
   });
 
@@ -33,14 +41,14 @@ describe('a route of a contract (#560)', () => {
     const handler = vi.fn((_: Call, input: { n: number }) => ({
       twice: input.n * 2,
     }));
-    const [, handle] = route(echo, handler);
+    const [, handle] = route(echo, session, handler);
     expect(await handle(call({ n: 21 }))).toEqual({ json: { twice: 42 } });
-    expect(handler).toHaveBeenCalledWith(expect.anything(), { n: 21 });
+    expect(handler).toHaveBeenCalledWith(expect.anything(), { n: 21 }, anna);
   });
 
   it('refuses an unknown field, a wrong one and a missing one with a 400, before the handler', async () => {
     const handler = vi.fn(() => ({ twice: 0 }));
-    const [, handle] = route(echo, handler);
+    const [, handle] = route(echo, session, handler);
     const refusal = { status: 400, json: { error: REFUSAL } };
     expect(await handle(call({ n: 1, player: 'u_Bert' }))).toEqual(refusal);
     expect(await handle(call({ n: '1' }))).toEqual(refusal);
@@ -49,9 +57,41 @@ describe('a route of a contract (#560)', () => {
     expect(REFUSAL).toBe('Ungültige Anfrage.');
   });
 
+  it('checks the session first: a call without one fails before its input is read (owner, 2026-12-01)', async () => {
+    const handler = vi.fn(() => ({ twice: 0 }));
+    const [, handle] = route(echo, signedOut, handler);
+    // The 401 of a gone session, whatever the body says; app.ts answers it.
+    expect(() => handle(call({ junk: true }))).toThrow('Bitte einloggen.');
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('runs a public route without a session, its input checked as every other', async () => {
+    const open = publicContract({ ...echo, path: '/api/login' });
+    const handler = vi.fn((_: Call, input: { n: number }) => ({
+      twice: input.n,
+    }));
+    const [key, handle] = publicRoute(open, handler);
+    expect(key).toBe('POST /api/login');
+    expect(await handle(call({ n: 3 }))).toEqual({ json: { twice: 3 } });
+    expect(await handle(call({ x: 1 }))).toEqual({
+      status: 400,
+      json: { error: REFUSAL },
+    });
+    expect(handler).toHaveBeenCalledWith(expect.anything(), { n: 3 });
+  });
+
+  it('keeps a public contract out of route and a session one out of publicRoute (compile time)', () => {
+    const open = publicContract(echo);
+    // @ts-expect-error: a public contract is no route with a session
+    route(open, session, () => ({ twice: 0 }));
+    // @ts-expect-error: a contract with a session is no public route
+    publicRoute(echo, () => ({ twice: 0 }));
+    expect(open.public).toBe(true);
+  });
+
   it('refuses with the contract’s own words when it has them', async () => {
     const own = contract({ ...echo, refusal: 'Ungültige Meldung.' });
-    const [, handle] = route(own, () => ({ twice: 0 }));
+    const [, handle] = route(own, session, () => ({ twice: 0 }));
     expect(await handle(call({}))).toEqual({
       status: 400,
       json: { error: 'Ungültige Meldung.' },
@@ -60,12 +100,12 @@ describe('a route of a contract (#560)', () => {
 
   it('sends only the fields of the answer’s schema', async () => {
     const leaky = { twice: 2, password: 'secret', email: 'a@example.org' };
-    const [, handle] = route(echo, () => leaky);
+    const [, handle] = route(echo, session, () => leaky);
     expect(await handle(call({ n: 1 }))).toEqual({ json: { twice: 2 } });
   });
 
   it('fails on an answer that does not fit, an error of the server', async () => {
-    const [, handle] = route(echo, async () =>
+    const [, handle] = route(echo, session, async () =>
       // @ts-expect-error: a string is no number of the answer
       Promise.resolve({ twice: 'zwei' }),
     );
