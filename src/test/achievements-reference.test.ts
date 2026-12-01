@@ -74,11 +74,16 @@ function achievementRow(
 
 function daily(state: AchievementState['daily']): string {
   if (!state) return '';
-  const { streak, day, reward, next, claimed } = state;
+  const { streak, day, reward, next, claimed, weakest } = state;
+  // Changed on purpose since #118: the day changes at 00:05 UTC, and the
+  // median is fixed then without the weakest players (#479).
+  const whom = weakest
+    ? `ohne die schwächsten ${fmt(weakest)} % der Spieler`
+    : 'aller Spieler';
   return box(
     'Tägliche Belohnung',
-    `<p>Anmeldeserie: ${fmt(streak)} Tage (Tageswechsel um 00:00 UTC)</p>
-  <p>Tag ${fmt(day)} der Runde: ${fmt(rewardMinutes(day))} Minuten der mittleren Stundenproduktion aller Spieler</p>
+    `<p>Anmeldeserie: ${fmt(streak)} Tage (Tageswechsel um 00:05 UTC)</p>
+  <p>Tag ${fmt(day)} der Runde: ${fmt(rewardMinutes(day))} Minuten der mittleren Stundenproduktion, festgelegt um 00:05 UTC, ${whom}</p>
   <p data-daily-reward>Heute: ${rewardText(reward)} ${claimed ? '<b>Abgeholt</b>' : '<button data-act="dailyClaim">Tagesbelohnung abholen</button>'}</p>
   <p>Morgen (${fmt(rewardMinutes(day + 1))} Minuten, bei gleicher Produktion): ${rewardText(next)}</p>`,
   );
@@ -162,6 +167,7 @@ const dailyState = fc.option(
     day: fc.integer({ min: 1, max: 120 }),
     reward: cost,
     next: cost,
+    weakest: fc.integer({ min: 0, max: 50 }),
   }),
   { nil: null },
 );
@@ -229,6 +235,7 @@ const DAILY = {
   day: 5,
   reward: REWARD,
   next: [13_000, 900, 40],
+  weakest: 10,
 } as const satisfies NonNullable<AchievementState['daily']>;
 const first = ACHIEVEMENTS[0]!;
 

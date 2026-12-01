@@ -27,6 +27,7 @@ import {
 import { announceUpdate, type News } from './news.ts';
 import { startPushDelivery } from './web-push.ts';
 import { scoreBeat } from './game/scores.ts';
+import { dailyBeat } from './game/achievements.ts';
 import { recheckHolds } from './game/holding.ts';
 
 export const DB_FILE = 'nova.sqlite';
@@ -76,7 +77,7 @@ export function jobFailure(
   };
 }
 
-/** One beat of the game clock: lands due fleets, records what fails. */
+/** One beat of the game clock: lands due fleets, the highscore pass and the median of the daily reward; records what fails. */
 export function clockBeat(ctx: Ctx, log: Log, version: string | null): void {
   try {
     tick(ctx, jobFailure(ctx, log, 'arrival', version));
@@ -88,6 +89,13 @@ export function clockBeat(ctx: Ctx, log: Log, version: string | null): void {
     scoreBeat(ctx);
   } catch (e) {
     jobFailure(ctx, log, 'scores', version)('Highscore pass failed', e);
+  }
+  // The median of the daily reward, fixed at the first beat of its day,
+  // 00:05 UTC (#479).
+  try {
+    dailyBeat(ctx);
+  } catch (e) {
+    jobFailure(ctx, log, 'daily', version)('Daily reward median failed', e);
   }
 }
 

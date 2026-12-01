@@ -1,19 +1,33 @@
 // The daily reward of #220 (owner, 2026-11-16, „Geklärt“): the median
 // hourly production of all players times the minutes of the day of the
-// round. Pure functions; the server collects the production.
+// round. Since #479 (owner, 2026-11-28 and 2026-11-30) the day of the reward
+// changes at 00:05 UTC, and the median is fixed once a day at 00:05 UTC
+// without the weakest share of the players by total points. Pure functions;
+// the server collects the production and the points.
 import type { Cost } from './types.ts';
 
 const DAY = 86_400_000;
+
+/** The day of the reward changes at 00:05 UTC (#479, owner, 2026-11-30). */
+export const REWARD_SHIFT = 5 * 60_000;
+
+/** The day of the reward at `now`: whole days since the epoch, each from 00:05 UTC. */
+export const rewardDayOf = (now: number): number =>
+  Math.floor((now - REWARD_SHIFT) / DAY);
+
+/** When the reward day `day` starts: 00:05 UTC. */
+export const rewardDayStart = (day: number): number => day * DAY + REWARD_SHIFT;
 
 /** From this day of the round on, the reward is 90 minutes of production. */
 export const LAST_RISING_DAY = 30;
 
 /**
- * The day of the round at `now`, from 1 (#220). It changes at 00:00 UTC,
- * like the streak and the claim; a time before the start counts as day 1.
+ * The day of the round at `now`, from 1 (#220). It changes at 00:05 UTC
+ * (#479), like the streak and the claim; a time before the start counts as
+ * day 1.
  */
 export function roundDay(start: number, now: number): number {
-  return Math.max(1, Math.floor(now / DAY) - Math.floor(start / DAY) + 1);
+  return Math.max(1, rewardDayOf(now) - rewardDayOf(start) + 1);
 }
 
 /**
@@ -34,6 +48,36 @@ export function median(values: readonly number[]): number {
   return sorted.length % 2 === 1
     ? sorted[mid]!
     : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+/**
+ * How many of `count` players the weakest `share` % are, rounded half up
+ * (kaufmännisch, #479: 9 → 1, 4 → 0, 20 → 2 at 10 %); in whole numbers, so
+ * no floating point decides a half.
+ */
+export const leftOut = (count: number, share: number): number =>
+  Math.floor((count * share + 50) / 100);
+
+/** Two ids in the order of their code units, the same in every locale. */
+const compareIds = (one: string, other: string): number =>
+  one < other ? -1 : Number(one > other);
+
+/**
+ * The players that count for the median (#479): without the weakest `share`
+ * % by total points, in the order of their points and then of their id, so
+ * equal points give the same result on every run ([V]).
+ */
+export function counted<P extends { id: string }>(
+  players: readonly P[],
+  points: Readonly<Record<string, number>>,
+  share: number,
+): P[] {
+  const sorted = [...players].sort(
+    (one, other) =>
+      (points[one.id] ?? 0) - (points[other.id] ?? 0) ||
+      compareIds(one.id, other.id),
+  );
+  return sorted.slice(leftOut(sorted.length, share));
 }
 
 /** The hourly production of one planet or moon and its owner. */
