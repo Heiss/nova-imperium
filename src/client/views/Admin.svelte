@@ -259,7 +259,9 @@
     aria-labelledby="admin-tab-accounts"
     hidden={shown !== 'accounts'}
   >
-    <Box title="Mehrfachkonten"><AdminAccounts watch={page.accounts ?? null} /></Box>
+    <Box title="Mehrfachkonten"
+      ><AdminAccounts watch={page.accounts ?? null} /></Box
+    >
   </section>
   <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
   <section

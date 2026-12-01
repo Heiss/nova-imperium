@@ -26,7 +26,7 @@ export interface Contact {
 export type CaseKind = 'sharing' | 'multiple';
 
 /** A case for the admin. */
-export interface AccountCase {
+interface AccountCase {
   id: number;
   kind: CaseKind;
   /** The ids of the accounts, sorted. */

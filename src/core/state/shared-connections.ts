@@ -18,7 +18,7 @@ export interface WatchedAccount {
 }
 
 /** A case of the account watch for the admin. */
-export interface AccountCaseView {
+interface AccountCaseView {
   id: number;
   kind: 'sharing' | 'multiple';
   members: WatchedAccount[];

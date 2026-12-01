@@ -4,7 +4,7 @@ import type { SharedConnectionView } from '../../../core/state/shared-connection
 import type { OptionsState } from './state.ts';
 
 /** One shared connection as the box shows it. */
-export interface ConnectionRow {
+interface ConnectionRow {
   uid: string;
   name: string;
   /** Where it stands ([V]). */

@@ -22,10 +22,10 @@ describe('the shared connections in „Optionen“ (#540)', () => {
   it('report the typed name, trimmed, and nothing without one', async () => {
     const { act, handlers } = acts();
     typed = '  Bert ';
-    expect(await handlers.askSharedConnection!({})).toBe(true);
+    expect(await handlers.askSharedConnection!()).toBe(true);
     expect(act).toHaveBeenCalledWith('askSharedConnection', { name: 'Bert' });
     typed = '   ';
-    expect(await handlers.askSharedConnection!({})).toBe(false);
+    expect(await handlers.askSharedConnection!()).toBe(false);
     expect(act).toHaveBeenCalledTimes(1);
   });
 
