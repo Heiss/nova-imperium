@@ -45,13 +45,12 @@ every player. The game reads `X-Real-IP`, which our Caddy sets from the
 address it trusts (`NOVA_TRUST_PROXY=1` in `compose.yaml`). Every proxy in
 front of Caddy must pass the client address on:
 
-- An HTTP proxy (nginx, Caddy, NPMplus) sets `X-Forwarded-For`, and its address
-  is in `NOVA_TRUSTED_PROXIES`.
-- A TCP proxy (HAProxy in `mode tcp`, a WireGuard tunnel) cannot add a header:
-  it must send the PROXY protocol (`send-proxy` in HAProxy), and the next proxy
-  must accept it. Without it every player seems to come from the address of
-  the tunnel. [U] whether the owner's chain (HAProxy → WireGuard → NPMplus →
-  Caddy) has it.
+- An HTTP proxy (for example nginx or Caddy) sets `X-Forwarded-For`, and its
+  address is in `NOVA_TRUSTED_PROXIES`.
+- A proxy that forwards TCP (for example HAProxy in `mode tcp`) or a tunnel
+  cannot add a header: it must send the PROXY protocol (`send-proxy` in
+  HAProxy), and the next proxy must accept it. Without it every player seems
+  to come from the address of that proxy.
 
 The game warns in the admin tab „Mehrfachkonten“ and in the error log when
 almost all requests of a day come from one address or from private addresses,
