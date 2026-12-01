@@ -49,8 +49,10 @@ tasks).
   no limit, none on a day without a complete topic, parts of an incomplete
   topic on `main` with their switch off and hidden, and a release at once
   for an error in the live game, a balance change, a security hole or a
-  risk of lost data (owner, 2026-12-01); the loop groups the topics by
-  itself; it merges Renovate's patch
+  risk of lost data (owner, 2026-12-01); the loop sets the topics itself
+  at every start of `/loop` and whenever new `ready` issues appear, from
+  issues that belong or fit together, and keeps them in one open planning
+  issue „Themen“ (topic → issues → state); it merges Renovate's patch
   and minor updates with a green CI, a major update gets a question; the
   export of the error log before a release ends (#549); the loop never
   stops and waits for new work; its state lives on GitHub (a completion
