@@ -106,7 +106,12 @@ migrations), Atlas (`migrate lint` against the Git base) and GitLab
 * **[E]** "Require branches to be up to date before merging" is enabled for
   `main` ([O9](/open-points.md)), so a pull request is checked against the
   current `main` and two pull requests that conflict only in meaning cannot
-  both pass against an older `main`.
+  both pass against an older `main`. **[V]** The merge queue of `main`
+  (owner, 2026-12-01, #553) gives the same guarantee without the update:
+  it tests each pull request merged into the current `main` and the groups
+  ahead of it, and only that tested commit lands
+  ([Branching and release](/ops/branching-release.md#merge-queue-of-main-553)).
+
 * **[E]** Upgrades on data are tested on generated databases; see
   [Upgrade tests on generated data](#upgrade-tests-on-generated-data).
 
