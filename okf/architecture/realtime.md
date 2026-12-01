@@ -263,9 +263,9 @@ generated: { by: claude-code/web, at: 2026-11-25T09:30:00Z }
   images pinned by digest (O29): HTTP/2, an event arrives at once, the
   stream outlives the idle timeout, 401 without a session, the limits. This
   also checks U2.
-* **[E]** The owner's own chain (HAProxy in `mode tcp` → WireGuard →
-  NPMplus, where TLS ends → Caddy → Node) is not added to the operator
-  texts or to the CI spec of O29 (owner, 2026-11-28). HTTP/3 for that chain
+* **[E]** The owner's own proxy chain in front of Caddy is private: it is
+  not described in this repository, the operator texts or the CI spec of
+  O29 (owner, 2026-11-28). HTTP/3 for that chain
   is an idea in the backlog, not now, perhaps when the game grows; after #409
   and #482, measured before and after (#489); HTTP/2 stays the requirement.
   WebTransport, the one feature only HTTP/3 brings, is not pursued, like
