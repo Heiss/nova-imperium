@@ -8,9 +8,10 @@ import {
   KEPT_MS,
   KEYS_PER_PLAYER,
   keyOf,
+  MAX_OUTCOME,
   STORED_MS,
 } from './action-keys.ts';
-import { ACTIONS_PER_MINUTE } from './action-limit.ts';
+import { ACTIONS_PER_MINUTE, LimitRefusal } from './action-limit.ts';
 import type { Reply } from './app.ts';
 
 const req = (key?: string | string[], url = '/api/action') => ({
@@ -29,7 +30,8 @@ function setup() {
   };
 }
 
-const ok = (n: number): Reply => ({ json: { ok: true, n } });
+/** A thin answer, as an action gives it: `ok` and its message (the table keeps only such, #551). */
+const ok = (n: number): Reply => ({ json: { ok: true, msg: `m${n}` } });
 
 describe('the key of a request (#450)', () => {
   it('is the header Idempotency-Key, 1 to 64 letters, digits or dashes', () => {
@@ -296,8 +298,18 @@ function table() {
       const row = rows.get(id(p, r, k));
       return row && row.at >= since ? row.outcome : null;
     },
-    put: (p: string, r: string, k: string, outcome: string, at: number) =>
-      void rows.set(id(p, r, k), { outcome, at }),
+    maxes: [] as number[],
+    put(
+      p: string,
+      r: string,
+      k: string,
+      outcome: string,
+      at: number,
+      max: number,
+    ) {
+      this.maxes.push(max);
+      rows.set(id(p, r, k), { outcome, at });
+    },
     purge: (before: number) => {
       let n = 0;
       for (const [k, row] of rows)
@@ -372,7 +384,7 @@ describe('the stored keys (#551)', () => {
     const s = stored();
     s.boot().once('p', K, () => ok(1));
     expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
-      reply: { json: { ok: true, n: 1 } },
+      reply: { json: { ok: true, msg: 'm1' } },
     });
   });
 
@@ -413,11 +425,87 @@ describe('the stored keys (#551)', () => {
   it('runs a key whose row cannot be read, and replaces the row', () => {
     const s = stored();
     for (const bad of ['{', '{"reply":1}', '{"refused":2}', 'null']) {
-      s.rows.put('p', '/api/action', 'k1', bad, 1_000_000);
+      s.rows.put('p', '/api/action', 'k1', bad, 1_000_000, KEYS_PER_PLAYER);
       const run = vi.fn(() => ok(3));
       expect(s.boot().once('p', K, run)).toEqual(ok(3));
       expect(run).toHaveBeenCalledOnce();
     }
+  });
+
+  it('stores no body of its own: no link, no page of messages, no cookie (review of #557)', () => {
+    const s = stored();
+    const answers: Reply[] = [
+      {
+        json: {
+          ok: true,
+          msg: 'Einladung erstellt.',
+          link: 'https://x/?i=token',
+        },
+      },
+      {
+        json: { ok: true, msg: '', data: { messages: ['geheim'] }, state: {} },
+      },
+      { json: { ok: true }, cookie: 'nova=1' },
+    ];
+    answers.forEach((reply, i) =>
+      s.boot().once('p', `/api/action b${i}`, () => reply),
+    );
+    expect(s.rows.rows.size).toBe(0);
+    // A repeat in memory still gets the first answer, as before #551.
+    const keys = s.boot();
+    keys.once('p', '/api/action m', () => answers[0]!);
+    const run = vi.fn(() => ok(9));
+    expect(keys.once('p', '/api/action m', run)).toEqual(answers[0]);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('stores no refusal of the limit of actions or of the brake, but keeps it in memory', () => {
+    const s = stored();
+    const keys = s.boot();
+    const refuse = vi.fn((): Reply => {
+      throw new LimitRefusal('Zu viele Aktionen.');
+    });
+    expect(() => keys.once('p', K, refuse)).toThrow('Zu viele Aktionen.');
+    expect(() => keys.once('p', K, refuse)).toThrow(LimitRefusal);
+    expect(refuse).toHaveBeenCalledOnce();
+    expect(s.rows.rows.size).toBe(0);
+  });
+
+  it('stores no outcome above MAX_OUTCOME characters, and caps the rows of a player', () => {
+    const s = stored();
+    const long = 'x'.repeat(MAX_OUTCOME);
+    s.boot().once('p', K, () => ({ json: { ok: true, msg: long } }));
+    expect(() =>
+      s.boot().once('p', '/api/action k2', () => {
+        throw new GameError(long);
+      }),
+    ).toThrow();
+    expect(s.rows.rows.size).toBe(0);
+    s.boot().once('p', '/api/action k3', () => ok(3));
+    expect(s.rows.maxes).toEqual([KEYS_PER_PLAYER]);
+  });
+
+  it('answers when the row cannot be written: the action ran once, the failure is logged (review of #557)', async () => {
+    let t = 1_000_000;
+    const log = vi.fn();
+    const broken = {
+      get: () => null,
+      put: () => {
+        throw new Error('disk full');
+      },
+      purge: () => 0,
+    };
+    const keys = actionKeys(() => t, broken, log);
+    const run = vi.fn(() => ok(1));
+    expect(keys.once('p', K, run)).toEqual(ok(1));
+    expect(keys.once('p', K, run)).toEqual(ok(1));
+    expect(run).toHaveBeenCalledOnce();
+    await expect(
+      keys.once('p', '/api/action a', () => Promise.resolve(ok(2))),
+    ).resolves.toEqual(ok(2));
+    expect(log).toHaveBeenCalledWith('Action key not stored: disk full');
+    expect(log).toHaveBeenCalledTimes(2);
+    t += 1;
   });
 
   it('sweeps nothing without a table', () => {

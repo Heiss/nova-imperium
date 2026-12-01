@@ -9,13 +9,17 @@ import type { RepositoryModule } from './contract.ts';
 export interface ActionKeyRows {
   /** The outcome of the key, kept since `since` or later, or null. */
   get(player: string, route: string, key: string, since: number): string | null;
-  /** Stores the outcome of a key; a later outcome of the same key replaces it. */
+  /**
+   * Stores the outcome of a key; a later outcome of the same key replaces it.
+   * The player keeps at most `max` rows, the newest (review of #557).
+   */
   put(
     player: string,
     route: string,
     key: string,
     outcome: string,
     at: number,
+    max: number,
   ): void;
   /** Drops the keys that ended before `before`; how many went. */
   purge(before: number): number;
@@ -36,13 +40,27 @@ class SqliteActionKeys implements ActionKeyRows {
     return row?.outcome ?? null;
   }
 
-  put(player: string, route: string, key: string, outcome: string, at: number) {
+  put(
+    player: string,
+    route: string,
+    key: string,
+    outcome: string,
+    at: number,
+    max: number,
+  ) {
     this.db
       .prepare(
         `INSERT INTO action_keys (player, route, key, outcome, at) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (player, route, key) DO UPDATE SET outcome = excluded.outcome, at = excluded.at`,
       )
       .run(player, route, key, outcome, at);
+    this.db
+      .prepare(
+        `DELETE FROM action_keys WHERE player = ? AND rowid NOT IN (
+           SELECT rowid FROM action_keys WHERE player = ?
+           ORDER BY at DESC, rowid DESC LIMIT CAST(? AS INTEGER))`,
+      )
+      .run(player, player, max);
   }
 
   purge(before: number): number {

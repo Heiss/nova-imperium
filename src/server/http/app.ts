@@ -710,7 +710,7 @@ export function createApp(d: AppDeps): {
   const guard = limitGuard(limiter, d.cfg);
   const actions = actionLimit(d.ctx);
   // The keys are stored, so a restart keeps them (#551).
-  const keys = actionKeys(d.ctx.now, d.ctx.actionKeys);
+  const keys = actionKeys(d.ctx.now, d.ctx.actionKeys, (m) => d.log?.(m));
   const errors = errorRoutes(d, (call) => sessionUserOf(d.ctx, call));
   const table = Object.entries({
     ...accountRoutes(d, guard),

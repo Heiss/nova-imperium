@@ -16,7 +16,7 @@ import { record } from '../audit.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import type { User } from '../db/repos/players.ts';
 import { botSettings } from '../game/bot-settings.ts';
-import { type Ctx, fail } from '../game/context.ts';
+import { type Ctx, GameError } from '../game/context.ts';
 import { RateLimiter } from './rate-limit.ts';
 
 /**
@@ -34,6 +34,13 @@ const AUDIT_EVERY_MS = 3600000;
 const LIMIT_AUDIT_ACTION = 'rateLimit';
 // [V] Wording of the issue.
 const REFUSAL = 'Zu viele Aktionen in kurzer Zeit. Bitte warte einen Moment.';
+
+/**
+ * The refusal of the limit of actions or of the brake (#328, #468): a refusal
+ * of the game, which the action keys keep in memory but never store (#551,
+ * review of #557: a flood of fresh keys must not write a row each).
+ */
+export class LimitRefusal extends GameError {}
 
 export interface ActionLimit {
   /** Counts one action or report of `u` and refuses it above the limit. */
@@ -135,7 +142,7 @@ export function actionLimit(
         limit: ACTIONS_PER_MINUTE,
         windowSeconds: WINDOW_MS / 1000,
       });
-      fail(REFUSAL);
+      throw new LimitRefusal(REFUSAL);
     },
     brake(u, requestId, type) {
       if (!countsAsPlayAction(type)) return;
@@ -149,7 +156,7 @@ export function actionLimit(
         gapSeconds: b.gapMs / 1000,
       });
       // Only with „Nachricht bei Bremse“ does the refusal name the brake.
-      fail(brakeTold(values) ? BRAKE_REFUSAL : REFUSAL);
+      throw new LimitRefusal(brakeTold(values) ? BRAKE_REFUSAL : REFUSAL);
     },
     sweep() {
       counts.sweep();

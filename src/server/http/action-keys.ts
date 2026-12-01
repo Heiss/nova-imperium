@@ -12,13 +12,21 @@
 // Stored (owner, 2026-12-01, #551): a final outcome is also written to the
 // table `action_keys` and kept there 10 minutes, so a restart between an
 // action and its repetition does not run it twice; the memory stays as a
-// cache in front of it. The row is written right after the run ended, in
-// the same synchronous step, with no await between the action's commit and
-// it [V]: an answer that is a file is not stored.
+// cache in front of it. What the table keeps is only what a repeat needs
+// (review of #557): an answer whose body has nothing but `ok`, `msg`,
+// `error`, `code` and the mark of its `state`, or the message of a refusal
+// of the game. Never stored are an answer with a body of its own (an
+// invitation link, a page of messages, a report: what an action read or a
+// token), a cookie or a file, the refusals of the limit of actions and of
+// the brake, and an outcome above MAX_OUTCOME characters; those stay in
+// memory only, as before #551. At most KEYS_PER_PLAYER rows per player. The
+// row is written right after the run ended, in the same synchronous step,
+// with no await between the action's commit and it [V]; a failure to write
+// it is logged and the answer goes out as it is.
 import type { IncomingMessage } from 'node:http';
 import type { ActionKeyRows } from '../db/repos/action-keys.ts';
 import { GameError } from '../game/context.ts';
-import { ACTIONS_PER_MINUTE } from './action-limit.ts';
+import { ACTIONS_PER_MINUTE, LimitRefusal } from './action-limit.ts';
 import type { Reply } from './app.ts';
 
 /** The header of the key; Node gives header names in lower case. */
@@ -114,6 +122,7 @@ interface Store {
   players: Map<string, Map<string, Kept>>;
   now: () => number;
   stored?: ActionKeyRows;
+  log: (message: string) => void;
 }
 
 /** The route and the key of a kept key (`keyOf`: the path, a space, the key). */
@@ -122,21 +131,48 @@ function split(routeKey: string): { route: string; key: string } {
   return { route: routeKey.slice(0, at), key: routeKey.slice(at + 1) };
 }
 
+/** The fields of an answer the table keeps: the outcome of an action, never what it read (review of #557). */
+const STORED_FIELDS: ReadonlySet<string> = new Set([
+  'ok',
+  'msg',
+  'state',
+  'error',
+  'code',
+]);
+
+/** The longest outcome the table keeps, in characters ([V]). */
+export const MAX_OUTCOME = 2000;
+
+/** Whether the body of an answer has only the fields the table keeps. */
+const thin = (json: unknown): boolean =>
+  json === undefined ||
+  (typeof json === 'object' &&
+    json !== null &&
+    Object.keys(json).every((k) => STORED_FIELDS.has(k)));
+
+/** The text of an outcome, or null above MAX_OUTCOME. */
+const sized = (text: string): string | null =>
+  text.length <= MAX_OUTCOME ? text : null;
+
 /**
- * An outcome as the table stores it, or null for one it does not (a file).
- * The empty `state` of a slim answer is stored as null, so the mark for
- * `freshState` survives JSON.
+ * An outcome as the table stores it, or null for one it does not: a refusal
+ * of the limit or the brake, an answer with a body of its own, a cookie or a
+ * file. The empty `state` of a slim answer is stored as null, so the mark
+ * for `freshState` survives JSON.
  */
 function encode(o: Outcome): string | null {
   if ('error' in o)
-    return JSON.stringify({ refused: (o.error as Error).message });
-  if (o.reply.file) return null;
-  const json = o.reply.json as Record<string, unknown> | undefined;
+    return o.error instanceof LimitRefusal
+      ? null
+      : sized(JSON.stringify({ refused: (o.error as Error).message }));
+  const { file, cookie, json } = o.reply;
+  if (file || cookie || !thin(json)) return null;
+  const body = json as Record<string, unknown> | undefined;
   const reply =
-    json && 'state' in json
-      ? { ...o.reply, json: { ...json, state: null } }
+    body && 'state' in body
+      ? { ...o.reply, json: { ...body, state: null } }
       : o.reply;
-  return JSON.stringify({ reply });
+  return sized(JSON.stringify({ reply }));
 }
 
 /** An outcome of the table, or null for a row that cannot be read. */
@@ -151,12 +187,20 @@ function decode(text: string): Outcome | null {
   }
 }
 
-/** Writes a final outcome to the table. */
+/**
+ * Writes a final outcome to the table, at most KEYS_PER_PLAYER rows per
+ * player. Best effort: the action has run and committed, so a failure here
+ * is logged and its answer goes out as it is (review of #557).
+ */
 function persist(s: Store, player: string, routeKey: string, o: Outcome): void {
   const text = encode(o);
   if (!s.stored || text === null) return;
   const { route, key } = split(routeKey);
-  s.stored.put(player, route, key, text, s.now());
+  try {
+    s.stored.put(player, route, key, text, s.now(), KEYS_PER_PLAYER);
+  } catch (error) {
+    s.log(`Action key not stored: ${(error as Error).message}`);
+  }
 }
 
 /** The outcome the table keeps of a key after a restart, or null. */
@@ -262,8 +306,9 @@ function first(
 export function actionKeys(
   now: () => number,
   stored?: ActionKeyRows,
+  log: (message: string) => void = () => {},
 ): ActionKeys {
-  const store: Store = { players: new Map(), now, stored };
+  const store: Store = { players: new Map(), now, stored, log };
   return {
     once(player, key, run, fresh = (reply) => reply) {
       if (key === null) return run();

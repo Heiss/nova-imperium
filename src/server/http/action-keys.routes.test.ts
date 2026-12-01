@@ -281,3 +281,53 @@ describe('an admin write with a key (#450)', () => {
     expect(s.ctx.reports.ofPlayer('u_Pilot')).toHaveLength(2);
   });
 });
+
+describe('what the table of keys never holds (#551, review of #557)', () => {
+  /** Every stored outcome, as one text. */
+  const table = (s: {
+    ctx: { db: { prepare: (q: string) => { all: () => unknown[] } } };
+  }) => JSON.stringify(s.ctx.db.prepare('SELECT * FROM action_keys').all());
+
+  it('keeps no token of an invitation made with a key', async () => {
+    const s = await asAdmin();
+    const created = await s.call(
+      'POST',
+      '/api/admin/invite',
+      { email: 'neu@example.org' },
+      { [KEY]: 'k-invite' },
+    );
+    expect(created.status).toBe(200);
+    const link = (created.json as { link: string }).link;
+    const token = new URL(link).hash.replace('#invite=', '');
+    expect(token.length).toBeGreaterThan(10);
+    expect(table(s)).not.toContain(token);
+    expect(table(s)).toBe('[]');
+  });
+
+  it('keeps no message of a conversation read with a key', async () => {
+    const s = await anna();
+    addUser(s.ctx, 'Bert');
+    s.ctx.clock.t += 3000;
+    const sent = await s.call(
+      'POST',
+      '/api/action',
+      { type: 'sendPrivateMessage', name: 'Bert', text: 'Geheimer Plan' },
+      { [KEY]: 'k-send' },
+    );
+    expect(sent.status).toBe(200);
+    const read = await s.call(
+      'POST',
+      '/api/action',
+      { type: 'openPrivateConversation', name: 'Bert' },
+      { [KEY]: 'k-read' },
+    );
+    expect(read.status).toBe(200);
+    expect(JSON.stringify(read.json)).toContain('Geheimer Plan');
+    // The send is stored ({ok, msg}); the page that holds the text is not.
+    expect(table(s)).not.toContain('Geheimer Plan');
+    const routes = (
+      s.ctx.db.prepare('SELECT key FROM action_keys').all() as { key: string }[]
+    ).map((r) => r.key);
+    expect(routes).toEqual(['k-send']);
+  });
+});

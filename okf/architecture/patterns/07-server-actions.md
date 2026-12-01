@@ -96,17 +96,29 @@ description: 'Server actions as commands, their checks in pure functions of the 
   **[V]** As built: the table `action_keys` (player, route, key, outcome as
   JSON, time; migration `20261201T0100-action-keys`, repository
   `actionKeys`), kept 10 minutes (`STORED_MS`) and purged by the hourly
-  sweep; a deleted account takes its keys with it. The memory stays as a
-  cache in front of it: a key the memory no longer has (60 s past, or after
-  a restart) is read from the table. A final outcome is written right after
-  the run ended, in the same synchronous step, not inside the transaction
-  of the action: that transaction also holds what a refusal writes (the
-  notes of the limit of actions) and the answer of a busy database, so the
-  run is not wrapped; between the commit of the action and the row there is
-  no await. An answer that is a file is not stored. The refusal of the game
-  is stored as its message and thrown again. `src/server/http/action-keys.restart.test.ts`
-  runs an action, starts a new server on the same database and repeats the
-  key: the first outcome, nothing twice.
+  sweep; a deleted account takes its keys with it; a new round keeps them.
+  The memory stays as a cache in front of it: a key the memory no longer has
+  (60 s past, or after a restart) is read from the table. The table keeps
+  only what a repeat needs (review of #557): an answer whose body has
+  nothing but `ok`, `msg`, `error`, `code` and the mark of its `state`, or
+  the message of a refusal of the game. Never stored: an answer with a body
+  of its own (the link of an invitation with its token, a page of private
+  messages, a report: what an action read), a cookie, a file, the refusals
+  of the limit of actions and of the brake (`LimitRefusal`, so a flood of
+  fresh keys writes no rows), and an outcome above `MAX_OUTCOME` (2,000
+  characters [V]); those stay in memory only, as before. At most
+  `KEYS_PER_PLAYER` rows per player, the newest. A final outcome is written
+  right after the run ended, in the same synchronous step, not inside the
+  transaction of the action: that transaction also holds what a refusal
+  writes (the notes of the limit of actions) and the answer of a busy
+  database, so the run is not wrapped; between the commit of the action
+  and the row there is no await. Writing the row is best effort: a failure
+  is logged and the answer goes out as it is. The refusal of the game is
+  stored as its message and thrown again.
+  `src/server/http/action-keys.restart.test.ts` runs an action, starts a new
+  server on the same database and repeats the key: the first outcome,
+  nothing twice. An invitation repeated after a restart runs again [V]: its
+  answer holds the token and is not stored.
 * **[V]** A repeat gets the outcome of the first run, an answer with a
   `state` with the state of now (`freshState`); it runs no handler, writes
   no audit entry, records no activity and is not counted against the limit

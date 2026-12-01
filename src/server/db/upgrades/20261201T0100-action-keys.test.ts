@@ -42,15 +42,23 @@ describe(`upgrade to migration ${ID}`, () => {
     const db = running();
     migrate(db, through);
     const keys = new Store(db).repos.actionKeys;
-    keys.put('u_Anna', '/api/action', 'k', '{"a":1}', 100);
-    keys.put('u_Anna', '/api/action', 'k', '{"a":2}', 200);
-    keys.put('u_Anna', '/api/admin/x', 'k', '{"b":1}', 50);
+    keys.put('u_Anna', '/api/action', 'k', '{"a":1}', 100, 10);
+    keys.put('u_Anna', '/api/action', 'k', '{"a":2}', 200, 10);
+    keys.put('u_Anna', '/api/admin/x', 'k', '{"b":1}', 50, 10);
     expect(keys.get('u_Anna', '/api/action', 'k', 0)).toBe('{"a":2}');
     expect(keys.get('u_Anna', '/api/action', 'k', 201)).toBeNull();
     expect(keys.get('u_Bert', '/api/action', 'k', 0)).toBeNull();
     expect(keys.purge(100)).toBe(1);
     expect(keys.get('u_Anna', '/api/admin/x', 'k', 0)).toBeNull();
-    expect(() => keys.put('u_Nobody', '/api/action', 'k', '{}', 1)).toThrow();
+    expect(() =>
+      keys.put('u_Nobody', '/api/action', 'k', '{}', 1, 10),
+    ).toThrow();
+    // At most `max` rows per player, the newest (review of #557).
+    for (let i = 0; i < 5; i++)
+      keys.put('u_Anna', '/api/action', `n${i}`, '{}', 1000 + i, 3);
+    expect(
+      (all(db, 'action_keys') as { key: string }[]).map((r) => r.key).sort(),
+    ).toEqual(['n2', 'n3', 'n4']);
     db.pragma('foreign_keys = ON');
     db.prepare('DELETE FROM users WHERE id = ?').run('u_Anna');
     expect(all(db, 'action_keys')).toEqual([]);
