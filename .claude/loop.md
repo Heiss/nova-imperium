@@ -52,10 +52,14 @@ interface is German.
    the next step that needs no answer. The owner answers in another
    session, which writes the decisions into the body, adds the comment
    „Geklärt“ and sets `ready` again. An issue with `frage-owner` blocks
-   nothing else. A pull request with texts or views the owner reviews
-   (Lexicanum texts, new views, [V] texts for players) gets the label
-   `owner-review` and is merged only by the owner (2026-12-01, #547); the
-   loop goes on with other work. A step that needs no
+   nothing else. The owner reviews no pull request (2026-12-01, replaces
+   `owner-review`): the loop merges a pull request itself once its own
+   review with the code-review skill found nothing open and the CI Gate is
+   green. Every finding of that review is first caught by a deterministic
+   test or gate that fails (generic where it can be: one check that finds
+   the pattern everywhere, not one case), then fixed. The loop never
+   loosens a ratchet or budget; if one is in the way, it improves the code
+   or asks the owner with `frage-owner`. A step that needs no
    decision, or only recommendations taken as [V] (step 4), asks nothing.
 4. End the iteration: when the next step can start at once, wake up again
    in one to two minutes; while you wait on CI or a review, do not poll:

@@ -45,7 +45,17 @@ tasks).
   texts or views the owner reviews (the Lexicanum of #545, new views,
   [V] texts for players) gets the label `owner-review` and is merged only
   by the owner; merged by him means confirmed [E]. This narrows O4 for
-  these pull requests. Releases with a database migration or a change of
+  these pull requests. **Replaced (owner, 2026-12-01):** the owner reviews
+  no pull request any more. The loop merges a pull request once its own
+  review with the code-review skill leaves nothing open and the CI Gate is
+  green; texts for players stay [V] until the owner changes them. Every
+  finding of that review is first caught by a deterministic test or gate
+  that fails — generic where possible, finding the pattern everywhere —
+  and only then fixed. A ratchet or budget is never loosened by the loop
+  (only by the owner); an OKF change may add an [E] only with its source
+  (#554), else it is [V]. Schema changes and the image of #594 need no
+  test of the owner on staging: the green complete night run and the
+  upgrade tests are enough. Releases with a database migration or a change of
   the base image go out only after a green complete night run, mutation
   included. The work starts with the safety net: #549 and the durable keys
   of #551, then #546, then #540 and #541, then #547 and #548, then #542 to
