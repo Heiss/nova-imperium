@@ -14,7 +14,7 @@ export interface Tokens {
 }
 
 /** The code the admin types on GitHub, and what the server asks GitHub with. */
-export interface DeviceCode {
+interface DeviceCode {
   /** The server's code for the polls; never shown. */
   device: string;
   /** The code the admin types, e.g. „WDJB-MJHT“. */
@@ -62,7 +62,7 @@ export interface Endpoints {
   api: string;
 }
 
-export const GITHUB: Endpoints = {
+const GITHUB: Endpoints = {
   web: 'https://github.com',
   api: 'https://api.github.com',
 };

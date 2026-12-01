@@ -208,7 +208,8 @@ function smtp(c: Collector): SmtpConfig | null {
 
 /** An address of GitHub without a slash at the end, or the default. */
 function githubUrl(c: Collector, name: string, fallback: string): string {
-  const value = c.text(name).replace(/\/+$/, '');
+  let value = c.text(name);
+  while (value.endsWith('/')) value = value.slice(0, -1);
   if (!value) return fallback;
   if (/^https?:\/\/[^\s/]+(?:\/\S*)?$/.test(value)) return value;
   c.errors.push(`${name} must be an http or https address.`);
