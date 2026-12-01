@@ -102,8 +102,9 @@ const wholeWord = (name: string): RegExp =>
 /**
  * Every report a test writes is checked (#578): a player other than its
  * recipient whose name stands in the report must be among its
- * `participants`, so the deletion of that account finds the report. A
- * producer that forgets one fails its own tests.
+ * `participants`, so the deletion of that account finds the report, and
+ * every participant is a player. A producer that forgets one, or names a
+ * wrong one, fails its own tests.
  */
 function guardParticipants(store: Store): void {
   const reports = store.repos.reports;
@@ -113,7 +114,15 @@ function guardParticipants(store: Store): void {
       participants?: readonly string[];
     };
     const words = JSON.stringify(rest);
-    for (const player of store.repos.players.all())
+    const players = store.repos.players.all();
+    const unknown = participants.filter(
+      (id) => !players.some((player) => player.id === id),
+    );
+    if (unknown.length)
+      throw new Error(
+        `The report „${report.title}“ to ${uid} has participants that are no players: ${unknown.join(', ')} (#578).`,
+      );
+    for (const player of players)
       if (
         player.id !== uid &&
         !participants.includes(player.id) &&
