@@ -45,8 +45,12 @@ export interface Budgets {
     plain: StateCost;
     /** The state with a shown system of the Sternenkarte. */
     shown: StateCost;
-    /** The milliseconds of the faster of both, checked with a wide margin. */
+    /** The same in the heavier universe: fleets, reports and chat (owner, 2026-12-01). */
+    heavy: StateCost;
+    /** The median of 5 builds with a shown system, in milliseconds, checked with a wide margin. */
     ms: number;
+    /** The same in the heavier universe. */
+    heavyMs: number;
   };
   /** Gzip bytes by the name of the file without its hash. */
   bundle: Record<string, number>;
@@ -106,10 +110,15 @@ export function raises(now: Budgets, base: Budgets): string[] {
     if (from !== undefined && to > from)
       out.push(`${name} rises from ${from} to ${to}.`);
   };
-  for (const kind of ['plain', 'shown'] as const)
+  for (const kind of ['plain', 'shown', 'heavy'] as const)
     for (const key of ['prepares', 'statements', 'settles'] as const)
-      rise(`state.${kind}.${key}`, now.state[kind][key], base.state[kind][key]);
+      rise(
+        `state.${kind}.${key}`,
+        now.state[kind][key],
+        base.state[kind]?.[key],
+      );
   rise('state.ms', now.state.ms, base.state.ms);
+  rise('state.heavyMs', now.state.heavyMs, base.state.heavyMs);
   for (const [file, size] of Object.entries(now.bundle))
     rise(`bundle ${file}`, size, base.bundle[file]);
   // A new file is fine while the bundle as a whole does not grow: a chunk

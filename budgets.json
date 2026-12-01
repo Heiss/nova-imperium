@@ -1,8 +1,22 @@
 {
   "state": {
-    "plain": { "prepares": 1834, "statements": 1833, "settles": 381 },
-    "shown": { "prepares": 2652, "statements": 2651, "settles": 401 },
-    "ms": 40
+    "plain": {
+      "prepares": 1834,
+      "statements": 1833,
+      "settles": 381
+    },
+    "shown": {
+      "prepares": 2652,
+      "statements": 2651,
+      "settles": 401
+    },
+    "heavy": {
+      "prepares": 2944,
+      "statements": 2943,
+      "settles": 401
+    },
+    "ms": 40,
+    "heavyMs": 60
   },
   "bundle": {
     "app.js": 179555,

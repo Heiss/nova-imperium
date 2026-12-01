@@ -24,7 +24,13 @@ afterAll(() => {
 const cost = (n: number) => ({ prepares: n, statements: n, settles: n });
 
 const budgets = (over: Partial<Budgets> = {}): Budgets => ({
-  state: { plain: cost(10), shown: cost(20), ms: 40 },
+  state: {
+    plain: cost(10),
+    shown: cost(20),
+    heavy: cost(30),
+    ms: 40,
+    heavyMs: 80,
+  },
   bundle: { 'app.js': 1000, 'assets/A.js': 100 },
   ...over,
 });
@@ -80,7 +86,9 @@ describe('the ratchet of the budgets (#555)', () => {
       state: {
         plain: { prepares: 11, statements: 10, settles: 10 },
         shown: { prepares: 20, statements: 21, settles: 22 },
+        heavy: { prepares: 30, statements: 30, settles: 31 },
         ms: 41,
+        heavyMs: 81,
       },
       bundle: { 'app.js': 1001, 'assets/A.js': 99 },
     });
@@ -88,7 +96,9 @@ describe('the ratchet of the budgets (#555)', () => {
       'state.plain.prepares rises from 10 to 11.',
       'state.shown.statements rises from 20 to 21.',
       'state.shown.settles rises from 20 to 22.',
+      'state.heavy.settles rises from 30 to 31.',
       'state.ms rises from 40 to 41.',
+      'state.heavyMs rises from 80 to 81.',
       'bundle app.js rises from 1000 to 1001.',
     ]);
     expect(
@@ -97,6 +107,13 @@ describe('the ratchet of the budgets (#555)', () => {
         budgets(),
       ),
     ).toEqual([]);
+    // A base from before the heavier universe has no budget for it: no raise.
+    const before = budgets();
+    const old = {
+      ...before,
+      state: { plain: before.state.plain, shown: before.state.shown, ms: 40 },
+    } as unknown as Budgets;
+    expect(raises(budgets(), old)).toEqual([]);
   });
 
   it('takes a new file while the bundle as a whole does not grow', () => {
@@ -128,13 +145,14 @@ describe('the ratchet of the budgets (#555)', () => {
 
   it('has a budget for both state builds and the files of the build', () => {
     const real = readBudgets();
-    for (const kind of [real.state.plain, real.state.shown])
+    for (const kind of [real.state.plain, real.state.shown, real.state.heavy])
       expect(Object.keys(kind).sort()).toEqual([
         'prepares',
         'settles',
         'statements',
       ]);
     expect(real.state.ms).toBeGreaterThan(0);
+    expect(real.state.heavyMs).toBeGreaterThan(0);
     expect(real.bundle['app.js']).toBeGreaterThan(0);
   });
 });
