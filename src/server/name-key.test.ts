@@ -13,8 +13,11 @@ describe('nameKey (#618)', () => {
     ['Strasse', 'STRAẞE'],
     ['straße', 'STRAẞE'],
     ['Ａｎｎａ', 'anna'],
-    ['An​na', 'anna'],
-    ['An‮na', 'anna'],
+    ['An\u200bna', 'anna'],
+    ['An\u202ena', 'anna'],
+    ['An\u200ena', 'anna'],
+    ['An\u00adna', 'anna'],
+    ['An\u2028na', 'anna'],
     ['ﬁsch', 'FISCH'],
     ['é', 'é'],
   ])('keys %j and %j alike', (a, b) => {
@@ -46,7 +49,7 @@ describe('nameTaken (#618)', () => {
 
 describe('shown (#618)', () => {
   it('writes a dropped character as its code point and keeps the rest', () => {
-    expect(shown('A‮b​ c')).toBe('A\\u{202e}b\\u{200b} c');
+    expect(shown('A\u202eb\u200b c')).toBe('A\\u{202e}b\\u{200b} c');
     expect(shown('Zoë 🚀')).toBe('Zoë 🚀');
   });
 });
@@ -59,7 +62,9 @@ describe('nameFindings (#618)', () => {
 
   it('lists the names with hidden characters and the names that are one name', () => {
     expect(
-      nameFindings(people('Anna', 'An​na', 'Ad‮min', 'Émile', 'émile', 'Bert')),
+      nameFindings(
+        people('Anna', 'An\u200bna', 'Ad\u202emin', 'Émile', 'émile', 'Bert'),
+      ),
     ).toEqual([
       'hidden characters: An\\u{200b}na',
       'hidden characters: Ad\\u{202e}min',

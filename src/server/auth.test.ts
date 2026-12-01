@@ -147,7 +147,7 @@ describe('registration', () => {
     ).toBe('Ab');
   });
 
-  it('registers a name without bidi controls, invisible characters or C1 controls (#618)', () => {
+  it('registers a name without bidi controls or marks, separators, a soft hyphen, invisible characters or C1 controls (#618)', () => {
     for (const [i, char] of [
       '\u202e',
       '\u2066',
@@ -155,6 +155,11 @@ describe('registration', () => {
       '\u2060',
       '\ufeff',
       '\u0085',
+      '\u200e',
+      '\u200f',
+      '\u2028',
+      '\u2029',
+      '\u00ad',
     ].entries()) {
       const { ctx, token } = invited(testCtx(), `n${i}@example.org`);
       expect(

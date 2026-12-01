@@ -15,13 +15,20 @@ const named = (chars: string[]): [string, string][] =>
 
 /** The classes of #618: bidi overrides and isolates, zero-width, C1. */
 const BIDI = [...range(0x202a, 0x202e), ...range(0x2066, 0x2069)];
-const ZERO_WIDTH = [...range(0x200b, 0x200d), '⁠', '﻿'];
+const ZERO_WIDTH = [...range(0x200b, 0x200d), '\u2060', '\ufeff'];
 const C1 = range(0x80, 0x9f);
+/** The directional marks, the soft hyphen and the line and paragraph separators. */
+const MARKS = ['\u200e', '\u200f'];
+const SOFT_HYPHEN = ['\u00ad'];
+const SEPARATORS = ['\u2028', '\u2029'];
 
 describe.each([
   ['a bidirectional override or isolate', BIDI],
   ['a zero-width or invisible character', ZERO_WIDTH],
   ['a C1 control', C1],
+  ['a directional mark', MARKS],
+  ['a soft hyphen', SOFT_HYPHEN],
+  ['a line or paragraph separator', SEPARATORS],
 ])('clean(), %s (#618)', (_name, chars) => {
   it.each(named(chars))('drops U+%s anywhere in the text', (_hex, char) => {
     expect(clean(`${char}An${char}na${char}`)).toBe('Anna');
@@ -41,16 +48,30 @@ describe('clean() keeps what is visible (#618)', () => {
 });
 
 describe('cleanLines() (#618)', () => {
-  it.each([...BIDI, ...C1, '​', '⁠', '﻿'])(
-    'drops U+%#x from a message and keeps its line breaks',
-    (char) => {
-      expect(cleanLines(`a${char}b\r\nc${char}d`)).toBe('ab\ncd');
+  it.each(
+    named([
+      ...BIDI,
+      ...C1,
+      ...MARKS,
+      ...SOFT_HYPHEN,
+      '\u200b',
+      '\u2060',
+      '\ufeff',
+    ]),
+  )('drops U+%s from a message and keeps its line breaks', (_hex, char) => {
+    expect(cleanLines(`a${char}b\r\nc${char}d`)).toBe('ab\ncd');
+  });
+
+  it.each(named(SEPARATORS))(
+    'turns U+%s into a line break, as one of the lines of a message [V]',
+    (_hex, char) => {
+      expect(cleanLines(`a${char}b\r\nc`)).toBe('a\nb\nc');
     },
   );
 
   it('keeps the joiners that emoji and some scripts need', () => {
-    const family = '👨‍👩‍👧';
+    const family = '👨\u200d👩\u200d👧';
     expect(cleanLines(family)).toBe(family);
-    expect(cleanLines('می‌خواهم')).toBe('می‌خواهم');
+    expect(cleanLines('می\u200cخواهم')).toBe('می\u200cخواهم');
   });
 });
