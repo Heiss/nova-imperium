@@ -10,8 +10,9 @@
 // what of the loot their holds take. A broken moon and lost Weltenbrecher
 // leave no Trümmerfeld of wreckage; with the round setting „Verlorene
 // Ladung ins Trümmerfeld“ on, the cargo the fleet brought and no longer
-// carries without them goes into the field (owner, 2026-11-30, #520), off it
-// is lost (#95).
+// carries without them goes into the field (owner, 2026-11-30, #520), and so
+// does the loot that no longer fits (owner, 2026-12-01, #520; [V] with the
+// same setting); off, both are lost (#95).
 import { cargoDebrisOn, lostCargo } from '../../../core/cargo-debris.ts';
 import { type Debris, isEmpty } from '../../../core/debris.ts';
 import { capacity } from '../../../core/flight.ts';
@@ -50,7 +51,10 @@ const extra = (r: Moonbreak | null): ReportExtra =>
 interface Homeward {
   ships?: Levels;
   cargo?: Resources;
-  /** The Adamant and Psikristall of the cargo the fleet brought that the ships left no longer carry (#520). */
+  /**
+   * The Adamant and Psikristall the ships left no longer carry: of the cargo
+   * the fleet brought and of the loot (#520).
+   */
   lost?: Debris;
 }
 
@@ -59,7 +63,7 @@ interface Homeward {
  * they are lost, and then the cargo cut to the holds of the ships left
  * (owner, 2026-11-16 for the loot, 2026-11-18 for the cargo the fleet
  * already carried): what the fleet carried first, then the loot in what is
- * free; the rest is lost. A fleet without ships carries nothing.
+ * free; the rest of both is `lost`. A fleet without ships carries nothing.
  */
 function homeward(f: Fleet, x: Raid, r: Moonbreak | null): Homeward {
   if (!r?.lost) return {};
@@ -73,11 +77,11 @@ function homeward(f: Fleet, x: Raid, r: Moonbreak | null): Homeward {
   return {
     ships,
     cargo: addResources(carried, loot),
-    lost: lostCargo(kept, carried),
+    lost: lostCargo(addResources(kept, x.loot), addResources(carried, loot)),
   };
 }
 
-/** With the round setting on, the cargo the lost Weltenbrecher leave goes into the field, kept apart as cargo (#520). */
+/** With the round setting on, the cargo and loot the lost Weltenbrecher leave go into the field, kept apart as cargo (#520). */
 function leaveCargo(ctx: Ctx, f: Fleet, home: Homeward): void {
   if (!home.lost || isEmpty(home.lost)) return;
   if (cargoDebrisOn(roundRules(ctx)))

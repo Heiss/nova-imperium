@@ -285,7 +285,7 @@ describe('moonbreak: the arrival', () => {
     expect(bert(ctx)).not.toHaveProperty('moonbreak');
   });
 
-  it('cuts the loot to the holds left when the Weltenbrecher are lost; the rest is lost', () => {
+  it('cuts the loot to the holds left when the Weltenbrecher are lost; the rest is lost with the round setting off', () => {
     const rich = { res: { m: 100000, c: 100000, d: 100000 } };
     const { ctx, f, at } = setup({ dstar: 1, sc: 1 }, rich);
     f.cargo = { m: 200, c: 300, d: 100 };
@@ -343,8 +343,10 @@ describe('moonbreak: the arrival', () => {
   });
 
   it('puts the cargo the lost Weltenbrecher leave into the Trümmerfeld with the round setting on, as cargo, not as wreckage (#520)', () => {
-    const rich = { res: { m: 100000, c: 100000, d: 100000 } };
-    const { ctx, f, at } = setup({ dstar: 1, sc: 1 }, rich);
+    const { ctx, f, at } = setup(
+      { dstar: 1, sc: 1 },
+      { res: { m: 0, c: 0, d: 0 } },
+    );
     ctx.admin.putSettings([['roundCargoDebris', 1]]);
     f.cargo = { m: 3000, c: 3000, d: 3000 };
     ctx.rng = draws(0.5, 0);
@@ -353,6 +355,29 @@ describe('moonbreak: the arrival', () => {
     expect(ctx.fleets.get('f1')!.cargo).toEqual({ m: 1666, c: 1667, d: 1667 });
     expect(ctx.debris.get('d1_2_6')).toMatchObject({ m: 1334, c: 1333 });
     expect(ctx.debris.wreckage('d1_2_6')).toEqual({ m: 0, c: 0 });
+  });
+
+  it('puts the loot that no longer fits into the Trümmerfeld too, with the round setting on (owner, 2026-12-01, #520)', () => {
+    const rich = { res: { m: 100000, c: 100000, d: 100000 } };
+    const { ctx, f, at } = setup({ dstar: 1, sc: 1 }, rich);
+    ctx.admin.putSettings([['roundCargoDebris', 1]]);
+    f.cargo = { m: 200, c: 300, d: 100 };
+    ctx.rng = draws(0.5, 0);
+    onArrive(ctx, f, at);
+    // The Frachtläufer takes 5,000 home, as with the setting off ...
+    expect(ctx.fleets.get('f1')!.cargo).toEqual({ m: 1666, c: 1767, d: 1567 });
+    // ... the rest of the loot of 50,000 each: Adamant and Psikristall into
+    // the field as cargo, Promethium lost; the defender keeps what they kept.
+    expect(ctx.debris.get('d1_2_6')).toMatchObject({
+      m: 50200 - 1666,
+      c: 50300 - 1767,
+    });
+    expect(ctx.debris.wreckage('d1_2_6')).toEqual({ m: 0, c: 0 });
+    expect(ctx.planets.get('m1_2_6')!.res).toEqual({
+      m: 50000,
+      c: 50000,
+      d: 50000,
+    });
   });
 
   it('leaves no field with the setting on while the Weltenbrecher come back, or nothing is lost (#520)', () => {
@@ -364,8 +389,9 @@ describe('moonbreak: the arrival', () => {
     kept.ctx.rng = draws(0.9, 0.9);
     onArrive(kept.ctx, kept.f, kept.at);
     expect(kept.ctx.debris.get('d1_2_6')).toBeNull();
-    // Lost Weltenbrecher, but the cargo fits the Frachtläufer left.
-    const fits = setup({ dstar: 1, sc: 1 }, rich);
+    // Lost Weltenbrecher, but the cargo fits the Frachtläufer left, and
+    // there is no loot.
+    const fits = setup({ dstar: 1, sc: 1 }, { res: { m: 0, c: 0, d: 0 } });
     fits.ctx.admin.putSettings([['roundCargoDebris', 1]]);
     fits.f.cargo = { m: 100, c: 100, d: 100 };
     fits.ctx.rng = draws(0.5, 0);
@@ -390,7 +416,8 @@ describe('moonbreak: the arrival', () => {
     ctx.rng = draws(0, 0);
     onArrive(ctx, f, at);
     expect(ctx.fleets.get('f1')).toBeNull();
-    expect(ctx.debris.get('d1_2_6')).toMatchObject({ m: 500, c: 400 });
+    // The cargo and the whole loot (50,000 each).
+    expect(ctx.debris.get('d1_2_6')).toMatchObject({ m: 50500, c: 50400 });
   });
 
   it('cuts nothing while the Weltenbrecher fly home', () => {

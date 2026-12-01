@@ -26,7 +26,7 @@ export const roundSettings = [
     kind: 'number',
     key: 'roundCargoDebris',
     explain: {
-      text: 'Schaltet ein, dass Adamant und Psikristall, die nach einem Kampf nicht mehr in die überlebenden Schiffe einer angreifenden Flotte passen, vollständig ins Trümmerfeld gehen, auch die Ladung der Weltenbrecher, die ein Mondbruch zerreißt. Promethium geht verloren. Für die Mondchance zählen nur die Wracks der Schiffe. Aus: Die überzählige Ladung geht verloren.',
+      text: 'Schaltet ein, dass Adamant und Psikristall, die nach einem Kampf nicht mehr in die überlebenden Schiffe einer angreifenden Flotte passen, vollständig ins Trümmerfeld gehen, auch die Ladung der Weltenbrecher, die ein Mondbruch zerreißt, und die Beute, die danach nicht mehr passt. Promethium geht verloren. Für die Mondchance zählen nur die Wracks der Schiffe. Aus: Die überzählige Ladung geht verloren.',
     },
     name: 'cargoDebris',
     label: 'Verlorene Ladung ins Trümmerfeld',

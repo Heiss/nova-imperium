@@ -49,8 +49,14 @@ a place of its own.
   fleet that holds hands its excess to the host under #467. In a Mondbruch
   the cargo the fleet still carried after the battle is cut to the ships
   left without the Weltenbrecher; what no longer fits goes into the field
-  as cargo with the setting on (`src/features/missions/moonbreak/`); the
-  loot cut away there stays lost.
+  as cargo with the setting on (`src/features/missions/moonbreak/`).
+* **[E]** The loot of a Mondbruch that no longer fits the ships left goes
+  into the field too, not lost (owner, 2026-12-01, #520; a change from the
+  build). **[V]** With the same setting: on, its Adamant and Psikristall go
+  into the field as cargo, Promethium is lost; off, it is lost as under #95.
+  The owner's other answers of 2026-12-01 on #520 confirm the build: with
+  the setting off the cargo that no longer fits is lost, also in running
+  rounds; a Bergung of a mixed field takes from both parts proportionally.
 * **[E]** A Trümmerfeld adds up over several battles and stays until it is
   harvested; an empty field disappears (owner, 2026-11-13).
 * **[E]** Mission „Bergung“ only with at least one Bergungsbarke in the
