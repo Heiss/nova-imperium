@@ -38,8 +38,8 @@ const SCHEME = /[a-z\d+.-]/i;
  * linear (the rule of #367).
  */
 function urlWord(word: string): string {
+  // Without „://“ `at` is -1 and the word stays, as at the start of a word.
   const at = word.indexOf('://');
-  if (at < 0) return word;
   let start = at;
   while (start > 0 && SCHEME.test(word[start - 1]!)) start--;
   if (start === at) return word;
@@ -90,9 +90,7 @@ export function namesPattern(names: readonly string[]): RegExp | null {
 /** A text of the error log as it may stand in a public report. */
 export function publicText(text: string, names: RegExp | null): string {
   let out = scrub(text)
-    .split(/(\s+)/)
-    .map((word) => emailWord(shortPath(urlWord(word))))
-    .join('')
+    .replace(/\S+/g, (word) => emailWord(shortPath(urlWord(word))))
     .replace(GAME_ID, '[id]')
     .replace(COORDS, '[Koordinaten]')
     .replace(IPV4, '[IP]')

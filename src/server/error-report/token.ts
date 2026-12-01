@@ -20,7 +20,7 @@ const keyOf = (secret: string): Buffer =>
 export function seal(text: string, secret: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', keyOf(secret), iv);
-  const body = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  const body = Buffer.concat([cipher.update(text), cipher.final()]);
   return [iv, cipher.getAuthTag(), body]
     .map((b) => b.toString('base64url'))
     .join('.');
@@ -28,15 +28,14 @@ export function seal(text: string, secret: string): string {
 
 /** The text of a sealed value, or null when the secret or the value does not fit. */
 export function unseal(sealed: string, secret: string): string | null {
-  const parts = sealed.split('.');
-  if (parts.length !== 3) return null;
-  const [iv, tag, body] = parts.map((p) => Buffer.from(p, 'base64url'));
+  // A value of other than three parts fails in the decipher below.
+  const [iv, tag, body] = sealed
+    .split('.')
+    .map((p) => Buffer.from(p, 'base64url'));
   try {
     const decipher = createDecipheriv('aes-256-gcm', keyOf(secret), iv!);
     decipher.setAuthTag(tag!);
-    return Buffer.concat([decipher.update(body!), decipher.final()]).toString(
-      'utf8',
-    );
+    return Buffer.concat([decipher.update(body!), decipher.final()]).toString();
   } catch {
     return null;
   }

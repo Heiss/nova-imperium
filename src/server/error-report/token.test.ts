@@ -1,5 +1,6 @@
 // The token of the GitHub App at rest (#549): only the secret of the server
 // opens it; a wrong secret or a changed value opens nothing.
+import { createCipheriv, hkdfSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { seal, unseal } from './token.ts';
 
@@ -24,5 +25,29 @@ describe('the sealed token (#549)', () => {
     expect(unseal('a.b', 's')).toBeNull();
     expect(unseal('a.b.c.d', 's')).toBeNull();
     expect(unseal('', 's')).toBeNull();
+  });
+
+  it('keeps its key: a value sealed by an earlier version still opens', () => {
+    // The derivation is fixed: changing it would make every stored token
+    // unreadable. A value made here by hand with the same derivation opens.
+    const key = Buffer.from(
+      hkdfSync(
+        'sha256',
+        'client-secret',
+        'nova-imperium',
+        'nova-imperium error reports: github token',
+        32,
+      ),
+    );
+    const iv = Buffer.alloc(12, 7);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const body = Buffer.concat([cipher.update('ghu_ä'), cipher.final()]);
+    const sealed = [iv, cipher.getAuthTag(), body]
+      .map((b) => b.toString('base64url'))
+      .join('.');
+    expect(unseal(sealed, 'client-secret')).toBe('ghu_ä');
+    expect(unseal(seal('ghu_ä', 'client-secret'), 'client-secret')).toBe(
+      'ghu_ä',
+    );
   });
 });
