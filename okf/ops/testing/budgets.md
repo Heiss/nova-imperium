@@ -11,22 +11,34 @@ description: 'The ratchets of the cost of a state build and of the size of the c
   client bundle. A change worse than its budget turns the CI red; a budget
   may only fall, and raising it needs the owner.
 
+* **[E]** The answers to the questions of the build (#555, owner,
+  2026-12-01): raising a budget needs the label `owner-review`; lowering
+  needs nothing; the time budget is 40 ms, the median of 5 runs; the bundle
+  budget holds every `.js` and `.css` file, +2 % gzip; and a second,
+  heavier universe as well, with fleets, reports and chat, the parts the
+  audit did not measure, with budgets of its own (sizes [V], by the loop).
+
 * **[V]** Built (#555):
   * `budgets.json` holds the budgets. `state.plain` and `state.shown` are
     what one `stateFor` costs without and with a shown system of the
     Sternenkarte: statements prepared, statements run, and calls of
-    `settle`/`settleR`. `state.ms` is the milliseconds of the fastest of 5
-    builds with a shown system. `bundle` is the gzip size (zlib default
+    `settle`/`settleR`; `state.heavy` the same, with a shown system, in the
+    heavier universe. `state.ms` and `state.heavyMs` are the median of 5
+    builds with a shown system, in milliseconds. `bundle` is the gzip size (zlib default
     level) of every `.js` and `.css` of `dist/public`, by its name without
     the hash of a chunk.
   * The universe is the one of the audit of 2026-11-28 (#480): 20 players
     with 9 planets each, no fleets, reports or chat; the user is the first
     player, the shown system `1:2`. The statement cache of the tests is off,
-    as in the server.
+    as in the server. The heavier universe adds [V]: a guild of the first
+    10 players (the first one founded it) with 200 chat messages, 5
+    transports of every player in flight to the next player's first
+    planet, 50 reports of the first player and 100 private messages
+    between him and the others.
   * `src/server/game/state-budget.test.ts` (part of the unit suite, so of
     the job „Lint, types, unit tests with coverage, build“) fails when a
-    count is above its budget, and when the milliseconds are above 5 times
-    their budget. The counts are the same on any machine; the time only
+    count is above its budget, and when a median is above 5 times its
+    budget. The counts are the same on any machine; the time only
     gates with that wide margin. It prints the counts for `budgets.json`.
   * `node scripts/budgets.ts bundle` (in the same job, after `pnpm build`)
     fails a file more than 2 % above its budget, and a file without one.
@@ -40,5 +52,7 @@ description: 'The ratchets of the cost of a state build and of the size of the c
     (#317 part 4): whoever lowers a value in `budgets.json` lowers it for
     every later change.
   * Values of 2026-12-01: state 1834 prepares / 1833 statements / 381
-    settles, with a shown system 2652 / 2651 / 401; `ms` 40 (31 ms measured
-    in the sandbox); `app.js` 179555 bytes gzip.
+    settles, with a shown system 2652 / 2651 / 401, in the heavier universe
+    2944 / 2943 / 401; `ms` 40 (31 ms measured in the sandbox), `heavyMs`
+    60 [V] (32 to 40 ms measured, the higher under load); `app.js` 179555
+    bytes gzip.
