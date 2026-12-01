@@ -2,5 +2,8 @@
 import { input } from '../action-input.ts';
 
 export const actionInputs = {
-  mainPlanet: input<{ main: string }>(),
+  mainPlanet: input<{ main: string }>({
+    kind: 'change',
+    journal: { main: 'keep' },
+  }),
 };

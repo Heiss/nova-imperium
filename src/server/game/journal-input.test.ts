@@ -1,10 +1,13 @@
 // The allow-list of the journal input (#235): per action, which fields are
 // kept, which are reduced, and that everything else is dropped. Security
 // relevant (no password, code, token, e-mail address or free text may reach
-// the history of the round), so every action and field is pinned here by hand,
-// independent of the table in journal-input.ts.
+// the history of the round). Each action declares its rule in its feature
+// (#582, the pinned copy is gone): every action of the server has one, and no
+// rule keeps a field named like a secret.
 import { describe, expect, it } from 'vitest';
+import { DECLARED_ACTIONS } from '../../core/actions.ts';
 import { addUser, testCtx } from '../test-helpers.ts';
+import { ACTIONS } from './dispatch.ts';
 import { hiddenTexts, INPUT, inputOf } from './journal-input.ts';
 
 interface Kinds {
@@ -14,97 +17,23 @@ interface Kinds {
   name?: string[];
 }
 
-/** Per action: the fields by how the journal stores them (`name` = account name stored as a seat). */
-const KINDS: Record<string, Kinds> = {
-  build: { keep: ['planet', 'at', 'key'] },
-  cancelBuild: { keep: ['planet'] },
-  research: { keep: ['planet', 'key'] },
-  cancelResearch: {},
-  order: { keep: ['planet', 'key', 'n'] },
-  cancelOrder: { keep: ['planet', 'key', 'pos'] },
-  pct: { keep: ['planet', 'key', 'v'] },
-  rename: { keep: ['planet'], length: ['name'] },
-  options: { keep: ['explain', 'levelTable', 'probes'] },
-  read: {},
-  delrep: { keep: ['id'] },
-  delall: {},
-  demolish: { keep: ['planet', 'key'] },
-  mainPlanet: { keep: ['main'] },
-  send: {
-    keep: [
-      'planet',
-      'mission',
-      'to',
-      'ships',
-      'cargo',
-      'cargoAll',
-      'pct',
-      'hold',
-      'stay',
-      'union',
-      'plan',
-      'id',
-    ],
-  },
-  recall: { keep: ['id'] },
-  missile: { keep: ['planet', 'to', 'n', 'aim'] },
-  tearDownMissiles: { keep: ['planet', 'key', 'n'] },
-  jump: { keep: ['planet', 'ships', 'to'] },
-  scan: { keep: ['planet', 'target'] },
-  trade: { keep: ['planet', 'give', 'get', 'amount', 'price'] },
-  inviteUnion: { keep: ['id'], name: ['name'] },
-  cancelPlan: { keep: ['id'] },
-  abandon: { keep: ['target', 'created'] },
-  claimAchievement: { keep: ['id'] },
-  claimDailyReward: {},
-  startVacation: {},
-  endVacation: {},
-  pushOptions: { keep: ['off'] },
-  sendAway: { keep: ['id'] },
-  holdOption: { keep: ['on'] },
-  requestFriend: { name: ['name'] },
-  answerFriend: { seat: ['uid'], keep: ['accept'] },
-  cancelFriend: { seat: ['uid'] },
-  removeFriend: { seat: ['uid'] },
-  createGuild: { length: ['tag', 'name', 'description'] },
-  updateGuild: { length: ['tag', 'name', 'description'] },
-  applyToGuild: { keep: ['id'] },
-  reviewGuildApplication: { seat: ['uid'], keep: ['accept'] },
-  leaveGuild: {},
-  manageGuildMember: { seat: ['uid'], keep: ['transfer', 'rank'] },
-  dissolveGuild: { length: ['tag'] },
-  createGuildRank: { length: ['name'] },
-  renameGuildRank: { keep: ['rank'], length: ['name'] },
-  setGuildRankRights: { keep: ['rank', 'rights'] },
-  moveGuildRank: { keep: ['rank', 'up'] },
-  deleteGuildRank: { keep: ['rank'] },
-  setGuildDefaultRank: { keep: ['rank'] },
-  assignGuildRank: { seat: ['uid'], keep: ['rank'] },
-  sendGuildChat: { length: ['text'] },
-  deleteGuildChat: { keep: ['id'] },
-  seeGuildChat: { keep: ['id'] },
-  sendPrivateMessage: { name: ['name'], length: ['text'] },
-  readPrivateMessages: { name: ['name'] },
-  deletePrivateMessage: { keep: ['id'] },
-  deletePrivateConversation: { name: ['name'] },
-  reportPrivateMessage: { keep: ['id'] },
-  blockPlayer: { name: ['name'] },
-  unblockPlayer: { name: ['name'] },
-  privateMessageOptions: { keep: ['friendsOnly'] },
-  olderPrivateMessages: { keep: ['before'] },
-  openPrivateConversation: { name: ['name'] },
-  sentPrivateMessages: { keep: ['before'] },
-  roundArchive: {},
-  roundHistory: {},
-  roundParticipant: { keep: ['round', 'seat'] },
-  roundReport: { keep: ['round'] },
-  roundRewind: { keep: ['round'] },
-  settings: { keep: ['settings'] },
-  botSettings: { keep: ['settings'] },
-  endzeit: { keep: ['minutes'] },
-  closeRound: {},
-  deleteRound: { keep: ['round'] },
-};
+const GROUP = {
+  keep: 'keep',
+  length: 'length',
+  seat: 'seat',
+  seatByName: 'name',
+} as const;
+
+/** Per action: the fields by how the journal stores them (`name` = account name stored as a seat), from the declared rules. */
+const KINDS: Record<string, Kinds> = Object.fromEntries(
+  Object.entries(INPUT).flatMap(([type, spec]) => {
+    if (spec === 'scalars') return [];
+    const kinds: Kinds = {};
+    for (const [field, how] of Object.entries(spec))
+      (kinds[GROUP[how]] ??= []).push(field);
+    return [[type, kinds]];
+  }),
+);
 
 const setup = () => {
   const ctx = testCtx();
@@ -134,12 +63,24 @@ const SECRETS = [
 ];
 
 describe('the input allow-list, action by action', () => {
-  it('pins an entry for exactly the actions of the table', () => {
-    expect(Object.keys(KINDS).sort()).toEqual(
-      Object.keys(INPUT)
-        .filter((a) => a !== 'reset')
-        .sort(),
+  it('has a class and a journal rule for every action of the server (#582)', () => {
+    expect(Object.keys(DECLARED_ACTIONS).sort()).toEqual(
+      Object.keys(ACTIONS).sort(),
     );
+    for (const [name, { kind, journal }] of Object.entries(DECLARED_ACTIONS)) {
+      expect(['change', 'click', 'view', 'auto'], name).toContain(kind);
+      if (journal === 'scalars') continue;
+      expect(typeof journal, name).toBe('object');
+      for (const how of Object.values(journal))
+        expect(Object.keys(GROUP), name).toContain(how);
+    }
+  });
+
+  it('keeps no field named like a secret, of any action', () => {
+    for (const [name, spec] of Object.entries(INPUT))
+      if (spec !== 'scalars')
+        for (const field of SECRETS)
+          expect(Object.hasOwn(spec, field), `${name}.${field}`).toBe(false);
   });
 
   it.each(Object.entries(KINDS))(
