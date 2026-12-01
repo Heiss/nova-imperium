@@ -21,6 +21,11 @@ import type {
   ResearchState,
   Universe,
 } from './types.ts';
+import {
+  BUILD_BUSY_NOTE,
+  NEEDS_LAB_BUSY,
+  RESEARCH_BUSY_NOTE,
+} from './queue-texts.ts';
 
 export interface Need {
   kind: 'b' | 'r';
@@ -139,15 +144,12 @@ const lacking = (p: Planet, c: Cost, energy: boolean): string[] => [
  * The waits of the list, in its order: the next level is ready, but its
  * queue is in use (codes of `buildErrors` and `researchErrors`, F18).
  */
-const BUILD_WAITS: Readonly<Partial<Record<BuildError, string>>> = {
-  busy: 'Bauschleife belegt',
-  yardBusy: 'Schiffsschmiede arbeitet gerade',
-  labBusy: 'Das Scholarium forscht gerade',
+export const BUILD_WAITS: Readonly<Partial<Record<BuildError, string>>> = {
+  ...BUILD_BUSY_NOTE,
+  labBusy: NEEDS_LAB_BUSY,
 };
-const RESEARCH_WAITS: Readonly<Partial<Record<ResearchError, string>>> = {
-  busy: 'Es wird bereits geforscht',
-  labUpgrading: 'Scholarium wird ausgebaut',
-};
+export const RESEARCH_WAITS: Readonly<Partial<Record<ResearchError, string>>> =
+  RESEARCH_BUSY_NOTE;
 
 /**
  * Why the place refuses the entry at all: it cannot stand there (#53), or

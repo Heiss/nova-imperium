@@ -50,6 +50,10 @@ import {
 import type { User } from '../db/repos/players.ts';
 import { type Ctx, fail, fmt, int, str, universe } from './context.ts';
 import { mainPlanet } from './main-planet.ts';
+import {
+  BUILD_BUSY_REFUSAL,
+  RESEARCH_BUSY_REFUSAL,
+} from '../../core/queue-texts.ts';
 
 export type Data = Record<string, unknown>;
 
@@ -152,7 +156,7 @@ const PLACE_ERROR = {
 } as const;
 
 /** The messages of the codes of `buildErrors` but the place and the energy. */
-const BUILD_ERROR: Readonly<
+export const BUILD_ERROR: Readonly<
   Record<Exclude<BuildError, 'place' | 'noEnergy'>, string>
 > = {
   // The Handelsposten while the marketplace is off (#442, the text of the marketplace).
@@ -160,9 +164,7 @@ const BUILD_ERROR: Readonly<
   locked: LOCKED,
   // Every building level takes a field (#51).
   full: 'Keine freien Felder.',
-  busy: 'Es wird bereits gebaut.',
-  yardBusy: 'Die Schiffsschmiede arbeitet gerade.',
-  labBusy: 'Das Scholarium forscht gerade.',
+  ...BUILD_BUSY_REFUSAL,
   cost: POOR,
 };
 
@@ -226,7 +228,7 @@ export const cancelBuild: Handler<'cancelBuild'> = (ctx, u, d) => {
 };
 
 /** The messages of the codes of `researchErrors` but the energy. */
-const RESEARCH_ERROR: Readonly<
+export const RESEARCH_ERROR: Readonly<
   Record<Exclude<ResearchError, 'noEnergy'>, string>
 > = {
   // The Kolonialverwaltung of a round without it, or at its highest level (#237) [V].
@@ -234,8 +236,7 @@ const RESEARCH_ERROR: Readonly<
   maxLevel: 'Die höchste Stufe dieser Forschung ist erreicht.',
   noLab: 'Du brauchst ein Scholarium.',
   locked: LOCKED,
-  busy: 'Es wird bereits geforscht.',
-  labUpgrading: 'Das Scholarium wird ausgebaut.',
+  ...RESEARCH_BUSY_REFUSAL,
   cost: POOR,
 };
 
