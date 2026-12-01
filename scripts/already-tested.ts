@@ -19,6 +19,13 @@
 // its head before (#167, note „reuse“) proves none: that was another tree. Any other case, an error of
 // the API included, proves nothing, and the push runs everything: the rule
 // fails closed.
+// A push of main that the merge queue landed (#553) is also proven by a
+// green run of the workflow "CI", event merge_group, of that very commit, of
+// a group of the queue of the pushed branch (head branch
+// gh-readonly-queue/<branch>/…): the queue tested the commit that lands, so
+// its tree is the pushed tree. Its jobs prove the jobs of the push as those
+// of a pull request do; the runs of the queue come before those of the pull
+// request.
 // A push that differs from its parent only in the metadata files VERSION,
 // CHANGELOG.md and changes/ (the merge of a release pull request, which runs
 // no expensive job, #387) takes over every job the green push run of its
@@ -154,22 +161,26 @@ export function mergedPull(
     : `${sha} is the merge of no pull request into ${branch}`;
 }
 
+/** The event of a group of the merge queue (#553). */
+export const QUEUE_EVENT = 'merge_group';
+
 /**
  * The runs of <head> that may prove a job, newest first: the workflow "CI",
- * event pull_request, of <repo> itself and not of a fork, completed with
- * success.
+ * event <event> (pull_request unless named), of <repo> itself and not of a
+ * fork, completed with success.
  */
 export function greenRuns(
   head: string,
   repo: string,
   runs: readonly WorkflowRun[],
+  event = 'pull_request',
 ): WorkflowRun[] {
   return runs
     .filter(
       (r) =>
         r.head_sha === head &&
         r.path === WORKFLOW &&
-        r.event === 'pull_request' &&
+        r.event === event &&
         r.repository?.full_name === repo &&
         r.head_repository?.full_name === repo &&
         r.status === 'completed' &&
@@ -449,6 +460,41 @@ const runsOfHead = (api: Api, repo: string, head: string): WorkflowRun[] =>
     ),
   );
 
+/**
+ * The green runs of the merge queue of <branch> on the pushed commit <sha>
+ * itself (#553), newest first: a group of that queue, its head branch
+ * gh-readonly-queue/<branch>/….
+ */
+export const queueRuns = (
+  sha: string,
+  branch: string,
+  repo: string,
+  runs: readonly WorkflowRun[],
+): WorkflowRun[] =>
+  greenRuns(sha, repo, runs, QUEUE_EVENT).filter(
+    (r) => r.head_branch?.startsWith(`gh-readonly-queue/${branch}/`) === true,
+  );
+
+/** The green runs of the merge queue on <sha>, through the API (#553). */
+const runsOfQueue = (
+  api: Api,
+  repo: string,
+  sha: string,
+  branch: string,
+): WorkflowRun[] =>
+  queueRuns(
+    sha,
+    branch,
+    repo,
+    listOf<WorkflowRun>(
+      api(
+        `repos/${repo}/actions/workflows/ci.yml/runs?event=${QUEUE_EVENT}&head_sha=${sha}&per_page=100`,
+      ),
+      'workflow_runs',
+      'workflow runs',
+    ),
+  );
+
 /** The jobs of a run, latest attempt, through the API. */
 const jobsThrough =
   (api: Api, repo: string) =>
@@ -459,8 +505,16 @@ const jobsThrough =
       'jobs',
     );
 
-/** The proofs for the push of <sha> to <branch>; an error of the API throws. */
-function lookUp(sha: string, branch: string, repo: string, api: Api): Decision {
+/**
+ * The green runs of the head of the one pull request merged as <sha>, or
+ * why there are none.
+ */
+function runsOfPull(
+  sha: string,
+  branch: string,
+  repo: string,
+  api: Api,
+): { runs: WorkflowRun[]; reasons: string[] } {
   const pull = mergedPull(
     sha,
     branch,
@@ -471,24 +525,36 @@ function lookUp(sha: string, branch: string, repo: string, api: Api): Decision {
       'pull requests',
     ),
   );
-  if (typeof pull === 'string') return { proofs: none(), reasons: [pull] };
+  if (typeof pull === 'string') return { runs: [], reasons: [pull] };
   const head = pull.head.sha;
   const runs = runsOfHead(api, repo, head);
-  if (!runs.length)
-    return {
-      proofs: none(),
-      reasons: [
-        `pull request #${pull.number}: no green CI run of its head ${head}`,
-      ],
-    };
+  return {
+    runs,
+    reasons: runs.length
+      ? []
+      : [`pull request #${pull.number}: no green CI run of its head ${head}`],
+  };
+}
+
+/** The proofs for the push of <sha> to <branch>; an error of the API throws. */
+function lookUp(sha: string, branch: string, repo: string, api: Api): Decision {
+  const pulled = runsOfPull(sha, branch, repo, api);
+  const runs = [...runsOfQueue(api, repo, sha, branch), ...pulled.runs];
+  if (!runs.length) return { proofs: none(), reasons: pulled.reasons };
   const treeOf = treeThrough(api, repo);
-  return proofsOf(treeOf(sha), runs, treeOf, jobsThrough(api, repo), (id) =>
-    listOf<Annotation>(
-      api(`repos/${repo}/check-runs/${id}/annotations?per_page=100`),
-      null,
-      'annotations',
-    ),
+  const found = proofsOf(
+    treeOf(sha),
+    runs,
+    treeOf,
+    jobsThrough(api, repo),
+    (id) =>
+      listOf<Annotation>(
+        api(`repos/${repo}/check-runs/${id}/annotations?per_page=100`),
+        null,
+        'annotations',
+      ),
   );
+  return { ...found, reasons: [...pulled.reasons, ...found.reasons] };
 }
 
 /**
