@@ -98,6 +98,13 @@ export const autoGithubReport = (on: boolean): Promise<void> =>
 /** „Jetzt an GitHub melden“: every kind of error that has something new. */
 export const reportToGithub = (): Promise<void> =>
   run(async () => {
-    const answer = await call('/report');
-    deps!.toast(answer.msg as string);
+    try {
+      const answer = await call('/report');
+      deps!.toast(answer.msg as string);
+    } catch (error) {
+      // The refusal may be that the connection is gone (#561): the block
+      // shows the state of now, so „Mit GitHub verbinden“ is offered again.
+      take(await call('').catch(() => ({ github: githubReport.status })));
+      throw error;
+    }
   });

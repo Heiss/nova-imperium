@@ -191,6 +191,15 @@ them to Claude for analysis.
   5 seconds more after a „slow_down“) until the code is typed, refused or
   expired; only that end is an audit entry. An expiring token is renewed
   with its refresh token a minute before it expires, without a secret.
+  The connection is gone (#561, the owner's Q9: expiring tokens stay, the
+  admin connects again) when its token expired without a refresh token or
+  GitHub refuses the renewal (status 400 or 401 [V]): the row is deleted
+  with the audit entry `githubLost` (no actor, the reason `expired` or
+  `refused`, no token) in one transaction. The report refuses with „GitHub
+  ist nicht verbunden. Bitte noch einmal verbinden.“, the tab reads the
+  state again and offers „Mit GitHub verbinden“; the hourly sweep logs no
+  error for it and asks GitHub nothing more. Any other failure of the
+  renewal (GitHub down) keeps the connection.
 * The public text (`src/server/error-report/text.ts`), on top of `scrub`:
   every name of a player, guild (name and tag) or planet of the database as
   a whole word, the ids of players, guilds, planets and moons, coordinates

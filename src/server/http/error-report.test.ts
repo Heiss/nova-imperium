@@ -293,6 +293,46 @@ describe('the automatic reports of the sweep (#549)', () => {
   });
 });
 
+describe('the sweep after the connection is gone (#561)', () => {
+  it('drops the connection once, logs no error and stops asking GitHub', async () => {
+    const gh = fakeGithub({
+      refresh: async () => {
+        throw new GithubError(400, 'the renewal');
+      },
+    });
+    gh.poll = async () => {
+      gh.ops.push('poll');
+      return { access: 'ghu_SECRET_TOKEN', expires: 0, refresh: 'ghr_SECRET' };
+    };
+    const s = await world(gh);
+    await connected(s);
+    await s.call('POST', '/api/admin/github/auto', { on: true });
+    recordServerError(s.ctx, { action: 'tick', error: new TypeError('x') });
+    s.app.sweep();
+    await vi.waitFor(() => expect(audit(s, 'githubLost')).toHaveLength(1));
+    expect(audit(s, 'githubLost')).toEqual([
+      {
+        actor: null,
+        category: 'admin.write',
+        outcome: 'ok',
+        detail: '{"reason":"refused"}',
+      },
+    ]);
+    s.app.sweep();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(gh.ops).toEqual(['start', 'poll']);
+    expect(
+      s.ctx.db
+        .prepare("SELECT action FROM error_events WHERE action = 'errorReport'")
+        .all(),
+    ).toEqual([]);
+    const state = (await s.call('POST', '/api/admin/github', {})).json as {
+      github: { connected: unknown };
+    };
+    expect(state.github.connected).toBeNull();
+  });
+});
+
 describe('the parts of the routes (#549)', () => {
   it('make the App from the settings, or take the one of the tests; the key file only when needed', async () => {
     const s = await world();

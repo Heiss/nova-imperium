@@ -305,6 +305,70 @@ describe('the token of the connection (#549)', () => {
     await expect(reportErrors(ctx, deps, null)).rejects.toThrow(
       'GitHub ist nicht verbunden.',
     );
+    // Gone for good (#561): unconnected, with one entry that holds no token.
+    expect(reportStatus(ctx, deps).connected).toBeNull();
+    expect(lost()).toEqual([
+      { actor: null, outcome: 'ok', detail: '{"reason":"expired"}' },
+    ]);
+  });
+
+  /** A connection whose token expires in a minute, and the answer of GitHub to its renewal. */
+  async function expiring(refresh: GithubApi['refresh']) {
+    const fake = fakeGithub({
+      poll: async () => ({
+        access: 'ghu_old',
+        expires: ctx.clock.t + 60_000,
+        refresh: 'ghr_one',
+      }),
+      refresh,
+    });
+    deps = { github: fake.github, key: () => SECRET };
+    await connected();
+    fault('x');
+    return fake;
+  }
+
+  const lost = () =>
+    ctx.db
+      .prepare(
+        "SELECT actor, outcome, detail FROM audit_events WHERE action = 'githubLost'",
+      )
+      .all();
+
+  it.each([400, 401])(
+    'is gone when GitHub refuses its renewal with %i (#561)',
+    async (status) => {
+      const fake = await expiring(async () => {
+        throw new GithubError(status, 'the renewal');
+      });
+      await expect(reportErrors(ctx, deps, null)).rejects.toThrow(
+        'GitHub ist nicht verbunden. Bitte noch einmal verbinden.',
+      );
+      expect(reportStatus(ctx, deps).connected).toBeNull();
+      expect(
+        ctx.db.prepare('SELECT COUNT(*) FROM github_connection').pluck().get(),
+      ).toBe(0);
+      expect(lost()).toEqual([
+        { actor: null, outcome: 'ok', detail: '{"reason":"refused"}' },
+      ]);
+      // Nothing was reported with the old token.
+      expect(fake.calls.map((c) => c.op)).toEqual(['start']);
+      // Connecting again works as the first time.
+      deps = { github: gh.github, key: () => SECRET };
+      await connected();
+      expect(reportStatus(ctx, deps).connected).not.toBeNull();
+    },
+  );
+
+  it('stays when GitHub fails otherwise, and the failure is thrown on', async () => {
+    await expiring(async () => {
+      throw new GithubError(502, 'the renewal');
+    });
+    await expect(reportErrors(ctx, deps, null)).rejects.toThrow(
+      'GitHub: the renewal failed with status 502',
+    );
+    expect(reportStatus(ctx, deps).connected).not.toBeNull();
+    expect(lost()).toEqual([]);
   });
 });
 

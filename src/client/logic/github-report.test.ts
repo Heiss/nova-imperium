@@ -117,4 +117,26 @@ describe('the block of the error reports (#549)', () => {
     ]);
     expect(toasts).toEqual(['An GitHub gemeldet.']);
   });
+
+  it('reads the state again after a refused report: the connection may be gone (#561)', async () => {
+    githubReport.status = STATUS;
+    const gone = 'GitHub ist nicht verbunden. Bitte noch einmal verbinden.';
+    answers['/api/admin/github/report'] = () => new Error(gone);
+    answers['/api/admin/github'] = () => ({
+      github: { ...STATUS, connected: null },
+    });
+    await reportToGithub();
+    expect(githubReport.notice).toBe(gone);
+    expect(githubReport.status).toEqual({ ...STATUS, connected: null });
+    expect(calls.map(([url]) => url)).toEqual([
+      '/api/admin/github/report',
+      '/api/admin/github',
+    ]);
+    // Should that read fail too, the block keeps what it showed.
+    answers['/api/admin/github'] = () => new Error('offline');
+    githubReport.status = STATUS;
+    await reportToGithub();
+    expect(githubReport.notice).toBe(gone);
+    expect(githubReport.status).toEqual(STATUS);
+  });
 });

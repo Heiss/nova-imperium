@@ -12,7 +12,12 @@ import { randomUUID } from 'node:crypto';
 import { DAY, record } from '../audit.ts';
 import { type Ctx, fail } from '../game/context.ts';
 import type { RoundReset } from '../db/round-reset.ts';
-import type { GithubApi, Poll, Tokens } from './github.ts';
+import {
+  type GithubApi,
+  GithubError,
+  type Poll,
+  type Tokens,
+} from './github.ts';
 import {
   browserFamily,
   fingerprintOf,
@@ -198,10 +203,39 @@ async function accessToken(ctx: Ctx, deps: ReportDeps): Promise<string | null> {
   const t = JSON.parse(open) as { access: string; refresh: string | null };
   if (row.expires === null || row.expires - ctx.now() > RENEW_MS)
     return t.access;
-  if (!t.refresh) return null;
-  const renewed = await app(deps).refresh(t.refresh);
+  if (!t.refresh) return lose(ctx, 'expired');
+  let renewed: Tokens;
+  try {
+    renewed = await app(deps).refresh(t.refresh);
+  } catch (error) {
+    // GitHub refused the renewal (the refresh token expired or was revoked):
+    // the connection is gone. Any other failure (GitHub down) keeps it.
+    if (error instanceof GithubError && REFUSED.includes(error.status))
+      return lose(ctx, 'refused');
+    throw error;
+  }
   store(ctx, deps, renewed, row.by, row.since);
   return renewed.access;
+}
+
+/** The answers of GitHub that refuse a renewal for good [V]. */
+const REFUSED = [400, 401];
+
+/**
+ * The connection is gone (#561, owner's Q9 of #549): its row is deleted with
+ * an audit entry in one transaction, so the tab shows „Mit GitHub verbinden“
+ * again and the hourly sweep stops. The entry holds the reason, no token.
+ */
+function lose(ctx: Ctx, reason: 'expired' | 'refused'): null {
+  ctx.tx(() => {
+    disconnect(ctx);
+    record(ctx, {
+      category: 'admin.write',
+      action: 'githubLost',
+      detail: { reason },
+    });
+  });
+  return null;
 }
 
 interface EventRow {

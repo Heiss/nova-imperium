@@ -165,9 +165,12 @@ export function errorReportRoutes(
     sweep: () => {
       const s = reportStatus(ctx, deps);
       if (!s.configured || !s.connected || !s.auto) return;
-      reportErrors(ctx, deps, null).catch((error: unknown) =>
-        noteServerError(ctx, { action: 'errorReport', error }, d.log),
-      );
+      reportErrors(ctx, deps, null).catch((error: unknown) => {
+        // A connection that was just lost is its audit entry, not an error
+        // (#561); the next sweep finds it unconnected and does nothing.
+        if (error instanceof GameError) return;
+        noteServerError(ctx, { action: 'errorReport', error }, d.log);
+      });
     },
   };
 }
