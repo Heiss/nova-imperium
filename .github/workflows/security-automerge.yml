@@ -1,7 +1,7 @@
 name: Security auto-merge
 
 # Renovate merges nothing by itself (owner, 2026-12-01, #572). For a Renovate
-# security pull request (label „sicherheit“, renovate.json) this workflow
+# security pull request (label „security“, renovate.json) this workflow
 # reads the Dependabot alerts the pull request fixes and turns on GitHub's
 # auto-merge (squash) only when one of them is high or critical; every other
 # pull request gets a comment with the reason and is merged by the release
@@ -32,7 +32,7 @@ jobs:
       vars.RELEASE_APP_ID != '' &&
       github.event.pull_request.user.login == 'renovate[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(github.event.pull_request.labels.*.name, 'sicherheit')
+      contains(github.event.pull_request.labels.*.name, 'security')
     environment: release
     runs-on: ubuntu-latest
     permissions:

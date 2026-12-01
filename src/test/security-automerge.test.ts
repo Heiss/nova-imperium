@@ -10,6 +10,7 @@ import {
   type Fetch,
   fixedBy,
   MARKER,
+  OWNER_LABEL,
   run,
   SECURITY_LABEL,
   updatesOf,
@@ -89,20 +90,24 @@ describe('the decision (#572)', () => {
     expect(decide(updates, [alert({ severity: 'medium' })])).toEqual({
       merge: false,
       comment: `${MARKER}\nThe Dependabot alerts this pull request fixes are below high: #1 (medium). No auto-merge; the release loop merges it.`,
+      owner: false,
     });
     expect(decide(updates, [alert({ patched: '9.0.0' })])).toEqual({
       merge: false,
-      comment: `${MARKER}\nNo open Dependabot alert matches the versions of this pull request, but the package has high or critical alerts: #1 (high). No auto-merge; this goes to the owner.`,
+      comment: `${MARKER}\nNo open Dependabot alert matches the versions of this pull request, but the package has high or critical alerts: #1 (high). No auto-merge; this goes to the owner (label frage-owner).`,
+      owner: true,
     });
     expect(
       decide(updates, [alert({ patched: '9.0.0', severity: 'low' })]),
     ).toEqual({
       merge: false,
       comment: `${MARKER}\nNo open Dependabot alert matches this pull request. No auto-merge; the release loop merges it.`,
+      owner: false,
     });
     expect(decide([], [alert()])).toEqual({
       merge: false,
       comment: `${MARKER}\nNo package found in the table of the description: no auto-merge. The release loop merges this pull request.`,
+      owner: false,
     });
   });
 });
@@ -120,6 +125,7 @@ function github(alerts: Record<string, object[]>, comments: object[] = []) {
     expect(init.headers).toMatchObject({ authorization: 'Bearer tok' });
     if (url.endsWith('/graphql'))
       return new Response(JSON.stringify({ data: {} }), { status: 200 });
+    if (url.endsWith('/labels')) return new Response('[]', { status: 200 });
     if (url.includes('/comments'))
       return new Response(JSON.stringify(method === 'GET' ? comments : {}), {
         status: method === 'GET' ? 200 : 201,
@@ -192,6 +198,34 @@ describe('the run against GitHub (#572)', () => {
     ]);
     await run(pr, again.fetcher);
     expect(again.asked.filter((a) => a.method === 'POST')).toEqual([]);
+  });
+
+  it('comments and sets the label frage-owner for high alerts the versions do not match (PR #573)', async () => {
+    const { fetcher, asked } = github({ vite: [row(5, 'critical', '9.0.0')] });
+    const said = await run(pr, fetcher);
+    expect(said).toContain('this goes to the owner (label frage-owner)');
+    expect(asked.filter((a) => a.method === 'POST')).toEqual([
+      {
+        url: 'https://api.github.com/repos/Heiss/nova-imperium/issues/9/comments',
+        method: 'POST',
+        body: { body: `${MARKER}\n${said}` },
+      },
+      {
+        url: 'https://api.github.com/repos/Heiss/nova-imperium/issues/9/labels',
+        method: 'POST',
+        body: { labels: [OWNER_LABEL] },
+      },
+    ]);
+    const refused: Fetch = async (url) =>
+      url.endsWith('/labels')
+        ? new Response('{}', { status: 403 })
+        : new Response(
+            JSON.stringify(
+              url.includes('/comments') ? [] : [row(5, 'high', '9.0.0')],
+            ),
+            { status: 200 },
+          );
+    await expect(run(pr, refused)).rejects.toThrow('GitHub: label of #9: 403');
   });
 
   it('stops at an error of GitHub', async () => {

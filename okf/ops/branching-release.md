@@ -354,7 +354,7 @@ and one CI run (26.11.24; #347 for 26.11.25).
   digest updates merge themselves whatever their severity) below.
 * **[V]** Built (#572): `renovate.json` sets `automerge: false` at the top
   and in `vulnerabilityAlerts`, which gives its pull requests the label
-  `sicherheit` and keeps `rebaseWhen: behind-base-branch` for them; the
+  `security` and keeps `rebaseWhen: behind-base-branch` for them; the
   ordinary patch rule and `automergeSchedule` are gone. The workflow
   „Security auto-merge“ (`.github/workflows/security-automerge.yml`, script
   `scripts/security-automerge.ts`) runs for a pull request of
@@ -369,7 +369,13 @@ and one CI run (26.11.24; #347 for 26.11.25).
   with the reason (marker `<!-- security-automerge -->`), and the pull
   request stays for the loop; when the package has open high or critical
   alerts that the versions do not match, the comment says that this goes
-  to the owner. The workflow runs as `pull_request_target`: the App key is
+  to the owner and the pull request gets the label `frage-owner`.
+* **[E]** The answers on PR #573 (#572, owner, 2026-12-01): Renovate's
+  security pull requests carry the label `security` (not „sicherheit“);
+  an unmatched security pull request with open high or critical alerts
+  gets the comment and the label `frage-owner`; `pull_request_target`
+  stays restricted to pull requests of `renovate[bot]` from this
+  repository. The workflow runs as `pull_request_target`: the App key is
   a secret of the environment `release`, which hands it only to runs on
   `main` and `hotfix/**`; it checks out `main` only and never the code of
   the pull request.

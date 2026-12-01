@@ -291,8 +291,8 @@ tasks).
   Renovate merges by itself only when the workflow „Security auto-merge“
   found a fixed Dependabot alert of severity high or critical; any other
   one carries its comment and is merged by the loop like an ordinary
-  update, one at a time, a comment that it goes to the owner is named to
-  the owner [V] ([Branching and release](/ops/branching-release.md)).
+  update, one at a time; one with the label `frage-owner` (its comment
+  says it goes to the owner) is named to the owner ([Branching and release](/ops/branching-release.md)).
 * **[E]** A red security pull request of Renovate (from GitHub's Dependabot
   alerts, `[SECURITY]` at the end of its title) is handled like an own pull
   request in the first step (owner, 2026-11-13, #148; which of them merge

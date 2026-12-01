@@ -20,10 +20,10 @@
     }
   ],
   "vulnerabilityAlerts": {
-    "description": "Security pull requests: no approval in the Dependency Dashboard, never merged by Renovate itself; they follow main and carry the label sicherheit, and the workflow „Security auto-merge“ turns on GitHub's auto-merge only when a Dependabot alert they fix is high or critical (owner, 2026-12-01, #572).",
+    "description": "Security pull requests: no approval in the Dependency Dashboard, never merged by Renovate itself; they follow main and carry the label security, and the workflow „Security auto-merge“ turns on GitHub's auto-merge only when a Dependabot alert they fix is high or critical (owner, 2026-12-01, #572).",
     "dependencyDashboardApproval": false,
     "automerge": false,
-    "labels": ["sicherheit"],
+    "labels": ["security"],
     "rebaseWhen": "behind-base-branch"
   },
   "customManagers": [

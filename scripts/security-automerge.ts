@@ -1,7 +1,7 @@
 // Auto-merge of Renovate security pull requests by severity (#572; owner,
 // 2026-12-01): Renovate merges nothing by itself; this script, run by
 // `.github/workflows/security-automerge.yml` for a Renovate pull request with
-// the label `sicherheit`, reads the open Dependabot alerts of the packages
+// the label `security`, reads the open Dependabot alerts of the packages
 // the pull request updates and turns on auto-merge (squash) only when an
 // alert it fixes is of severity high or critical. Every other pull request
 // gets a comment with the reason and stays for the release loop.
@@ -12,7 +12,10 @@
 //        read, pull requests and contents write)
 
 /** The label Renovate gives its security pull requests (renovate.json) [V]. */
-export const SECURITY_LABEL = 'sicherheit';
+export const SECURITY_LABEL = 'security';
+
+/** The label of a pull request that goes to the owner (owner, 2026-12-01, PR #573). */
+export const OWNER_LABEL = 'frage-owner';
 
 /** The severities that merge by themselves. */
 export const MERGING: ReadonlySet<string> = new Set(['high', 'critical']);
@@ -86,7 +89,8 @@ export const fixedBy = (
   );
 
 export type Decision =
-  { merge: true; alerts: number[] } | { merge: false; comment: string };
+  | { merge: true; alerts: number[] }
+  | { merge: false; comment: string; owner: boolean };
 
 const list = (alerts: readonly Alert[]): string =>
   alerts.map((a) => `#${a.number} (${a.severity})`).join(', ');
@@ -96,27 +100,35 @@ export function decide(
   updates: readonly Update[],
   alerts: readonly Alert[],
 ): Decision {
+  const loop = (text: string): Decision => ({
+    merge: false,
+    comment: `${MARKER}\n${text}`,
+    owner: false,
+  });
   if (!updates.length)
-    return {
-      merge: false,
-      comment: `${MARKER}\nNo package found in the table of the description: no auto-merge. The release loop merges this pull request.`,
-    };
+    return loop(
+      'No package found in the table of the description: no auto-merge. The release loop merges this pull request.',
+    );
   const fixed = fixedBy(updates, alerts);
   const severe = fixed.filter((a) => MERGING.has(a.severity));
   if (severe.length)
     return { merge: true, alerts: severe.map((a) => a.number) };
   if (fixed.length)
+    return loop(
+      `The Dependabot alerts this pull request fixes are below high: ${list(fixed)}. No auto-merge; the release loop merges it.`,
+    );
+  const open = alerts.filter((a) => MERGING.has(a.severity));
+  // High or critical, but the versions match no alert: the owner decides
+  // (owner, 2026-12-01, PR #573: the comment and the label frage-owner).
+  if (open.length)
     return {
       merge: false,
-      comment: `${MARKER}\nThe Dependabot alerts this pull request fixes are below high: ${list(fixed)}. No auto-merge; the release loop merges it.`,
+      comment: `${MARKER}\nNo open Dependabot alert matches the versions of this pull request, but the package has high or critical alerts: ${list(open)}. No auto-merge; this goes to the owner (label ${OWNER_LABEL}).`,
+      owner: true,
     };
-  const open = alerts.filter((a) => MERGING.has(a.severity));
-  return {
-    merge: false,
-    comment: open.length
-      ? `${MARKER}\nNo open Dependabot alert matches the versions of this pull request, but the package has high or critical alerts: ${list(open)}. No auto-merge; this goes to the owner.`
-      : `${MARKER}\nNo open Dependabot alert matches this pull request. No auto-merge; the release loop merges it.`,
-  };
+  return loop(
+    'No open Dependabot alert matches this pull request. No auto-merge; the release loop merges it.',
+  );
 }
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -211,6 +223,22 @@ export async function comment(
   if (!sent.ok) throw new Error(`GitHub: comment on #${pr}: ${sent.status}`);
 }
 
+/** Sets a label on the pull request. */
+export async function label(
+  fetcher: Fetch,
+  repo: string,
+  pr: number,
+  name: string,
+  token: string,
+): Promise<void> {
+  const res = await fetcher(`${API}/repos/${repo}/issues/${pr}/labels`, {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ labels: [name] }),
+  });
+  if (!res.ok) throw new Error(`GitHub: label of #${pr}: ${res.status}`);
+}
+
 export interface Run {
   repo: string;
   pr: number;
@@ -231,6 +259,7 @@ export async function run(r: Run, fetcher: Fetch): Promise<string> {
     return `Auto-merge on: fixes ${decision.alerts.map((n) => `#${n}`).join(', ')}.`;
   }
   await comment(fetcher, r.repo, r.pr, decision.comment, r.token);
+  if (decision.owner) await label(fetcher, r.repo, r.pr, OWNER_LABEL, r.token);
   return decision.comment.replace(`${MARKER}\n`, '');
 }
 
