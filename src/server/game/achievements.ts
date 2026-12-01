@@ -132,17 +132,19 @@ function medianProduction(ctx: Ctx, weakest: number): Omit<RewardDay, 'day'> {
 /**
  * The median of today's reward, fixed once (#479): the first caller of the
  * day, the clock at or after 00:05 UTC or a reader, computes and stores it;
- * every other reads it. A restart keeps it.
+ * every other reads it. A restart keeps it. A universe in which no account
+ * owns a planet yet fixes nothing ([V]): its median of nothing would hold
+ * for the whole day, also for the first players who join.
  */
 function fixedMedian(ctx: Ctx): RewardDay {
   const day = dayOf(ctx);
-  return (
-    ctx.rewardDays.get(day) ??
-    ctx.rewardDays.fix({
-      day,
-      ...medianProduction(ctx, roundRules(ctx).dailyWeakest),
-    })
-  );
+  const stored = ctx.rewardDays.get(day);
+  if (stored) return stored;
+  const found = {
+    day,
+    ...medianProduction(ctx, roundRules(ctx).dailyWeakest),
+  };
+  return found.counted ? ctx.rewardDays.fix(found) : found;
 }
 
 /** The day of the round and its reward now, and tomorrow's at the same median. */

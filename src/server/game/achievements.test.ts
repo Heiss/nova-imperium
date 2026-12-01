@@ -351,6 +351,21 @@ describe('daily reward scaled by the production of all players (#220)', () => {
     expect(off.ctx.rewardDays.get(day)).toBeNull();
   });
 
+  it('fixes nothing while no account owns a planet, so the first players do not get a median of nothing (#479)', () => {
+    const ctx = testCtx(Date.UTC(2026, 10, 20, 12));
+    ctx.admin.putSettings([['roundStart', Date.UTC(2026, 10, 16, 12)]]);
+    const day = rewardDayOf(ctx.now());
+    dailyBeat(ctx);
+    expect(ctx.rewardDays.get(day)).toBeNull();
+    const anna = addUser(ctx, 'Anna');
+    const home = addPlanet(ctx, anna.id, { b: { metal: 4, solar: 6 } });
+    dailyBeat(ctx);
+    expect(ctx.rewardDays.get(day)).toMatchObject({ counted: 1 });
+    expect(achievementState(ctx, anna).daily!.reward).toEqual(
+      dailyReward(hourly(ctx, [home]), 5),
+    );
+  });
+
   it('leaves the weakest share out of the median by total points, rounded half up (#479)', () => {
     const w = universeOfFour();
     // 50 % of 3 players: 1.5, rounded half up 2; the two weakest by points
