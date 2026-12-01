@@ -117,9 +117,19 @@ description: 'Server actions as commands, their checks in pure functions of the 
   row, so a resend runs. **[V]** What is not sealed is written right after
   the run, best effort (a failure is logged): the refusal of the game,
   stored as its message and thrown again (its audit note of #328/#468
-  commits on its own, as before), and the admin writes, whose routes do
-  not pass the seal on. The answer of a busy database (503) is not final
-  and stored nowhere.
+  commits on its own, as before), and the invitation, which awaits its
+  mail. The answer of a busy database (503) is not final and stored
+  nowhere.
+  **[E]** The admin writes take the seal too (owner, 2026-12-01, #551 Q3):
+  revoke, announce, moderate, moon, bot-check and totp-reset build their
+  answer inside the transaction of their audit entry (`audited`) and seal
+  it there, so the write, its entry and its key commit together and a
+  repeat never runs an admin write twice, also over a restart. Their
+  refusals keep their audit note. **[V]** The answer of „Servernachricht“
+  (`recipients`, how many it reached) is stored like `ok` and `msg`, so a
+  repeat sends no second message; the bot-check answer holds what it read
+  (the days of the check) and stays in memory only, and switching it again
+  sets the same state.
   `src/server/http/action-keys.restart.test.ts` runs an action, starts a new
   server on the same database and repeats the key: the first outcome,
   nothing twice. An invitation repeated after a restart runs again [V]: its

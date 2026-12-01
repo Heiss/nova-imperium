@@ -14,7 +14,7 @@
 // action and its repetition does not run it twice; the memory stays as a
 // cache in front of it. What the table keeps is only what a repeat needs
 // (review of #557): an answer whose body has nothing but `ok`, `msg`,
-// `error`, `code` and the mark of its `state`, or the message of a refusal
+// `error`, `code`, `recipients` and the mark of its `state`, or the message of a refusal
 // of the game. Never stored are an answer with a body of its own (an
 // invitation link, a page of messages, a report: what an action read or a
 // token), a cookie or a file, the refusals of the limit of actions and of
@@ -24,9 +24,11 @@
 // transaction (owner, 2026-12-01, #551): the run gets a `seal` and calls it
 // right before its commit, so the action and its key commit together or not
 // at all. A refusal rolls the action back; it is written after the run, as
-// before, and so is an outcome of a run that does not seal (an admin
-// write, an invitation); a failure to write one of those is logged and the answer
-// goes out as it is.
+// before, and so is an outcome of a run that does not seal (an
+// invitation, which awaits its mail); a failure to write one of those is
+// logged and the answer goes out as it is. The admin writes seal like a
+// game action (owner, 2026-12-01, #551 Q3): their key commits with the
+// write and its audit entry (`audited`).
 import type { IncomingMessage } from 'node:http';
 import type { ActionKeyRows } from '../db/repos/action-keys.ts';
 import { GameError } from '../game/context.ts';
@@ -149,6 +151,9 @@ const STORED_FIELDS: ReadonlySet<string> = new Set([
   'state',
   'error',
   'code',
+  // How many players a server message reached: the outcome of the admin
+  // write „Servernachricht“, which a repeat must not send again (#551 Q3) [V].
+  'recipients',
 ]);
 
 /** The longest outcome the table keeps, in characters ([V]). */

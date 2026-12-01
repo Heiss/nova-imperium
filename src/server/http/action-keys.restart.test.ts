@@ -5,7 +5,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase, type Db } from '../db/database.ts';
 import { addPlanet, addUser, testCtx } from '../test-helpers.ts';
 import { start } from '../../test/http.ts';
@@ -123,5 +123,91 @@ describe('an action key over a restart (#551)', () => {
     after.ctx.clock.t += STORED_MS + 1;
     after.app.sweep();
     expect(rows()).toBe(0);
+  });
+});
+
+describe('an admin write over a restart (#551 Q3, owner, 2026-12-01)', () => {
+  /** A server on the database in `db` at `t`, with the admin Boss signed in. */
+  async function adminServer(db: string, t: number, first = false) {
+    const conn = openDatabase(db);
+    opened.push(conn);
+    const ctx = testCtx(t, 42, conn);
+    if (first) {
+      addUser(ctx, 'Boss', { admin: true });
+      addUser(ctx, 'Anna');
+    }
+    const s = await start({ ctx });
+    const login = await s.call('POST', '/api/login', {
+      name: 'boss',
+      password: 'secret1',
+    });
+    expect(login.status).toBe(200);
+    return s;
+  }
+
+  const announce = (s: Awaited<ReturnType<typeof adminServer>>, key: string) =>
+    s.call(
+      'POST',
+      '/api/admin/announce',
+      { message: 'Wartung heute Abend.' },
+      { [KEY]: key },
+    );
+
+  const messages = (s: Awaited<ReturnType<typeof adminServer>>) =>
+    s.ctx.db
+      .prepare("SELECT COUNT(*) FROM reports WHERE title LIKE '%Server%'")
+      .pluck()
+      .get() as number;
+
+  it('sends a server message once, also when the repeat comes to a new server', async () => {
+    const db = file();
+    const before = await adminServer(db, T0, true);
+    const first = await announce(before, 'k-announce');
+    expect(first.status).toBe(200);
+    const sent = messages(before);
+    expect(sent).toBeGreaterThan(0);
+    const after = await adminServer(db, T0 + 5_000);
+    const again = await announce(after, 'k-announce');
+    expect(again.json).toEqual(first.json);
+    expect(messages(after)).toBe(sent);
+    expect(audits(after, 'announce')).toEqual(['ok']);
+  });
+
+  it('keeps the refusal note of an admin write and stores its refusal', async () => {
+    const db = file();
+    const before = await adminServer(db, T0, true);
+    const refused = await before.call(
+      'POST',
+      '/api/admin/totp-reset',
+      { player: 'u_Nobody' },
+      { [KEY]: 'k-reset' },
+    );
+    expect(refused.json).toEqual({ error: 'Spieler nicht gefunden.' });
+    expect(audits(before, 'totpReset')).toEqual(['rejected']);
+    const after = await adminServer(db, T0 + 5_000);
+    const again = await after.call(
+      'POST',
+      '/api/admin/totp-reset',
+      { player: 'u_Nobody' },
+      { [KEY]: 'k-reset' },
+    );
+    expect(again.json).toEqual({ error: 'Spieler nicht gefunden.' });
+    // The repeat ran nothing: no second note.
+    expect(audits(after, 'totpReset')).toEqual(['rejected']);
+  });
+
+  it('rolls the write back with its audit entry when its key cannot be written', async () => {
+    const db = file();
+    const s = await adminServer(db, T0, true);
+    const put = vi.spyOn(s.ctx.actionKeys, 'put').mockImplementation(() => {
+      throw new Error('disk full');
+    });
+    const sent = messages(s);
+    const failed = await announce(s, 'k-full');
+    expect(failed.status).toBe(500);
+    expect(put).toHaveBeenCalledTimes(1);
+    // Nothing was sent, and the audit entry says the write failed.
+    expect(messages(s)).toBe(sent);
+    expect(audits(s, 'announce')).toEqual(['error']);
   });
 });
