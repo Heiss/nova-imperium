@@ -20,7 +20,7 @@
     <table class="friends">
       <tbody>
         <tr>
-          <th>Spieler</th><th>Gilde</th><th>Heimatplanet</th><th>Status</th><th
+          <th>Spieler</th><th>Gilde</th><th>Hauptplanet</th><th>Status</th><th
           ></th>
         </tr>
         {#each page.rows as friend (friend.id)}

@@ -69,6 +69,8 @@ Issue #221, part of the Classic features (#222). The owner's request of
   the id it names no planet. The old fallback, the player's first planet in
   that list, which is sorted by coordinates and so the planet with the
   lowest coordinates, is gone (`homePlanetOf`, #550).
+* **[E]** The column of the buddy list is headed „Hauptplanet“, like the
+  highscore of #521 (#550, owner, 2026-12-01).
 
 * **[V]** What „research“ of D1 covers: the two places where research used
   the home planet: research started before #49 has no planet, so its

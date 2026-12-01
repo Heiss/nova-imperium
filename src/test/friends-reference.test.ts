@@ -42,7 +42,7 @@ const friendRow = (f: Contact): string =>
 
 function friendTable(list: Contact[]): string {
   if (!list.length) return '<p>Du hast noch keine Freunde.</p>';
-  return `<table class="friends"><tr><th>Spieler</th><th>Gilde</th><th>Heimatplanet</th><th>Status</th><th></th></tr>${list.map(friendRow).join('')}</table>`;
+  return `<table class="friends"><tr><th>Spieler</th><th>Gilde</th><th>Hauptplanet</th><th>Status</th><th></th></tr>${list.map(friendRow).join('')}</table>`;
 }
 
 function friends(v: V): string {
