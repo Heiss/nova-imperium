@@ -1,7 +1,15 @@
 // The token of the GitHub App at rest (#549): only the secret of the server
 // opens it; a wrong secret or a changed value opens nothing.
 import { createCipheriv, hkdfSync } from 'node:crypto';
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -56,18 +64,56 @@ describe('the sealed token (#549)', () => {
 });
 
 describe('the key of the data folder (#549; owner, 2026-12-01)', () => {
+  const folder = () => mkdtempSync(path.join(tmpdir(), 'nova-key-'));
+
   it('is made once, random, readable by the server only, and read again', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'nova-key-'));
+    const dir = folder();
     const key = tokenKey(dir);
     expect(key).toMatch(/^[\w-]{43}$/);
     expect(tokenKey(dir)).toBe(key);
     const file = path.join(dir, KEY_FILE);
     expect(statSync(file).mode & 0o777).toBe(0o600);
-    writeFileSync(file, ' other-key\n');
-    expect(tokenKey(dir)).toBe('other-key');
-    expect(tokenKey(mkdtempSync(path.join(tmpdir(), 'nova-key-')))).not.toBe(
-      key,
-    );
+    expect(tokenKey(folder())).not.toBe(key);
+    // The folder is made when it is missing.
+    const deeper = path.join(folder(), 'a', 'b');
+    expect(tokenKey(deeper)).toMatch(/^[\w-]{43}$/);
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('keeps the key of the first of two calls at once and leaves no draft (CodeQL)', () => {
+    const dir = folder();
+    const keys = [tokenKey(dir), tokenKey(dir), tokenKey(dir)];
+    expect(new Set(keys).size).toBe(1);
+    expect(readdirSync(dir)).toEqual([KEY_FILE]);
+    // A key that is there is never replaced, also with a trailing line.
+    writeFileSync(path.join(dir, KEY_FILE), `${'k'.repeat(43)}\n`);
+    expect(tokenKey(dir)).toBe('k'.repeat(43));
+    expect(readdirSync(dir)).toEqual([KEY_FILE]);
+  });
+
+  it('refuses an empty or broken file and never overwrites it', () => {
+    const dir = folder();
+    const file = path.join(dir, KEY_FILE);
+    for (const text of [
+      '',
+      'short',
+      `${'k'.repeat(44)}`,
+      'k'.repeat(42) + '!',
+    ]) {
+      writeFileSync(file, text);
+      expect(() => tokenKey(dir)).toThrow(
+        `${file} must hold the key of the GitHub token: 43 characters of base64url.`,
+      );
+      expect(readFileSync(file, 'utf8')).toBe(text);
+      expect(readdirSync(dir)).toEqual([KEY_FILE]);
+    }
+  });
+
+  it('throws another error of the file system and still removes the draft', () => {
+    const dir = folder();
+    // The name of the key is a folder: the link fails, not with EEXIST.
+    mkdirSync(path.join(dir, KEY_FILE, 'x'), { recursive: true });
+    expect(() => tokenKey(dir)).toThrow();
+    expect(readdirSync(dir)).toEqual([KEY_FILE]);
   });
 });

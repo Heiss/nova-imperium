@@ -176,7 +176,9 @@ them to Claude for analysis.
 * Storage (migration `20261201T0100-error-reports`): `github_connection`
   (one row: the access and refresh token, sealed with AES-256-GCM under a
   key derived by HKDF from the random key the server makes once in its data
-  folder, `github-token.key`, mode 600, the expiry, who connected it,
+  folder, `github-token.key`, mode 600, written to a draft and linked to
+  its name so two starts keep one key, an empty or broken file refused and
+  never overwritten, the expiry, who connected it,
   since when; kept when that account goes, deleted by „Trennen“),
   `error_reports` (per fingerprint: issue, first report, last occurrence
   covered, last write) and `instance_mark` (a UUID made once). All three

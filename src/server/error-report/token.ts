@@ -10,21 +10,54 @@ import {
   hkdfSync,
   randomBytes,
 } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
 /** The file of the key in the data folder. */
 export const KEY_FILE = 'github-token.key';
 
-/** The key of the data folder `dir`, made at the first call; readable by the server only. */
+/** A key: 32 random bytes as base64url, 43 characters. */
+const KEY = /^[\w-]{43}$/;
+
+/**
+ * Makes the key file when it is missing: written to a draft of its own first
+ * (mode 0600) and then linked to its name, which never replaces a key that
+ * is there. A crash leaves no half file, and a second call at the same moment
+ * keeps the key of the first (EEXIST); the draft always goes.
+ */
+function createKey(dir: string, file: string): void {
+  mkdirSync(dir, { recursive: true });
+  const draft = `${file}.${process.pid}.${randomBytes(4).toString('hex')}`;
+  writeFileSync(draft, randomBytes(32).toString('base64url'), { mode: 0o600 });
+  try {
+    linkSync(draft, file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  } finally {
+    rmSync(draft);
+  }
+}
+
+/**
+ * The key of the data folder `dir`, made at the first call; readable by the
+ * server only. A file that holds no key, an empty one too, is refused and
+ * never overwritten.
+ */
 export function tokenKey(dir: string): string {
   const file = path.join(dir, KEY_FILE);
-  if (!existsSync(file))
-    writeFileSync(file, randomBytes(32).toString('base64url'), {
-      mode: 0o600,
-      flag: 'wx',
-    });
-  return readFileSync(file, 'utf8').trim();
+  createKey(dir, file);
+  const key = readFileSync(file, 'utf8').trim();
+  if (!KEY.test(key))
+    throw new Error(
+      `${file} must hold the key of the GitHub token: 43 characters of base64url.`,
+    );
+  return key;
 }
 
 const INFO = 'nova-imperium error reports: github token';
