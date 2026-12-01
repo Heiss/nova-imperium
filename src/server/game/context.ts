@@ -52,21 +52,30 @@ export const universe = (ctx: Ctx): Universe => ctx.admin.universe();
 export const int = (v: unknown, lo: number, hi: number): number =>
   Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
 
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u001f\u007f]/g;
-/** A text without control characters, trimmed. */
+// What no text of the server keeps (#618): the C0 and C1 controls, the
+// bidirectional overrides and isolates (they reverse the display of what
+// follows), and the zero-width and invisible characters (they hide a
+// difference between two names).
+const CONTROL =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u001f\u007f-\u009f\u200b-\u200d\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+/** A text without control, bidirectional and invisible characters, trimmed. */
 export const clean = (v: unknown): string =>
   String(v ?? '')
     .replace(CONTROL, '')
     .trim();
 export const str = (v: unknown, max: number): string => clean(v).slice(0, max);
 
-// eslint-disable-next-line no-control-regex
-const CONTROL_BUT_BREAK = /[\u0000-\u0009\u000b-\u001f\u007f]/g;
+// The same, but the line break stays, and so do the zero-width joiner and
+// non-joiner (U+200C, U+200D), which emoji and some scripts need [V].
+const CONTROL_BUT_BREAK =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
 /**
  * A text of several lines (the text of a private message, option 1a of the
  * owner's decision 84): "\r\n" and "\r" become "\n", the line breaks stay,
- * every other control character goes, trimmed. No limit of breaks in a row.
+ * every other control, bidirectional and invisible character goes (#618),
+ * trimmed. No limit of breaks in a row.
  */
 export const cleanLines = (v: unknown): string =>
   String(v ?? '')

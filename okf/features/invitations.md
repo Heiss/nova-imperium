@@ -37,6 +37,19 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   invitation of a fresh instance (there is no admin yet who could invite).
 * **[V]** The check of a token and the registration are rate-limited like
   the login.
+* **[V]** A name never holds a bidirectional override or isolate
+  (U+202A–202E, U+2066–2069), a zero-width or invisible character (U+200B–200D,
+  U+2060, U+FEFF) or a C1 control (U+0080–009F): `clean()` drops them from every
+  single-line text, `cleanLines()` from the text of a message (it keeps the
+  zero-width joiner and non-joiner for emoji and some scripts). A name that
+  is empty after that is refused as too short. Two names are one name when
+  their key is the same (`name-key.ts`: NFKC, invisible characters removed,
+  full case folding), so „Émile“ and „émile“, „Straße“ and „STRASSE“ or a name
+  in full-width letters is taken; the check reads all names and needs no
+  schema change (#618). A look-alike of another script (Cyrillic „а“) is still
+  a new name: that needs a table of confusables and is a proposal, not built.
+  `nova names` lists the names that exist and hold a hidden character or are one
+  name; it changes nothing.
 
 # Tests
 

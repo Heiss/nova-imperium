@@ -147,6 +147,54 @@ describe('registration', () => {
     ).toBe('Ab');
   });
 
+  it('registers a name without bidi controls, invisible characters or C1 controls (#618)', () => {
+    for (const [i, char] of [
+      '\u202e',
+      '\u2066',
+      '\u200b',
+      '\u2060',
+      '\ufeff',
+      '\u0085',
+    ].entries()) {
+      const { ctx, token } = invited(testCtx(), `n${i}@example.org`);
+      expect(
+        auth.register(ctx, reg(token, { name: `Ad${char}min` })).name,
+      ).toBe('Admin');
+    }
+  });
+
+  it('refuses a name that is nothing but hidden characters (#618)', () => {
+    const { ctx, token } = invited();
+    expect(() =>
+      auth.register(ctx, reg(token, { name: '\u200b\u200c\u202e\u2066' })),
+    ).toThrow('mindestens 2 Zeichen');
+    expect(() => auth.register(ctx, reg(token, { name: 'A\u200b' }))).toThrow(
+      'mindestens 2 Zeichen',
+    );
+  });
+
+  it.each([
+    ['a name that differs by a hidden character', 'An\u200bna'],
+    ['a name that differs by a bidi override', 'An\u202ena'],
+    ['a name that differs by non-ASCII case', 'ÉMILE'],
+    ['a name in full-width letters', 'Ａｎｎａ'],
+    ['a name that folds like ss', 'STRASSE'],
+  ])('refuses %s as taken (#618)', (_what, name) => {
+    const { ctx, token } = invited();
+    addUser(ctx, 'Anna');
+    addUser(ctx, 'émile');
+    addUser(ctx, 'straße');
+    expect(() => auth.register(ctx, reg(token, { name }))).toThrow(
+      'Der Name ist schon vergeben.',
+    );
+  });
+
+  it('keeps names apart that only look alike in another script, for now (#618)', () => {
+    const { ctx, token } = invited();
+    addUser(ctx, 'Anna');
+    expect(auth.register(ctx, reg(token, { name: 'Аnna' })).name).toBe('Аnna');
+  });
+
   it('refuses an address that got an account meanwhile', () => {
     const { ctx, token } = invited();
     addUser(ctx, 'Other', { email: 'new@example.org' });
