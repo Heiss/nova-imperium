@@ -31,8 +31,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'svelte/compiler';
 import typescript from 'typescript';
-import { runCli } from './cli.ts';
-import { type Counts, type Ratchet, ratchetCommand } from './ratchet.ts';
+import {
+  type Counts,
+  type Ratchet,
+  ratchetCommand,
+  runRatchetCli,
+} from './ratchet.ts';
 
 /** A pattern check: which files it reads and which node is a finding. */
 export interface Pattern {
@@ -389,15 +393,4 @@ export async function main(
   return code;
 }
 
-if (import.meta.main) {
-  const done = await main(
-    process.cwd(),
-    process.argv.slice(2),
-    process.env.CI === 'true',
-    process.env.PR_LABELS,
-  ).catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
-    return 1;
-  });
-  runCli(() => done);
-}
+if (import.meta.main) await runRatchetCli(main);
