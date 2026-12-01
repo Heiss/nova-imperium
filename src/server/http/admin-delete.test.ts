@@ -135,6 +135,21 @@ describe('the deletion of an account by the admin (#541)', () => {
     );
   });
 
+  it('writes a failure of the mail queue into the error log', async () => {
+    const s = await admin(async () => undefined);
+    s.ctx.db.exec('DROP TABLE mail_queue');
+    s.app.sweep();
+    await vi.waitFor(() =>
+      expect(
+        s.ctx.db
+          .prepare(
+            "SELECT kind, action FROM error_events WHERE action = 'mailQueue'",
+          )
+          .all(),
+      ).toEqual([{ kind: 'server', action: 'mailQueue' }]),
+    );
+  });
+
   it('is for admins only', async () => {
     const s = await start();
     addUser(s.ctx, 'Anna');
