@@ -21,7 +21,16 @@ vi.mock('../round.ts', async (original) => {
       { value: 2, label: 'Mittel' },
     ],
   };
-  return { ...real, ROUND_SETTINGS: [...real.ROUND_SETTINGS, made] };
+  // A switch only a new round sets: since #579 every real switch is live.
+  const box = {
+    kind: 'switch',
+    key: 'roundMadeBox',
+    name: 'madeBox',
+    label: 'Erfundener Schalter',
+    order: 99998,
+    def: true,
+  };
+  return { ...real, ROUND_SETTINGS: [...real.ROUND_SETTINGS, made, box] };
 });
 
 const { PAGES } = await import('./pages/index.ts');
@@ -32,15 +41,19 @@ import type { LexState } from './types.ts';
 
 const universe = PAGES.find((p) => p.id === 'rule-universe')!;
 
-/** The rows of the table with this caption, by their first cell. */
-function rows(caption: string, s: LexState): Map<string, unknown[]> {
+/** The table with this caption. */
+function tableOf(caption: string, s: LexState) {
   const t = universe
     .sections(s)
     .flatMap((x) => x.blocks)
     .find((b) => b.t === 'table' && b.caption === caption);
   if (t?.t !== 'table') throw new Error(`no table ${caption}`);
-  return new Map(t.rows.map((r) => [String(r.cells[0]), r.cells]));
+  return t;
 }
+
+/** The rows of the table with this caption, by their first cell. */
+const rows = (caption: string, s: LexState): Map<string, unknown[]> =>
+  new Map(tableOf(caption, s).rows.map((r) => [String(r.cells[0]), r.cells]));
 
 const ROUND_ONLY = 'Einstellungen, die nur eine neue Runde setzt';
 const UNIVERSE = 'Einstellungen des Universums';
@@ -73,6 +86,22 @@ describe('the settings only a new round sets', () => {
     expect(
       rows(ROUND_ONLY, withRound({ madeUp: 5 })).get('Erfundene Einstellung'),
     ).toEqual(['Erfundene Einstellung', '5', 'Mittel']);
+  });
+
+  it('shows a switch as yes or no, and names the columns and the table in the text', () => {
+    expect(
+      rows(ROUND_ONLY, withRound({ madeBox: false })).get(
+        'Erfundener Schalter',
+      ),
+    ).toEqual(['Erfundener Schalter', 'nein', 'ja']);
+    expect(tableOf(ROUND_ONLY, defaultState()).head).toEqual([
+      'Einstellung',
+      'Wert in dieser Runde',
+      'Standard',
+    ]);
+    expect(JSON.stringify(universe.sections(defaultState()))).toContain(
+      'Einstellungen, die der Admin nur beim Start einer Runde setzt, stehen darunter.',
+    );
   });
 
   it('shows a dash for a setting the round has no value for', () => {
