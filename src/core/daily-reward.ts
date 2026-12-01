@@ -58,10 +58,6 @@ export function median(values: readonly number[]): number {
 export const leftOut = (count: number, share: number): number =>
   Math.floor((count * share + 50) / 100);
 
-/** Two ids in the order of their code units, the same in every locale. */
-const compareIds = (one: string, other: string): number =>
-  one < other ? -1 : Number(one > other);
-
 /**
  * The players that count for the median (#479): without the weakest `share`
  * % by total points, in the order of their points and then of their id, so
@@ -72,10 +68,18 @@ export function counted<P extends { id: string }>(
   points: Readonly<Record<string, number>>,
   share: number,
 ): P[] {
+  // The rank of each id in the order of its code units, the same in every
+  // locale (the default sort).
+  const rank = new Map(
+    players
+      .map((player) => player.id)
+      .sort()
+      .map((id, index) => [id, index]),
+  );
   const sorted = [...players].sort(
     (one, other) =>
       (points[one.id] ?? 0) - (points[other.id] ?? 0) ||
-      compareIds(one.id, other.id),
+      rank.get(one.id)! - rank.get(other.id)!,
   );
   return sorted.slice(leftOut(sorted.length, share));
 }
