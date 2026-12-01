@@ -11,6 +11,7 @@ import {
   isFleet,
   launchOf,
   MISSION,
+  MISSION_RULES,
   type MissionRules,
   type SendError,
   type SendFleet,
@@ -149,6 +150,12 @@ const planets = fc.option(
 );
 
 describe('the rules of every mission (contract)', () => {
+  it('has the rules of exactly the missions of the fleet form (#602)', () => {
+    expect(Object.keys(MISSION_RULES).sort()).toEqual(
+      Object.keys(MISSION).sort(),
+    );
+  });
+
   it('lists the missions of the folders, the first one preselected', () => {
     expect(RULES.map(([m]) => m)).toEqual([
       'attack',
