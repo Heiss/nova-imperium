@@ -52,7 +52,9 @@ on:
   pull_request:
     # labeled/unlabeled: the label "kein-changelog" changes the fragment
     # check.
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    # ready_for_review: a draft does not run CI (#606, owner,
+    # 2026-12-01); the loop marks the next pull request ready to run it.
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
   push:
     branches: [main, 'hotfix/**']
   # The merge queue of main (#553): the CI Gate of the group decides
@@ -82,6 +84,8 @@ jobs:
   # (#342).
   changes:
     name: Detect changes
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # checks: read for the check runs of the previous head (#167); actions
     # and pull-requests: read for the pull request and the run of a push
@@ -362,7 +366,8 @@ jobs:
   # fragments must be well-formed (scripts/changelog.ts).
   fragments:
     name: Changelog fragments
-    if: github.event_name == 'pull_request'
+    # Not for a draft (#606).
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -887,6 +892,8 @@ jobs:
   # documentation included.
   security:
     name: Secrets and dependencies
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -951,6 +958,8 @@ jobs:
   # hotfix branch its own, and no new migration, O19). Runs for every change.
   migrations:
     name: Migrations append-only
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1008,6 +1017,8 @@ jobs:
   # Runs for every change, documentation included.
   workflows:
     name: Workflow lint
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1029,6 +1040,8 @@ jobs:
   # checked again.
   redos:
     name: ReDoS lint
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1053,6 +1066,8 @@ jobs:
   # CodeQL result of the exact commit, and a skipped job uploads none.
   codeql:
     name: CodeQL
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     env:
       # Apply the same full analysis to pull requests and main.
@@ -1130,7 +1145,9 @@ jobs:
         compose,
         site,
       ]
-    if: always()
+    # Not for a draft (#606): it cannot merge, and its gate would be a
+    # result the next merge outdates.
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     # checks: read to verify a mutation result taken over (#167).
     permissions:

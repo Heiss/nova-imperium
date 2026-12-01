@@ -40,6 +40,32 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   secret (`--secret id=ca,src=…`); without it nothing changes.
 * **[U]** The arm64 image is built by the release workflow (QEMU) and was not
   started on real arm64 hardware.
+* **[E]** Decided for #484, not built yet (owner, 2026-11-28): the base
+  becomes Alpine (a clean `alpine` with the Node binary of
+  `node:26-alpine`, see below), replacing the Debian base and Debian's security
+  updates on top of it (2026-11-12); the updates stay as a layer `apk
+  upgrade` in every release, night and hotfix, and the security hotfix and
+  the Trivy gate move to Alpine; a security release of Node waits for the
+  Alpine digest, with an issue meanwhile. arm64 is dropped: `linux/amd64`
+  only, so the point above and U3 go. A stage of the production
+  dependencies keyed on the manifests and the lockfile; better-sqlite3 only
+  with `linuxmusl-x64` and without `deps/`; no tests and no npm in any
+  layer (owner, 2026-11-30: a clean Alpine base,
+  `alpine` pinned by digest, with the Node binary copied from
+  `node:26-alpine` and only the libraries it needs; npm, corepack and yarn
+  are in no layer; [V] the libraries `libstdc++` and `libgcc`, and the
+  security hotfix and Renovate watch both digests); the CI records the size of the image and of the changed layers.
+  One pull request. This replaces the bullets above once #484 is built.
+* **[E]** Replaced on 2026-12-01 (owner, #594, not built yet): the runtime
+  image is `scratch`. Node, its glibc libraries and the loader are copied
+  from a Debian build stage (`node:26-slim` with `apt-get full-upgrade`), not
+  from Alpine; the rest of the bullet above stays (arm64 dropped, a stage of
+  the production dependencies, one prebuild of better-sqlite3, now for glibc,
+  no npm or tests in any layer). No shell and no program besides `node`, no
+  CA bundle (Node's own roots), three layers (runtime, `node_modules`,
+  application), `nova` with a shebang to `node` and maintenance commands for
+  an operator without a shell, the Trivy gate on an SBOM of the build stage,
+  size and layers measured and kept by a ratchet.
 * **[E]** No package may need AVX: the server is a Celeron J4104 without it
   (owner, 2026-11-27, #449). The CI starts the built app a second time on an
   emulated CPU without AVX and runs the smoke test against it (291a).

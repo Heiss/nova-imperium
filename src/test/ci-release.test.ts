@@ -1198,11 +1198,13 @@ describe('gitleaks in ci.yml (owner, 2026-11-25, 143a; 2026-11-26, 153a)', () =>
 });
 
 describe('the events of ci.yml', () => {
-  it('start no run when a pull request is marked ready, and know no label of a full run (#387)', () => {
+  it('start the run when a pull request is marked ready (#606), and know no label of a full run (#387)', () => {
+    // A draft runs no CI (#606, owner, 2026-12-01, replacing #387's „no run
+    // when marked ready“): „ready for review“ starts the run of the pull
+    // request that is next to merge.
     expect(CI).toContain(
-      '    types: [opened, synchronize, reopened, labeled, unlabeled]\n',
+      '    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]\n',
     );
-    expect(CI).not.toContain('ready_for_review');
     expect(CI).not.toContain('voller-lauf');
     expect(CI).not.toContain('PR_DRAFT');
   });

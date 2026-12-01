@@ -35,8 +35,53 @@ tasks).
   request, so the loop stops there (since 2026-11-23 after its tag and
   its merged retrospective [V], see below) and a restarted `/loop` plans
   next.
-* **[V]** Questions to the owner are asked with the question tool inside the
-  iteration; the iteration waits for the answer and continues with it. An
+* **[E]** Questions to the owner are written into the issue (owner,
+  2026-11-30, #547): a section „Offene Fragen“ in the body (numbered, 3 to
+  5 options each, the recommended one first), the label `frage-owner`, and
+  `ready` removed; the loop goes on with other work, and a session of the
+  owner answers them and sets `ready` again. This replaces „asked with the
+  question tool inside the iteration; the iteration waits for the answer“.
+* **[E]** `owner-review` (owner, 2026-12-01, #547): a pull request with
+  texts or views the owner reviews (the Lexicanum of #545, new views,
+  [V] texts for players) gets the label `owner-review` and is merged only
+  by the owner; merged by him means confirmed [E]. This narrows O4 for
+  these pull requests. **Replaced (owner, 2026-12-01):** the owner reviews
+  no pull request any more. The loop merges a pull request once its own
+  review with the code-review skill leaves nothing open and the CI Gate is
+  green; texts for players stay [V] until the owner changes them. Every
+  finding of that review is first caught by a deterministic test or gate
+  that fails — generic where possible, finding the pattern everywhere —
+  and only then fixed. A ratchet or budget is never loosened by the loop
+  (only by the owner); an OKF change may add an [E] only with its source
+  (#554), else it is [V]. Schema changes and the image of #594 need no
+  test of the owner on staging: the green complete night run and the
+  upgrade tests are enough. Releases with a database migration or a change of
+  the base image go out only after a green complete night run, mutation
+  included. The work starts with the safety net: #549 (dropped on
+  2026-12-01) and the durable keys
+  of #551, then #546, then #540 and #541, then #547 and #548, then #542 to
+  #544 and the features by topics.
+* **[E]** Decided for #547 and #548, not built yet (owner, 2026-11-30): the
+  loop releases by itself once the CI Gate of the release pull request is
+  green, with the tags of the version and `latest` (no `stable` any more),
+  `nightly` from `main` and `v3` from `develop/v3`; a release when about 5
+  topics are complete, at the latest 7 days after the last one with what is
+  complete then, independent of the night run, none without a complete
+  topic, parts of an incomplete
+  topic on `main` with their switch off and hidden, and a release at once
+  for an error in the live game, a balance change, a security hole or a
+  risk of lost data (owner, 2026-12-01); the loop sets the topics itself
+  at every start of `/loop` and whenever new `ready` issues appear, from
+  issues that belong or fit together, and keeps them in one open planning
+  issue „Themen“ (topic → issues → state); it merges Renovate's patch
+  and minor updates with a green CI, a major update gets a question; the
+  export of the error log before a release ends (#549; replaced on
+  2026-12-01: there are no reports to GitHub, the owner's export stays); the loop never
+  stops and waits for new work; its state lives on GitHub (a completion
+  issue per release and hotfix, hotfixes watched, a declined
+  retrospective, a wait with `frage-owner`). This replaces the release on
+  the owner's word, the merge by the owner and the stop rule below once
+  built. An
   issue counts as clarified when it has a comment that starts with
   `Geklärt` and lists the decisions with the OKF link.
 * **[E]** The owner's decisions are written into the body of the issue,
@@ -371,6 +416,16 @@ tasks).
   draft [V] in the review list
   [Lexicanum texts](/features/lexicanum-texts.md) until the owner confirms
   it (see [Lexicanum](/features/lexicanum.md)).
+* **[E]** The texts of the Lexicanum follow one structure and plain
+  language (owner, 2026-11-30, #545, [Lexicanum](/features/lexicanum.md)):
+  „Was ist das?“, „So funktioniert es“, „Zusammenspiel“, „Zahlen“; loose,
+  „du“, short sentences, the mechanic as the code does it. When a pull
+  request changes a mechanic, it checks its article and every article whose
+  „Zusammenspiel“ names it against the changed code and rewrites them in
+  the same pull request; the CI check of #545 reports a missing change, and
+  an exception needs the label `lexicon-unchanged` with a reason. The
+  texts of a rewrite pull request count as confirmed once the owner merges
+  it.
 * **[E]** Claude bundles pushes: while the CI of a pull request runs, no
   push of documentation or OKF alone (for example confirmed [V] → [E]); such
   changes go with the next code push, or are pushed before the pull request
