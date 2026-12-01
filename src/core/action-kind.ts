@@ -14,9 +14,11 @@ export const ACTION_KIND: Readonly<Record<ActionName, ActionKind>> =
     Object.entries(DECLARED_ACTIONS).map(([name, { kind }]) => [name, kind]),
   ) as Record<ActionName, ActionKind>;
 
-/** True when `name` is a known action of a class that counts as a play action. */
+/**
+ * True when `name` is a known action of a class that counts as a play action.
+ * An unknown name, also one of the object prototype, reads no class.
+ */
 export function countsAsPlayAction(name: string): boolean {
-  if (!Object.hasOwn(ACTION_KIND, name)) return false;
-  const kind: ActionKind = ACTION_KIND[name as ActionName];
+  const kind: unknown = ACTION_KIND[name as ActionName];
   return kind === 'change' || kind === 'click';
 }
