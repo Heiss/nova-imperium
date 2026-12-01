@@ -15,12 +15,7 @@ import {
   fuelFor,
   holdFuel,
 } from '../../core/flight.ts';
-import {
-  ALLIES,
-  HOLD_LIMITS,
-  HOUR_MS,
-  LAPSES_AT_HOLD,
-} from '../../core/holding.ts';
+import { ALLIES, HOLD_LIMITS, HOUR_MS } from '../../core/holding.ts';
 import {
   cargoError,
   type CargoError,
@@ -297,7 +292,7 @@ export function checkDestination(
       // lifts nothing.
       protects: (owner) =>
         !(
-          LAPSES_AT_HOLD.includes(mission) &&
+          missionRules(mission)?.lapsesAtHold === true &&
           heldByOthers(ctx, occupied!.id, owner, u.id)
         ) && isProtected(u.id, owner, exactPoints(ctx, [u.id, owner])),
       vacation: inVacation(ctx),

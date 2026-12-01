@@ -15,7 +15,7 @@ import { expeditionLevel } from '../../core/expedition.ts';
 import { MISSION } from '../../core/missions.ts';
 import { placeName } from '../../core/moon.ts';
 import { placeId } from '../../core/place.ts';
-import type { Coords, Levels } from '../../core/types.ts';
+import type { Coords, Levels, Mission } from '../../core/types.ts';
 import type { V } from '../views/common.ts';
 import { freePosition } from './abandon.ts';
 import { activityNote, inactivityNote } from './activity.ts';
@@ -155,14 +155,14 @@ function at(c: Coords, moon: boolean): Record<string, string> {
 }
 
 /** The fleet form with a mission at a place, as a link or a button. */
+/** A link or button that opens the fleet form for a mission, named as the mission (#582). */
 const fleetTo = (
   kind: 'link' | 'button',
-  mission: string,
-  label: string,
+  mission: Mission,
   where: Record<string, string>,
 ): GalaxyAction => ({
   kind,
-  label,
+  label: MISSION[mission],
   attrs: { 'data-act': 'gfleet', 'data-m': mission, ...where },
 });
 
@@ -191,11 +191,11 @@ function foreignActions(v: V, pl: GalaxyPlanet): GalaxyAction[] {
   return [
     {
       kind: 'link',
-      label: 'Auspex-Erkundung',
+      label: MISSION.spy,
       attrs: { 'data-act': 'gspy', ...where },
     },
-    fleetTo('link', 'attack', 'Sturmangriff', where),
-    fleetTo('link', 'transport', 'Versorgungsflug', where),
+    fleetTo('link', 'attack', where),
+    fleetTo('link', 'transport', where),
     ...moonbreakLink(v, pl, where),
     ...scanButton(v, pl),
     ...missileButton(v, pl),
@@ -215,7 +215,7 @@ const moonbreakLink = (
   where: Record<string, string>,
 ): GalaxyAction[] =>
   offeredMissions(v.s, v.P.id, pl, v.now).includes('moonbreak')
-    ? [fleetTo('link', 'moonbreak', MISSION.moonbreak, where)]
+    ? [fleetTo('link', 'moonbreak', where)]
     : [];
 
 /**
@@ -227,12 +227,12 @@ const missileButton = (v: V, pl: GalaxyPlanet): GalaxyAction[] =>
     ? [
         {
           kind: 'button',
-          label: 'Raketenangriff',
+          label: MISSION.missile,
           attrs: {
             'data-act': 'gmissile',
             'data-id': pl.id,
             ...at(pl, pl.kind === 'moon'),
-            'aria-label': `Raketenangriff auf ${placeName(pl)}`,
+            'aria-label': `${MISSION.missile} auf ${placeName(pl)}`,
           },
         },
       ]
@@ -254,8 +254,8 @@ function ownActions(v: V, pl: GalaxyPlanet): GalaxyAction[] {
       label: 'Wechseln',
       attrs: { 'data-act': 'selectPlanet', 'data-id': pl.id },
     },
-    fleetTo('button', 'transport', 'Versorgungsflug', where),
-    fleetTo('button', 'deploy', MISSION.deploy, where),
+    fleetTo('button', 'transport', where),
+    fleetTo('button', 'deploy', where),
   ];
 }
 
@@ -337,9 +337,7 @@ const harvestAction = (c: Coords): GalaxyAction => ({
 
 /** „Landnahme“ at a free position, with a colony ship on the shown planet. */
 const colonize = (v: V, c: Coords): GalaxyAction[] =>
-  free(v).colony
-    ? [fleetTo('button', 'colonize', 'Landnahme', at(c, false))]
-    : [];
+  free(v).colony ? [fleetTo('button', 'colonize', at(c, false))] : [];
 
 /** „Vermessen“ at a free position, with Spähschädel and the research (#190). */
 const survey = (v: V, c: Coords): GalaxyAction[] =>
@@ -360,7 +358,7 @@ const survey = (v: V, c: Coords): GalaxyAction[] =>
 const expedition = (v: V, c: Coords): GalaxyAction[] =>
   expeditionLevel(v.R.research) >= 1 &&
   Object.entries(free(v)).some(([k, n]) => n > 0 && canFly(k))
-    ? [fleetTo('button', 'expedition', MISSION.expedition, at(c, false))]
+    ? [fleetTo('button', 'expedition', at(c, false))]
     : [];
 
 /** The note of the expedition position, in place of a free one. */

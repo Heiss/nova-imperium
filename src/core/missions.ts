@@ -192,6 +192,18 @@ export interface MissionRules {
    */
   readonly remembered?: true;
   /**
+   * Whether the fleet is an attack on its way, of which the card „Achtung“
+   * warns the target (#189, D5): the Sturmangriff, the Mondbruch and the
+   * missiles; a spy, a transport or a holding fleet is none. Missing: no.
+   */
+  readonly hostile?: true;
+  /**
+   * Whether the noob protection lapses where a fleet of a third player holds
+   * (#440, owner, 2026-11-27, 281b): the Sturmangriff and the
+   * Auspex-Erkundung; the Mondbruch and the missiles keep it. Missing: no.
+   */
+  readonly lapsesAtHold?: true;
+  /**
    * The most hours the fleet stays at the target before it flies home, from
    * the research of its owner and the hours per level of the round, which the
    * player chooses at the send (the expeditions, #93). Without it the fleet

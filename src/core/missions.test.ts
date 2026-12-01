@@ -192,6 +192,15 @@ describe('the rules of every mission (contract)', () => {
     expect(isFleet({ mission: 'nope' as Mission })).toBe(false);
   });
 
+  it('names the attacks on their way and where the protection lapses at a hold, in the rules (#582)', () => {
+    const having = (fact: 'hostile' | 'lapsesAtHold') =>
+      RULES.filter(([, r]) => r[fact] === true)
+        .map(([m]) => m)
+        .sort();
+    expect(having('hostile')).toEqual(['attack', 'missile', 'moonbreak']);
+    expect(having('lapsesAtHold')).toEqual(['attack', 'spy']);
+  });
+
   it.each(RULES)('%s: has exactly the typed fields', (m, rules) => {
     // `launch` is only set where a mission does not start as a fleet (#54),
     // `maxStay` where it stays at its target (#93).
@@ -207,6 +216,9 @@ describe('the rules of every mission (contract)', () => {
       ...(rules.withoutShips === undefined ? [] : ['withoutShips']),
       // `offered` is set by the Wache stellen only (#440).
       ...(rules.offered === undefined ? [] : ['offered']),
+      // `hostile` and `lapsesAtHold` are facts of a few missions (#582).
+      ...(rules.hostile === undefined ? [] : ['hostile']),
+      ...(rules.lapsesAtHold === undefined ? [] : ['lapsesAtHold']),
     ];
     expect(Object.keys(rules).sort(), m).toEqual(fields.sort());
     expect(TARGETS, m).toContain(rules.target);
