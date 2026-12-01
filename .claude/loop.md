@@ -52,7 +52,10 @@ interface is German.
    the next step that needs no answer. The owner answers in another
    session, which writes the decisions into the body, adds the comment
    „Geklärt“ and sets `ready` again. An issue with `frage-owner` blocks
-   nothing else. A step that needs no
+   nothing else. A pull request with texts or views the owner reviews
+   (Lexicanum texts, new views, [V] texts for players) gets the label
+   `owner-review` and is merged only by the owner (2026-12-01, #547); the
+   loop goes on with other work. A step that needs no
    decision, or only recommendations taken as [V] (step 4), asks nothing.
 4. End the iteration: when the next step can start at once, wake up again
    in one to two minutes; while you wait on CI or a review, do not poll:

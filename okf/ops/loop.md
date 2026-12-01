@@ -41,6 +41,15 @@ tasks).
   `ready` removed; the loop goes on with other work, and a session of the
   owner answers them and sets `ready` again. This replaces „asked with the
   question tool inside the iteration; the iteration waits for the answer“.
+* **[E]** `owner-review` (owner, 2026-12-01, #547): a pull request with
+  texts or views the owner reviews (the Lexicanum of #545, new views,
+  [V] texts for players) gets the label `owner-review` and is merged only
+  by the owner; merged by him means confirmed [E]. This narrows O4 for
+  these pull requests. Releases with a database migration or a change of
+  the base image go out only after a green complete night run, mutation
+  included. The work starts with the safety net: #549 and the durable keys
+  of #551, then #546, then #540 and #541, then #547 and #548, then #542 to
+  #544 and the features by topics.
 * **[E]** Decided for #547 and #548, not built yet (owner, 2026-11-30): the
   loop releases by itself once the CI Gate of the release pull request is
   green, with the tags of the version and `latest` (no `stable` any more),
