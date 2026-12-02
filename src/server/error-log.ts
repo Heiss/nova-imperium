@@ -6,7 +6,7 @@
 import { CLIENT_ERROR_KINDS, ERROR_FIELDS as MAX } from '../core/error-log.ts';
 import { DAY, pageWindow } from './audit.ts';
 import type { User } from './db/repos/players.ts';
-import { type Ctx, fail, int } from './game/context.ts';
+import { type Ctx, fail, int, UNSEEN } from './game/context.ts';
 import type { RoundReset } from './db/round-reset.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -51,7 +51,11 @@ export function scrub(text: string): string {
  */
 export function clean(value: unknown, max: number, lines = false): string {
   const raw = typeof value === 'string' ? value : '';
+  // The characters of `UNSEEN` go first and on the whole input: a secret cut in
+  // two by one would not be recognised, and padding with them would push a
+  // secret out of the margin.
   const text = raw
+    .replace(UNSEEN, '')
     .slice(0, max + 256)
     .replace(lines ? CONTROL_BUT_LINES : CONTROL, lines ? '' : ' ');
   return scrub(text).trim().slice(0, max);

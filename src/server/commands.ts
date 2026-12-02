@@ -11,7 +11,7 @@ export const USAGE = `Usage: nova <command>
   admin <name>      make the player <name> admin
   unadmin <name>    take the admin rights of <name>
   admins            list the admins
-  names             list player names with hidden characters or that are one name (#618)
+  names             list player and guild names with hidden characters or that are one name (#618, #626)
   invite <email>    create an invitation (prints the link, sends a mail if SMTP is set)
   maintenance on|off|status
                     keep players out with „Wartung“ (works without the database)`;
@@ -116,7 +116,10 @@ export async function runCommand(
           action: 'names',
           detail: { source: 'operator' },
         },
-        () => nameFindings(ctx.players.all()),
+        () => [
+          ...nameFindings(ctx.players.all()),
+          ...nameFindings(ctx.guilds.all()).map((line) => `guild ${line}`),
+        ],
       );
       o.out(findings.length ? findings.join('\n') : 'No name needs a look.');
       return 0;

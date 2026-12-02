@@ -163,6 +163,44 @@ describe('guild rules (#117: the logic left in guilds.ts)', () => {
     expect(html).toBe('<p>Treffpunkt https://example.org heute</p>\n');
   });
 
+  it.each([
+    ['non-ASCII case', 'éclat blanc', 'ÉCLAT BLANC'],
+    ['full-width letters', 'Outer Rim', 'ＯＵＴＥＲ ＲＩＭ'],
+    ['a letter that folds to two', 'Straße', 'STRASSE'],
+    ['a ligature', 'Office', 'Oﬃce'],
+  ])(
+    'refuses a guild name that differs only by %s as taken (#626)',
+    (_what, first, second) => {
+      const ctx = testCtx();
+      const a = addUser(ctx, 'Anna');
+      const b = addUser(ctx, 'Ben');
+      found(ctx, a.id, { tag: 'AA', name: first });
+      expect(() => found(ctx, b.id, { tag: 'BB', name: second })).toThrow(
+        'Das Kürzel oder der Name ist schon vergeben.',
+      );
+      expect(ctx.guilds.all()).toHaveLength(1);
+    },
+  );
+
+  it('refuses the rename of a guild to the look-alike of another, and allows its own spelling (#626)', () => {
+    const ctx = testCtx();
+    const a = addUser(ctx, 'Anna');
+    const b = addUser(ctx, 'Ben');
+    found(ctx, a.id, { tag: 'AA', name: 'Outer Rim' });
+    found(ctx, b.id, { tag: 'BB', name: 'Beta Gilde' });
+    const rename = (name: string) =>
+      runAction(ctx, b.id, {
+        type: 'updateGuild',
+        tag: 'BB',
+        name,
+        description: '',
+      });
+    expect(() => rename('ＯＵＴＥＲ ＲＩＭ')).toThrow('schon vergeben');
+    expect(() => rename('OUTER RIM')).toThrow('schon vergeben');
+    expect(rename('BETA GILDE')).toBeTruthy();
+    expect(rename('Ｂｅｔａ Ｇｉｌｄｅ')).toBeTruthy();
+  });
+
   it('checks the tag, the name and the text of a profile', () => {
     const ctx = testCtx();
     const a = addUser(ctx, 'Anna');
