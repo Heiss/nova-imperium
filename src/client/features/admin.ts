@@ -86,7 +86,7 @@ const adminForms = (ctx: ClientCtx): Record<string, () => unknown> => ({
     if (!j) return;
     client.ui.lastLink = String(j.link);
     ctx.render(true);
-    refreshInvitations();
+    await refreshInvitations();
   },
   announceform: async () => {
     if (
@@ -149,7 +149,7 @@ export const clientFeature = {
       },
       revoke: async (d) => {
         if (await adminCall(ctx, '/api/admin/revoke', { id: d.id }))
-          refreshInvitations();
+          await refreshInvitations();
       },
       endzeit: () => modal(endzeitDialog(client.game!.admin!.endzeit.minutes)),
       doEndzeit: () => {
