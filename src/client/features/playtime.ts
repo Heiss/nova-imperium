@@ -8,7 +8,10 @@ import type { OwnActivity, Report } from '../../core/playtime.ts';
 import { $ } from '../dom.ts';
 import { OWN_ACTIVITY_FAILED, ownActivityHTML } from '../logic/own-activity.ts';
 import { createTracker, type Env, type Tracker } from '../logic/playtime.ts';
+import { endpoints, type Result, type Send } from '../logic/sdk.ts';
+import { lasting } from '../network.ts';
 import { client } from '../logic/state.svelte.ts';
+import { sdk } from '../sdk.gen.ts';
 import type { ClientFeature } from './contract.ts';
 
 /** The numbers of the box are asked for again after this long [V]. */
@@ -52,25 +55,16 @@ export function attach(doc: PageDoc, win: PageWin, tracker: Tracker): void {
 }
 
 /**
- * Sends a report and reads the answer to its end. `keepalive` lets the last
- * report of a closing page still leave; a lost one only shortens the
- * estimate, so nothing is retried. The body is read because a response whose
- * body nobody reads keeps its request open in the browser (until a garbage
- * collection): every heartbeat then stood as a request that never ends, and a
- * test that waits for „networkidle“ waited for ever.
+ * Sends a report over a transport that outlives the page (`lasting` of
+ * network.ts, with `keepalive`): the last report of a closing page still
+ * leaves. A lost one only shortens the estimate, so nothing is retried and
+ * nothing is shown. The transport reads the answer to its end: a response
+ * whose body nobody reads keeps its request open in the browser, and a test
+ * that waits for „networkidle“ waited for ever.
  */
-export function sendReport(
-  doFetch: (url: string, init: RequestInit) => Promise<Response>,
-  report: Report,
-): Promise<void> {
-  return doFetch('/api/playtime', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(report),
-    credentials: 'same-origin',
-    keepalive: true,
-  })
-    .then((response) => response.text())
+export function sendReport(send: Send, report: Report): Promise<void> {
+  return sdk(endpoints(send))
+    .playtime.report(report)
     .then(
       () => undefined,
       () => undefined,
@@ -83,7 +77,7 @@ const pageEnv: Env = {
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   send: (report) => {
-    void sendReport((url, init) => fetch(url, init), report);
+    void sendReport(lasting, report);
   },
   // Signed out, and in vacation mode, where nothing is recorded (#223).
   enabled: () => !!client.game && client.game.me.vacation === null,
@@ -101,15 +95,20 @@ function paint(html: string): void {
 /** Whether the last answer is recent enough for the box not to ask again. */
 const fresh = (): boolean => !!shown && Date.now() - shown.at < STALE_MS;
 
-type Ask = (url: string) => Promise<Record<string, unknown>>;
+type Ask = () => Promise<Result<OwnActivity>>;
+
+/** The question for the numbers, over the feature's transport (#560). */
+const askOver = (api: Parameters<typeof endpoints>[0]): Ask =>
+  sdk(endpoints(api)).playtime.ownActivity;
 
 /** Asks for the numbers and shows them, or says that they are not reachable. */
 async function loadOwnActivity(api: Ask): Promise<void> {
   loading = true;
   try {
-    const data = (await api('/api/own-activity')) as unknown as OwnActivity;
-    shown = { at: Date.now(), data };
-    paint(ownActivityHTML(data));
+    const answer = await api();
+    if (!answer.ok) throw new Error(answer.reason);
+    shown = { at: Date.now(), data: answer.data };
+    paint(ownActivityHTML(answer.data));
   } catch {
     // The numbers of the last answer stay; without one the box says so.
     const box = $('#own-activity');
@@ -131,7 +130,7 @@ let ask: Ask | null = null;
 
 export const clientFeature = {
   listen: (ctx) => {
-    ask = (url) => ctx.api(url);
+    ask = askOver(ctx.api);
     attach(
       document,
       window,
@@ -143,7 +142,7 @@ export const clientFeature = {
     );
   },
   acts: ({ api }) => ({
-    reloadOwnActivity: () => showOwnActivity((url) => api(url), true),
+    reloadOwnActivity: () => showOwnActivity(askOver(api), true),
   }),
   afterRender: () => {
     if (client.ui.view === 'help' && ask) void showOwnActivity(ask);

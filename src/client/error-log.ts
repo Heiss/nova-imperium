@@ -1,22 +1,21 @@
 // The error log of the client (issue #126; formerly in main.ts): script
-// errors, unhandled rejections and failed calls go to the server. Sent with
-// fetch, never through api(), so a failing report cannot loop.
+// errors, unhandled rejections and failed calls go to the server. Sent as a
+// quiet call (network.ts), never through api(), so a failing report cannot
+// loop.
 import {
   type ClientError,
   createReporter,
   describeError,
-  ERRORS_URL,
 } from './logic/error-report.ts';
+import { endpoints } from './logic/sdk.ts';
 import { client } from './logic/state.svelte.ts';
+import { quiet } from './network.ts';
+import { sdk } from './sdk.gen.ts';
+
+const server = sdk(endpoints(quiet));
 
 export const reportError: (error: ClientError) => void = createReporter({
-  send: (body) =>
-    fetch(ERRORS_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      credentials: 'same-origin',
-    }),
+  send: (body) => server.errors.record(body),
   context: () => ({
     signedIn: client.game !== null,
     page: client.ui.view,

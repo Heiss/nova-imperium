@@ -48,7 +48,10 @@ test.describe('playing', () => {
     const error = await page.evaluate(async (at) => {
       const response = await fetch('/api/action', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
         body: JSON.stringify({
           type: 'send',
           planet: `p${at[1]}_${at[2]}_${at[3]}`,

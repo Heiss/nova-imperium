@@ -58,7 +58,10 @@ test.describe('playing', () => {
     const refused = await page.evaluate(async () => {
       const r = await fetch('/api/action', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
         body: JSON.stringify({ type: 'build', key: 'metal' }),
       });
       return ((await r.json()) as { error?: string }).error;
@@ -120,7 +123,10 @@ test.describe('playing', () => {
     const refused = await page.evaluate(async () => {
       const r = await fetch('/api/action', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
         body: JSON.stringify({ type: 'build', key: 'terraformer' }),
       });
       return ((await r.json()) as { error?: string }).error;

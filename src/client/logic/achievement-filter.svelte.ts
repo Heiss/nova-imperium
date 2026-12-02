@@ -11,11 +11,14 @@ export interface AchievementFilter {
   status: string;
 }
 
-export const achievementFilter = formState((): AchievementFilter => ({
-  search: '',
-  category: '',
-  status: '',
-}));
+export const achievementFilter = formState(
+  'achievementFilter',
+  (): AchievementFilter => ({
+    search: '',
+    category: '',
+    status: '',
+  }),
+);
 
 /** What the filter needs to know of an entry of the list. */
 export interface Entry {
