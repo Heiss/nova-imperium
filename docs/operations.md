@@ -106,6 +106,15 @@ The server itself runs with `umask 077`, so its database files are `0600`.
 
 Keep `.env` and `secrets/` in your own backup as well; they are not in Git.
 
+**The data key** (`secrets/data_key`) seals the TOTP secrets, the push keys and
+the auth secrets of the push devices in the database. Back it up **apart from
+the data**: whoever has both can read the secrets, and without it they are
+lost (players then set up the authenticator app again and the browsers
+subscribe to push again). `docker/init-env.sh` makes it once and never
+overwrites it; do not replace it on a server that has data. An older backup
+(also the automatic `nova.sqlite.vN.bak`) from before the key was used still
+holds those secrets in plain text: delete it when it is not needed.
+
 ## Releases
 
 A release is the merge of the release pull request „Release <version>“. It
@@ -167,6 +176,14 @@ CalVer like `26.11.0`). Pin a version in `.env` and pull it:
 docker compose pull
 docker compose up -d
 ```
+
+**Upgrade to the version with the data key (#620).** The server does not start
+without `secrets/data_key`. Before you update an existing installation, run
+`docker/init-env.sh` once: it creates only the missing file and never overwrites
+a file that exists. Then back the key up **apart from the data** (see
+„Backup and restore“). At its first start the new version seals the TOTP
+secrets, the push keys and the push auth secrets that are still stored in plain
+text; an older backup from before that still holds them in plain text.
 
 Tags: `26.11.0` for every release, `latest` and `stable` for the newest
 release, and `next` for the newest state of `main`: it is built after every

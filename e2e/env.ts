@@ -36,6 +36,9 @@ export const E2E_ENV: Record<string, string> = {
   // This server has no SMTP; the mail code, on by default (94b, #401), is
   // tested on the mail server below.
   NOVA_EMAIL_LOGIN_CODES: '0',
+  // The key that seals the secrets of the database (#620): the same fixed
+  // key of a throwaway server every run, never a key of a real one.
+  NOVA_DATA_KEY: Buffer.alloc(32, 7).toString('base64'),
 };
 
 // The second server, for the mails (#68): its normal SMTP settings send to
