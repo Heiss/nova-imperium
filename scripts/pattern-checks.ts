@@ -51,6 +51,13 @@ export interface Pattern {
   reads: (file: string) => boolean;
   /** Whether the node is a finding. */
   finds: (node: typescript.Node) => boolean;
+  /**
+   * A cheap test of the text that every file with a finding passes: a file
+   * that fails it is not parsed for this pattern (the whole check is faster
+   * under coverage, where it timed out in CI). It may let a file through
+   * that has no finding, never keep one back.
+   */
+  prefilter: RegExp;
 }
 
 /** The files that may write a stock (pattern 3, until #575). */
@@ -68,6 +75,9 @@ export const STORE_FOLDERS = [
 /** The German letters, and German function words as whole words ([V]). */
 export const GERMAN =
   /[äöüÄÖÜß]|\b(?:der|die|das|und|nicht|ist|eine?|mit|auf|wird|sind|von|im|den|dem|des|noch|keine?|oder|zum|zur|bei|nach)\b/;
+
+/** A text that may hold German: the letters and words, or an escape that writes them. */
+const MAY_BE_GERMAN = new RegExp(`${GERMAN.source}|\\\\[ux]`);
 
 const nameOf = (node: typescript.Node): string | undefined => {
   if (typescript.isIdentifier(node)) return node.text;
@@ -218,6 +228,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-02-texts.txt',
     what: 'German strings outside the text files',
     reads: (file) => !isTextFile(file),
+    prefilter: MAY_BE_GERMAN,
     finds: (node) => {
       const text = textOf(node);
       return text !== undefined && GERMAN.test(text);
@@ -228,6 +239,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-03-economy.txt',
     what: 'writes to a stock outside the economy and settle',
     reads: (file) => !STOCK_FILES.has(file),
+    prefilter: /\bres\b/,
     finds: writesStock,
   },
   {
@@ -235,6 +247,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-04-missions.txt',
     what: 'branches on the mission outside the mission folders',
     reads: (file) => !file.startsWith('src/features/missions/'),
+    prefilter: /mission/,
     finds: branchesOnMission,
   },
   {
@@ -242,6 +255,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-05-battle.txt',
     what: 'uses of Math.random in the core and the features',
     reads: (file) => /^src\/(core|features)\//.test(file),
+    prefilter: /random/,
     finds: usesRandom,
   },
   {
@@ -249,6 +263,9 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-06-places.txt',
     what: 'place ids built or read by hand',
     reads: (file) => file !== 'src/core/place.ts',
+    // A split at "_", a template with two "_" between its parts, a regular
+    // expression with \d and "_" on one line.
+    prefilter: /split\s*\(\s*['"`]_|\}_(?:\$\{|`)|\\d[^\n]*_|_[^\n]*\\d/,
     finds: handlesPlaceId,
   },
   {
@@ -256,6 +273,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-08-store.txt',
     what: 'database accesses outside the repositories and the migrations',
     reads: (file) => !STORE_FOLDERS.some((folder) => file.startsWith(folder)),
+    prefilter: /\bdb\b|prepare/,
     finds: usesDatabase,
   },
 ];
@@ -308,6 +326,9 @@ function svelteText(node: Record<string, unknown>): string | undefined {
  * values and the strings of its scripts, not the module names of imports.
  */
 export function germanInSvelte(text: string): number {
+  // The source holds the letters or words, an escape or an entity (&uuml;)
+  // of every German text; without one the file is not parsed.
+  if (!MAY_BE_GERMAN.test(text) && !/&#?\w+;/.test(text)) return 0;
   let count = 0;
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) {
@@ -332,7 +353,9 @@ export function findIn(
   text: string,
   patterns: readonly Pattern[] = PATTERNS,
 ): Map<number, number> {
-  const active = patterns.filter((pattern) => pattern.reads(file));
+  const active = patterns.filter(
+    (pattern) => pattern.reads(file) && pattern.prefilter.test(text),
+  );
   const counts = new Map<number, number>();
   if (!active.length) return counts;
   const visit = (node: typescript.Node): void => {
