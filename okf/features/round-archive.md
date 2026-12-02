@@ -272,7 +272,10 @@ complete, tested and pushed.
   repositories of the places and the reports are wrapped in `createCtx`
   (`context.ts`); only their `save` and `add` note what they commit.
 * **[V]** Input fields: an allow-list per action and field
-  (`journal-input.ts`): `keep` (ids, keys, numbers, places; strings up to 64
+  (`journal-input.ts`, `INPUT`; each action declares its rule in its feature
+  next to its input and class, `input({ kind, journal })` in
+  `src/core/actions/`, #582; a field the input type does not have is a type
+  error): `keep` (ids, keys, numbers, places; strings up to 64
   characters, objects up to 400 characters of JSON, else their size), `length`
   (free texts: planet names, guild tag, name and description, rank names, chat
   text, union name: only the number of characters), `seat` (an account id: the
@@ -280,7 +283,10 @@ complete, tested and pushed.
   Not stored: the password of the abandon action (#224), the guild tag typed to
   dissolve a guild, and every field nobody classified. The guard test
   `journal.test.ts` fails when an action has no entry and when a module of the
-  actions reads a field of its input that no entry lists. A refusal never quotes
+  actions reads a field of its input that no entry lists. `journal-input.test.ts`
+  runs every declared rule against every known field and a list of secret
+  names, and refuses a rule that keeps a field named like a secret (the
+  hand-pinned copy of the rules is gone, #582). A refusal never quotes
   what the player typed in an unstored field.
 * **[V]** Size: about 180 bytes of payload per action and 250 bytes per arrival
   (measured in `src/server/game/journal-cost.test.ts`, 20 players: 1000

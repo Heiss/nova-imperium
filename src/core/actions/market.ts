@@ -10,5 +10,14 @@ export const actionInputs = {
     get: Res;
     amount: number | null;
     price: number;
-  }>(),
+  }>({
+    kind: 'change',
+    journal: {
+      planet: 'keep',
+      give: 'keep',
+      get: 'keep',
+      amount: 'keep',
+      price: 'keep',
+    },
+  }),
 };

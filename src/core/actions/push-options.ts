@@ -3,5 +3,8 @@ import { input } from '../action-input.ts';
 import type { PushTopic } from '../push.ts';
 
 export const actionInputs = {
-  pushOptions: input<{ off: PushTopic[] }>(),
+  pushOptions: input<{ off: PushTopic[] }>({
+    kind: 'change',
+    journal: { off: 'keep' },
+  }),
 };
