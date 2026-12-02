@@ -36,6 +36,12 @@ notices when a wrong proxy setup hides the real addresses.
   pair triggers no report of multiple accounts (sharing still counts).
 * **[E]** Addresses are stored only as a salted hash (a secret salt per
   server), rolling 30 days; the admin sees no plain addresses.
+* **[E]** An account is deleted (owner, 2026-12-02, #540, option 4): its id is
+  removed from the open cases (the accounts and the senders of the contacts)
+  and from the audit lines of the cases, marked „(gelöscht)“; a case with
+  fewer than two living accounts is closed by itself; closed cases are
+  deleted after 30 days as before. Two open cases that become equal are
+  merged [V] (the unique key of an open case).
 * **[E]** The proxy check: the admin panel and the error log warn when, on a
   day with 200 actions of at least two accounts, 90 % of the actions within
   12 hours come from one address or from private addresses (owner,

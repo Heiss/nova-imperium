@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Fleet } from '../../core/types.ts';
 import { DAY } from '../audit.ts';
+import { deleteAccount } from '../delete-account.ts';
 import type { Mark } from '../db/repos/account-watch.ts';
 import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
 import {
@@ -594,5 +595,66 @@ describe('a fleet that arrives (#540)', () => {
     const own = world();
     transportTo(own, 'u_Anna');
     expect(own.db.prepare('SELECT * FROM account_contacts').all()).toEqual([]);
+  });
+});
+
+describe('the deletion of an account (#540, owner, 2026-12-02, option 4)', () => {
+  const GONE = '(gelöscht)';
+  const audit = (ctx: TestCtx) =>
+    (
+      ctx.db
+        .prepare(
+          "SELECT target, detail FROM audit_events WHERE action = 'accountCase' ORDER BY id",
+        )
+        .all() as { target: string; detail: string }[]
+    ).map((row) => ({ target: row.target, detail: JSON.parse(row.detail) }));
+
+  it('removes the id from an open case of two and closes it, the audit line too', () => {
+    const ctx = world();
+    const contact = { sender: 'u_Bert', kind: 'attack', at: NOON };
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], { contacts: [contact] });
+    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
+    const [found] = ctx.accountWatch.cases();
+    expect(found).toMatchObject({
+      members: expect.arrayContaining(['u_Anna', GONE]),
+      closed: expect.any(Number),
+      detail: { contacts: [{ ...contact, sender: GONE }] },
+    });
+    expect(JSON.stringify(ctx.accountWatch.cases())).not.toContain('u_Bert');
+    expect(JSON.stringify(audit(ctx))).not.toContain('u_Bert');
+    expect(audit(ctx)).toHaveLength(1);
+  });
+
+  it('removes the id from an open case of three and leaves it open', () => {
+    const ctx = world();
+    addUser(ctx, 'Cleo');
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
+    deleteAccount(ctx, ctx.players.get('u_Cleo')!, 'secret1');
+    const [found] = ctx.accountWatch.cases();
+    expect(found?.closed).toBeNull();
+    expect([...found!.members].sort()).toEqual([GONE, 'u_Anna', 'u_Bert']);
+    expect(JSON.stringify(audit(ctx))).not.toContain('u_Cleo');
+  });
+
+  it('closes a case of sharing of the deleted account', () => {
+    const ctx = world();
+    reportCase(ctx, 'sharing', ['u_Bert'], { minute: 1 });
+    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
+    expect(ctx.accountWatch.cases()).toMatchObject([
+      { members: [GONE], closed: expect.any(Number) },
+    ]);
+  });
+
+  it('merges two open cases that become the same', () => {
+    const ctx = world();
+    addUser(ctx, 'Cleo');
+    addUser(ctx, 'Dora');
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Dora'], {});
+    deleteAccount(ctx, ctx.players.get('u_Cleo')!, 'secret1');
+    deleteAccount(ctx, ctx.players.get('u_Dora')!, 'secret1');
+    const open = ctx.accountWatch.cases().filter((c) => c.closed === null);
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ times: 2 });
   });
 });

@@ -105,9 +105,19 @@ export interface AccountWatch {
   refuse(one: string, other: string, at: number): void;
   /** The open requests a player asked for (neither agreed nor refused). */
   openAsks(player: string): number;
+  /**
+   * An account is deleted: its id leaves the open cases (members and the
+   * senders of the contacts), marked as `GONE`; a case with fewer than two
+   * living accounts is closed at <at>; an open case that becomes equal to
+   * another open one is merged into it.
+   */
+  forget(player: string, at: number): void;
   /** Deletes the marks and contacts before <before>, and the cases closed before it. */
   purge(before: number): void;
 }
+
+/** What stands in a case for an account that was deleted (owner, 2026-12-02, #540). */
+export const GONE = '(gelöscht)';
 
 /** A day in milliseconds, for the days of the marks. */
 const DAY_MS = 86_400_000;
@@ -141,6 +151,16 @@ function joined(saved: string, added: object): Record<string, unknown> {
       Array.isArray(old) && Array.isArray(value) ? [...old, ...value] : value;
   }
   return out;
+}
+
+/** The detail of a case with the senders of one account replaced. */
+function withoutSender(saved: string, player: string): string {
+  const detail = JSON.parse(saved) as { contacts?: { sender: string }[] };
+  if (Array.isArray(detail.contacts))
+    detail.contacts = detail.contacts.map((contact) =>
+      contact.sender === player ? { ...contact, sender: GONE } : contact,
+    );
+  return JSON.stringify(detail);
 }
 
 class SqliteAccountWatch implements AccountWatch {
@@ -342,6 +362,51 @@ class SqliteAccountWatch implements AccountWatch {
       )
       .get(player) as { open: number };
     return row.open;
+  }
+
+  forget(player: string, at: number): void {
+    const open = this.db
+      .prepare(
+        'SELECT id, kind, members, first, last, times, detail FROM account_cases WHERE closed IS NULL ORDER BY id',
+      )
+      .all() as CaseRow[];
+    for (const row of open) {
+      const members = row.members.split(' ');
+      if (!members.includes(player)) continue;
+      const rest = members.map((m) => (m === player ? GONE : m)).sort();
+      const living = rest.filter((m) => m !== GONE).length;
+      const detail = withoutSender(row.detail, player);
+      const twin = this.db
+        .prepare(
+          'SELECT id, first, last, times, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL AND id <> ?',
+        )
+        .get(row.kind, rest.join(' '), row.id) as CaseRow | undefined;
+      if (twin && living >= 2) {
+        // Two cases that became one: the counts and the contacts add up.
+        const first = Math.min(twin.first, row.first);
+        const last = Math.max(twin.last, row.last);
+        const merged = joined(twin.detail, JSON.parse(detail) as object);
+        this.db
+          .prepare(
+            'UPDATE account_cases SET first = ?, last = ?, times = ?, detail = ? WHERE id = ?',
+          )
+          .run(
+            first,
+            last,
+            twin.times + row.times,
+            JSON.stringify(merged),
+            twin.id,
+          );
+        this.db.prepare('DELETE FROM account_cases WHERE id = ?').run(row.id);
+        continue;
+      }
+      // A closed twin is no clash: only open cases are unique.
+      this.db
+        .prepare(
+          'UPDATE account_cases SET members = ?, detail = ?, closed = ? WHERE id = ?',
+        )
+        .run(rest.join(' '), detail, living < 2 ? at : null, row.id);
+    }
   }
 
   purge(before: number): void {

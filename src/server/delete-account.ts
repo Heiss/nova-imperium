@@ -1,5 +1,6 @@
 import { passwordMatches } from './auth.ts';
 import type { User } from './db/repos/players.ts';
+import { forgetAccount } from './game/account-watch.ts';
 import { coords, type Ctx, fail } from './game/context.ts';
 
 // Spy activity reports stored before the grimdark naming (#94) keep their
@@ -69,6 +70,7 @@ export function deleteAccount(ctx: Ctx, user: User, password: unknown): void {
     const db = ctx.db;
     detachIncomingFleets(ctx, user);
     removeLinkedReports(ctx, user);
+    forgetAccount(ctx, user.id);
     db.prepare('DELETE FROM guilds WHERE founder = ?').run(user.id);
     db.prepare('DELETE FROM invitations WHERE email = ?').run(user.email);
     db.prepare('DELETE FROM audit_events WHERE actor = ? OR target = ?').run(

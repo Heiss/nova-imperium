@@ -21,7 +21,12 @@
 // in the audit log.
 import { ACCOUNT_DETECT } from '../../core/bot-brake.ts';
 import { DAY, record } from '../audit.ts';
-import type { CaseKind, Contact, Mark } from '../db/repos/account-watch.ts';
+import {
+  type CaseKind,
+  type Contact,
+  GONE,
+  type Mark,
+} from '../db/repos/account-watch.ts';
 import type { User } from '../db/repos/players.ts';
 import type { Ctx } from './context.ts';
 
@@ -214,4 +219,31 @@ export function raiseWarning(
   ]);
   note(WARNINGS[code]);
   return true;
+}
+
+/**
+ * An account is deleted (owner, 2026-12-02, #540): its id leaves the open
+ * cases and the audit lines of the cases, marked „(gelöscht)“; a case with
+ * fewer than two living accounts is closed. Call it before the account's
+ * audit lines are deleted: those of the cases are kept for the others.
+ */
+export function forgetAccount(ctx: Ctx, id: string): void {
+  ctx.accountWatch.forget(id, ctx.now());
+  const rows = ctx.db
+    .prepare(
+      "SELECT id, target, detail FROM audit_events WHERE action = 'accountCase' AND (target = ? OR detail LIKE ?)",
+    )
+    .all(id, `%${id}%`) as { id: number; target: string; detail: string }[];
+  const update = ctx.db.prepare(
+    'UPDATE audit_events SET target = ?, detail = ? WHERE id = ?',
+  );
+  for (const row of rows) {
+    const detail = JSON.parse(row.detail) as { members?: string[] };
+    detail.members = detail.members?.map((m) => (m === id ? GONE : m));
+    update.run(
+      row.target === id ? GONE : row.target,
+      JSON.stringify(detail),
+      row.id,
+    );
+  }
 }
