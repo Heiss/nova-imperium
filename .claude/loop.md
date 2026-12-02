@@ -65,9 +65,14 @@ interface is German.
    loosens a ratchet or budget; if one is in the way, it improves the code
    or asks the owner with `frage-owner`. A step that needs no
    decision, or only recommendations taken as [V] (step 4), asks nothing.
-4. While you wait on CI (owner, 2026-12-01): use the time for work that
-   otherwise gets none, and produce **only issues**, no extra pull
-   requests: a review with the code-review skill of code nobody touched
+4. The loop never stands still (owner, 2026-12-02): both subagents always
+   work; when no issue may be built (the limit of open pull requests, or
+   CI running), they work on what otherwise gets none, with the aim of
+   better code by modern standards and fewer gaps in the test pipeline.
+   The result is an issue, and for a small, self-contained finding also a
+   prepared fix on a branch of its own (no pull request yet; you open it
+   when there is room under the limit; a prepared branch older than a day
+   is rebuilt from `main`, not rescued). Topics: a review with the code-review skill of code nobody touched
    lately; cleanup and structure (duplicated rules, hand-kept lists, files
    that grow, ratchets that could fall); new design patterns that raise
    quality, technical debt to pay off, ideas for the performance of the
