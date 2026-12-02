@@ -135,6 +135,7 @@
     "src/server/game/scores-restart.test.ts",
     "src/server/operator-accounts.test.ts",
     "src/server/private-files.test.ts",
+    "src/test/ci-timing.test.ts",
     "src/test/night-proof.test.ts"
   ]
 }

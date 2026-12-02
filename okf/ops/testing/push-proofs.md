@@ -103,3 +103,17 @@ description: 'When a push to main or a hotfix branch skips a job that succeeded 
   keeps the proofs of the pull request and proves nothing more. Tests in
   `src/test/already-tested.test.ts`; `src/test/release-metadata.test.ts`
   lists every file that names a metadata file.
+
+# After a merge nothing runs again (#655)
+
+* **[E]** Owner, 2026-12-02, #655: with „up to date before merging“ the pull
+  request tested the exact tree that lands on `main`. The push run only
+  checks the proof that the pull request tested this tree green (the proofs
+  above, seconds) and then runs what hangs on it: tagging a release
+  (`tag.yml`), the documentation website, the image „next“. A push without a
+  proof (a direct push) runs the set of a pull request, measured against the
+  commit before the push.
+* **[V]** The proofs cover the cheap jobs too since #655: „Secrets and
+  dependencies“, „Migrations append-only“, „Workflow lint“ and „ReDoS lint“
+  are skipped with their proof, and the CI Gate names it. CodeQL runs as
+  before.
