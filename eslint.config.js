@@ -34,6 +34,56 @@ export const ignores = [
   '.claude/worktrees/**',
 ];
 
+/**
+ * The ways to read the real clock, by their syntax tree: the bare forms and
+ * the ones through `globalThis`, a computed name, a reference, a destructuring,
+ * `Date()` without `new` and `Reflect.construct` (review of #559). A date made
+ * of a value (`new Date(0)`, `Date.UTC`, `Date.parse`) is no read.
+ */
+const CLOCK_READS = [
+  [
+    "NewExpression[callee.name='Date'][arguments.length=0]",
+    'no new Date() without an argument',
+  ],
+  [
+    "NewExpression[callee.object.name=/^(globalThis|window|self|global)$/][callee.property.name='Date'][arguments.length=0]",
+    'no new globalThis.Date() without an argument',
+  ],
+  ["CallExpression[callee.name='Date']", 'no Date() (it answers now)'],
+  [
+    "CallExpression[callee.object.name='Reflect'][callee.property.name='construct'][arguments.0.name='Date'][arguments.length=1]",
+    'no Reflect.construct(Date) without arguments',
+  ],
+  [
+    "CallExpression[callee.object.name='Reflect'][callee.property.name='construct'][arguments.0.name='Date'][arguments.1.type='ArrayExpression'][arguments.1.elements.length=0]",
+    'no Reflect.construct(Date, []) without arguments',
+  ],
+  [
+    "MemberExpression[object.name='Date'][property.name='now']",
+    'no Date.now()',
+  ],
+  [
+    "MemberExpression[object.name='Date'][property.value='now']",
+    "no Date['now']()",
+  ],
+  [
+    "MemberExpression[object.property.name='Date'][property.name='now']",
+    'no globalThis.Date.now()',
+  ],
+  [
+    "MemberExpression[object.property.name='Date'][property.value='now']",
+    "no globalThis.Date['now']()",
+  ],
+  [
+    "VariableDeclarator[init.name='Date'] > ObjectPattern > Property[key.name='now']",
+    'no destructured now of Date',
+  ],
+  [
+    "VariableDeclarator[init.property.name='Date'] > ObjectPattern > Property[key.name='now']",
+    'no destructured now of globalThis.Date',
+  ],
+].map(([selector, message]) => ({ selector, message }));
+
 export default defineConfig(
   { ignores },
   js.configs.recommended,
@@ -96,21 +146,21 @@ export default defineConfig(
   // no test: the command writes the database of the running server, on its
   // clock [V].
   {
-    files: ['**/*.test.ts', 'e2e/*.ts'],
+    // Every file a test draws on: the tests, the helpers of src/test/ and of
+    // the server, the E2E helpers and specs (review of #559).
+    files: [
+      '**/*.test.ts',
+      'src/test/**/*.ts',
+      'src/**/test-helpers.ts',
+      'e2e/*.ts',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',
-        {
-          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
-          message:
-            'Tests take the time from the injected clock or a fixed value (#552): no new Date() without an argument.',
-        },
-        {
-          selector:
-            "CallExpression[callee.object.name='Date'][callee.property.name='now']",
-          message:
-            'Tests take the time from the injected clock or a fixed value (#552): no Date.now().',
-        },
+        ...CLOCK_READS.map(({ selector, message }) => ({
+          selector,
+          message: `Tests take the time from the injected clock or a fixed value (#552): ${message}.`,
+        })),
       ],
     },
   },
