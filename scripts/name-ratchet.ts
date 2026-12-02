@@ -17,7 +17,12 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ESLint, type Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { type Counts, type Ratchet, ratchetCli } from './ratchet.ts';
+import {
+  type Counts,
+  type Ratchet,
+  ratchetCli,
+  trackedFiles,
+} from './ratchet.ts';
 
 /** The shortest name allowed. */
 export const MIN_LENGTH = 4;
@@ -46,8 +51,16 @@ export async function shortNames(root: string): Promise<Map<string, number>> {
     cwd: root,
     overrideConfigFile: true,
     overrideConfig: [
-      // Generated files are not written by hand.
-      { ignores: [...ignores, '**/*.gen.ts'] },
+      // Generated files are not written by hand; one that git tracks is.
+      {
+        ignores: [
+          ...ignores,
+          '**/*.gen.ts',
+          ...[...trackedFiles(root)]
+            .filter((file) => file.endsWith('.gen.ts'))
+            .map((file) => `!${file}`),
+        ],
+      },
       {
         files: ['**/*.ts', '**/*.js', '**/*.mjs', '**/*.cjs'],
         languageOptions: { parser: tseslint.parser },

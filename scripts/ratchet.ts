@@ -201,6 +201,18 @@ export const OWNER_REVIEW = 'owner-review';
  * already [V]. The workflow passes no fallback of its own: an empty list of a
  * pull request must stay empty (review of #652).
  */
+/** The files git tracks at <root>; none when it is no checkout. A generated file is ignored only while it is not among them (review of #652, 6). */
+export function trackedFiles(root: string): Set<string> {
+  const listed = spawnSync('git', ['ls-files', '-z'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return new Set(
+    listed.status === 0 ? listed.stdout.split('\0').filter(Boolean) : [],
+  );
+}
+
 export const labelsOf = (env: {
   GITHUB_EVENT_NAME?: string;
   PR_LABELS?: string;

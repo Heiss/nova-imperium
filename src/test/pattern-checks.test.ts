@@ -227,6 +227,17 @@ describe('the files the checks read', () => {
     expect(isProduction('src/core/x.svelte.ts')).toBe(true);
   });
 
+  it('count a generated-looking file that git tracks: the name alone does not hide it', () => {
+    putFile('src/core/hidden.gen.ts', '');
+    putFile('src/core/made.gen.ts', '');
+    expect(productionFiles(root, new Set())).toEqual([]);
+    expect(productionFiles(root, new Set(['src/core/hidden.gen.ts']))).toEqual([
+      'src/core/hidden.gen.ts',
+    ]);
+    expect(isProduction('src/a.gen.ts', new Set(['src/a.gen.ts']))).toBe(true);
+    expect(isProduction('src/a.gen.ts')).toBe(false);
+  });
+
   it('are read once for all patterns, and the command checks every ratchet', async () => {
     putFile(
       'src/core/battle.ts',

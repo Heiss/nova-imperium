@@ -36,6 +36,7 @@ import {
   type Ratchet,
   ratchetCommand,
   runRatchetCli,
+  trackedFiles,
 } from './ratchet.ts';
 
 /** A pattern check: which files it reads and which node is a finding. */
@@ -260,23 +261,32 @@ export const PATTERNS: readonly Pattern[] = [
 ];
 
 /** Whether a file of src/ is production code the checks read (TypeScript or Svelte). */
-export function isProduction(file: string): boolean {
+export function isProduction(
+  file: string,
+  tracked: ReadonlySet<string> = new Set(),
+): boolean {
+  // A `*.gen.ts` that git tracks is written by hand or committed: it counts.
+  const generated = /\.gen\.ts$/.test(file) && !tracked.has(file);
   return (
     /\.(ts|svelte)$/.test(file) &&
-    !/\.(test|gen|d)\.ts$/.test(file) &&
+    !generated &&
+    !/\.(test|d)\.ts$/.test(file) &&
     !file.startsWith('src/test/') &&
     file !== 'src/server/test-helpers.ts'
   );
 }
 
 /** The production files of src/ under <root>, relative and sorted. */
-export function productionFiles(root: string): string[] {
+export function productionFiles(
+  root: string,
+  tracked: ReadonlySet<string> = trackedFiles(root),
+): string[] {
   return readdirSync(path.join(root, 'src'), {
     recursive: true,
     encoding: 'utf8',
   })
     .map((file) => `src/${file.split(path.sep).join('/')}`)
-    .filter(isProduction)
+    .filter((file) => isProduction(file, tracked))
     .sort();
 }
 

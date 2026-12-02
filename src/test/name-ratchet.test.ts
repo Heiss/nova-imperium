@@ -8,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,6 +65,19 @@ describe('the short names', () => {
     );
     expect(EXCEPTIONS).toEqual(['i', 'j', 'k', 'id']);
     expect(MIN_LENGTH).toBe(4);
+  });
+
+  it('counts a tracked *.gen.ts, only an untracked one is ignored', async () => {
+    putFile('src/tracked.gen.ts', 'export const ab = 1;\n');
+    putFile('src/untracked.gen.ts', 'export const ab = 1;\n');
+    for (const args of [
+      ['init', '-q'],
+      ['add', 'src/tracked.gen.ts'],
+    ])
+      spawnSync('git', args, { cwd: root });
+    expect(await shortNames(root)).toEqual(
+      new Map([['src/tracked.gen.ts', 1]]),
+    );
   });
 
   it('names each feature folder with a key below 4, of the entries and the missions', () => {
