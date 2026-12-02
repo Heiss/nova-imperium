@@ -20,6 +20,7 @@ import {
   movedSince,
   parseCounts,
   type Ratchet,
+  labelsOf,
   ownerAllows,
   raised,
   runRatchet,
@@ -257,6 +258,30 @@ describe('a ratchet check in a repository', () => {
     expect(ownerAllows(undefined)).toBe(false);
   });
 
+  it('lets a push and a merge group raise, as the pull request passed already, and a pull request only with the label (review of #652)', () => {
+    // A pull request without a label: none, so no raise (the `||` of the
+    // workflow once turned the empty list into the label).
+    expect(labelsOf({ GITHUB_EVENT_NAME: 'pull_request', PR_LABELS: '' })).toBe(
+      '',
+    );
+    expect(ownerAllows(labelsOf({ GITHUB_EVENT_NAME: 'pull_request' }))).toBe(
+      false,
+    );
+    expect(
+      ownerAllows(
+        labelsOf({
+          GITHUB_EVENT_NAME: 'pull_request',
+          PR_LABELS: 'x,owner-review',
+        }),
+      ),
+    ).toBe(true);
+    for (const event of ['push', 'merge_group'])
+      expect(ownerAllows(labelsOf({ GITHUB_EVENT_NAME: event }))).toBe(true);
+    // Locally there is no event: the labels, none by default.
+    expect(ownerAllows(labelsOf({}))).toBe(false);
+    expect(ownerAllows(labelsOf({ PR_LABELS: 'owner-review' }))).toBe(true);
+  });
+
   it('fails a finding above its line and one the list still holds', async () => {
     const base = gitIn('rev-parse', 'HEAD');
     const outcome = await runRatchet(
@@ -309,5 +334,19 @@ describe('a ratchet check in a repository', () => {
         files,
       ),
     ).rejects.toThrow(`git diff against ${'f'.repeat(40)} failed`);
+  });
+});
+
+describe('the label of the ratchets in ci.yml (review of #652)', () => {
+  const CI = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const lines = CI.split('\n').filter((l) => l.includes('PR_LABELS:'));
+
+  it('passes the labels as they are, never with a fallback to the label', () => {
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines)
+      expect(line.trim()).toBe(
+        "PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}",
+      );
+    expect(CI).not.toContain("|| 'owner-review'");
   });
 });

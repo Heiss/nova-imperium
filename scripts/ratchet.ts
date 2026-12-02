@@ -194,6 +194,21 @@ export interface Options {
 /** The label of a pull request with which the owner allows a raise. */
 export const OWNER_REVIEW = 'owner-review';
 
+/**
+ * The labels that count in a run: those of the pull request (`PR_LABELS`,
+ * the plain list, empty without a label), and for a push or a merge group,
+ * which carry none, the label itself: the raise passed the pull request
+ * already [V]. The workflow passes no fallback of its own: an empty list of a
+ * pull request must stay empty (review of #652).
+ */
+export const labelsOf = (env: {
+  GITHUB_EVENT_NAME?: string;
+  PR_LABELS?: string;
+}): string | undefined =>
+  env.GITHUB_EVENT_NAME === 'push' || env.GITHUB_EVENT_NAME === 'merge_group'
+    ? OWNER_REVIEW
+    : env.PR_LABELS;
+
 /** Whether the labels (comma-separated, as the CI passes them) allow a raise. */
 export const ownerAllows = (labels: string | undefined): boolean =>
   (labels ?? '').split(',').includes(OWNER_REVIEW);
@@ -307,7 +322,7 @@ export async function runRatchetCli(
     process.cwd(),
     process.argv.slice(2),
     process.env.CI === 'true',
-    process.env.PR_LABELS,
+    labelsOf(process.env),
   ).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     return 1;

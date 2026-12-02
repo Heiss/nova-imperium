@@ -417,21 +417,22 @@ jobs:
       # passes only with the label "owner-review" (owner, 2026-12-01, #546).
       - run: pnpm lint:names HEAD^1
         env:
-          # A push carries no labels: its raise passed the pull request
-          # already, so it counts as allowed there [V].
-          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
+          # A push and a merge group carry no labels: scripts/ratchet.ts
+          # counts their raise as allowed, as it passed the pull request
+          # already [V]; the list of a pull request is passed as it is.
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
       # The files of src/core that exactly one feature imports
       # (scripts/core-single-use.ts, #546): core-single-use.txt may only
       # shrink, against the base HEAD^1; a raise only with "owner-review".
       - run: pnpm lint:core HEAD^1
         env:
-          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
       # The older patterns (scripts/pattern-checks.ts, #546): the findings
       # of patterns 2, 3, 4, 5, 6 and 8 per file in ratchets/ may only
       # shrink, against the base HEAD^1; a raise only with "owner-review".
       - run: pnpm lint:patterns HEAD^1
         env:
-          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
       - run: pnpm format:check
       - run: pnpm typecheck
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
