@@ -218,6 +218,7 @@
         "e2e/playtime.spec.ts",
         "e2e/rewind.spec.ts",
         "e2e/round-archive.spec.ts",
+        "e2e/shared-connection.spec.ts",
         "e2e/survey.spec.ts",
         "e2e/vacation.spec.ts"
       ]
