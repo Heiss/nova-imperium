@@ -113,5 +113,5 @@ describe('the options of the restricted-* rules', () => {
         );
     }
     expect(dropped).toEqual([]);
-  }, 300_000);
+  });
 });
