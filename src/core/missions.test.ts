@@ -205,8 +205,8 @@ describe('the rules of every mission (contract)', () => {
       ...(rules.remembered === undefined ? [] : ['remembered']),
       // `withoutShips` is set by the spy only (F12 of #214).
       ...(rules.withoutShips === undefined ? [] : ['withoutShips']),
-      // `offered` is set by the Wache stellen only (#440).
-      ...(rules.offered === undefined ? [] : ['offered']),
+      // `switch` is set by the Wache stellen only (#440, #579).
+      ...(rules.switch === undefined ? [] : ['switch']),
     ];
     expect(Object.keys(rules).sort(), m).toEqual(fields.sort());
     expect(TARGETS, m).toContain(rules.target);

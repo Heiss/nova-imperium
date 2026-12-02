@@ -22,6 +22,7 @@
 // its base and a fee is never negative, so a chain of exchanges returns at
 // most what it started with unless the admin's ratios themselves gain on a
 // round trip (`gainingTrips` names those, the panel warns).
+import { switchSetting } from './live-switch.ts';
 import type { RoundGroup, RoundSetting, SettingExplain } from './round.ts';
 import type { Planet, Resources, Universe } from './types.ts';
 import { MARKET_NAME } from './feature-names.ts';
@@ -213,6 +214,18 @@ const ratio = (pair: Pair) =>
  */
 export const roundHeading = MARKET_NAME;
 
+/** The switch of the marketplace (#404; switchSetting, #579): „An“/„Aus“, before „Ja“/„Nein“ [V]. */
+const marketSwitch = switchSetting({
+  group: MARKET_GROUP,
+  key: 'roundMarketOn',
+  explain: {
+    text: 'Schaltet den Marktplatz für die Runde ein oder aus. Aus: Niemand kann tauschen, die Seite ist verborgen, und der Handelsposten bekommt keine neue Stufe; gebaute Stufen bleiben.',
+  },
+  name: 'marketOn',
+  label: 'Marktplatz aktiv',
+  order: 320,
+});
+
 /**
  * The marketplace as settings of the round (#171, #283, #310): number
  * fields of the dialog „Neue Runde“ in one fieldset and, `live`, rows of the
@@ -221,23 +234,7 @@ export const roundHeading = MARKET_NAME;
  * The export under this name registers them (src/core/round.ts).
  */
 export const roundSettings = [
-  {
-    ...number,
-    key: 'roundMarketOn',
-    explain: {
-      text: 'Schaltet den Marktplatz für die Runde ein oder aus. Aus: Niemand kann tauschen, die Seite ist verborgen, und der Handelsposten bekommt keine neue Stufe; gebaute Stufen bleiben.',
-    },
-    name: 'marketOn',
-    label: 'Marktplatz aktiv',
-    order: 320,
-    min: 0,
-    max: 1,
-    def: 1,
-    choices: [
-      { value: 1, label: 'Ja' },
-      { value: 0, label: 'Nein' },
-    ],
-  },
+  marketSwitch.setting,
   {
     ...ratio('mc'),
     key: 'roundMarketMc',
@@ -373,7 +370,7 @@ export interface MarketRound {
 
 /** Whether the marketplace is on in the round. */
 export const marketOpen = (round: Pick<MarketRound, 'marketOn'>): boolean =>
-  round.marketOn === 1;
+  marketSwitch.isOn(round);
 
 /** The key of the Handelsposten in the catalog (#171). */
 export const TRADING_POST = 'market';

@@ -199,13 +199,19 @@ export interface MissionRules {
    */
   readonly maxStay?: (research: Levels, hoursPerLevel: number) => number;
   /**
-   * Whether the mission is offered in the round (#440: „Wache stellen“ is a
-   * switch of the round), with the refusal of a launch while it is not, in
-   * the words of the mission. Missing: always.
+   * The switch of the round that offers the mission (#440: „Wache stellen“;
+   * owner, 2026-12-01, #579): its name in the round settings and the
+   * refusal of a launch while it is off, in the words of the mission.
+   * Missing: always offered. A module exports it as `switch`.
    */
-  readonly offered?: {
-    readonly open: (round: RoundRules) => boolean;
-    readonly refusal: string;
+  readonly switch?: {
+    readonly name: string;
+    readonly off: string;
+    /**
+     * Whether it is on in a round: the `isOn` of its `switchSetting`, given
+     * by the mission, so the core of the missions imports no registry.
+     */
+    readonly isOn: (round: RoundRules) => boolean;
   };
   /**
    * The refusal of a launch without ships when it is not the general
@@ -381,7 +387,7 @@ export function fitError(
 ): SendError | undefined {
   if (target.moon && NEVER_MOON.includes(rules.target)) return 'moonTarget';
   // A mission the round switched off is not offered (#440).
-  if (rules.offered && target.round && !rules.offered.open(target.round))
+  if (rules.switch && target.round && !rules.switch.isOn(target.round))
     return 'notOffered';
   return rules.target === 'debris'
     ? debrisError(target)

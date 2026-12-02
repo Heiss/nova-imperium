@@ -339,9 +339,9 @@ describe('the settings under headings (#357)', () => {
       'Planetengrenze',
     ]);
     // A legend that says something else stays.
-    expect(groups.map((g) => g.row.legend)).toContain(
-      'Belohnungen für die neue Runde',
-    );
+    // Changed on purpose since #579: the rewards are live, in the tab
+    // „Universum“ too, so the legend no longer says „für die neue Runde“.
+    expect(groups.map((g) => g.row.legend)).toContain('Belohnungen');
     expect(groups.map((g) => g.row.legend)).toContain('Rückbau');
   });
 

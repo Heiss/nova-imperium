@@ -447,7 +447,7 @@ describe('the round and the guild switch (#169 D6, #191)', () => {
     const s = setup();
     s.say('Ada', 'alte Runde');
     s.run('Out', { type: 'sendGuildChat', text: 'drüben' });
-    s.run('Admin', { type: 'reset', guilds: true });
+    s.run('Admin', { type: 'reset', guilds: 1 });
     expect(
       s.ctx.db.prepare('SELECT COUNT(*) FROM guild_chat').pluck().get(),
     ).toBe(0);
@@ -460,19 +460,21 @@ describe('the round and the guild switch (#169 D6, #191)', () => {
   it('deletes every chat with the guilds at a new round with guilds off', () => {
     const s = setup();
     s.say('Ada', 'alte Runde');
-    s.run('Admin', { type: 'reset', guilds: false });
+    s.run('Admin', { type: 'reset', guilds: 0 });
     expect(
       s.ctx.db.prepare('SELECT COUNT(*) FROM guild_chat').pluck().get(),
     ).toBe(0);
   });
 
-  it('has no chat while guilds are off: refused, not in the state, not for the admin', () => {
+  it('keeps the chat while guilds are off: refused, still in the state, not for the admin (#579)', () => {
     const s = setup();
     s.say('Ada', 'vorher');
+    const ada = () => s.ctx.players.get('u_Ada')!;
+    const on = stateFor(s.ctx, ada()).guilds;
     s.ctx.admin.putSettings([['roundGuilds', 0]]);
     expect(() => s.say('Ada', 'Hallo')).toThrow(GUILDS_OFF);
     expect(() => s.remove('Lea', 'vorher')).toThrow(GUILDS_OFF);
-    expect(stateFor(s.ctx, s.ctx.players.get('u_Ada')!).guilds).toBeNull();
+    expect(stateFor(s.ctx, ada()).guilds).toEqual(on);
     expect(() => adminGuildChat(s.ctx, s.id)).toThrow(GUILDS_OFF);
     expect(s.stored()).toHaveLength(1);
   });

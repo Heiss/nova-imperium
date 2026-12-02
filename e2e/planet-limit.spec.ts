@@ -58,7 +58,7 @@ test.describe('the planet limit (#237)', () => {
     const maxLevel = dialog(page).getByLabel(/^Maximale Forschungsstufe/);
     await expect(perLevel).toBeHidden();
     await expect(maxLevel).toBeHidden();
-    await researchSwitch(page).selectOption({ label: 'Ja' });
+    await researchSwitch(page).selectOption({ label: 'An' });
     await expect(preview(page)).toHaveText(
       'Mit Kolonieforschung muss die Grundgrenze größer als 0 sein.',
     );
@@ -126,7 +126,7 @@ test.describe('the planet limit (#237)', () => {
     await page.getByRole('tab', { name: 'Universum' }).click();
     await page
       .locator('#set_roundColonyResearch')
-      .selectOption({ label: 'Nein' });
+      .selectOption({ label: 'Aus' });
     await page.locator('#set_roundColonyBase').fill('0');
     await page.getByRole('button', { name: 'Einstellungen speichern' }).click();
     await expect(page.locator('#set_roundColonyBase')).toHaveValue('0');
@@ -153,7 +153,7 @@ test.describe('the planet limit (#237)', () => {
     // The dialog offers the value the running round has stored (the other
     // test of this file leaves 0); the example of the issue is typed in.
     await baseField(page).fill('6');
-    await researchSwitch(page).selectOption({ label: 'Ja' });
+    await researchSwitch(page).selectOption({ label: 'An' });
     await dialog(page)
       .getByLabel('Zusätzliche Planeten je Forschungsstufe')
       .fill('2');
@@ -206,7 +206,7 @@ test.describe('the planet limit (#237)', () => {
     await page.getByRole('tab', { name: 'Universum' }).click();
     await page
       .locator('#set_roundColonyResearch')
-      .selectOption({ label: 'Nein' });
+      .selectOption({ label: 'Aus' });
     await page.locator('#set_roundColonyBase').fill('0');
     await page.getByRole('button', { name: 'Einstellungen speichern' }).click();
     await expect(page.locator('#set_roundColonyBase')).toHaveValue('0');
@@ -245,10 +245,10 @@ test.describe('the planet limit (#237)', () => {
     // test may have set: start a round on the defaults (6 planets, 2 more per
     // level, 4 levels, research off) so the dialog afterwards shows them.
     await openDialog();
-    await researchSwitch(page).selectOption({ label: 'Ja' });
+    await researchSwitch(page).selectOption({ label: 'An' });
     await perLevel.fill('2');
     await maxLevel.fill('4');
-    await researchSwitch(page).selectOption({ label: 'Nein' });
+    await researchSwitch(page).selectOption({ label: 'Aus' });
     await baseField(page).fill('6');
     await page.getByRole('button', { name: 'Ja, neue Runde' }).click();
     await expect(lastToast(page)).toContainText('Neue Runde gestartet');
@@ -272,7 +272,7 @@ test.describe('the planet limit (#237)', () => {
 
     // The research on: the hidden values appear in the line.
     await baseField(page).fill('9');
-    await researchSwitch(page).selectOption({ label: 'Ja' });
+    await researchSwitch(page).selectOption({ label: 'An' });
     await expect(confirm).toHaveText(
       'Die neue Runde startet mit: Maximale Planeten ohne Forschung: 9 · Kolonieforschung: aktiviert · Zusätzliche Planeten je Forschungsstufe: 2 · Maximale Forschungsstufe: 4.',
     );
@@ -285,7 +285,7 @@ test.describe('the planet limit (#237)', () => {
     await baseField(page).fill('0');
     await expect(confirm).toHaveText('');
     await baseField(page).fill('9');
-    await researchSwitch(page).selectOption({ label: 'Nein' });
+    await researchSwitch(page).selectOption({ label: 'Aus' });
     await expect(confirm).toHaveText(
       'Die neue Runde startet mit: Maximale Planeten ohne Forschung: 9 · Kolonieforschung: nicht aktiviert.',
     );
