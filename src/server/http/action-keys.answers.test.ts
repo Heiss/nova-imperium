@@ -74,13 +74,19 @@ function dataActions(): string[] {
 
 /**
  * The object literals an expression can be: itself, or either branch of a
- * conditional (the shape a mutation run gives an object in the sandbox, where
- * every expression is wrapped in a switch of mutants).
+ * conditional or comma list (the shape a mutation run gives an object in the
+ * sandbox, where every expression is wrapped in a switch of mutants).
  */
 function objects(node: ts.Node | undefined): ts.ObjectLiteralExpression[] {
   if (!node) return [];
   if (ts.isObjectLiteralExpression(node)) return [node];
   if (ts.isParenthesizedExpression(node)) return objects(node.expression);
+  // The coverage call of an instrumented file: `(stryCov("1"), { … })`.
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.CommaToken
+  )
+    return objects(node.right);
   if (ts.isConditionalExpression(node))
     return [...objects(node.whenTrue), ...objects(node.whenFalse)];
   return [];
