@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { svelteScripts } from './svelte-scripts.ts';
 
 /** The directories that are read, relative to the root of the repository. */
 const SOURCE_DIRS = ['src', 'scripts', 'e2e'] as const;
@@ -25,10 +26,6 @@ export function comments(code: string): string[] {
   visit(file);
   return [...seen.entries()].sort(([a], [b]) => a - b).map(([, c]) => c);
 }
-
-/** The code of the `<script>` blocks of a Svelte component. */
-export const scripts = (code: string): string[] =>
-  [...code.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
 
 /**
  * The paths a comment names: from the root of the repository (its first part
@@ -76,7 +73,7 @@ export function danglingPaths(root: string): string[] {
     const code = readFileSync(path.join(root, file), 'utf8');
     // Parsed only when the text names a missing path somewhere: fast.
     if (!missing(file, code).length) continue;
-    const parts = file.endsWith('.svelte') ? scripts(code) : [code];
+    const parts = file.endsWith('.svelte') ? svelteScripts(code) : [code];
     for (const text of parts.flatMap(comments))
       out.push(...missing(file, text).map((p) => `${file}: ${p}`));
   }

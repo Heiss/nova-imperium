@@ -2,12 +2,8 @@
 // point to a file that was renamed or never written.
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  comments,
-  danglingPaths,
-  namedPaths,
-  scripts,
-} from './comment-paths.ts';
+import { comments, danglingPaths, namedPaths } from './comment-paths.ts';
+import { svelteScripts } from './svelte-scripts.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
@@ -78,9 +74,12 @@ describe('the paths in the comments of the code', () => {
     ).toEqual(['src/x.ts', './y.ts', '../z.svelte']);
   });
 
-  it('reads the script blocks of a Svelte component', () => {
+  it('reads the comments of the scripts of a component, whatever the end tag looks like', () => {
+    const code = '<script lang="ts">\n// src/a.ts\n</script >\n<p>src/b.ts</p>';
     expect(
-      scripts('<script lang="ts">\n// src/a.ts\n</script>\n<p>src/b.ts</p>'),
-    ).toEqual(['\n// src/a.ts\n']);
+      svelteScripts(code)
+        .flatMap(comments)
+        .flatMap((c) => namedPaths(c, ['src'])),
+    ).toEqual(['src/a.ts']);
   });
 });
