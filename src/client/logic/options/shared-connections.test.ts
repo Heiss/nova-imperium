@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { sharedConnectionPart, statusOf } from './shared-connections.ts';
 
 const link = (over: Partial<Parameters<typeof statusOf>[0]> = {}) => ({
-  uid: 'u_Bert',
+  userId: 'u_Bert',
   asker: false,
   agreed: false,
   confirmed: false,
@@ -25,12 +25,12 @@ describe('where a shared connection stands', () => {
 
 describe('the box', () => {
   it('lists the connections by name, with the answer buttons only for an open request to the player', () => {
-    const s = {
+    const state = {
       sharedConnections: [
-        link({ uid: 'u_Zora', asker: true }),
-        link({ uid: 'u_Bert' }),
-        link({ uid: 'u_Anna', agreed: true }),
-        link({ uid: 'u_Gone' }),
+        link({ userId: 'u_Zora', asker: true }),
+        link({ userId: 'u_Bert' }),
+        link({ userId: 'u_Anna', agreed: true }),
+        link({ userId: 'u_Gone' }),
       ],
       players: {
         u_Zora: { name: 'Zora' },
@@ -38,34 +38,36 @@ describe('the box', () => {
         u_Anna: { name: 'Anna' },
       },
     };
-    expect(sharedConnectionPart({ s } as never).connections).toEqual([
-      {
-        uid: 'u_Gone',
-        name: '',
-        status: 'bittet um deine Bestätigung',
-        asked: true,
-      },
-      {
-        uid: 'u_Anna',
-        name: 'Anna',
-        status: 'wartet auf die Spielleitung',
-        asked: false,
-      },
-      {
-        uid: 'u_Bert',
-        name: 'Bert',
-        status: 'bittet um deine Bestätigung',
-        asked: true,
-      },
-      {
-        uid: 'u_Zora',
-        name: 'Zora',
-        status: 'wartet auf die Bestätigung des anderen Spielers',
-        asked: false,
-      },
-    ]);
+    expect(sharedConnectionPart({ ['s']: state } as never).connections).toEqual(
+      [
+        {
+          userId: 'u_Gone',
+          name: '',
+          status: 'bittet um deine Bestätigung',
+          asked: true,
+        },
+        {
+          userId: 'u_Anna',
+          name: 'Anna',
+          status: 'wartet auf die Spielleitung',
+          asked: false,
+        },
+        {
+          userId: 'u_Bert',
+          name: 'Bert',
+          status: 'bittet um deine Bestätigung',
+          asked: true,
+        },
+        {
+          userId: 'u_Zora',
+          name: 'Zora',
+          status: 'wartet auf die Bestätigung des anderen Spielers',
+          asked: false,
+        },
+      ],
+    );
     expect(
-      sharedConnectionPart({ s: { players: {} } } as never).connections,
+      sharedConnectionPart({ ['s']: { players: {} } } as never).connections,
     ).toEqual([]);
   });
 });

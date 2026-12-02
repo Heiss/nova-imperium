@@ -810,10 +810,10 @@ export function createApp(d: AppDeps): {
   const keys = actionKeys(d.ctx.now, d.ctx.actionKeys, d.log);
   const errors = errorRoutes(d, (call) => sessionUserOf(d.ctx, call));
   const watch = requestWatch({
-    ctx: d.ctx,
+    context: d.ctx,
     trustProxy: d.cfg.trustProxy,
     salt: d.salt ?? randomBytes(32),
-    log: d.log,
+    logger: d.log,
   });
   const table = Object.entries({
     ...accountRoutes(d, guard, actions),

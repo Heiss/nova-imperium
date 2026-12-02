@@ -21,7 +21,7 @@ const watch: AccountWatchView = {
       first: NOON,
       last: NOON,
       times: 3,
-      contacts: [{ sender: 'Bert', kind: 'transport', at: NOON }],
+      contacts: [{ sender: 'Bert', kind: 'transport', moment: NOON }],
       closed: null,
     },
     {
@@ -37,7 +37,7 @@ const watch: AccountWatchView = {
   ],
   connections: [
     {
-      one: { id: 'u_Anna', name: 'Anna' },
+      first: { id: 'u_Anna', name: 'Anna' },
       other: { id: 'u_Bert', name: 'Bert' },
       agreed: NOON,
       confirmed: null,
@@ -45,7 +45,7 @@ const watch: AccountWatchView = {
   ],
   warning: {
     text: 'Fast alle Anfragen eines Tages kamen von einer einzigen Adresse.',
-    at: NOON,
+    moment: NOON,
   },
 };
 
@@ -65,7 +65,7 @@ describe('the tab „Mehrfachkonten“ (#540)', () => {
     expect(html.match(/data-act="closeAccountCase"/g)).toHaveLength(1);
     expect(html).toContain('data-id="2"');
     expect(html).toContain('data-act="confirmSharedConnection"');
-    expect(html).toContain('data-one="u_Anna"');
+    expect(html).toContain('data-first="u_Anna"');
   });
 
   it('says so when there is nothing, and shows no warning without one', () => {
@@ -89,12 +89,17 @@ describe('the box „Gemeinsamer Internetanschluss“ (#540)', () => {
         page: {
           connections: [
             {
-              uid: 'u_Bert',
+              userId: 'u_Bert',
               name: 'Bert',
               status: 'bittet um deine Bestätigung',
               asked: true,
             },
-            { uid: 'u_Zora', name: 'Zora', status: 'bestätigt', asked: false },
+            {
+              userId: 'u_Zora',
+              name: 'Zora',
+              status: 'bestätigt',
+              asked: false,
+            },
           ],
         },
       },

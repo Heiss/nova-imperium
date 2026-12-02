@@ -59,8 +59,8 @@ export const CONTACTS: ReadonlySet<string> = new Set([
 ]);
 
 /** The switch as saved; a missing one is off. */
-export function watchSwitches(ctx: Ctx): { detect: boolean } {
-  return { detect: ctx.admin.setting(DETECT) === 1 };
+export function watchSwitches(context: Ctx): { detect: boolean } {
+  return { detect: context.admin.setting(DETECT) === 1 };
 }
 
 /** The minute of a time. */
@@ -78,26 +78,31 @@ export function isSharing(
   known: (device: string) => boolean,
 ): boolean {
   // Each pair is seen twice, and a mark with itself never counts: one session.
-  return marks.some((one) =>
+  return marks.some((first) =>
     marks.some(
       (other) =>
-        one.session !== other.session &&
-        one.address !== other.address &&
-        (!known(one.device) || !known(other.device)),
+        first.session !== other.session &&
+        first.address !== other.address &&
+        (!known(first.device) || !known(other.device)),
     ),
   );
 }
 
 /** Opens or counts a case for the admin; a new one goes into the audit log. */
 export function reportCase(
-  ctx: Ctx,
+  context: Ctx,
   kind: CaseKind,
   members: readonly string[],
   detail: object,
 ): void {
-  const fresh = ctx.accountWatch.report(kind, members, ctx.now(), detail);
+  const fresh = context.accountWatch.report(
+    kind,
+    members,
+    context.now(),
+    detail,
+  );
   if (fresh)
-    record(ctx, {
+    record(context, {
       category: 'system',
       action: 'accountCase',
       target: members[0] ?? null,
@@ -109,31 +114,41 @@ export function reportCase(
  * Keeps the marks of an action and reports sharing; the caller computes
  * nothing while the detection is off (http/account-watch.ts).
  */
-export function noteAction(ctx: Ctx, player: User, mark: Mark): void {
-  const minute = minuteOf(ctx.now());
-  ctx.accountWatch.mark(player.id, minute, mark);
-  const day = dayOf(minute);
+export function noteAction(context: Ctx, player: User, mark: Mark): void {
+  const minute = minuteOf(context.now());
+  context.accountWatch.mark(player.id, minute, mark);
+  const dayIndex = dayOf(minute);
   // The learning period: no case before the devices could be learned.
-  if (ctx.accountWatch.daysBefore(player.id, day) < LEARN_DAYS) return;
-  const marks = ctx.accountWatch.marksAt(player.id, minute);
+  if (context.accountWatch.daysBefore(player.id, dayIndex) < LEARN_DAYS) return;
+  const marks = context.accountWatch.marksAt(player.id, minute);
   if (
     isSharing(marks, (device) =>
-      ctx.accountWatch.knows(player.id, device, day - KNOWN_DAYS * DAY, day),
+      context.accountWatch.knows(
+        player.id,
+        device,
+        dayIndex - KNOWN_DAYS * DAY,
+        dayIndex,
+      ),
     )
   )
-    reportCase(ctx, 'sharing', [player.id], { minute });
+    reportCase(context, 'sharing', [player.id], { minute });
 }
 
 /** Keeps a fleet of one account that reached the planet of another, at the time it happened. */
 export function noteContact(
-  ctx: Ctx,
+  context: Ctx,
   sender: string,
   receiver: string,
   mission: string,
 ): void {
   if (sender === receiver || !CONTACTS.has(mission)) return;
-  if (!watchSwitches(ctx).detect) return;
-  ctx.accountWatch.contact({ sender, receiver, kind: mission, at: ctx.now() });
+  if (!watchSwitches(context).detect) return;
+  context.accountWatch.contact({
+    sender,
+    receiver,
+    kind: mission,
+    moment: context.now(),
+  });
 }
 
 /** Two accounts, sorted, and the contacts between them. */
@@ -150,17 +165,17 @@ export function byPair<C extends Contact>(contacts: readonly C[]): Pair<C>[] {
       contact.sender < contact.receiver
         ? [contact.sender, contact.receiver]
         : [contact.receiver, contact.sender];
-    const key = members.join(' ');
-    const pair = pairs.get(key) ?? { members, contacts: [] };
+    const label = members.join(' ');
+    const pair = pairs.get(label) ?? { members, contacts: [] };
     pair.contacts.push(contact);
-    pairs.set(key, pair);
+    pairs.set(label, pair);
   }
   return [...pairs.values()];
 }
 
 /** Whether the admin confirmed that the two share a connection. */
-const confirmedPair = (ctx: Ctx, one: string, other: string): boolean =>
-  ctx.accountWatch.connection(one, other)?.confirmed != null;
+const confirmedPair = (context: Ctx, first: string, other: string): boolean =>
+  context.accountWatch.connection(first, other)?.confirmed != null;
 
 /**
  * The sweep: reports the multiple accounts of the contacts no case holds
@@ -168,22 +183,26 @@ const confirmedPair = (ctx: Ctx, one: string, other: string): boolean =>
  * order (nothing while the detection is off); then deletes what is older
  * than 30 days.
  */
-export function sweepWatch(ctx: Ctx): void {
-  const now = ctx.now();
-  if (watchSwitches(ctx).detect) {
-    const contacts = ctx.accountWatch.sharedContacts(now - KEEP);
+export function sweepWatch(context: Ctx): void {
+  const current = context.now();
+  if (watchSwitches(context).detect) {
+    const contacts = context.accountWatch.sharedContacts(current - KEEP);
     for (const { members, contacts: found } of byPair(contacts)) {
-      if (confirmedPair(ctx, ...members)) continue;
-      reportCase(ctx, 'multiple', members, {
-        contacts: found.map(({ sender, kind, at }) => ({ sender, kind, at })),
+      if (confirmedPair(context, ...members)) continue;
+      reportCase(context, 'multiple', members, {
+        contacts: found.map(({ sender, kind, moment }) => ({
+          sender,
+          kind,
+          moment,
+        })),
       });
     }
-    ctx.accountWatch.reported(
+    context.accountWatch.reported(
       contacts.map((contact) => contact.id),
-      now,
+      current,
     );
   }
-  ctx.accountWatch.purge(now - KEEP);
+  context.accountWatch.purge(current - KEEP);
 }
 
 /** The keys of the proxy warning in the table `settings`: its code and when it was last seen. */
@@ -199,12 +218,13 @@ export const WARNING_HOLD = DAY;
 
 /** The proxy warning that stands, or null. */
 export function proxyWarning(
-  ctx: Ctx,
-): { code: WarningCode; text: string; at: number } | null {
-  const code = ctx.admin.setting(WARNING);
-  const at = ctx.admin.setting(WARNING_AT) ?? 0;
-  if (!isWarningCode(code) || at < ctx.now() - WARNING_HOLD) return null;
-  return { code, text: WARNINGS[code], at };
+  context: Ctx,
+): { code: WarningCode; text: string; moment: number } | null {
+  const code = context.admin.setting(WARNING);
+  const moment = context.admin.setting(WARNING_AT) ?? 0;
+  if (!isWarningCode(code) || moment < context.now() - WARNING_HOLD)
+    return null;
+  return { code, text: WARNINGS[code], moment };
 }
 
 /**
@@ -213,19 +233,20 @@ export function proxyWarning(
  * minute. It warns only: the watch goes on. True when it is new.
  */
 export function raiseWarning(
-  ctx: Ctx,
+  context: Ctx,
   code: WarningCode,
   note: (text: string) => void,
 ): boolean {
-  const now = ctx.now();
-  const standing = proxyWarning(ctx);
+  const current = context.now();
+  const standing = proxyWarning(context);
   if (standing?.code === code) {
-    if (now - standing.at >= MINUTE) ctx.admin.putSettings([[WARNING_AT, now]]);
+    if (current - standing.moment >= MINUTE)
+      context.admin.putSettings([[WARNING_AT, current]]);
     return false;
   }
-  ctx.admin.putSettings([
+  context.admin.putSettings([
     [WARNING, code],
-    [WARNING_AT, now],
+    [WARNING_AT, current],
   ]);
   note(WARNINGS[code]);
   return true;
@@ -237,14 +258,16 @@ export function raiseWarning(
  * fewer than two living accounts is closed. Call it before the account's
  * audit lines are deleted: those of the cases are kept for the others.
  */
-export function forgetAccount(ctx: Ctx, id: string): void {
-  ctx.accountWatch.forget(id, ctx.now());
-  for (const line of ctx.accountWatch.caseLines(id)) {
+export function forgetAccount(context: Ctx, id: string): void {
+  context.accountWatch.forget(id, context.now());
+  for (const line of context.accountWatch.caseLines(id)) {
     const detail = parsePlain(line.detail);
     const members: unknown = detail.members;
     if (Array.isArray(members))
-      detail.members = members.map((m: unknown) => (m === id ? GONE : m));
-    ctx.accountWatch.setCaseLine(
+      detail.members = members.map((member: unknown) =>
+        member === id ? GONE : member,
+      );
+    context.accountWatch.setCaseLine(
       line.id,
       line.target === id ? GONE : line.target,
       JSON.stringify(detail),

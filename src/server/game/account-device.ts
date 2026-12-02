@@ -101,6 +101,7 @@ export function isPrivateAddress(address: string): boolean {
   if (!four) return text === '::1' || /^f[cd]|^fe[89ab]/.test(text);
   const [first, second] = [Number(four[1]), Number(four[2])];
   return PRIVATE_FOUR.some(
-    ([byte, low, high]) => first === byte && second >= low && second <= high,
+    ([byte, lower, high]) =>
+      first === byte && second >= lower && second <= high,
   );
 }

@@ -19,22 +19,22 @@
   <p>{CONNECTION_INTRO}</p>
   {#if page.connections.length}
     <ul id="shared_connections">
-      {#each page.connections as row (row.uid)}
-        <li data-shared={row.uid}>
+      {#each page.connections as row (row.userId)}
+        <li data-shared={row.userId}>
           {row.name}: {row.status}
           {#if row.asked}
             <button
               data-act="answerSharedConnection"
-              data-uid={row.uid}
+              data-user-id={row.userId}
               data-accept="1">{CONFIRM_LABEL}</button
             >
             <button
               data-act="answerSharedConnection"
-              data-uid={row.uid}
+              data-user-id={row.userId}
               data-accept="0">Ablehnen</button
             >
           {:else}
-            <button data-act="endSharedConnection" data-uid={row.uid}
+            <button data-act="endSharedConnection" data-user-id={row.userId}
               >Beenden</button
             >
           {/if}

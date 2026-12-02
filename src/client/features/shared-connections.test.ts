@@ -13,42 +13,47 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const acts = (act = vi.fn(async () => true)) => ({
-  act,
-  handlers: clientFeature.acts({ act } as never),
+const acts = (action = vi.fn(async () => true)) => ({
+  action,
+  handlers: clientFeature.acts({ ['act']: action } as never),
 });
 
 describe('the shared connections in „Optionen“ (#540)', () => {
   it('report the typed name, trimmed, and nothing without one', async () => {
-    const { act, handlers } = acts();
+    const { action, handlers } = acts();
     typed = '  Bert ';
     expect(await handlers.askSharedConnection!()).toBe(true);
-    expect(act).toHaveBeenCalledWith('askSharedConnection', { name: 'Bert' });
+    expect(action).toHaveBeenCalledWith('askSharedConnection', {
+      name: 'Bert',
+    });
     typed = '   ';
     expect(await handlers.askSharedConnection!()).toBe(false);
-    expect(act).toHaveBeenCalledTimes(1);
+    expect(action).toHaveBeenCalledTimes(1);
   });
 
   it('agree, refuse and end by the id of the other player', async () => {
-    const { act, handlers } = acts();
-    await handlers.answerSharedConnection!({ uid: 'u_Anna', accept: '1' });
-    await handlers.answerSharedConnection!({ uid: 'u_Anna', accept: '0' });
-    await handlers.endSharedConnection!({ uid: 'u_Anna' });
-    expect(act.mock.calls).toEqual([
-      ['answerSharedConnection', { uid: 'u_Anna', accept: true }],
-      ['answerSharedConnection', { uid: 'u_Anna', accept: false }],
-      ['endSharedConnection', { uid: 'u_Anna' }],
+    const { action, handlers } = acts();
+    await handlers.answerSharedConnection!({ userId: 'u_Anna', accept: '1' });
+    await handlers.answerSharedConnection!({ userId: 'u_Anna', accept: '0' });
+    await handlers.endSharedConnection!({ userId: 'u_Anna' });
+    expect(action.mock.calls).toEqual([
+      ['answerSharedConnection', { userId: 'u_Anna', accept: true }],
+      ['answerSharedConnection', { userId: 'u_Anna', accept: false }],
+      ['endSharedConnection', { userId: 'u_Anna' }],
     ]);
   });
 });
 
 describe('the tab „Mehrfachkonten“ (#540)', () => {
   it('confirms a pair and closes a case', async () => {
-    const { act, handlers } = acts();
-    await handlers.confirmSharedConnection!({ one: 'u_Anna', other: 'u_Bert' });
+    const { action, handlers } = acts();
+    await handlers.confirmSharedConnection!({
+      first: 'u_Anna',
+      other: 'u_Bert',
+    });
     await handlers.closeAccountCase!({ id: '7' });
-    expect(act.mock.calls).toEqual([
-      ['confirmSharedConnection', { one: 'u_Anna', other: 'u_Bert' }],
+    expect(action.mock.calls).toEqual([
+      ['confirmSharedConnection', { first: 'u_Anna', other: 'u_Bert' }],
       ['closeAccountCase', { id: '7' }],
     ]);
   });

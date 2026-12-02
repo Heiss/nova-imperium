@@ -29,27 +29,27 @@ test('a shared connection is reported by one player and confirmed by the other (
 
   await nav(page, 'help');
   await optionsSection(page, 'Konto');
-  const box = page.locator('.box').filter({
-    has: page.locator('.hd', { hasText: 'Gemeinsamer Internetanschluss' }),
-  });
-  await expect(box).toContainText('Teilst du einen Internetanschluss');
-  await box.getByLabel('Spielername').fill(anna);
-  await box.getByRole('button', { name: 'Melden' }).click();
+  const panel = page
+    .locator('.box')
+    .filter({ hasText: 'Gemeinsamer Internetanschluss' });
+  await expect(panel).toContainText('Teilst du einen Internetanschluss');
+  await panel.getByLabel('Spielername').fill(anna);
+  await panel.getByRole('button', { name: 'Melden' }).click();
   await expect(lastToast(page)).toContainText('Das bist du selbst.');
-  await box.getByLabel('Spielername').fill(bert);
-  await box.getByRole('button', { name: 'Melden' }).click();
+  await panel.getByLabel('Spielername').fill(bert);
+  await panel.getByRole('button', { name: 'Melden' }).click();
   await expect(lastToast(page)).toContainText(
     `Gemeinsamer Anschluss mit ${bert} gemeldet.`,
   );
-  await expect(box).toContainText(
+  await expect(panel).toContainText(
     `${bert}: wartet auf die Bestätigung des anderen Spielers`,
   );
 
   await nav(other, 'help');
   await optionsSection(other, 'Konto');
-  const otherBox = other.locator('.box').filter({
-    has: other.locator('.hd', { hasText: 'Gemeinsamer Internetanschluss' }),
-  });
+  const otherBox = other
+    .locator('.box')
+    .filter({ hasText: 'Gemeinsamer Internetanschluss' });
   await expect(otherBox).toContainText(`${anna}: bittet um deine Bestätigung`);
   await otherBox.getByRole('button', { name: 'Bestätigen' }).click();
   await expect(lastToast(other)).toContainText(
@@ -60,7 +60,7 @@ test('a shared connection is reported by one player and confirmed by the other (
   await page.reload();
   await nav(page, 'help');
   await optionsSection(page, 'Konto');
-  await expect(box).toContainText(`${bert}: wartet auf die Spielleitung`);
+  await expect(panel).toContainText(`${bert}: wartet auf die Spielleitung`);
   expect(problems).toEqual([]);
   expect(otherProblems).toEqual([]);
   await context.close();

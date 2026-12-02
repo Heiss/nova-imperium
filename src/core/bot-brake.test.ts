@@ -57,8 +57,8 @@ describe('the settings of the tab „Automatisierung“ (#468)', () => {
     expect(botValues(() => undefined)).toEqual(DEFAULTS);
     for (const s of BOT_SETTINGS) {
       expect(s.explain.length, s.key).toBeGreaterThan(20);
-      expect(s.def, s.key).toBeGreaterThanOrEqual(s.min);
-      expect(s.def, s.key).toBeLessThanOrEqual(s.max);
+      expect(s.fallback, s.key).toBeGreaterThanOrEqual(s.min);
+      expect(s.fallback, s.key).toBeLessThanOrEqual(s.max);
     }
     expect(botValues((k) => (k === 'botLightGap' ? 3 : undefined))).toEqual({
       ...DEFAULTS,
@@ -68,7 +68,7 @@ describe('the settings of the tab „Automatisierung“ (#468)', () => {
 
   it('refuse an empty field, a blank, no value and a text that is no whole number, per key (review of #501)', () => {
     const fine = Object.fromEntries(
-      BOT_SETTINGS.map((s) => [s.key, String(s.def)]),
+      BOT_SETTINGS.map((s) => [s.key, String(s.fallback)]),
     );
     for (const s of BOT_SETTINGS)
       for (const bad of [
@@ -90,9 +90,9 @@ describe('the settings of the tab „Automatisierung“ (#468)', () => {
         ).toEqual([`${s.label}: ganze Zahl von ${s.min} bis ${s.max}.`]);
     // A whole number as a number or as digits, blanks around them allowed.
     for (const ok of [
-      String(BOT_SETTINGS[0]!.def),
-      ` ${BOT_SETTINGS[0]!.def} `,
-      BOT_SETTINGS[0]!.def,
+      String(BOT_SETTINGS[0]!.fallback),
+      ` ${BOT_SETTINGS[0]!.fallback} `,
+      BOT_SETTINGS[0]!.fallback,
     ])
       expect(
         botSettingsErrors({ ...fine, [BOT_SETTINGS[0]!.key]: ok }),

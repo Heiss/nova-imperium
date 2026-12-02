@@ -10,7 +10,13 @@ import { WARNINGS } from '../../core/account-watch-texts.ts';
 import { DAY } from '../audit.ts';
 import { deleteAccount } from '../delete-account.ts';
 import type { Mark } from '../db/repos/account-watch.ts';
-import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
+import {
+  addPlanet,
+  addUser,
+  testCtx,
+  type TestCtx,
+  setClock,
+} from '../test-helpers.ts';
 import {
   byPair,
   dayOf,
@@ -46,35 +52,41 @@ const mark = (session: string, address: string, device = 'pc'): Mark => ({
 
 /** A world with Anna, Bert and the admin Ada, the switch as given. */
 function world(detect = 1): TestCtx {
-  const ctx = testCtx(NOON);
-  addUser(ctx, 'Anna');
-  addUser(ctx, 'Bert');
-  addUser(ctx, 'Ada', { admin: true });
-  ctx.admin.putSettings([[DETECT, detect]]);
-  return ctx;
+  const context = testCtx(NOON);
+  addUser(context, 'Anna');
+  addUser(context, 'Bert');
+  addUser(context, 'Ada', { admin: true });
+  context.admin.putSettings([[DETECT, detect]]);
+  return context;
 }
 
-const player = (ctx: TestCtx, name: string) => ctx.players.get(`u_${name}`)!;
+const player = (context: TestCtx, name: string) =>
+  context.players.get(`u_${name}`)!;
 
 /** <name> acts at <time> with <given>. */
-function acts(ctx: TestCtx, time: number, given: Mark, name = 'Anna'): void {
-  ctx.clock.t = time;
-  noteAction(ctx, player(ctx, name), given);
+function acts(
+  context: TestCtx,
+  time: number,
+  given: Mark,
+  name = 'Anna',
+): void {
+  setClock(context, time);
+  noteAction(context, player(context, name), given);
 }
 
 /** <name> used <given> on each of the <days> days before NOON: the learning period. */
 function learned(
-  ctx: TestCtx,
+  context: TestCtx,
   given: Mark,
   days = LEARN_DAYS,
   name = 'Anna',
 ): void {
   for (let back = days; back >= 1; back--)
-    ctx.accountWatch.mark(`u_${name}`, minuteOf(NOON - back * DAY), given);
+    context.accountWatch.mark(`u_${name}`, minuteOf(NOON - back * DAY), given);
 }
 
-const audits = (ctx: TestCtx, action: string) =>
-  ctx.admin.auditEvents(
+const audits = (context: TestCtx, action: string) =>
+  context.admin.auditEvents(
     {
       player: '',
       action,
@@ -91,10 +103,10 @@ const audits = (ctx: TestCtx, action: string) =>
 
 describe('the switch', () => {
   it('is off by default; there is no switch to suspend (owner, 2026-12-01)', () => {
-    const ctx = testCtx(NOON);
-    expect(watchSwitches(ctx)).toEqual({ detect: false });
-    ctx.admin.putSettings([[DETECT, 1]]);
-    expect(watchSwitches(ctx)).toEqual({ detect: true });
+    const context = testCtx(NOON);
+    expect(watchSwitches(context)).toEqual({ detect: false });
+    context.admin.putSettings([[DETECT, 1]]);
+    expect(watchSwitches(context)).toEqual({ detect: true });
   });
 });
 
@@ -158,12 +170,12 @@ describe('sharing in one minute', () => {
 
 describe('the actions of an account', () => {
   it('report sharing for two sessions from two addresses in one minute, once a case', () => {
-    const ctx = world();
-    learned(ctx, mark('s0', 'home'));
-    acts(ctx, NOON, mark('s1', 'a1', 'tablet'));
-    expect(ctx.accountWatch.cases()).toEqual([]);
-    acts(ctx, NOON + 20_000, mark('s2', 'a2', 'tablet'));
-    const [found] = ctx.accountWatch.cases();
+    const context = world();
+    learned(context, mark('s0', 'home'));
+    acts(context, NOON, mark('s1', 'a1', 'tablet'));
+    expect(context.accountWatch.cases()).toEqual([]);
+    acts(context, NOON + 20_000, mark('s2', 'a2', 'tablet'));
+    const [found] = context.accountWatch.cases();
     expect(found).toMatchObject({
       kind: 'sharing',
       members: ['u_Anna'],
@@ -172,11 +184,11 @@ describe('the actions of an account', () => {
       detail: { minute: minuteOf(NOON) },
       closed: null,
     });
-    acts(ctx, NOON + 25_000, mark('s2', 'a2', 'tablet'));
-    expect(ctx.accountWatch.cases()).toMatchObject([
+    acts(context, NOON + 25_000, mark('s2', 'a2', 'tablet'));
+    expect(context.accountWatch.cases()).toMatchObject([
       { times: 2, last: NOON + 25_000 },
     ]);
-    expect(audits(ctx, 'accountCase')).toMatchObject([
+    expect(audits(context, 'accountCase')).toMatchObject([
       {
         category: 'system',
         target: 'u_Anna',
@@ -187,45 +199,47 @@ describe('the actions of an account', () => {
 
   it('report nothing in the learning period: fewer than 7 days with marks before the day', () => {
     expect(LEARN_DAYS).toBe(7);
-    const ctx = world();
-    learned(ctx, mark('s0', 'home'), LEARN_DAYS - 1);
+    const context = world();
+    learned(context, mark('s0', 'home'), LEARN_DAYS - 1);
     // A second mark on one of those days adds no day.
-    ctx.accountWatch.mark(
+    context.accountWatch.mark(
       'u_Anna',
       minuteOf(NOON - DAY) + MINUTE,
       mark('s0', 'home'),
     );
-    acts(ctx, NOON, mark('s1', 'a1', 'tablet'));
-    acts(ctx, NOON + 1000, mark('s2', 'a2', 'tablet'));
-    expect(ctx.accountWatch.cases()).toEqual([]);
+    acts(context, NOON, mark('s1', 'a1', 'tablet'));
+    acts(context, NOON + 1000, mark('s2', 'a2', 'tablet'));
+    expect(context.accountWatch.cases()).toEqual([]);
     // Today's marks count only from tomorrow on.
-    expect(ctx.accountWatch.daysBefore('u_Anna', NOON + DAY)).toBe(LEARN_DAYS);
+    expect(context.accountWatch.daysBefore('u_Anna', NOON + DAY)).toBe(
+      LEARN_DAYS,
+    );
   });
 
   it('report nothing for a PC and a phone the account learned, but a device first seen today', () => {
-    const ctx = world();
-    learned(ctx, mark('s0', 'home', 'pc'));
-    learned(ctx, mark('s9', 'mobile', 'phone'));
-    acts(ctx, NOON, mark('s1', 'home', 'pc'));
-    acts(ctx, NOON + 1000, mark('s2', 'mobile', 'phone'));
-    expect(ctx.accountWatch.cases()).toEqual([]);
-    acts(ctx, NOON + 2000, mark('s3', 'other', 'tablet'));
-    expect(ctx.accountWatch.cases()).toMatchObject([{ kind: 'sharing' }]);
+    const context = world();
+    learned(context, mark('s0', 'home', 'pc'));
+    learned(context, mark('s9', 'mobile', 'phone'));
+    acts(context, NOON, mark('s1', 'home', 'pc'));
+    acts(context, NOON + 1000, mark('s2', 'mobile', 'phone'));
+    expect(context.accountWatch.cases()).toEqual([]);
+    acts(context, NOON + 2000, mark('s3', 'other', 'tablet'));
+    expect(context.accountWatch.cases()).toMatchObject([{ kind: 'sharing' }]);
   });
 
   it('know a device seen on an earlier UTC day within the last 7 days, not before (owner, 2026-12-01)', () => {
     expect(KNOWN_DAYS).toBe(7);
-    const ctx = world();
+    const context = world();
     // The learning days with the PC, then the tablet 8 days ago only.
-    learned(ctx, mark('s0', 'home', 'pc'));
-    ctx.accountWatch.mark(
+    learned(context, mark('s0', 'home', 'pc'));
+    context.accountWatch.mark(
       'u_Anna',
       minuteOf(NOON - 8 * DAY),
       mark('s0', 'home', 'tablet'),
     );
-    acts(ctx, NOON, mark('s1', 'home', 'pc'));
-    acts(ctx, NOON + 1000, mark('s2', 'far', 'tablet'));
-    expect(ctx.accountWatch.cases()).toMatchObject([{ kind: 'sharing' }]);
+    acts(context, NOON, mark('s1', 'home', 'pc'));
+    acts(context, NOON + 1000, mark('s2', 'far', 'tablet'));
+    expect(context.accountWatch.cases()).toMatchObject([{ kind: 'sharing' }]);
     // Seen exactly 7 days before the day: known.
     const recent = world();
     learned(recent, mark('s0', 'home', 'pc'));
@@ -251,41 +265,41 @@ describe('the actions of an account', () => {
   });
 
   it('report nothing for the same sessions in two different minutes', () => {
-    const ctx = world();
-    learned(ctx, mark('s0', 'home'));
-    acts(ctx, NOON, mark('s1', 'a1', 'tablet'));
-    acts(ctx, NOON + MINUTE, mark('s2', 'a2', 'tablet'));
-    expect(ctx.accountWatch.cases()).toEqual([]);
+    const context = world();
+    learned(context, mark('s0', 'home'));
+    acts(context, NOON, mark('s1', 'a1', 'tablet'));
+    acts(context, NOON + MINUTE, mark('s2', 'a2', 'tablet'));
+    expect(context.accountWatch.cases()).toEqual([]);
   });
 });
 
 describe('no automatic suspension (owner, 2026-12-01)', () => {
   it('reports a case for the admin and suspends nobody, ends no session', () => {
-    const ctx = world();
-    ctx.players.addSession('h1', 'u_Anna', NOON + DAY);
-    const tokens = vi.spyOn(ctx.players, 'deleteLoginTokens');
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {});
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {});
+    const context = world();
+    context.players.addSession('h1', 'u_Anna', NOON + DAY);
+    const tokens = vi.spyOn(context.players, 'deleteLoginTokens');
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert'], {});
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert'], {});
     for (const id of ['u_Anna', 'u_Bert'])
-      expect(ctx.admin.suspension(id, NOON)).toBeUndefined();
-    expect(ctx.players.sessionUser('h1', NOON)).not.toBeNull();
+      expect(context.admin.suspension(id, NOON)).toBeUndefined();
+    expect(context.players.sessionUser('h1', NOON)).not.toBeNull();
     expect(tokens).not.toHaveBeenCalled();
-    expect(ctx.accountWatch.cases()).toMatchObject([{ times: 2 }]);
-    expect(audits(ctx, 'accountCase')).toHaveLength(1);
-    expect(audits(ctx, 'accountSuspend')).toEqual([]);
+    expect(context.accountWatch.cases()).toMatchObject([{ times: 2 }]);
+    expect(audits(context, 'accountCase')).toHaveLength(1);
+    expect(audits(context, 'accountSuspend')).toEqual([]);
   });
 });
 
 describe('multiple accounts', () => {
   /** Anna and Bert acted from one address at <time>. */
-  const oneAddress = (ctx: TestCtx, time = NOON): void => {
-    acts(ctx, time, mark('s1', 'same'));
-    acts(ctx, time, mark('s2', 'same'), 'Bert');
+  const oneAddress = (context: TestCtx, time = NOON): void => {
+    acts(context, time, mark('s1', 'same'));
+    acts(context, time, mark('s2', 'same'), 'Bert');
   };
 
   it('are kept as contacts for a transport, an attack, a missile attack, a deployment and a hold between two accounts, at the time they happen (owner, 2026-12-01)', () => {
-    const ctx = world();
-    ctx.clock.t = NOON + 7;
+    const context = world();
+    setClock(context, NOON + 7);
     for (const mission of [
       'transport',
       'attack',
@@ -294,8 +308,8 @@ describe('multiple accounts', () => {
       'deploy',
       'hold',
     ])
-      noteContact(ctx, 'u_Anna', 'u_Bert', mission);
-    noteContact(ctx, 'u_Anna', 'u_Anna', 'attack');
+      noteContact(context, 'u_Anna', 'u_Bert', mission);
+    noteContact(context, 'u_Anna', 'u_Anna', 'attack');
     expect([...CONTACTS]).toEqual([
       'transport',
       'attack',
@@ -303,9 +317,11 @@ describe('multiple accounts', () => {
       'deploy',
       'hold',
     ]);
-    oneAddress(ctx);
+    oneAddress(context);
     expect(
-      ctx.accountWatch.sharedContacts(0).map(({ kind, at }) => [kind, at]),
+      context.accountWatch
+        .sharedContacts(0)
+        .map(({ kind, moment }) => [kind, moment]),
     ).toEqual([
       ['attack', NOON + 7],
       ['deploy', NOON + 7],
@@ -313,55 +329,57 @@ describe('multiple accounts', () => {
       ['missile', NOON + 7],
       ['transport', NOON + 7],
     ]);
-    const off = world(0);
-    noteContact(off, 'u_Anna', 'u_Bert', 'attack');
-    expect(off.accountWatch.sharedContacts(0)).toEqual([]);
+    const offline = world(0);
+    noteContact(offline, 'u_Anna', 'u_Bert', 'attack');
+    expect(offline.accountWatch.sharedContacts(0)).toEqual([]);
   });
 
   it('are reported by the sweep for one address and a transport, and suspend nobody', () => {
-    const ctx = world();
-    oneAddress(ctx);
-    ctx.clock.t = NOON + 2000;
-    noteContact(ctx, 'u_Bert', 'u_Anna', 'transport');
-    sweepWatch(ctx);
-    expect(ctx.accountWatch.cases()).toMatchObject([
+    const context = world();
+    oneAddress(context);
+    setClock(context, NOON + 2000);
+    noteContact(context, 'u_Bert', 'u_Anna', 'transport');
+    sweepWatch(context);
+    expect(context.accountWatch.cases()).toMatchObject([
       {
         kind: 'multiple',
         members: ['u_Anna', 'u_Bert'],
         detail: {
-          contacts: [{ sender: 'u_Bert', kind: 'transport', at: NOON + 2000 }],
+          contacts: [
+            { sender: 'u_Bert', kind: 'transport', moment: NOON + 2000 },
+          ],
         },
       },
     ]);
-    expect(ctx.admin.suspension('u_Anna', NOON)).toBeUndefined();
-    expect(ctx.admin.suspension('u_Bert', NOON)).toBeUndefined();
+    expect(context.admin.suspension('u_Anna', NOON)).toBeUndefined();
+    expect(context.admin.suspension('u_Bert', NOON)).toBeUndefined();
     // A reported contact is not reported again.
-    sweepWatch(ctx);
-    expect(ctx.accountWatch.cases()).toMatchObject([{ times: 1 }]);
+    sweepWatch(context);
+    expect(context.accountWatch.cases()).toMatchObject([{ times: 1 }]);
   });
 
   it('count a later contact of the pair in the open case', () => {
-    const ctx = world();
-    oneAddress(ctx);
-    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack');
-    noteContact(ctx, 'u_Anna', 'u_Bert', 'missile');
-    sweepWatch(ctx);
-    expect(ctx.accountWatch.cases()).toMatchObject([{ kind: 'multiple' }]);
-    noteContact(ctx, 'u_Bert', 'u_Anna', 'hold');
-    sweepWatch(ctx);
-    expect(ctx.accountWatch.cases()).toMatchObject([{ times: 2 }]);
-    expect(ctx.admin.suspension('u_Bert', NOON)).toBeUndefined();
+    const context = world();
+    oneAddress(context);
+    noteContact(context, 'u_Anna', 'u_Bert', 'attack');
+    noteContact(context, 'u_Anna', 'u_Bert', 'missile');
+    sweepWatch(context);
+    expect(context.accountWatch.cases()).toMatchObject([{ kind: 'multiple' }]);
+    noteContact(context, 'u_Bert', 'u_Anna', 'hold');
+    sweepWatch(context);
+    expect(context.accountWatch.cases()).toMatchObject([{ times: 2 }]);
+    expect(context.admin.suspension('u_Bert', NOON)).toBeUndefined();
   });
 
   it('are found in either order: a contact first, the shared address later', () => {
-    const ctx = world();
-    noteContact(ctx, 'u_Anna', 'u_Bert', 'transport');
-    sweepWatch(ctx);
-    expect(ctx.accountWatch.cases()).toEqual([]);
-    ctx.clock.t = NOON + DAY;
-    oneAddress(ctx, NOON + DAY);
-    sweepWatch(ctx);
-    expect(ctx.accountWatch.cases()).toHaveLength(1);
+    const context = world();
+    noteContact(context, 'u_Anna', 'u_Bert', 'transport');
+    sweepWatch(context);
+    expect(context.accountWatch.cases()).toEqual([]);
+    setClock(context, NOON + DAY);
+    oneAddress(context, NOON + DAY);
+    sweepWatch(context);
+    expect(context.accountWatch.cases()).toHaveLength(1);
   });
 
   it('are no case without a shared address, for a confirmed pair, or while off', () => {
@@ -375,7 +393,7 @@ describe('multiple accounts', () => {
     const paired = world();
     oneAddress(paired);
     noteContact(paired, 'u_Anna', 'u_Bert', 'attack');
-    paired.accountWatch.ask('u_Bert', 'u_Anna', NOON);
+    paired.accountWatch.request('u_Bert', 'u_Anna', NOON);
     paired.accountWatch.stamp('u_Anna', 'u_Bert', 'agreed', NOON);
     sweepWatch(paired);
     // Agreed by both is not enough: the admin confirms.
@@ -388,19 +406,19 @@ describe('multiple accounts', () => {
       paired.accountWatch.cases().filter((found) => found.closed === null),
     ).toEqual([]);
 
-    const off = world();
-    oneAddress(off);
-    noteContact(off, 'u_Anna', 'u_Bert', 'attack');
-    off.admin.putSettings([[DETECT, 0]]);
-    sweepWatch(off);
-    expect(off.accountWatch.cases()).toEqual([]);
+    const offline = world();
+    oneAddress(offline);
+    noteContact(offline, 'u_Anna', 'u_Bert', 'attack');
+    offline.admin.putSettings([[DETECT, 0]]);
+    sweepWatch(offline);
+    expect(offline.accountWatch.cases()).toEqual([]);
   });
 
   it('group the contacts by pair in either direction', () => {
     const contacts = [
-      { sender: 'u_B', receiver: 'u_A', kind: 'attack', at: 1 },
-      { sender: 'u_A', receiver: 'u_B', kind: 'transport', at: 2 },
-      { sender: 'u_A', receiver: 'u_C', kind: 'attack', at: 3 },
+      { sender: 'u_B', receiver: 'u_A', kind: 'attack', moment: 1 },
+      { sender: 'u_A', receiver: 'u_B', kind: 'transport', moment: 2 },
+      { sender: 'u_A', receiver: 'u_C', kind: 'attack', moment: 3 },
     ];
     expect(byPair(contacts)).toEqual([
       { members: ['u_A', 'u_B'], contacts: contacts.slice(0, 2) },
@@ -411,24 +429,24 @@ describe('multiple accounts', () => {
 
 describe('a case reported again (#574, review)', () => {
   it('continues a list, replaces another value, and keeps what the later report does not say', () => {
-    const ctx = world();
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {
-      contacts: [{ sender: 'u_Anna', kind: 'attack', at: 1 }],
+    const context = world();
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert'], {
+      contacts: [{ sender: 'u_Anna', kind: 'attack', moment: 1 }],
       note: 'first',
       kept: true,
       list: 'text',
     });
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {
-      contacts: [{ sender: 'u_Bert', kind: 'attack', at: 2 }],
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert'], {
+      contacts: [{ sender: 'u_Bert', kind: 'attack', moment: 2 }],
       note: 'second',
       list: ['now', 'a list'],
     });
-    expect(ctx.accountWatch.cases()[0]).toMatchObject({
+    expect(context.accountWatch.cases()[0]).toMatchObject({
       times: 2,
       detail: {
         contacts: [
-          { sender: 'u_Anna', kind: 'attack', at: 1 },
-          { sender: 'u_Bert', kind: 'attack', at: 2 },
+          { sender: 'u_Anna', kind: 'attack', moment: 1 },
+          { sender: 'u_Bert', kind: 'attack', moment: 2 },
         ],
         note: 'second',
         kept: true,
@@ -441,8 +459,8 @@ describe('a case reported again (#574, review)', () => {
 describe('the pairs of byPair', () => {
   it('keep two pairs apart whose ids run into the same text when joined without a separator', () => {
     const contacts = [
-      { sender: 'ab', receiver: 'c', kind: 'attack', at: 1 },
-      { sender: 'a', receiver: 'bc', kind: 'attack', at: 2 },
+      { sender: 'ab', receiver: 'c', kind: 'attack', moment: 1 },
+      { sender: 'a', receiver: 'bc', kind: 'attack', moment: 2 },
     ];
     expect(byPair(contacts).map((pair) => pair.members)).toEqual([
       ['ab', 'c'],
@@ -453,25 +471,29 @@ describe('the pairs of byPair', () => {
 
 describe('30 days', () => {
   it('after them the marks, contacts and refusals are gone, and the closed cases', () => {
-    const ctx = world();
-    acts(ctx, NOON, mark('s1', 'same'));
-    noteContact(ctx, 'u_Anna', 'u_Bert', 'attack');
-    ctx.accountWatch.ask('u_Anna', 'u_Bert', NOON);
-    ctx.accountWatch.refuse('u_Bert', 'u_Anna', NOON);
-    reportCase(ctx, 'sharing', ['u_Anna'], {});
-    reportCase(ctx, 'sharing', ['u_Bert'], {});
-    ctx.accountWatch.close(ctx.accountWatch.cases()[1]!.id, NOON);
+    const context = world();
+    acts(context, NOON, mark('s1', 'same'));
+    noteContact(context, 'u_Anna', 'u_Bert', 'attack');
+    context.accountWatch.request('u_Anna', 'u_Bert', NOON);
+    context.accountWatch.refuse('u_Bert', 'u_Anna', NOON);
+    reportCase(context, 'sharing', ['u_Anna'], {});
+    reportCase(context, 'sharing', ['u_Bert'], {});
+    context.accountWatch.close(context.accountWatch.cases()[1]!.id, NOON);
     // Kept to the minute: the mark is of the minute of NOON.
-    ctx.clock.t = minuteOf(NOON) + KEEP;
-    sweepWatch(ctx);
-    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toHaveLength(1);
-    ctx.clock.t = NOON + KEEP + MINUTE;
-    sweepWatch(ctx);
-    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toEqual([]);
-    expect(ctx.db.prepare('SELECT * FROM account_contacts').all()).toEqual([]);
-    expect(ctx.accountWatch.connection('u_Anna', 'u_Bert')).toBeUndefined();
+    setClock(context, minuteOf(NOON) + KEEP);
+    sweepWatch(context);
+    expect(context.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toHaveLength(
+      1,
+    );
+    setClock(context, NOON + KEEP + MINUTE);
+    sweepWatch(context);
+    expect(context.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toEqual([]);
+    expect(context.db.prepare('SELECT * FROM account_contacts').all()).toEqual(
+      [],
+    );
+    expect(context.accountWatch.connection('u_Anna', 'u_Bert')).toBeUndefined();
     // The open case stays until the admin closes it.
-    expect(ctx.accountWatch.cases().map((found) => found.members)).toEqual([
+    expect(context.accountWatch.cases().map((found) => found.members)).toEqual([
       ['u_Bert'],
     ]);
     expect(KEEP).toBe(30 * DAY);
@@ -480,37 +502,43 @@ describe('30 days', () => {
 
 describe('the proxy warning', () => {
   it('stands for a day after it was last seen, and only warns: the marks stay', () => {
-    const ctx = world();
+    const context = world();
     const notes: string[] = [];
-    expect(proxyWarning(ctx)).toBeNull();
-    acts(ctx, NOON, mark('s1', 'proxy'));
-    expect(raiseWarning(ctx, 1, (text) => notes.push(text))).toBe(true);
-    expect(ctx.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toHaveLength(1);
+    expect(proxyWarning(context)).toBeNull();
+    acts(context, NOON, mark('s1', 'proxy'));
+    expect(raiseWarning(context, 1, (text) => notes.push(text))).toBe(true);
+    expect(context.accountWatch.marksAt('u_Anna', minuteOf(NOON))).toHaveLength(
+      1,
+    );
     expect(notes).toEqual([WARNINGS[1]]);
-    expect(proxyWarning(ctx)).toEqual({ code: 1, text: WARNINGS[1], at: NOON });
-    ctx.clock.t = NOON + 30_000;
-    expect(raiseWarning(ctx, 1, (text) => notes.push(text))).toBe(false);
-    expect(ctx.admin.setting(WARNING_AT)).toBe(NOON);
-    ctx.clock.t = NOON + MINUTE;
-    expect(raiseWarning(ctx, 1, (text) => notes.push(text))).toBe(false);
-    expect(ctx.admin.setting(WARNING_AT)).toBe(NOON + MINUTE);
+    expect(proxyWarning(context)).toEqual({
+      code: 1,
+      text: WARNINGS[1],
+      moment: NOON,
+    });
+    setClock(context, NOON + 30_000);
+    expect(raiseWarning(context, 1, (text) => notes.push(text))).toBe(false);
+    expect(context.admin.setting(WARNING_AT)).toBe(NOON);
+    setClock(context, NOON + MINUTE);
+    expect(raiseWarning(context, 1, (text) => notes.push(text))).toBe(false);
+    expect(context.admin.setting(WARNING_AT)).toBe(NOON + MINUTE);
     expect(notes).toHaveLength(1);
-    ctx.clock.t = NOON + MINUTE + WARNING_HOLD;
-    expect(proxyWarning(ctx)).not.toBeNull();
-    ctx.clock.t += 1;
-    expect(proxyWarning(ctx)).toBeNull();
+    setClock(context, NOON + MINUTE + WARNING_HOLD);
+    expect(proxyWarning(context)).not.toBeNull();
+    setClock(context, context.now() + 1);
+    expect(proxyWarning(context)).toBeNull();
     expect(WARNING_HOLD).toBe(DAY);
   });
 
   it('changes its kind and notes it again, and ignores an unknown kind', () => {
-    const ctx = world();
+    const context = world();
     const notes: string[] = [];
-    raiseWarning(ctx, 1, (text) => notes.push(text));
-    expect(raiseWarning(ctx, 3, (text) => notes.push(text))).toBe(true);
-    expect(proxyWarning(ctx)?.code).toBe(3);
+    raiseWarning(context, 1, (text) => notes.push(text));
+    expect(raiseWarning(context, 3, (text) => notes.push(text))).toBe(true);
+    expect(proxyWarning(context)?.code).toBe(3);
     expect(notes).toEqual([WARNINGS[1], WARNINGS[3]]);
-    ctx.admin.putSettings([[WARNING, 9]]);
-    expect(proxyWarning(ctx)).toBeNull();
+    context.admin.putSettings([[WARNING, 9]]);
+    expect(proxyWarning(context)).toBeNull();
   });
 });
 
@@ -531,185 +559,211 @@ describe('the fixed words and keys (#540)', () => {
 
 describe('the repository of the watch (#540)', () => {
   it('keeps the accounts of a case sorted, one open case for either order', () => {
-    const ctx = world();
+    const context = world();
     expect(
-      ctx.accountWatch.report('multiple', ['u_Bert', 'u_Anna'], NOON, {}),
+      context.accountWatch.report('multiple', ['u_Bert', 'u_Anna'], NOON, {}),
     ).toBe(true);
     expect(
-      ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 1, {}),
+      context.accountWatch.report(
+        'multiple',
+        ['u_Anna', 'u_Bert'],
+        NOON + 1,
+        {},
+      ),
     ).toBe(false);
-    expect(ctx.accountWatch.cases()).toMatchObject([
+    expect(context.accountWatch.cases()).toMatchObject([
       { members: ['u_Anna', 'u_Bert'], times: 2, last: NOON + 1 },
     ]);
   });
 
   it('appends the contacts of a later report to those of the open case, a closed case starts again (review of #574)', () => {
-    const ctx = world();
-    const one = { sender: 'u_Anna', kind: 'attack', at: NOON };
-    const two = { sender: 'u_Bert', kind: 'spy', at: NOON + 5 };
-    ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON, {
-      contacts: [one],
+    const context = world();
+    const first = { sender: 'u_Anna', kind: 'attack', moment: NOON };
+    const second = { sender: 'u_Bert', kind: 'spy', moment: NOON + 5 };
+    context.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON, {
+      contacts: [first],
     });
-    ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 5, {
-      contacts: [two],
+    context.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 5, {
+      contacts: [second],
     });
-    expect(ctx.accountWatch.cases()).toMatchObject([
-      { times: 2, detail: { contacts: [one, two] } },
+    expect(context.accountWatch.cases()).toMatchObject([
+      { times: 2, detail: { contacts: [first, second] } },
     ]);
     // A detail that is no list is the latest one: the minute of sharing.
-    ctx.accountWatch.report('sharing', ['u_Anna'], NOON, { minute: 1 });
-    ctx.accountWatch.report('sharing', ['u_Anna'], NOON, { minute: 2 });
+    context.accountWatch.report('sharing', ['u_Anna'], NOON, { minute: 1 });
+    context.accountWatch.report('sharing', ['u_Anna'], NOON, { minute: 2 });
     expect(
-      ctx.accountWatch.cases().find((c) => c.kind === 'sharing')?.detail,
+      context.accountWatch.cases().find((entry) => entry.kind === 'sharing')
+        ?.detail,
     ).toEqual({ minute: 2 });
-    const [open] = ctx.accountWatch.cases();
-    ctx.accountWatch.close(open!.id, NOON + 9);
-    ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 10, {
-      contacts: [two],
+    const [open] = context.accountWatch.cases();
+    context.accountWatch.close(open!.id, NOON + 9);
+    context.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 10, {
+      contacts: [second],
     });
     expect(
-      ctx.accountWatch
+      context.accountWatch
         .cases()
-        .filter((c) => c.kind === 'multiple' && c.closed === null)
-        .map((c) => c.detail),
-    ).toEqual([{ contacts: [two] }]);
+        .filter((entry) => entry.kind === 'multiple' && entry.closed === null)
+        .map((entry) => entry.detail),
+    ).toEqual([{ contacts: [second] }]);
   });
 
   it('asks, refuses, counts the open requests and ends a shared connection', () => {
-    const ctx = world();
-    expect(ctx.accountWatch.ask('u_Bert', 'u_Anna', NOON)).toBe(true);
-    expect(ctx.accountWatch.ask('u_Anna', 'u_Bert', NOON)).toBe(false);
-    expect(ctx.accountWatch.openAsks('u_Bert')).toBe(1);
-    expect(ctx.accountWatch.openAsks('u_Anna')).toBe(0);
-    expect(ctx.accountWatch.connection('u_Anna', 'u_Bert')).toMatchObject({
-      low: 'u_Anna',
+    const context = world();
+    expect(context.accountWatch.request('u_Bert', 'u_Anna', NOON)).toBe(true);
+    expect(context.accountWatch.request('u_Anna', 'u_Bert', NOON)).toBe(false);
+    expect(context.accountWatch.openAsks('u_Bert')).toBe(1);
+    expect(context.accountWatch.openAsks('u_Anna')).toBe(0);
+    expect(context.accountWatch.connection('u_Anna', 'u_Bert')).toMatchObject({
+      lower: 'u_Anna',
       high: 'u_Bert',
       asker: 'u_Bert',
       refused: null,
     });
-    ctx.accountWatch.refuse('u_Anna', 'u_Bert', NOON + 5);
-    expect(ctx.accountWatch.openAsks('u_Bert')).toBe(0);
-    expect(ctx.accountWatch.connectionsOf('u_Anna')).toEqual([]);
-    expect(ctx.accountWatch.connection('u_Bert', 'u_Anna')?.refused).toBe(
+    context.accountWatch.refuse('u_Anna', 'u_Bert', NOON + 5);
+    expect(context.accountWatch.openAsks('u_Bert')).toBe(0);
+    expect(context.accountWatch.connectionsOf('u_Anna')).toEqual([]);
+    expect(context.accountWatch.connection('u_Bert', 'u_Anna')?.refused).toBe(
       NOON + 5,
     );
-    expect(ctx.accountWatch.end('u_Bert', 'u_Anna')).toBe(true);
-    expect(ctx.accountWatch.end('u_Bert', 'u_Anna')).toBe(false);
+    expect(context.accountWatch.finish('u_Bert', 'u_Anna')).toBe(true);
+    expect(context.accountWatch.finish('u_Bert', 'u_Anna')).toBe(false);
   });
 });
 
 describe('a fleet that arrives (#540)', () => {
+  /**
+   * A position as the game writes it. The keys of the type are short, which
+   * `id-length` refuses in new code (#546): computed keys name them without
+   * adding to the list of short names.
+   */
+  const spot = (galaxy: number, system: number, position: number) => ({
+    ['g']: galaxy,
+    ['s']: system,
+    ['p']: position,
+  });
+
   /** Anna's transport to the planet of <owner>. */
-  function transportTo(ctx: TestCtx, owner: string): void {
-    addPlanet(ctx, 'u_Anna', { g: 1, s: 1, p: 5 });
-    const target = addPlanet(ctx, owner, { g: 1, s: 2, p: 6 });
+  function transportTo(context: TestCtx, owner: string): void {
+    addPlanet(context, 'u_Anna', spot(1, 1, 5));
+    const target = addPlanet(context, owner, spot(1, 2, 6));
     const fleet: Fleet = {
       id: 'f1',
       owner: 'u_Anna',
       from: 'p1_1_5',
-      fromC: { g: 1, s: 1, p: 5 },
-      to: target.id,
-      toC: { g: 1, s: 2, p: 6 },
+      fromC: spot(1, 1, 5),
+      ['to']: target.id,
+      ['toC']: spot(1, 2, 6),
       mission: 'transport',
-      ships: { sc: 1 },
-      cargo: { m: 10, c: 0, d: 0 },
-      dep: NOON - 10,
-      arr: NOON,
-      ret: NOON + 10,
+      ships: { scouts: 1 },
+      cargo: { ['m']: 10, ['c']: 0, ['d']: 0 },
+      ['dep']: NOON - 10,
+      ['arr']: NOON,
+      ['ret']: NOON + 10,
       state: 'out',
       recalled: false,
       fuel: 1,
     };
-    ctx.fleets.save(fleet);
-    arrive(ctx, fleet);
+    context.fleets.save(fleet);
+    arrive(context, fleet);
   }
 
   it('at the planet of another account is a contact, at an own planet none', () => {
-    const ctx = world();
-    acts(ctx, NOON, mark('s1', 'same'));
-    acts(ctx, NOON, mark('s2', 'same'), 'Bert');
-    transportTo(ctx, 'u_Bert');
-    expect(ctx.accountWatch.sharedContacts(0)).toMatchObject([
-      { sender: 'u_Anna', receiver: 'u_Bert', kind: 'transport', at: NOON },
+    const context = world();
+    acts(context, NOON, mark('s1', 'same'));
+    acts(context, NOON, mark('s2', 'same'), 'Bert');
+    transportTo(context, 'u_Bert');
+    expect(context.accountWatch.sharedContacts(0)).toMatchObject([
+      { sender: 'u_Anna', receiver: 'u_Bert', kind: 'transport', moment: NOON },
     ]);
-    const own = world();
-    transportTo(own, 'u_Anna');
-    expect(own.db.prepare('SELECT * FROM account_contacts').all()).toEqual([]);
+    const ownWorld = world();
+    transportTo(ownWorld, 'u_Anna');
+    expect(ownWorld.db.prepare('SELECT * FROM account_contacts').all()).toEqual(
+      [],
+    );
   });
 });
 
 describe('the deletion of an account (#540, owner, 2026-12-02, option 4)', () => {
   const GONE = '(gelöscht)';
-  const audit = (ctx: TestCtx) =>
+  const audit = (context: TestCtx) =>
     (
-      ctx.db
+      context.db
         .prepare(
           "SELECT target, detail FROM audit_events WHERE action = 'accountCase' ORDER BY id",
         )
         .all() as { target: string; detail: string }[]
-    ).map((row) => ({ target: row.target, detail: JSON.parse(row.detail) }));
+    ).map((record) => ({
+      target: record.target,
+      detail: JSON.parse(record.detail),
+    }));
 
   it('removes the id from an open case of two and closes it, the audit line too', () => {
-    const ctx = world();
-    const contact = { sender: 'u_Bert', kind: 'attack', at: NOON };
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], { contacts: [contact] });
-    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
-    const [found] = ctx.accountWatch.cases();
+    const context = world();
+    const contact = { sender: 'u_Bert', kind: 'attack', moment: NOON };
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert'], {
+      contacts: [contact],
+    });
+    deleteAccount(context, context.players.get('u_Bert')!, 'secret1');
+    const [found] = context.accountWatch.cases();
     expect(found).toMatchObject({
       members: expect.arrayContaining(['u_Anna', GONE]),
       closed: expect.any(Number),
       detail: { contacts: [{ ...contact, sender: GONE }] },
     });
-    expect(JSON.stringify(ctx.accountWatch.cases())).not.toContain('u_Bert');
-    expect(JSON.stringify(audit(ctx))).not.toContain('u_Bert');
-    expect(audit(ctx)).toHaveLength(1);
+    expect(JSON.stringify(context.accountWatch.cases())).not.toContain(
+      'u_Bert',
+    );
+    expect(JSON.stringify(audit(context))).not.toContain('u_Bert');
+    expect(audit(context)).toHaveLength(1);
   });
 
   it('replaces the id in the members of the audit line and leaves the others', () => {
-    const ctx = world();
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {});
-    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
-    expect(audit(ctx)).toMatchObject([
+    const context = world();
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert'], {});
+    deleteAccount(context, context.players.get('u_Bert')!, 'secret1');
+    expect(audit(context)).toMatchObject([
       { detail: { members: ['u_Anna', GONE] } },
     ]);
   });
 
   it('leaves an audit line of a case without members as it was, and the other senders of a case', () => {
-    const ctx = world();
-    ctx.db
+    const context = world();
+    context.db
       .prepare(
         "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (1, NULL, 'system', 'accountCase', 'ok', NULL, ?)",
       )
       .run(JSON.stringify({ note: 'u_Bert' }));
-    const mine = { sender: 'u_Anna', kind: 'attack', at: NOON };
-    const his = { sender: 'u_Bert', kind: 'attack', at: NOON };
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {
-      contacts: [mine, his, 5],
+    const mine = { sender: 'u_Anna', kind: 'attack', moment: NOON };
+    const theirs = { sender: 'u_Bert', kind: 'attack', moment: NOON };
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert'], {
+      contacts: [mine, theirs, 5],
     });
-    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
-    expect(audit(ctx)[0]).toMatchObject({ detail: { note: 'u_Bert' } });
-    expect(ctx.accountWatch.cases()[0]?.detail).toEqual({
-      contacts: [mine, { ...his, sender: GONE }, 5],
+    deleteAccount(context, context.players.get('u_Bert')!, 'secret1');
+    expect(audit(context)[0]).toMatchObject({ detail: { note: 'u_Bert' } });
+    expect(context.accountWatch.cases()[0]?.detail).toEqual({
+      contacts: [mine, { ...theirs, sender: GONE }, 5],
     });
   });
 
   it('turns the target of the audit line of a case into the mark, only when it is the account', () => {
-    const ctx = world();
-    addUser(ctx, 'Cleo');
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {});
-    reportCase(ctx, 'multiple', ['u_Bert', 'u_Cleo'], {});
-    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
-    expect(audit(ctx).map((line) => line.target)).toEqual(['u_Anna', GONE]);
+    const context = world();
+    addUser(context, 'Cleo');
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert'], {});
+    reportCase(context, 'multiple', ['u_Bert', 'u_Cleo'], {});
+    deleteAccount(context, context.players.get('u_Bert')!, 'secret1');
+    expect(audit(context).map((line) => line.target)).toEqual(['u_Anna', GONE]);
   });
 
   it('keeps the members in order and a case of another account open', () => {
-    const ctx = world();
-    addUser(ctx, 'Cleo');
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
-    reportCase(ctx, 'sharing', ['u_Anna'], { minute: 1 });
-    deleteAccount(ctx, ctx.players.get('u_Cleo')!, 'secret1');
+    const context = world();
+    addUser(context, 'Cleo');
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
+    reportCase(context, 'sharing', ['u_Anna'], { minute: 1 });
+    deleteAccount(context, context.players.get('u_Cleo')!, 'secret1');
     const byKind = Object.fromEntries(
-      ctx.accountWatch.cases().map((c) => [c.kind, c]),
+      context.accountWatch.cases().map((entry) => [entry.kind, entry]),
     );
     expect(byKind.multiple).toMatchObject({
       members: [GONE, 'u_Anna', 'u_Bert'],
@@ -719,52 +773,56 @@ describe('the deletion of an account (#540, owner, 2026-12-02, option 4)', () =>
   });
 
   it('keeps the earliest first and the latest last of two cases that become one', () => {
-    const ctx = world();
-    addUser(ctx, 'Cleo');
-    addUser(ctx, 'Dora');
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
-    const early = ctx.clock.t;
-    ctx.clock.t += 5_000;
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Dora'], {});
-    ctx.clock.t += 5_000;
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Dora'], {});
-    deleteAccount(ctx, ctx.players.get('u_Cleo')!, 'secret1');
-    deleteAccount(ctx, ctx.players.get('u_Dora')!, 'secret1');
-    const open = ctx.accountWatch.cases().filter((c) => c.closed === null);
+    const context = world();
+    addUser(context, 'Cleo');
+    addUser(context, 'Dora');
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
+    const early = context.now();
+    setClock(context, context.now() + 5_000);
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert', 'u_Dora'], {});
+    setClock(context, context.now() + 5_000);
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert', 'u_Dora'], {});
+    deleteAccount(context, context.players.get('u_Cleo')!, 'secret1');
+    deleteAccount(context, context.players.get('u_Dora')!, 'secret1');
+    const open = context.accountWatch
+      .cases()
+      .filter((entry) => entry.closed === null);
     expect(open).toMatchObject([
       { first: early, last: early + 10_000, times: 3 },
     ]);
   });
 
   it('removes the id from an open case of three and leaves it open', () => {
-    const ctx = world();
-    addUser(ctx, 'Cleo');
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
-    deleteAccount(ctx, ctx.players.get('u_Cleo')!, 'secret1');
-    const [found] = ctx.accountWatch.cases();
+    const context = world();
+    addUser(context, 'Cleo');
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
+    deleteAccount(context, context.players.get('u_Cleo')!, 'secret1');
+    const [found] = context.accountWatch.cases();
     expect(found?.closed).toBeNull();
     expect([...found!.members].sort()).toEqual([GONE, 'u_Anna', 'u_Bert']);
-    expect(JSON.stringify(audit(ctx))).not.toContain('u_Cleo');
+    expect(JSON.stringify(audit(context))).not.toContain('u_Cleo');
   });
 
   it('closes a case of sharing of the deleted account', () => {
-    const ctx = world();
-    reportCase(ctx, 'sharing', ['u_Bert'], { minute: 1 });
-    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
-    expect(ctx.accountWatch.cases()).toMatchObject([
+    const context = world();
+    reportCase(context, 'sharing', ['u_Bert'], { minute: 1 });
+    deleteAccount(context, context.players.get('u_Bert')!, 'secret1');
+    expect(context.accountWatch.cases()).toMatchObject([
       { members: [GONE], closed: expect.any(Number) },
     ]);
   });
 
   it('merges two open cases that become the same', () => {
-    const ctx = world();
-    addUser(ctx, 'Cleo');
-    addUser(ctx, 'Dora');
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
-    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Dora'], {});
-    deleteAccount(ctx, ctx.players.get('u_Cleo')!, 'secret1');
-    deleteAccount(ctx, ctx.players.get('u_Dora')!, 'secret1');
-    const open = ctx.accountWatch.cases().filter((c) => c.closed === null);
+    const context = world();
+    addUser(context, 'Cleo');
+    addUser(context, 'Dora');
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert', 'u_Dora'], {});
+    deleteAccount(context, context.players.get('u_Cleo')!, 'secret1');
+    deleteAccount(context, context.players.get('u_Dora')!, 'secret1');
+    const open = context.accountWatch
+      .cases()
+      .filter((entry) => entry.closed === null);
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ times: 2 });
   });

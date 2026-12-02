@@ -5,16 +5,23 @@ import { val } from '../dom.ts';
 import type { ClientFeature } from './contract.ts';
 
 export const clientFeature = {
-  acts: ({ act }) => ({
+  acts: ({ act: action }) => ({
     askSharedConnection: async () => {
       const name = val('#shared_name').trim();
-      return name ? act('askSharedConnection', { name }) : false;
+      return name ? action('askSharedConnection', { name }) : false;
     },
-    answerSharedConnection: (d) =>
-      act('answerSharedConnection', { uid: d.uid, accept: d.accept === '1' }),
-    endSharedConnection: (d) => act('endSharedConnection', { uid: d.uid }),
-    confirmSharedConnection: (d) =>
-      act('confirmSharedConnection', { one: d.one, other: d.other }),
-    closeAccountCase: (d) => act('closeAccountCase', { id: d.id }),
+    answerSharedConnection: (data) =>
+      action('answerSharedConnection', {
+        userId: data.userId,
+        accept: data.accept === '1',
+      }),
+    endSharedConnection: (data) =>
+      action('endSharedConnection', { userId: data.userId }),
+    confirmSharedConnection: (data) =>
+      action('confirmSharedConnection', {
+        first: data.first,
+        other: data.other,
+      }),
+    closeAccountCase: (data) => action('closeAccountCase', { id: data.id }),
   }),
 } satisfies ClientFeature;

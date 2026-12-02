@@ -35,115 +35,140 @@ import { type Ctx, fail, int, str } from './context.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 
 /** The link of a stored connection as the check sees it, at <now>. */
-const linkOf = (row: SharedConnection | undefined, now: number) =>
-  row
+const linkOf = (record: SharedConnection | undefined, current: number) =>
+  record
     ? {
-        asker: row.asker,
-        agreed: row.agreed !== null,
-        confirmed: row.confirmed !== null,
-        refused: row.refused !== null,
-        locked: row.refused !== null && now - row.refused < REFUSAL_LOCK,
+        asker: record.asker,
+        agreed: record.agreed !== null,
+        confirmed: record.confirmed !== null,
+        refused: record.refused !== null,
+        locked:
+          record.refused !== null && current - record.refused < REFUSAL_LOCK,
       }
     : null;
 
 /** Refuses <action> of <me> with <other> unless the check lets it through. */
 function check(
-  ctx: Ctx,
+  context: Ctx,
   action: ConnectionAction,
-  me: string,
+  viewer: string,
   other: User | undefined,
 ): User {
   if (!other) return fail(CONNECTION_ERROR.unknown);
-  const link = linkOf(ctx.accountWatch.connection(me, other.id), ctx.now());
-  const open = ctx.accountWatch.openAsks(me);
-  const error = connectionError(action, me, other.id, link, open);
+  const link = linkOf(
+    context.accountWatch.connection(viewer, other.id),
+    context.now(),
+  );
+  const open = context.accountWatch.openAsks(viewer);
+  const error = connectionError(action, viewer, other.id, link, open);
   return error ? fail(CONNECTION_ERROR[error]) : other;
 }
 
-const byId = (ctx: Ctx, uid: unknown): User | undefined =>
-  ctx.players.get(str(uid, 40)) ?? undefined;
+const byId = (context: Ctx, userId: unknown): User | undefined =>
+  context.players.get(str(userId, 40)) ?? undefined;
 
 /** „Melden“: names the player <d.name> as sharing the connection. */
-const askSharedConnection: Handler<'askSharedConnection'> = (ctx, u, d) => {
-  const named = ctx.players.byName(str(d.name, 20));
-  const other = check(ctx, 'ask', u.id, named ?? undefined);
+const askSharedConnection: Handler<'askSharedConnection'> = (
+  context,
+  user,
+  data,
+) => {
+  const named = context.players.byName(str(data.name, 20));
+  const other = check(context, 'ask', user.id, named ?? undefined);
   // A refusal whose lock is over gives way to the new request.
-  ctx.accountWatch.end(u.id, other.id);
-  ctx.accountWatch.ask(u.id, other.id, ctx.now());
+  context.accountWatch.finish(user.id, other.id);
+  context.accountWatch.request(user.id, other.id, context.now());
   return connectionAsked(other.name);
 };
 
-/** Agrees to (`d.accept` true) or refuses the shared connection <d.uid> named. */
+/** Agrees to (`d.accept` true) or refuses the shared connection <d.userId> named. */
 const answerSharedConnection: Handler<'answerSharedConnection'> = (
-  ctx,
-  u,
-  d,
+  context,
+  user,
+  data,
 ) => {
-  const other = check(ctx, 'answer', u.id, byId(ctx, d.uid));
-  if (d.accept !== true) {
+  const other = check(context, 'answer', user.id, byId(context, data.userId));
+  if (data.accept !== true) {
     // The row stays as the lock on a new request for 24 hours.
-    ctx.accountWatch.refuse(u.id, other.id, ctx.now());
+    context.accountWatch.refuse(user.id, other.id, context.now());
     return 'Gemeinsamen Anschluss abgelehnt.';
   }
-  ctx.accountWatch.stamp(u.id, other.id, 'agreed', ctx.now());
+  context.accountWatch.stamp(user.id, other.id, 'agreed', context.now());
   return CONNECTION_AGREED;
 };
 
-/** Ends the shared connection with <d.uid>; either player may. */
-const endSharedConnection: Handler<'endSharedConnection'> = (ctx, u, d) => {
-  const other = check(ctx, 'end', u.id, byId(ctx, d.uid));
-  ctx.accountWatch.end(u.id, other.id);
+/** Ends the shared connection with <d.userId>; either player may. */
+const endSharedConnection: Handler<'endSharedConnection'> = (
+  context,
+  user,
+  data,
+) => {
+  const other = check(context, 'end', user.id, byId(context, data.userId));
+  context.accountWatch.finish(user.id, other.id);
   return 'Gemeinsamer Anschluss beendet.';
 };
 
-/** The admin confirms the shared connection of <d.one> and <d.other>. */
+/** The admin confirms the shared connection of <d.first> and <d.other>. */
 const confirmSharedConnection: Handler<'confirmSharedConnection'> = (
-  ctx,
-  u,
-  d,
+  context,
+  user,
+  data,
   event,
 ) => {
-  requireAdmin(u);
-  const one = byId(ctx, d.one) ?? fail(CONNECTION_ERROR.unknown);
-  const other = check(ctx, 'confirm', one.id, byId(ctx, d.other));
-  ctx.accountWatch.stamp(one.id, other.id, 'confirmed', ctx.now());
-  if (event) event.detail = { pair: [one.id, other.id].sort() };
-  return connectionConfirmed(one.name, other.name);
+  requireAdmin(user);
+  const leading = byId(context, data.first) ?? fail(CONNECTION_ERROR.unknown);
+  const other = check(
+    context,
+    'confirm',
+    leading.id,
+    byId(context, data.other),
+  );
+  context.accountWatch.stamp(leading.id, other.id, 'confirmed', context.now());
+  if (event) event.detail = { pair: [leading.id, other.id].sort() };
+  return connectionConfirmed(leading.name, other.name);
 };
 
 /** The admin closes a case of the account watch: decided. */
-const closeAccountCase: Handler<'closeAccountCase'> = (ctx, u, d, event) => {
-  requireAdmin(u);
-  const id = int(d.id, 0, Number.MAX_SAFE_INTEGER);
-  if (!ctx.accountWatch.close(id, ctx.now())) fail(NO_OPEN_CASE);
+const closeAccountCase: Handler<'closeAccountCase'> = (
+  context,
+  user,
+  data,
+  event,
+) => {
+  requireAdmin(user);
+  const id = int(data.id, 0, Number.MAX_SAFE_INTEGER);
+  if (!context.accountWatch.close(id, context.now())) fail(NO_OPEN_CASE);
   if (event) event.detail = { case: id };
   return 'Fall erledigt.';
 };
 
 /** The own shared connections, the other player by id. */
-export function connectionsOf(ctx: Ctx, uid: string): SharedConnectionView[] {
-  return ctx.accountWatch.connectionsOf(uid).map((row) => ({
-    uid: row.low === uid ? row.high : row.low,
-    asker: row.asker === uid,
-    agreed: row.agreed !== null,
-    confirmed: row.confirmed !== null,
+export function connectionsOf(
+  context: Ctx,
+  userId: string,
+): SharedConnectionView[] {
+  return context.accountWatch.connectionsOf(userId).map((record) => ({
+    userId: record.lower === userId ? record.high : record.lower,
+    asker: record.asker === userId,
+    agreed: record.agreed !== null,
+    confirmed: record.confirmed !== null,
   }));
 }
 
 /** An account by id and name; one that is gone is „(gelöscht)“. */
 const accountOf =
-  (ctx: Ctx) =>
+  (context: Ctx) =>
   (id: string): WatchedAccount => ({
     id,
-    name: ctx.players.get(id)?.name ?? GONE,
+    name: context.players.get(id)?.name ?? GONE,
   });
 
 /** What the admin sees of the account watch. */
-export function watchView(ctx: Ctx): AccountWatchView {
-  const account = accountOf(ctx);
-  const warning = proxyWarning(ctx);
+export function watchView(context: Ctx): AccountWatchView {
+  const account = accountOf(context);
+  const warning = proxyWarning(context);
   return {
-    cases: ctx.accountWatch.cases().map((found) => ({
+    cases: context.accountWatch.cases().map((found) => ({
       id: found.id,
       kind: found.kind,
       members: found.members.map(account),
@@ -152,20 +177,20 @@ export function watchView(ctx: Ctx): AccountWatchView {
       times: found.times,
       contacts: readRows(
         Array.isArray(found.detail.contacts) ? found.detail.contacts : [],
-        { sender: 'string', kind: 'string', at: 'number' },
+        { sender: 'string', kind: 'string', moment: 'number' },
       ).map((contact) => ({
         ...contact,
         sender: account(contact.sender).name,
       })),
       closed: found.closed,
     })),
-    connections: ctx.accountWatch.agreedConnections().map((row) => ({
-      one: account(row.low),
-      other: account(row.high),
-      agreed: row.agreed,
-      confirmed: row.confirmed,
+    connections: context.accountWatch.agreedConnections().map((record) => ({
+      first: account(record.lower),
+      other: account(record.high),
+      agreed: record.agreed,
+      confirmed: record.confirmed,
     })),
-    warning: warning && { text: warning.text, at: warning.at },
+    warning: warning && { text: warning.text, moment: warning.moment },
   };
 }
 
@@ -173,9 +198,9 @@ export const serverFeature = {
   state: {
     order: 260,
     keys: ['sharedConnections', 'accountWatch'],
-    build: (ctx, u) => ({
-      sharedConnections: connectionsOf(ctx, u.id),
-      accountWatch: u.admin ? watchView(ctx) : null,
+    build: (context, user) => ({
+      sharedConnections: connectionsOf(context, user.id),
+      accountWatch: user.admin ? watchView(context) : null,
     }),
   } satisfies StatePart<StateShape>,
   actions: {

@@ -6,18 +6,18 @@ export const actionInputs = {
     kind: 'change',
     journal: { name: 'seatByName' },
   }),
-  answerSharedConnection: input<{ uid: Attr; accept: boolean }>({
+  answerSharedConnection: input<{ userId: Attr; accept: boolean }>({
     kind: 'change',
-    journal: { uid: 'seat', accept: 'keep' },
+    journal: { userId: 'seat', accept: 'keep' },
   }),
-  endSharedConnection: input<{ uid: Attr }>({
+  endSharedConnection: input<{ userId: Attr }>({
     kind: 'change',
-    journal: { uid: 'seat' },
+    journal: { userId: 'seat' },
   }),
   /** The admin's: confirms the pair of <one> and <other>. */
-  confirmSharedConnection: input<{ one: Attr; other: Attr }>({
+  confirmSharedConnection: input<{ first: Attr; other: Attr }>({
     kind: 'change',
-    journal: { one: 'seat', other: 'seat' },
+    journal: { first: 'seat', other: 'seat' },
   }),
   /** The admin's: closes a case of the account watch. */
   closeAccountCase: input<{ id: Attr }>({

@@ -3,7 +3,7 @@
 
 /** A shared connection of the player, the other one by id. */
 export interface SharedConnectionView {
-  uid: string;
+  userId: string;
   /** The player asked for it. */
   asker: boolean;
   agreed: boolean;
@@ -26,7 +26,7 @@ interface AccountCaseView {
   last: number;
   times: number;
   /** The contacts of a case of multiple accounts, the sender by name. */
-  contacts: { sender: string; kind: string; at: number }[];
+  contacts: { sender: string; kind: string; moment: number }[];
   closed: number | null;
 }
 
@@ -35,13 +35,13 @@ export interface AccountWatchView {
   cases: AccountCaseView[];
   /** The shared connections both players agreed to, confirmed or waiting for the admin. */
   connections: {
-    one: WatchedAccount;
+    first: WatchedAccount;
     other: WatchedAccount;
     agreed: number;
     confirmed: number | null;
   }[];
   /** The proxy warning that stands; while it stands the watch pauses. */
-  warning: { text: string; at: number } | null;
+  warning: { text: string; moment: number } | null;
 }
 
 export type StateShape = {

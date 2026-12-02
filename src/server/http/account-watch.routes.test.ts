@@ -11,7 +11,7 @@ import {
   minuteOf,
   proxyWarning,
 } from '../game/account-watch.ts';
-import { addPlanet, addUser } from '../test-helpers.ts';
+import { addPlanet, addUser, setClock } from '../test-helpers.ts';
 import { start } from '../../test/http.ts';
 import { COOKIE } from './app.ts';
 
@@ -20,45 +20,51 @@ const PHONE =
 
 describe('the account watch of the API', () => {
   it('reports two sessions of one account from two addresses in one minute', async () => {
-    const { ctx, cfg, call } = await start({ cfg: { trustProxy: true } });
-    ctx.admin.putSettings([[DETECT, 1]]);
-    const anna = addUser(ctx, 'Anna');
-    addPlanet(ctx, anna.id);
+    const {
+      ctx: context,
+      cfg: config,
+      call,
+    } = await start({ ['cfg']: { trustProxy: true } });
+    context.admin.putSettings([[DETECT, 1]]);
+    const anna = addUser(context, 'Anna');
+    addPlanet(context, anna.id);
     // The learning period is over: marks on 7 earlier days.
     for (let back = 1; back <= LEARN_DAYS; back++)
-      ctx.accountWatch.mark(anna.id, minuteOf(ctx.now() - back * DAY), {
+      context.accountWatch.mark(anna.id, minuteOf(context.now() - back * DAY), {
         session: 's',
         address: 'a',
         device: 'd',
       });
-    const first = startSession(ctx, cfg, anna.id);
-    const second = startSession(ctx, cfg, anna.id);
+    const first = startSession(context, config, anna.id);
+    const second = startSession(context, config, anna.id);
     const action = { type: 'read' };
-    const one = await call('POST', '/api/action', action, {
+    const asker = await call('POST', '/api/action', action, {
       cookie: `${COOKIE}=${first}`,
       'x-real-ip': '203.0.113.5',
     });
-    expect(one.status).toBe(200);
-    expect(ctx.accountWatch.cases()).toEqual([]);
-    const two = await call('POST', '/api/action', action, {
+    expect(asker.status).toBe(200);
+    expect(context.accountWatch.cases()).toEqual([]);
+    const other = await call('POST', '/api/action', action, {
       cookie: `${COOKIE}=${second}`,
       'x-real-ip': '198.51.100.6',
       'user-agent': PHONE,
     });
-    expect(two.status).toBe(200);
-    expect(ctx.accountWatch.cases()).toMatchObject([
+    expect(other.status).toBe(200);
+    expect(context.accountWatch.cases()).toMatchObject([
       { kind: 'sharing', members: [anna.id], times: 1 },
     ]);
     const kept = JSON.stringify(
-      ctx.db.prepare('SELECT * FROM access_marks').all(),
+      context.db.prepare('SELECT * FROM access_marks').all(),
     );
     expect(kept).not.toMatch(/203\.0\.113\.5|198\.51\.100\.6/);
     expect(kept).not.toContain(first);
   });
 
   it('raises no warning for requests without a sign-in: the health check, forwarding headers', async () => {
-    const { ctx, call } = await start({ cfg: { trustProxy: false } });
-    ctx.admin.putSettings([[DETECT, 1]]);
+    const { ctx: context, call } = await start({
+      ['cfg']: { trustProxy: false },
+    });
+    context.admin.putSettings([[DETECT, 1]]);
     for (let index = 0; index < 250; index++)
       await call('GET', '/healthz', undefined, {
         'x-forwarded-for': '198.51.100.6',
@@ -71,20 +77,20 @@ describe('the account watch of the API', () => {
         'x-forwarded-for': '198.51.100.6',
       },
     );
-    expect(proxyWarning(ctx)).toBeNull();
+    expect(proxyWarning(context)).toBeNull();
   });
 
   it('runs the sweep of the app', async () => {
-    const { ctx, app } = await start();
-    ctx.admin.putSettings([[DETECT, 1]]);
-    ctx.accountWatch.mark(addUser(ctx, 'Anna').id, 0, {
+    const { ctx: context, app: server } = await start();
+    context.admin.putSettings([[DETECT, 1]]);
+    context.accountWatch.mark(addUser(context, 'Anna').id, 0, {
       session: 's',
       address: 'a',
       device: 'd',
     });
     // 31 days later the mark of minute 0 is gone.
-    ctx.clock.t = 31 * DAY;
-    app.sweep();
-    expect(ctx.accountWatch.marksAt('u_Anna', 0)).toEqual([]);
+    setClock(context, 31 * DAY);
+    server.sweep();
+    expect(context.accountWatch.marksAt('u_Anna', 0)).toEqual([]);
   });
 });

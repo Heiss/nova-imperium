@@ -6,7 +6,7 @@ import type { OptionsState } from './state.ts';
 
 /** One shared connection as the box shows it. */
 interface ConnectionRow {
-  uid: string;
+  userId: string;
   name: string;
   /** Where it stands ([V]). */
   status: string;
@@ -28,14 +28,14 @@ export function statusOf(link: SharedConnectionView): string {
 
 /** The rows at the view state, by name. */
 export const sharedConnectionPart = ({
-  s,
+  s: state,
 }: OptionsState): SharedConnectionPart => ({
-  connections: (s.sharedConnections ?? [])
+  connections: (state.sharedConnections ?? [])
     .map((link) => ({
-      uid: link.uid,
-      name: s.players[link.uid]?.name ?? '',
+      userId: link.userId,
+      name: state.players[link.userId]?.name ?? '',
       status: statusOf(link),
       asked: !link.asker && !link.agreed,
     }))
-    .sort((one, other) => one.name.localeCompare(other.name, 'de')),
+    .sort((first, other) => first.name.localeCompare(other.name, 'de')),
 });

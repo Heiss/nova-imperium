@@ -34,7 +34,7 @@
 {#if watch?.warning}
   <p class="red" id="account_watch_warning">
     {watch.warning.text}
-    {warningAdvice(dt(watch.warning.at))}
+    {warningAdvice(dt(watch.warning.moment))}
   </p>
 {/if}
 <h3>{CASES_HEADING}</h3>
@@ -51,7 +51,7 @@
               contactLine(
                 contactName(contact.kind),
                 contact.sender,
-                dt(contact.at),
+                dt(contact.moment),
               ),
             )
             .join('; ')}
@@ -72,13 +72,13 @@
 <h3>{CONNECTIONS_HEADING}</h3>
 {#if watch?.connections.length}
   <ul id="shared_connection_pairs">
-    {#each watch.connections as pair (`${pair.one.id} ${pair.other.id}`)}
+    {#each watch.connections as pair (`${pair.first.id} ${pair.other.id}`)}
       <li>
-        {pairLine(pair.one.name, pair.other.name, dt(pair.agreed))}
+        {pairLine(pair.first.name, pair.other.name, dt(pair.agreed))}
         {#if pair.confirmed === null}
           <button
             data-act="confirmSharedConnection"
-            data-one={pair.one.id}
+            data-first={pair.first.id}
             data-other={pair.other.id}>{CONFIRM_LABEL}</button
           >
         {:else}

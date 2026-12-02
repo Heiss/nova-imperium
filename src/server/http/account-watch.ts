@@ -49,7 +49,7 @@ export const MAX_ADDRESSES = 10_000;
 
 /** One action in the window: when, from which keyed address (null: not told apart), private or not. */
 interface WindowAction {
-  at: number;
+  moment: number;
   address: string | null;
   hidden: boolean;
 }
@@ -65,12 +65,12 @@ export interface ShareWindow {
   /** Actions per keyed address, at most MAX_ADDRESSES of them. */
   addresses: Map<string, number>;
   /** The most actions of one address. */
-  top: number;
+  highest: number;
 }
 
 /** The actions of one day. */
 export interface DayCount {
-  day: number;
+  dayIndex: number;
   total: number;
   /** The accounts that acted. */
   accounts: Set<string>;
@@ -87,14 +87,14 @@ const freshWindow = (): ShareWindow => ({
   total: 0,
   hidden: 0,
   addresses: new Map(),
-  top: 0,
+  highest: 0,
 });
 
 export const freshDay = (
-  day: number,
+  dayIndex: number,
   window: ShareWindow = freshWindow(),
 ): DayCount => ({
-  day,
+  dayIndex,
   total: 0,
   accounts: new Set(),
   forwarded: 0,
@@ -107,29 +107,29 @@ const topOf = (addresses: ReadonlyMap<string, number>): number =>
   Math.max(0, ...addresses.values());
 
 /** Takes one action out of the window; true when it was of the address with the most. */
-function drop(window: ShareWindow, old: WindowAction): boolean {
+function drop(window: ShareWindow, previous: WindowAction): boolean {
   window.total--;
-  if (old.hidden) window.hidden--;
-  if (old.address === null) return false;
-  const left = (window.addresses.get(old.address) ?? 1) - 1;
-  if (left) window.addresses.set(old.address, left);
-  else window.addresses.delete(old.address);
-  return left + 1 === window.top;
+  if (previous.hidden) window.hidden--;
+  if (previous.address === null) return false;
+  const left = (window.addresses.get(previous.address) ?? 1) - 1;
+  if (left) window.addresses.set(previous.address, left);
+  else window.addresses.delete(previous.address);
+  return left + 1 === window.highest;
 }
 
 /** Drops the actions older than SHARE_SPAN before <now> from the window. */
-export function slide(window: ShareWindow, now: number): void {
+export function slide(window: ShareWindow, current: number): void {
   const { actions } = window;
   let recount = false;
   for (
-    let old = actions[window.head];
-    old && old.at <= now - SHARE_SPAN;
-    old = actions[window.head]
+    let previous = actions[window.head];
+    previous && previous.moment <= current - SHARE_SPAN;
+    previous = actions[window.head]
   ) {
     window.head++;
-    recount = drop(window, old) || recount;
+    recount = drop(window, previous) || recount;
   }
-  if (recount) window.top = topOf(window.addresses);
+  if (recount) window.highest = topOf(window.addresses);
   // The dropped actions go once they are half the list.
   if (window.head * 2 > actions.length) {
     window.actions = actions.slice(window.head);
@@ -144,7 +144,7 @@ export function warningOf(count: DayCount): WarningCode | null {
   const { window } = count;
   const share = (part: number): boolean => part >= window.total * ALMOST_ALL;
   if (share(window.hidden)) return 2;
-  if (share(window.top)) return 1;
+  if (share(window.highest)) return 1;
   return null;
 }
 
@@ -155,7 +155,7 @@ export function countAction(
   address: string,
   hidden: boolean,
   forwarded: boolean,
-  now: number,
+  current: number,
 ): void {
   count.total++;
   count.accounts.add(account);
@@ -164,33 +164,37 @@ export function countAction(
     count.forwarders.add(account);
   }
   const { window } = count;
-  slide(window, now);
+  slide(window, current);
   window.total++;
   if (hidden) window.hidden++;
   const known = window.addresses.get(address);
   const told = known !== undefined || window.addresses.size < MAX_ADDRESSES;
-  window.actions.push({ at: now, address: told ? address : null, hidden });
+  window.actions.push({
+    moment: current,
+    address: told ? address : null,
+    hidden,
+  });
   if (!told) return;
   const actions = (known ?? 0) + 1;
   window.addresses.set(address, actions);
-  window.top = Math.max(window.top, actions);
+  window.highest = Math.max(window.highest, actions);
 }
 
 /** Whether a request carries the forwarding headers of a proxy that is not trusted. */
 export const forwardedUntrusted = (
-  req: IncomingMessage,
+  request: IncomingMessage,
   trustProxy: boolean,
 ): boolean =>
   !trustProxy &&
-  (req.headers['x-forwarded-for'] !== undefined ||
-    req.headers['x-real-ip'] !== undefined);
+  (request.headers['x-forwarded-for'] !== undefined ||
+    request.headers['x-real-ip'] !== undefined);
 
 /** What the watch needs of the app. */
 export interface WatchDeps {
-  ctx: Ctx;
+  context: Ctx;
   trustProxy: boolean;
   salt: Uint8Array;
-  log?: (msg: string, e?: unknown) => void;
+  logger?: (msg: string, e?: unknown) => void;
 }
 
 /** The account watch of an app. */
@@ -201,11 +205,11 @@ export interface RequestWatch {
   sweep(): void;
 }
 
-export function requestWatch(d: WatchDeps): RequestWatch {
-  const { ctx, trustProxy, salt } = d;
-  let count = freshDay(dayOf(ctx.now()));
+export function requestWatch(data: WatchDeps): RequestWatch {
+  const { context, trustProxy, salt } = data;
+  let count = freshDay(dayOf(context.now()));
   const failed = (action: string) => (error: unknown) =>
-    noteServerError(ctx, { action, error }, d.log);
+    noteServerError(context, { action, error }, data.logger);
   // A warning, no failure: the text alone, without a stack.
   const note = (text: string): void =>
     failed('proxyCheck')(proxyCheckNote(text));
@@ -218,30 +222,35 @@ export function requestWatch(d: WatchDeps): RequestWatch {
   };
   // A new day counts anew; the window of the last 12 hours slides on.
   const today = (): DayCount => {
-    const day = dayOf(ctx.now());
-    if (count.day !== day) count = freshDay(day, count.window);
+    const dayIndex = dayOf(context.now());
+    if (count.dayIndex !== dayIndex) count = freshDay(dayIndex, count.window);
     return count;
   };
   return {
-    action: (user, req, token) =>
+    action: (user, request, token) =>
       safely(() => {
-        if (!watchSwitches(ctx).detect) return;
-        const address = clientIp(req, trustProxy);
-        const day = today();
+        if (!watchSwitches(context).detect) return;
+        const address = clientIp(request, trustProxy);
+        const dayIndex = today();
         countAction(
-          day,
+          dayIndex,
           user.id,
           keyed(salt, `address:${address}`),
           isPrivateAddress(address),
-          forwardedUntrusted(req, trustProxy),
-          ctx.now(),
+          forwardedUntrusted(request, trustProxy),
+          context.now(),
         );
-        const code = warningOf(day);
-        if (code !== null) raiseWarning(ctx, code, note);
+        const code = warningOf(dayIndex);
+        if (code !== null) raiseWarning(context, code, note);
         if (!token) return;
-        const mark = marksOf(salt, token, address, req.headers['user-agent']);
-        noteAction(ctx, user, mark);
+        const mark = marksOf(
+          salt,
+          token,
+          address,
+          request.headers['user-agent'],
+        );
+        noteAction(context, user, mark);
       }),
-    sweep: () => safely(() => sweepWatch(ctx)),
+    sweep: () => safely(() => sweepWatch(context)),
   };
 }

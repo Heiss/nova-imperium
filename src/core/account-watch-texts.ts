@@ -32,8 +32,8 @@ export const CONNECTION_AGREED =
   'Gemeinsamen Anschluss bestätigt. Die Spielleitung prüft ihn noch.';
 
 /** The answer to the confirmation of the admin. */
-export const connectionConfirmed = (one: string, other: string): string =>
-  `Gemeinsamer Anschluss von ${one} und ${other} bestätigt.`;
+export const connectionConfirmed = (first: string, other: string): string =>
+  `Gemeinsamer Anschluss von ${first} und ${other} bestätigt.`;
 
 /** No open case with that number. */
 export const NO_OPEN_CASE = 'Diesen offenen Fall gibt es nicht.';
@@ -89,8 +89,8 @@ export const contactLine = (
 ): string => `${mission} von ${sender} am ${when}`;
 
 /** The two players of a confirmed pair, and when they reported it. */
-export const pairLine = (one: string, other: string, when: string): string =>
-  `${one} und ${other}, gemeldet ${when}`;
+export const pairLine = (first: string, other: string, when: string): string =>
+  `${first} und ${other}, gemeldet ${when}`;
 
 /** The note of a pair the admin confirmed. */
 export const confirmedAt = (when: string): string => `· bestätigt ${when}`;

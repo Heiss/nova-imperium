@@ -38,7 +38,7 @@ export interface BotSetting {
   label: string;
   min: number;
   max: number;
-  def: number;
+  fallback: number;
   /** The named values of an on/off switch; none for a number. */
   choices?: readonly { value: number; label: string }[];
   /** What the setting does, under its field. */
@@ -64,7 +64,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     label: 'Leichte Bremse: Aktionen je Minute',
     min: 1,
     max: 119,
-    def: 30,
+    fallback: 30,
     explain:
       'So viele Aktionen je Minute nimmt das Spiel von einem Spieler mit leichter Bremse höchstens an; für alle anderen gelten 120.',
   },
@@ -73,7 +73,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     label: 'Leichte Bremse: Mindestabstand (s)',
     min: 0,
     max: 60,
-    def: 1,
+    fallback: 1,
     explain:
       'So viele Sekunden müssen bei leichter Bremse mindestens zwischen zwei angenommenen Aktionen liegen; 0 heißt ohne Mindestabstand.',
   },
@@ -82,7 +82,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     label: 'Starke Bremse: Aktionen je Minute',
     min: 1,
     max: 119,
-    def: 10,
+    fallback: 10,
     explain:
       'So viele Aktionen je Minute nimmt das Spiel von einem Spieler mit starker Bremse höchstens an; für alle anderen gelten 120.',
   },
@@ -91,7 +91,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     label: 'Starke Bremse: Mindestabstand (s)',
     min: 0,
     max: 60,
-    def: 5,
+    fallback: 5,
     explain:
       'So viele Sekunden müssen bei starker Bremse mindestens zwischen zwei angenommenen Aktionen liegen; 0 heißt ohne Mindestabstand.',
   },
@@ -100,7 +100,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     label: 'Nachricht bei Bremse',
     min: 0,
     max: 1,
-    def: 0,
+    fallback: 0,
     choices: SWITCH,
     explain:
       'An: Der Spieler erhält einen Bericht, wenn eine Bremse eingeschaltet wird, und eine abgelehnte Aktion nennt die Bremse. Aus: Eine abgelehnte Aktion zeigt nur den allgemeinen Hinweis auf zu viele Aktionen; nichts verrät die Bremse.',
@@ -110,7 +110,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     label: ACCOUNT_DETECT_LABEL,
     min: 0,
     max: 1,
-    def: 0,
+    fallback: 0,
     choices: SWITCH,
     explain: ACCOUNT_DETECT_EXPLAIN,
   },
@@ -123,7 +123,9 @@ export type BotValues = Readonly<Record<string, number>>;
 export const botValues = (
   stored: (key: string) => number | undefined,
 ): BotValues =>
-  Object.fromEntries(BOT_SETTINGS.map((s) => [s.key, stored(s.key) ?? s.def]));
+  Object.fromEntries(
+    BOT_SETTINGS.map((s) => [s.key, stored(s.key) ?? s.fallback]),
+  );
 
 /**
  * A value of the form as a whole number: a number, or a text of digits with
