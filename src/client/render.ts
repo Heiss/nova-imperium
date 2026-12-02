@@ -143,7 +143,9 @@ export function render(fresh = false): void {
   showChatWindow(chatWindowPage(client.view, ui.view), client.game.me.id);
   renderCompletions(view);
   paintPlanets(view);
-  if (focus) document.getElementById(focus)?.focus();
+  // The focus goes back where it was, and the page stays where it is: a
+  // render that lands late must not scroll to the button of the old view (#648).
+  if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   chatScroll();
   runAfterRender(CLIENT_FEATURES);
 }
