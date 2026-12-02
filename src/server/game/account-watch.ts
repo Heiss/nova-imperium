@@ -19,16 +19,20 @@
 // The proxy check (http/account-watch.ts) only warns; it never pauses the
 // watch or deletes a mark by itself (owner, 2026-12-01). Every new case is
 // in the audit log.
+import {
+  GONE,
+  WARNINGS,
+  type WarningCode,
+} from '../../core/account-watch-texts.ts';
 import { ACCOUNT_DETECT } from '../../core/bot-brake.ts';
 import { DAY, record } from '../audit.ts';
 import {
   type CaseKind,
   type Contact,
-  GONE,
   type Mark,
 } from '../db/repos/account-watch.ts';
 import type { User } from '../db/repos/players.ts';
-import { parsePlain, readRows } from '../db/typed-rows.ts';
+import { parsePlain } from '../db/typed-rows.ts';
 import type { Ctx } from './context.ts';
 
 export const MINUTE = 60_000;
@@ -186,16 +190,6 @@ export function sweepWatch(ctx: Ctx): void {
 export const WARNING = 'proxyWarning';
 export const WARNING_AT = 'proxyWarningAt';
 
-/** The kinds of the proxy warning. */
-export type WarningCode = 1 | 2 | 3;
-
-/** What the admin reads for each kind of warning ([V]; „eines halben Tages“ since the span of 12 hours). */
-export const WARNINGS: Readonly<Record<WarningCode, string>> = {
-  1: 'Fast alle Aktionen eines halben Tages kamen von einer einzigen Adresse. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
-  2: 'Fast alle Aktionen eines halben Tages kamen von privaten Adressen. Wahrscheinlich gibt der Proxy die Adressen der Spieler nicht weiter (NOVA_TRUST_PROXY, X-Real-IP, PROXY-Protokoll).',
-  3: 'Aktionen tragen X-Forwarded-For oder X-Real-IP, aber NOVA_TRUST_PROXY ist aus: Der Server sieht nur die Adresse des Proxys.',
-};
-
 /** Whether a stored setting is the code of a warning. */
 const isWarningCode = (value: number | undefined): value is WarningCode =>
   value === 1 || value === 2 || value === 3;
@@ -245,26 +239,15 @@ export function raiseWarning(
  */
 export function forgetAccount(ctx: Ctx, id: string): void {
   ctx.accountWatch.forget(id, ctx.now());
-  const rows = readRows(
-    ctx.db
-      .prepare(
-        "SELECT id, target, detail FROM audit_events WHERE action = 'accountCase' AND (target = ? OR detail LIKE ?)",
-      )
-      .all(id, `%${id}%`),
-    { id: 'number', target: 'string?', detail: 'string' },
-  );
-  const update = ctx.db.prepare(
-    'UPDATE audit_events SET target = ?, detail = ? WHERE id = ?',
-  );
-  for (const row of rows) {
-    const detail = parsePlain(row.detail);
+  for (const line of ctx.accountWatch.caseLines(id)) {
+    const detail = parsePlain(line.detail);
     const members: unknown = detail.members;
     if (Array.isArray(members))
       detail.members = members.map((m: unknown) => (m === id ? GONE : m));
-    update.run(
-      row.target === id ? GONE : row.target,
+    ctx.accountWatch.setCaseLine(
+      line.id,
+      line.target === id ? GONE : line.target,
       JSON.stringify(detail),
-      row.id,
     );
   }
 }

@@ -3,14 +3,11 @@
 // the admin's actions.
 import { describe, expect, it } from 'vitest';
 import type { AuditEntry } from '../audit.ts';
-import { reportCase, raiseWarning, WARNINGS } from './account-watch.ts';
+import { CONNECTION_ERROR, WARNINGS } from '../../core/account-watch-texts.ts';
+import { reportCase, raiseWarning } from './account-watch.ts';
 import { runAction } from './dispatch.ts';
 import { addUser, testCtx, type TestCtx } from '../test-helpers.ts';
-import {
-  CONNECTION_ERROR,
-  connectionsOf,
-  watchView,
-} from './shared-connections.ts';
+import { connectionsOf, watchView } from './shared-connections.ts';
 import { stateFor } from './state.ts';
 
 const NOON = Date.UTC(2026, 11, 1, 12, 0, 0);

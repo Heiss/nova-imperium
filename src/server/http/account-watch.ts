@@ -16,11 +16,14 @@
 //   apart.
 import type { IncomingMessage } from 'node:http';
 import {
+  proxyCheckNote,
+  type WarningCode,
+} from '../../core/account-watch-texts.ts';
+import {
   dayOf,
   noteAction,
   raiseWarning,
   sweepWatch,
-  type WarningCode,
   watchSwitches,
 } from '../game/account-watch.ts';
 import { isPrivateAddress, keyed, marksOf } from '../game/account-device.ts';
@@ -205,7 +208,7 @@ export function requestWatch(d: WatchDeps): RequestWatch {
     noteServerError(ctx, { action, error }, d.log);
   // A warning, no failure: the text alone, without a stack.
   const note = (text: string): void =>
-    failed('proxyCheck')(`Proxy-Prüfung: ${text}`);
+    failed('proxyCheck')(proxyCheckNote(text));
   const safely = (work: () => void): void => {
     try {
       work();

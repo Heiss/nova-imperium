@@ -6,6 +6,10 @@
 // „Nachricht bei Bremse“ are server-wide settings of the admin in the tab
 // „Automatisierung“: kept across rounds, untouched by a preset and by „Neue
 // Runde“ (coordinator, 2026-11-28, B1).
+import {
+  ACCOUNT_DETECT_EXPLAIN,
+  ACCOUNT_DETECT_LABEL,
+} from './account-watch-texts.ts';
 import { rangeError } from './round.ts';
 
 /** The stages of the check (owner, decision 3): none, checked, light or strong brake. */
@@ -103,13 +107,12 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
   },
   {
     key: ACCOUNT_DETECT,
-    label: 'Erkennung von Kontoteilung und Mehrfachkonten',
+    label: ACCOUNT_DETECT_LABEL,
     min: 0,
     max: 1,
     def: 0,
     choices: SWITCH,
-    explain:
-      'An: Der Server speichert zu jeder Aktion nur gesalzene Prüfsummen von Adresse, Sitzung und Gerät, 30 Tage lang, und meldet Verdachtsfälle im Bereich „Mehrfachkonten“. Aus: Nichts wird gespeichert oder gemeldet.',
+    explain: ACCOUNT_DETECT_EXPLAIN,
   },
 ];
 

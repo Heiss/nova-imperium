@@ -4,6 +4,10 @@
   // he shares a connection; the other agrees, the admin confirms. The texts of
   // the box, the intro paragraph first, are proposed, not owner wording [V]
   // (review of #574).
+  import {
+    CONFIRM_LABEL,
+    CONNECTION_INTRO,
+  } from '../../../core/account-watch-texts.ts';
   import Box from '../Box.svelte';
   import type { BoxProps } from './contract.ts';
   import type { SharedConnectionPart } from '../../logic/options/shared-connections.ts';
@@ -12,10 +16,7 @@
 </script>
 
 <Box title="Gemeinsamer Internetanschluss" {section}>
-  <p>
-    Teilst du einen Internetanschluss mit anderen Spielern, melde das hier. Der
-    andere Spieler bestätigt es, danach prüft die Spielleitung.
-  </p>
+  <p>{CONNECTION_INTRO}</p>
   {#if page.connections.length}
     <ul id="shared_connections">
       {#each page.connections as row (row.uid)}
@@ -25,7 +26,7 @@
             <button
               data-act="answerSharedConnection"
               data-uid={row.uid}
-              data-accept="1">Bestätigen</button
+              data-accept="1">{CONFIRM_LABEL}</button
             >
             <button
               data-act="answerSharedConnection"

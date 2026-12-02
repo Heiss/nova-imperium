@@ -6,6 +6,7 @@
 // warning that only warns; 30 days.
 import { describe, expect, it, vi } from 'vitest';
 import type { Fleet } from '../../core/types.ts';
+import { WARNINGS } from '../../core/account-watch-texts.ts';
 import { DAY } from '../audit.ts';
 import { deleteAccount } from '../delete-account.ts';
 import type { Mark } from '../db/repos/account-watch.ts';
@@ -30,7 +31,6 @@ import {
   WARNING,
   WARNING_AT,
   WARNING_HOLD,
-  WARNINGS,
   watchSwitches,
 } from './account-watch.ts';
 import { arrive } from './arrival.ts';

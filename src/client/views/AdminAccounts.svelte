@@ -4,6 +4,18 @@
   // their accounts, times and contacts, and the shared connections both
   // players agreed to. „Erledigt“ closes a case, „Bestätigen“ confirms a pair;
   // a suspension is lifted in the tab „Spieler“.
+  import {
+    CASES_HEADING,
+    CONFIRM_LABEL,
+    confirmedAt,
+    CONNECTIONS_HEADING,
+    contactLine,
+    NO_CASES,
+    NO_CONNECTIONS,
+    pairLine,
+    warningAdvice,
+    WATCH_INTRO,
+  } from '../../core/account-watch-texts.ts';
   import type { AccountWatchView } from '../../core/state/shared-connections.ts';
   import { missionText } from '../../core/text.ts';
   import { dt } from '../logic/format.ts';
@@ -18,18 +30,14 @@
   const contactName = (kind: string): string => missionText(kind)?.n ?? kind;
 </script>
 
-<p class="dim">
-  Die Erkennung schaltest du im Bereich „Automatisierung“. Gesperrt wird nie
-  automatisch: Jeder Fall ist ein Hinweis für dich. Adressen und Geräte
-  speichert der Server nur als gesalzene Prüfsummen, 30 Tage lang.
-</p>
+<p class="dim">{WATCH_INTRO}</p>
 {#if watch?.warning}
   <p class="red" id="account_watch_warning">
-    {watch.warning.text} Die Erkennung läuft weiter: Prüfe die Einrichtung des Proxys,
-    bevor du einen Fall entscheidest (zuletzt {dt(watch.warning.at)}).
+    {watch.warning.text}
+    {warningAdvice(dt(watch.warning.at))}
   </p>
 {/if}
-<h3>Verdachtsfälle</h3>
+<h3>{CASES_HEADING}</h3>
 {#if watch?.cases.length}
   <ul id="account_cases">
     {#each watch.cases as found (found.id)}
@@ -39,9 +47,12 @@
         {dt(found.first)}, zuletzt {dt(found.last)}, {found.times}-mal
         {#if found.contacts.length}
           · {found.contacts
-            .map(
-              (contact) =>
-                `${contactName(contact.kind)} von ${contact.sender} am ${dt(contact.at)}`,
+            .map((contact) =>
+              contactLine(
+                contactName(contact.kind),
+                contact.sender,
+                dt(contact.at),
+              ),
             )
             .join('; ')}
         {/if}
@@ -56,26 +67,26 @@
     {/each}
   </ul>
 {:else}
-  <p>Keine Verdachtsfälle.</p>
+  <p>{NO_CASES}</p>
 {/if}
-<h3>Gemeinsame Internetanschlüsse</h3>
+<h3>{CONNECTIONS_HEADING}</h3>
 {#if watch?.connections.length}
   <ul id="shared_connection_pairs">
     {#each watch.connections as pair (`${pair.one.id} ${pair.other.id}`)}
       <li>
-        {pair.one.name} und {pair.other.name}, gemeldet {dt(pair.agreed)}
+        {pairLine(pair.one.name, pair.other.name, dt(pair.agreed))}
         {#if pair.confirmed === null}
           <button
             data-act="confirmSharedConnection"
             data-one={pair.one.id}
-            data-other={pair.other.id}>Bestätigen</button
+            data-other={pair.other.id}>{CONFIRM_LABEL}</button
           >
         {:else}
-          · bestätigt {dt(pair.confirmed)}
+          {confirmedAt(dt(pair.confirmed))}
         {/if}
       </li>
     {/each}
   </ul>
 {:else}
-  <p>Keine gemeldeten Anschlüsse.</p>
+  <p>{NO_CONNECTIONS}</p>
 {/if}

@@ -1,5 +1,6 @@
 // „Optionen“, the data of the box „Gemeinsamer Internetanschluss“ (#540): the
 // own shared connections with the other player's name and where each stands.
+import { CONNECTION_STATUS } from '../../../core/account-watch-texts.ts';
 import type { SharedConnectionView } from '../../../core/state/shared-connections.ts';
 import type { OptionsState } from './state.ts';
 
@@ -20,11 +21,9 @@ export interface SharedConnectionPart {
 
 /** Where a shared connection stands, in the words of the box ([V]). */
 export function statusOf(link: SharedConnectionView): string {
-  if (link.confirmed) return 'bestätigt';
-  if (link.agreed) return 'wartet auf die Spielleitung';
-  return link.asker
-    ? 'wartet auf die Bestätigung des anderen Spielers'
-    : 'bittet um deine Bestätigung';
+  if (link.confirmed) return CONNECTION_STATUS.confirmed;
+  if (link.agreed) return CONNECTION_STATUS.agreed;
+  return link.asker ? CONNECTION_STATUS.asked : CONNECTION_STATUS.askedOfYou;
 }
 
 /** The rows at the view state, by name. */

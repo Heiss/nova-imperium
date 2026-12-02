@@ -4,14 +4,10 @@
 // bounded, and nothing here fails a request.
 import type { IncomingMessage } from 'node:http';
 import { describe, expect, it, vi } from 'vitest';
+import { WARNINGS } from '../../core/account-watch-texts.ts';
 import { DAY } from '../audit.ts';
 import { keyed } from '../game/account-device.ts';
-import {
-  DETECT,
-  minuteOf,
-  proxyWarning,
-  WARNINGS,
-} from '../game/account-watch.ts';
+import { DETECT, minuteOf, proxyWarning } from '../game/account-watch.ts';
 import { addUser, testCtx, type TestCtx } from '../test-helpers.ts';
 import {
   ALMOST_ALL,

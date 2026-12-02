@@ -4,6 +4,7 @@
 // (src/server/game/account-device.ts); see migration 20261201T0300.
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
+import { GONE } from '../../../core/account-watch-texts.ts';
 import type { RoundReset } from '../round-reset.ts';
 import {
   isPlain,
@@ -128,10 +129,18 @@ export interface AccountWatch {
   forget(player: string, at: number): void;
   /** Deletes the marks and contacts before <before>, and the cases closed before it. */
   purge(before: number): void;
+  /** The audit lines of cases (`accountCase`) that name the account, as target or in the detail. */
+  caseLines(id: string): CaseLine[];
+  /** Rewrites the target and the detail of one such audit line. */
+  setCaseLine(line: number, target: string | null, detail: string): void;
 }
 
-/** What stands in a case for an account that was deleted (owner, 2026-12-02, #540). */
-export const GONE = '(gelöscht)';
+/** An audit line of a case. */
+export interface CaseLine {
+  id: number;
+  target: string | null;
+  detail: string;
+}
 
 /** A day in milliseconds, for the days of the marks. */
 const DAY_MS = 86_400_000;
@@ -505,6 +514,23 @@ class SqliteAccountWatch implements AccountWatch {
         'DELETE FROM shared_connections WHERE refused IS NOT NULL AND refused < ?',
       )
       .run(before);
+  }
+
+  caseLines(id: string): CaseLine[] {
+    return readRows(
+      this.db
+        .prepare(
+          "SELECT id, target, detail FROM audit_events WHERE action = 'accountCase' AND (target = ? OR detail LIKE ?)",
+        )
+        .all(id, `%${id}%`),
+      { id: 'number', target: 'string?', detail: 'string' },
+    );
+  }
+
+  setCaseLine(line: number, target: string | null, detail: string): void {
+    this.db
+      .prepare('UPDATE audit_events SET target = ?, detail = ? WHERE id = ?')
+      .run(target, detail, line);
   }
 }
 

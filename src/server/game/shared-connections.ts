@@ -8,9 +8,7 @@
 // Every action is audited with its entry (actions.ts).
 import {
   type ConnectionAction,
-  type ConnectionError,
   connectionError,
-  MAX_OPEN_ASKS,
   REFUSAL_LOCK,
 } from '../../core/shared-connections.ts';
 import type {
@@ -19,6 +17,14 @@ import type {
   StateShape,
   WatchedAccount,
 } from '../../core/state/shared-connections.ts';
+import {
+  CONNECTION_AGREED,
+  CONNECTION_ERROR,
+  connectionAsked,
+  connectionConfirmed,
+  GONE,
+  NO_OPEN_CASE,
+} from '../../core/account-watch-texts.ts';
 import type { SharedConnection } from '../db/repos/account-watch.ts';
 import type { User } from '../db/repos/players.ts';
 import { readRows } from '../db/typed-rows.ts';
@@ -27,20 +33,6 @@ import type { Handler } from './actions.ts';
 import { requireAdmin } from './admin.ts';
 import { type Ctx, fail, int, str } from './context.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
-
-/** The German message of each refusal ([V]). */
-export const CONNECTION_ERROR: Readonly<Record<ConnectionError, string>> = {
-  unknown: 'Spieler nicht gefunden.',
-  self: 'Das bist du selbst.',
-  exists: 'Mit diesem Spieler ist bereits ein gemeinsamer Anschluss gemeldet.',
-  none: 'Diesen gemeinsamen Anschluss gibt es nicht.',
-  notAsked: 'Diese Anfrage gibt es nicht.',
-  notAgreed: 'Beide Spieler müssen den gemeinsamen Anschluss erst bestätigen.',
-  confirmed: 'Dieser gemeinsame Anschluss ist bereits bestätigt.',
-  refused:
-    'Dieser Spieler hat deine Anfrage abgelehnt. Eine neue Anfrage ist erst nach 24 Stunden möglich.',
-  tooMany: `Du hast schon ${MAX_OPEN_ASKS} offene Anfragen. Warte, bis sie beantwortet sind.`,
-};
 
 /** The link of a stored connection as the check sees it, at <now>. */
 const linkOf = (row: SharedConnection | undefined, now: number) =>
@@ -78,7 +70,7 @@ const askSharedConnection: Handler<'askSharedConnection'> = (ctx, u, d) => {
   // A refusal whose lock is over gives way to the new request.
   ctx.accountWatch.end(u.id, other.id);
   ctx.accountWatch.ask(u.id, other.id, ctx.now());
-  return `Gemeinsamer Anschluss mit ${other.name} gemeldet. ${other.name} muss ihn noch bestätigen.`;
+  return connectionAsked(other.name);
 };
 
 /** Agrees to (`d.accept` true) or refuses the shared connection <d.uid> named. */
@@ -94,7 +86,7 @@ const answerSharedConnection: Handler<'answerSharedConnection'> = (
     return 'Gemeinsamen Anschluss abgelehnt.';
   }
   ctx.accountWatch.stamp(u.id, other.id, 'agreed', ctx.now());
-  return 'Gemeinsamen Anschluss bestätigt. Die Spielleitung prüft ihn noch.';
+  return CONNECTION_AGREED;
 };
 
 /** Ends the shared connection with <d.uid>; either player may. */
@@ -116,15 +108,14 @@ const confirmSharedConnection: Handler<'confirmSharedConnection'> = (
   const other = check(ctx, 'confirm', one.id, byId(ctx, d.other));
   ctx.accountWatch.stamp(one.id, other.id, 'confirmed', ctx.now());
   if (event) event.detail = { pair: [one.id, other.id].sort() };
-  return `Gemeinsamer Anschluss von ${one.name} und ${other.name} bestätigt.`;
+  return connectionConfirmed(one.name, other.name);
 };
 
 /** The admin closes a case of the account watch: decided. */
 const closeAccountCase: Handler<'closeAccountCase'> = (ctx, u, d, event) => {
   requireAdmin(u);
   const id = int(d.id, 0, Number.MAX_SAFE_INTEGER);
-  if (!ctx.accountWatch.close(id, ctx.now()))
-    fail('Diesen offenen Fall gibt es nicht.');
+  if (!ctx.accountWatch.close(id, ctx.now())) fail(NO_OPEN_CASE);
   if (event) event.detail = { case: id };
   return 'Fall erledigt.';
 };
@@ -144,7 +135,7 @@ const accountOf =
   (ctx: Ctx) =>
   (id: string): WatchedAccount => ({
     id,
-    name: ctx.players.get(id)?.name ?? '(gelöscht)',
+    name: ctx.players.get(id)?.name ?? GONE,
   });
 
 /** What the admin sees of the account watch. */
