@@ -1,0 +1,17 @@
+# The files of src/core that exactly one feature imports, tests and the imports of core, server and browser left out (#546): each belongs in its feature folder.
+# The list may only shrink; only the owner adds a line. Lower it with: node scripts/core-single-use.ts --write
+src/core/activity.ts
+src/core/battle.ts
+src/core/colony-limit.ts
+src/core/expedition-ships.ts
+src/core/feature-names.ts
+src/core/hold-texts.ts
+src/core/holding.ts
+src/core/jump-gate.ts
+src/core/market.ts
+src/core/missiles.ts
+src/core/moonbreak.ts
+src/core/phalanx.ts
+src/core/place.ts
+src/core/research.ts
+src/core/survey.ts

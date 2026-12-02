@@ -1,0 +1,31 @@
+{
+  "state": {
+    "plain": {
+      "prepares": 1095,
+      "statements": 1094,
+      "settles": 21
+    },
+    "shown": {
+      "prepares": 1913,
+      "statements": 1912,
+      "settles": 41
+    },
+    "heavy": {
+      "prepares": 2205,
+      "statements": 2204,
+      "settles": 41
+    },
+    "ms": 40,
+    "heavyMs": 60
+  },
+  "bundle": {
+    "app.js": 185994,
+    "assets/LevelOverview.js": 688,
+    "assets/LevelTable.js": 54098,
+    "assets/LexicanumArticle.js": 2070,
+    "assets/LexicanumPage.js": 2518,
+    "assets/LexicanumPanel.js": 795,
+    "push-worker.js": 387,
+    "style.css": 15432
+  }
+}

@@ -492,3 +492,8 @@ description: 'The client as generic Svelte components with a state module, the c
   unchanged. The frozen header of `src/test/frame-reference.test.ts` has
   this one change, marked, as the frozen `Buildings.svelte` has the one of
   #209; the property test still compares every other state with it.
+
+## Checked by
+
+* `scripts/size-ratchet.ts` and `src/test/size-ratchet.test.ts`: `src/client/main.ts` does not grow.
+* `src/client/views/registry.test.ts`: the views.

@@ -315,6 +315,16 @@ jobs:
           # mutate) proves its mutation jobs, any other value does not
           # (scripts/already-tested.ts, #342).
           echo "::notice title=Mutation jobs::$mutation"
+      # A hint, never a gate, on a feature pull request that changes
+      # production files in more than 4 directories outside its feature
+      # folders (scripts/change-width.ts, #546): a warning and a line in the
+      # summary of the job.
+      - name: Width of the change (a hint)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: git diff --name-only --no-renames "$PR_BASE" "$HEAD_SHA" | node scripts/change-width.ts || true
 
   # Every pull request that changes the game brings a German changelog
   # fragment in changes/, or carries the label "kein-changelog"; all
@@ -337,6 +347,42 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: node scripts/changelog.ts check "$PR_BASE"
+
+  # Every new or changed [E] in okf/ names its source, and every pull request
+  # links an issue with a „Geklärt“ comment, except Renovate, the release
+  # pull request and the label "kein-issue" for CI and docs only (#554,
+  # scripts/source-check.ts). A change of the description takes effect at
+  # the next push or label (no run for an edit, which would repeat all jobs).
+  sources:
+    name: Sources of decisions
+    # Not for a draft (#606).
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Every new or changed [E] names its source
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/source-check.ts okf "$PR_BASE"
+      - name: The pull request links a clarified issue
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/source-check.ts pr
 
   check:
     name: Lint, types, unit tests with coverage, build
@@ -365,6 +411,28 @@ jobs:
       # commit of a pull request, and the commit before for a push. No file
       # holds the limit, so no pull request edits one for it.
       - run: pnpm lint:size HEAD^1
+      # The short names (scripts/name-ratchet.ts, #546): name-floors.txt
+      # holds today's names shorter than 4 per file and the short feature
+      # keys; it may only shrink, against the same base HEAD^1. A raise
+      # passes only with the label "owner-review" (owner, 2026-12-01, #546).
+      - run: pnpm lint:names HEAD^1
+        env:
+          # A push and a merge group carry no labels: scripts/ratchet.ts
+          # counts their raise as allowed, as it passed the pull request
+          # already [V]; the list of a pull request is passed as it is.
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+      # The files of src/core that exactly one feature imports
+      # (scripts/core-single-use.ts, #546): core-single-use.txt may only
+      # shrink, against the base HEAD^1; a raise only with "owner-review".
+      - run: pnpm lint:core HEAD^1
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+      # The older patterns (scripts/pattern-checks.ts, #546): the findings
+      # of patterns 2, 3, 4, 5, 6 and 8 per file in ratchets/ may only
+      # shrink, against the base HEAD^1; a raise only with "owner-review".
+      - run: pnpm lint:patterns HEAD^1
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
       # No changed file of src/client, src/server or src/core may hold more
       # type escapes (`as`, `!`, `any`, switched-off checks) than on its base
       # (scripts/type-escapes.ts, #560), the same base as above.
@@ -383,6 +451,17 @@ jobs:
           TZ: Pacific/Kiritimati
           NOVA_TEST_NOW: '2026-12-31T23:59:00Z'
       - run: pnpm build
+      # The budgets of speed and size (#555, scripts/budgets.ts, budgets.json):
+      # the cost of a state build is checked by the unit test
+      # state-budget.test.ts above; here the gzip size of every file of the
+      # build, +2 %. On a pull request no budget may rise above its value on
+      # the base (HEAD^1, as for the size ratchet) without the label
+      # owner-review; the label reruns this workflow.
+      - run: node scripts/budgets.ts bundle
+      - if: github.event_name == 'pull_request'
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: node scripts/budgets.ts ratchet HEAD^1
 
   # The E2E suite in several jobs (#372; owner, 2026-11-23, #387): each
   # part starts its own servers with their own data and runs its share of
@@ -1154,6 +1233,7 @@ jobs:
         redos,
         codeql,
         fragments,
+        sources,
         check,
         e2e,
         mutation-plan,
@@ -1195,6 +1275,7 @@ jobs:
           IMAGE: ${{ needs.changes.outputs.image }}
           MUTATED: ${{ needs.changes.outputs.mutation }}
           FRAGMENTS: ${{ needs.fragments.result }}
+          SOURCES: ${{ needs.sources.result }}
           CODEQL: ${{ needs.codeql.result }}
           CHECK: ${{ needs.check.result }}
           E2E: ${{ needs.e2e.result }}
@@ -1268,6 +1349,7 @@ jobs:
           fi
           if [ "$EVENT" = "pull_request" ]; then
             require_success "Changelog fragments" "$FRAGMENTS"
+            require_success "Sources of decisions" "$SOURCES"
           fi
 
           # A release pull request changes only the metadata files ("Detect
