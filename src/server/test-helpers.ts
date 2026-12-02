@@ -15,9 +15,11 @@ import type { Planet } from '../core/types.ts';
 import type { Config } from './config.ts';
 import { openDatabase, type Db } from './db/database.ts';
 import type { User } from './db/repos/players.ts';
+import type { Report } from './db/repos/reports.ts';
 import { Store } from './db/store.ts';
 import { createCtx, type Ctx } from './game/context.ts';
 import { ANNOUNCEMENT_TITLE } from './announcements.ts';
+import backfills from './db/migrations/578/migrations.ts';
 
 export interface TestCtx extends Ctx {
   clock: { t: number };
@@ -139,8 +141,57 @@ function guardParticipants(store: Store): void {
         throw new Error(
           `The report „${report.title}“ to ${uid} names ${player.name} (${player.id}) without them in participants (#578).`,
         );
+    // The reports of the kind that were stored before #578 get their
+    // participants from the migration once: it must find every player this
+    // one names (a kind the migration misses leaves its old reports behind
+    // when an account is deleted).
+    if (words) backfilled(store.db, uid, report, keep, add);
     add(uid, report, keep);
   };
+}
+
+/**
+ * The report as it would have been stored before #578 (without
+ * `participants`) goes through the backfill of the migration of #578 inside
+ * a savepoint that is rolled back; every player it names must be among the
+ * participants the backfill gives it.
+ */
+function backfilled(
+  db: Db,
+  uid: string,
+  report: Report,
+  keep: number,
+  add: (uid: string, report: Report, keep: number) => void,
+): void {
+  const old = { ...report } as Report & { participants?: unknown };
+  delete old.participants;
+  db.exec('SAVEPOINT report_backfill');
+  let given: string[];
+  try {
+    add(uid, old, keep);
+    for (const migration of backfills) db.exec(migration.sql);
+    const row = db
+      .prepare(
+        "SELECT json_extract(body, '$.participants') AS participants FROM reports WHERE user_id = ? AND id = ?",
+      )
+      .get(uid, report.id) as { participants: string | null } | undefined;
+    given = row?.participants ? (JSON.parse(row.participants) as string[]) : [];
+  } finally {
+    db.exec('ROLLBACK TO report_backfill; RELEASE report_backfill');
+  }
+  const words = JSON.stringify(old);
+  for (const player of db.prepare('SELECT id, name FROM users').all() as {
+    id: string;
+    name: string;
+  }[])
+    if (
+      player.id !== uid &&
+      !given.includes(player.id) &&
+      wholeWord(player.name).test(words)
+    )
+      throw new Error(
+        `The report „${report.title}“ to ${uid} names ${player.name} (${player.id}), and the backfill of migration ${backfills[0]!.id} would not record them as a participant: stored before #578 it stays after their deletion (#578). Extend the migration.`,
+      );
 }
 
 export function testCtx(start = 1_000_000, seed = 42, db?: Db): TestCtx {

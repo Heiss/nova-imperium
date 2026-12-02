@@ -106,9 +106,13 @@ describe('deleteAccount', () => {
       time: 1,
       type: 'info' as const,
       title,
-      text: participants.includes(gone.id)
-        ? 'Eine fremde Flotte von Gone [1:1:4] wurde gesichtet.'
-        : 'Eine fremde Flotte wurde gesichtet.',
+      // Only a report of the title the backfill knows may name the player:
+      // the test helpers ask the backfill of #578 for every player a report
+      // names, and this „Kampfbericht“ is no kind it could find.
+      text:
+        participants.includes(gone.id) && title === 'Auspex-Aktivität'
+          ? 'Eine fremde Flotte von Gone [1:1:4] wurde gesichtet.'
+          : 'Eine fremde Flotte wurde gesichtet.',
       participants,
     });
     ctx.reports.add(

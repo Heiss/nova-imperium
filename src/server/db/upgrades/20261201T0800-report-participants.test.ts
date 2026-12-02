@@ -64,6 +64,62 @@ function runningRound(): Db {
       'Lieferung von Bert',
       { text: 'x', participants: ['u_Cora'] },
     ],
+    [
+      'invitation',
+      'info',
+      'Einladung zum Verbandsangriff [1:1:4]',
+      { text: 'Bert lädt dich zu einem Verbandsangriff auf [1:1:4] ein.' },
+    ],
+    [
+      'hold-launch',
+      'info',
+      'Wache unterwegs [1:1:4]',
+      { text: 'Cora schickt eine Wache zu Heim [1:1:4]. Ankunft: morgen.' },
+    ],
+    [
+      'hold-arrival',
+      'info',
+      'Wache eingetroffen [1:1:4]',
+      {
+        text: 'Cora hält mit einer Flotte Wache bei Heim [1:1:4] bis morgen.',
+      },
+    ],
+    [
+      'hold-sent-away',
+      'info',
+      'Wache weggeschickt [1:1:4]',
+      {
+        text: 'Bert hat deine Wache bei Heim [1:1:4] weggeschickt. Deine Flotte kehrt zurück.',
+      },
+    ],
+    [
+      'union-battle',
+      'battle',
+      'Kampfbericht [1:1:4] – gewonnen',
+      {
+        attName: 'Anna',
+        defName: 'Bert',
+        attackers: [{ name: 'Cora' }, { name: 'Niemand' }],
+      },
+    ],
+    [
+      'held-battle',
+      'battle',
+      'Feindkontakt! Heim [1:1:4] wird von Anna angegriffen',
+      { attName: 'Anna', defName: 'Bert', held: [{ name: 'Cora' }] },
+    ],
+    [
+      'spy-held',
+      'spy',
+      'Auspex-Bericht von Heim [1:1:4]',
+      { defName: 'Bert', held: [{ name: 'Cora', ships: {} }] },
+    ],
+    [
+      'unknown-hold',
+      'info',
+      'Wache unterwegs [1:1:4]',
+      { text: 'Niemand schickt eine Wache zu Heim [1:1:4].' },
+    ],
   ];
   rows.forEach(([id, type, title, body], seq) =>
     add.run(id, seq, type, title, JSON.stringify(body)),
@@ -101,7 +157,18 @@ describe(`upgrade to migration ${ID}`, () => {
       unknown: null,
       plain: null,
       done: ['u_Cora'],
+      // The kinds of the reports a first version of the backfill missed (review of #590).
+      invitation: ['u_Anna', 'u_Bert'],
+      'hold-launch': ['u_Anna', 'u_Cora'],
+      'hold-arrival': ['u_Anna', 'u_Cora'],
+      'hold-sent-away': ['u_Anna', 'u_Bert'],
+      'union-battle': expect.arrayContaining(['u_Anna', 'u_Bert', 'u_Cora']),
+      'held-battle': expect.arrayContaining(['u_Anna', 'u_Bert', 'u_Cora']),
+      'spy-held': expect.arrayContaining(['u_Anna', 'u_Bert', 'u_Cora']),
+      'unknown-hold': null,
     });
+    for (const id of ['union-battle', 'held-battle', 'spy-held'])
+      expect(found[id], id).toHaveLength(3);
     expect(found.battle).toHaveLength(2);
     db.close();
   });
