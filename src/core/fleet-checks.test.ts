@@ -8,6 +8,8 @@ import {
   recallError,
   startError,
   stayError,
+  stayHint,
+  stayRefusal,
 } from './fleet-checks.ts';
 import { capacity } from './flight.ts';
 import { HOLD_HOURS } from './holding.ts';
@@ -79,6 +81,15 @@ describe('holdTimeError', () => {
       expect(holdTimeError({ holds: true }, h)).toBe('holdTime');
     for (const h of [0, 3, undefined, 1])
       expect(holdTimeError({ holds: false }, h)).toBeNull();
+  });
+});
+
+describe('the words of the stay (#93, #558)', () => {
+  it('names the most hours in the refusal and in the hint, one hour in the singular', () => {
+    expect(stayRefusal(1)).toBe('Die Haltezeit beträgt höchstens 1 Stunde.');
+    expect(stayRefusal(4)).toBe('Die Haltezeit beträgt höchstens 4 Stunden.');
+    expect(stayHint(1)).toBe('höchstens 1 Stunde');
+    expect(stayHint(12)).toBe('höchstens 12 Stunden');
   });
 });
 

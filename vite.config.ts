@@ -50,7 +50,8 @@ export default defineConfig({
   build: {
     outDir: 'dist/public',
     target: 'es2022',
-    sourcemap: true,
+    // No source maps (#622, owner, 2026-12-01): none is served, none is built.
+    sourcemap: false,
     rolldownOptions: {
       input: 'src/client/main.ts',
       output: { entryFileNames: 'app.js' },

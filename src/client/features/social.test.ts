@@ -121,14 +121,14 @@ describe('the guild chat form', () => {
 describe('deleting a chat message', () => {
   it('asks first and sends the id as a number', () => {
     const ctx = fakeCtx();
-    acts(ctx).guildChatDelete!({ id: '42' });
+    void acts(ctx).guildChatDelete!({ id: '42' });
     expect(confirm).toHaveBeenCalledWith('Nachricht löschen?');
     expect(ctx.act).toHaveBeenCalledWith('deleteGuildChat', { id: 42 });
   });
   it('sends nothing when the question is refused', () => {
     confirm.mockReturnValue(false);
     const ctx = fakeCtx();
-    acts(ctx).guildChatDelete!({ id: '42' });
+    void acts(ctx).guildChatDelete!({ id: '42' });
     expect(ctx.act).not.toHaveBeenCalled();
   });
 });

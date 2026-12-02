@@ -28,7 +28,7 @@ check "cross-site post refused" 403 "$(status -X POST -H 'content-type: text/pla
 check "post without Origin refused" 403 "$(status -X POST -H 'content-type: application/json' -d '{}' "$GAME/api/login")"
 
 # The data folder belongs to the user of the game, not root.
-check "game runs as uid 1000" 1000 "$(docker compose exec -T app id -u)"
+check "game runs as uid 1000" 1000 "$(docker compose exec -T app nova whoami)"
 
 # Invitation through the operator command; the mail lands in Mailpit.
 curl -s -X DELETE "$MAIL/api/v1/messages" > /dev/null || true

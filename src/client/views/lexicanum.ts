@@ -5,11 +5,14 @@
 // when first opened (#242), so src/client/main.ts and the start bundle do not
 // grow.
 import { mount, unmount } from 'svelte';
-import { articleParam } from '../logic/address.ts';
 import { closePanel, markOpen, openArticle } from './lexicanum-nav.ts';
 import { lex } from './lexicanum-state.svelte.ts';
 import type { ClientView } from './contract.ts';
-import { ARTICLE_PARAM, LEXICANUM_VIEW } from '../logic/address.ts';
+import {
+  ARTICLE_PARAM,
+  articleParam,
+  LEXICANUM_VIEW,
+} from '../logic/address.ts';
 
 /** Below this width the „?“ opens the page instead of the side panel. */
 const PHONE = '(max-width: 760px)';

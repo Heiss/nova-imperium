@@ -14,7 +14,7 @@
     "cli": "node scripts/gen-features.ts && node src/server/cli.ts",
     "new-migration": "node scripts/new-migration.ts",
     "build": "node scripts/gen-features.ts && vite build",
-    "lint": "eslint .",
+    "lint": "node scripts/gen-features.ts && eslint .",
     "lint:redos": "eslint --config eslint.redos.config.js --cache --cache-strategy content --cache-location node_modules/.cache/eslint-redos/ .",
     "lint:dead": "node scripts/gen-features.ts && knip --no-progress",
     "lint:dupes": "jscpd src scripts .github/scripts",

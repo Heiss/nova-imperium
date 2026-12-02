@@ -196,3 +196,60 @@ test.describe('the planet choice stays in view while scrolled (#348)', () => {
     expect(w.problems).toEqual([]);
   });
 });
+
+test.describe('a render keeps the page where it is (#648)', () => {
+  test('a late render of the planet choice does not scroll the page away from its top', async ({
+    page,
+  }) => {
+    test.skip(isPhone(page), 'the logo goes only on the desktop (#348)');
+    await page.setViewportSize({ width: 1100, height: 800 });
+    const w = watch(page);
+    const name = uniqueName('KlebSpaet');
+    await register(page, name);
+    seed({ name, colony: { name: uniqueName('Kolonie') } });
+    await page.reload();
+    await longView(page, name, false);
+    // The state of the other planet is held on its way: the render it makes
+    // lands when the test says, as on a slow server.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/state**', async (route) => {
+      await held;
+      await route.continue();
+    });
+    const select = page.locator('#planet_select');
+    const other = await select
+      .locator('option:not(:checked)')
+      .first()
+      .getAttribute('value');
+    await select.selectOption(other!);
+    // The focus is on a button far down the page, as after tabbing to it.
+    const id = await page.evaluate(() => {
+      const button = [
+        ...document.querySelectorAll<HTMLElement>('#view [id^=exq_]'),
+      ].at(-1)!;
+      button.focus();
+      Object.assign(button, { old: true });
+      return button.id;
+    });
+    await expect(page.locator('html')).toHaveClass(/scrolled/);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.locator('html')).not.toHaveClass(/scrolled/);
+    release();
+    // The render replaced the button: the node of the page is a new one.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (at) =>
+            !(document.getElementById(at) as { old?: boolean } | null)?.old,
+          id,
+        ),
+      )
+      .toBe(true);
+    // Putting the focus back (render.ts) must not move the page to it.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.locator('html')).not.toHaveClass(/scrolled/);
+    await expect(page.locator('header .logo')).toBeVisible();
+    expect(w.problems).toEqual([]);
+  });
+});

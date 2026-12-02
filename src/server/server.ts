@@ -1,5 +1,8 @@
 // Starts the game: database, HTTP server and the background clock that lands
 // fleets and removes old sessions while nobody is online.
+import { createVault } from './data-key.ts';
+import { tightenDataFiles } from './private-files.ts';
+import { secretsForStart } from './seal-stored.ts';
 import {
   createServer,
   type IncomingMessage,
@@ -27,6 +30,7 @@ import {
 import { announceUpdate, type News } from './news.ts';
 import { startPushDelivery } from './web-push.ts';
 import { scoreBeat } from './game/scores.ts';
+import { dailyBeat } from './game/achievements.ts';
 import { recheckHolds } from './game/holding.ts';
 
 export const DB_FILE = 'nova.sqlite';
@@ -57,6 +61,8 @@ export interface StartOptions {
 
 export function databaseFile(cfg: Config): string {
   mkdirSync(cfg.dataDir, { recursive: true });
+  // What an earlier version made with the default umask becomes private (#622).
+  tightenDataFiles(cfg.dataDir);
   return path.join(cfg.dataDir, DB_FILE);
 }
 
@@ -78,7 +84,7 @@ export function jobFailure(
   };
 }
 
-/** One beat of the game clock: lands due fleets, records what fails. */
+/** One beat of the game clock: lands due fleets, the highscore pass and the median of the daily reward; records what fails. */
 export function clockBeat(ctx: Ctx, log: Log, version: string | null): void {
   try {
     tick(ctx, jobFailure(ctx, log, 'arrival', version));
@@ -90,6 +96,13 @@ export function clockBeat(ctx: Ctx, log: Log, version: string | null): void {
     scoreBeat(ctx);
   } catch (e) {
     jobFailure(ctx, log, 'scores', version)('Highscore pass failed', e);
+  }
+  // The median of the daily reward, fixed at the first beat of its day,
+  // 00:05 UTC (#479).
+  try {
+    dailyBeat(ctx);
+  } catch (e) {
+    jobFailure(ctx, log, 'daily', version)('Daily reward median failed', e);
   }
 }
 
@@ -215,7 +228,13 @@ export async function startServer(o: StartOptions): Promise<Running> {
     log(`Nova Imperium stays in maintenance: ${(e as Error).message}`);
     return { server, ctx: null, port, stop: closer(server) };
   }
-  const opened = openGame(o, file, log);
+  let opened: ReturnType<typeof openGame>;
+  try {
+    opened = openGame(o, file, log);
+  } catch (e) {
+    await closer(server)();
+    throw e;
+  }
   game = opened.handle;
   phase = null;
   const close = closer(server);
@@ -235,7 +254,13 @@ function openGame(
   log: NonNullable<StartOptions['log']>,
 ) {
   const db = openDatabase(file);
-  const ctx = createCtx(new Store(db));
+  const ctx = createCtx(new Store(db), { vault: createVault(o.cfg.dataKey) });
+  try {
+    secretsForStart(ctx, log);
+  } catch (e) {
+    db.close();
+    throw e;
+  }
   const news = o.news ?? { version: null, versions: [] };
   const told = announceUpdate(ctx, news);
   if (told) log(`Told ${told} players about version ${news.version}.`);

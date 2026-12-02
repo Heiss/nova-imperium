@@ -263,6 +263,13 @@ generated: { by: claude-code/web, at: 2026-11-25T09:30:00Z }
   images pinned by digest (O29): HTTP/2, an event arrives at once, the
   stream outlives the idle timeout, 401 without a session, the limits. This
   also checks U2.
+* **[E]** The owner's own proxy chain in front of Caddy is private: it is
+  not described in this repository, the operator texts or the CI spec of
+  O29 (owner, 2026-11-28). HTTP/3 for that chain
+  is an idea in the backlog, not now, perhaps when the game grows; after #409
+  and #482, measured before and after (#489); HTTP/2 stays the requirement.
+  WebTransport, the one feature only HTTP/3 brings, is not pursued, like
+  WebSocket above; 0-RTT would stay off or for GET only [V].
 * **[E]** Cobalt27 (`@cobalt27/*`, GraphQL APIs generated from TypeScript)
   is rejected: nothing is gained over the standards. The research of
   2026-11-24 also found version 0.5.27, a Bun runtime and the license
