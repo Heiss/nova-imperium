@@ -145,10 +145,20 @@ function guardParticipants(store: Store): void {
     // participants from the migration once: it must find every player this
     // one names (a kind the migration misses leaves its old reports behind
     // when an account is deleted).
-    if (words) backfilled(store.db, uid, report, keep, add);
+    if (words && !NEW_REPORT_KINDS.some((t) => report.title.startsWith(t)))
+      backfilled(store.db, uid, report, keep, add);
     add(uid, report, keep);
   };
 }
+
+/**
+ * The titles (their beginnings) of the kinds of report written only after
+ * the backfill of #578 was on main: no stored report of such a kind lacks its
+ * participants, so the backfill need not know it. A kind is added here by the
+ * author of the change that introduces it; the migration itself is not changed
+ * once it is on main (okf/architecture/patterns/15-repositories-and-round-reset.md).
+ */
+export const NEW_REPORT_KINDS: string[] = [];
 
 /**
  * The report as it would have been stored before #578 (without

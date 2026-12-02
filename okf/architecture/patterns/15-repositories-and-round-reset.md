@@ -74,6 +74,15 @@ description: 'A repository exports repository, the tables a new round empties or
   player besides its recipient without them in `participants`
   (`src/server/test-helpers.ts`), so a producer that forgets one fails its
   own tests.
+* **[V]** A new kind of report that names a player (review of #590, coordinator,
+  2026-12-02): the context of the tests (`src/server/test-helpers.ts`) runs
+  every report a test writes through the backfill of the reports stored before
+  #578 (migration `20261201T0800-report-participants`, inside a savepoint that
+  is rolled back) and fails when a player the report names would not be among
+  the participants it gives. A kind that never existed before #578 has no
+  stored report to find, but the guard cannot know that: the author adds the
+  title to `NEW_REPORT_KINDS` in `test-helpers.ts`; the migration of #578
+  itself is not changed once it is on main.
 * **[V]** The admin's server messages (#590, coordinator for the owner,
   2026-12-01): their text is the admin's free text, so it names a player by
   the name only and has no `participants`. `removeAccount` replaces the

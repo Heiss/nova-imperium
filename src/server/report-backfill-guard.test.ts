@@ -5,7 +5,7 @@
 // account is deleted (review of #590). One kind the backfill knows, one it
 // does not.
 import { describe, expect, it } from 'vitest';
-import { addUser, testCtx } from './test-helpers.ts';
+import { addUser, NEW_REPORT_KINDS, testCtx } from './test-helpers.ts';
 
 const report = (title: string, text: string, participants: string[]) => ({
   id: 'r1',
@@ -45,6 +45,24 @@ describe('the backfill of the report participants, asked by the test guard (#578
         10,
       ),
     ).toThrow(/would not record them as a participant/);
+  });
+
+  it('lets a kind that is listed as new pass, whatever the backfill knows', () => {
+    const ctx = testCtx();
+    const anna = addUser(ctx, 'Anna');
+    const bert = addUser(ctx, 'Bert');
+    NEW_REPORT_KINDS.push('Ein neuer Bericht');
+    try {
+      expect(() =>
+        ctx.reports.add(
+          anna.id,
+          report('Ein neuer Bericht', 'Bert grüßt dich.', [bert.id]),
+          10,
+        ),
+      ).not.toThrow();
+    } finally {
+      NEW_REPORT_KINDS.pop();
+    }
   });
 
   it('leaves the reports of the test as they were: nothing of the check stays stored', () => {
