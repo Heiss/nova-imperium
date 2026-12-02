@@ -16,6 +16,7 @@ import {
   eventsPageTo,
   filterByReference,
   forgetAdminPanel,
+  deleteAccountOf,
   moderate,
   openAdminTab,
   panels,
@@ -380,6 +381,27 @@ describe('the record of a player', () => {
     expect(panels.notice).toBe('Spieler nicht gefunden.');
     expect(toast).not.toHaveBeenCalled();
     expect(urls()).toEqual(['totp-reset']);
+  });
+
+  it('deletes the account, shows the note and reads the list without the record (#541)', async () => {
+    expect(panels.record).not.toBeNull();
+    answers['delete-account'] = () => ({ msg: 'Konto von Anna gelöscht.' });
+    const values = { player: 'u1', reason: 'x', name: 'Anna' };
+    await deleteAccountOf(values);
+    expect(calls[0]).toEqual({
+      url: '/api/admin/delete-account',
+      body: values,
+    });
+    expect(toast).toHaveBeenCalledWith('Konto von Anna gelöscht.');
+    expect(urls().slice(1)).toEqual(['stats']);
+    expect(panels.record).toBeNull();
+    answers['delete-account'] = () => new Error('Bitte einen Grund angeben.');
+    calls = [];
+    toast.mockClear();
+    await deleteAccountOf({});
+    expect(panels.notice).toBe('Bitte einen Grund angeben.');
+    expect(toast).not.toHaveBeenCalled();
+    expect(urls()).toEqual(['delete-account']);
   });
 
   it('shows a refusal and does not read the record again', async () => {

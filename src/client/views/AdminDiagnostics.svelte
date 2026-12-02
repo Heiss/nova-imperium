@@ -14,6 +14,7 @@
     statsPage,
   } from '../logic/admin-panels.ts';
   import {
+    deleteAccountOf,
     eventsPageTo,
     moderate,
     openAdminTab,
@@ -51,9 +52,14 @@
     );
   }
 
+  // The chosen „Eingriff“: „Konto löschen“ asks for the name instead of a
+  // question (#541; owner, 2026-12-01: the fourth choice).
+  let action = $state('revokeSessions');
+
   function moderation(event: SubmitEvent): Promise<unknown> | undefined {
     const form = event.currentTarget as HTMLFormElement;
     const values = Object.fromEntries(new FormData(form));
+    if (values.action === 'delete') return deleteAccountOf(values);
     if (window.confirm('Diesen Eingriff ausführen?')) return moderate(values);
     return undefined;
   }
@@ -171,10 +177,12 @@
         <input type="hidden" name="player" value={record.id} />
         <label
           >Eingriff
-          <select name="action"
+          <select name="action" bind:value={action}
             ><option value="revokeSessions">Sitzungen beenden</option><option
               value="ban">Sperren</option
-            ><option value="unban">Freigeben</option></select
+            ><option value="unban">Freigeben</option><option value="delete"
+              >Konto löschen</option
+            ></select
           ></label
         >
         <label
@@ -188,6 +196,16 @@
           /></label
         >
         <label>Grund <input name="reason" maxlength="200" required /></label>
+        {#if action === 'delete'}
+          <label
+            >Name zur Bestätigung <input
+              name="name"
+              maxlength="40"
+              autocomplete="off"
+              required
+            /></label
+          >
+        {/if}
         <button type="submit">Ausführen</button>
       </form>
     {/if}

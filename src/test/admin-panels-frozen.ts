@@ -217,6 +217,8 @@ function planetPanel(planets: PlayerPlanet[]): string {
   );
 }
 
+// Changed on purpose by #541 (owner, 2026-12-01): the fourth choice „Konto
+// löschen“ of „Eingriff“, and the first choice selected by the bound select.
 function playerPanel(person: PlayerStats, detail: PlayerDetail): string {
   const blocked = detail.suspension;
   const status = blocked
@@ -226,7 +228,7 @@ function playerPanel(person: PlayerStats, detail: PlayerDetail): string {
     ? ''
     : `<form id="moderation-form" class="flex">
     <input type="hidden" name="player" value="${esc(person.id)}">
-    <label>Eingriff <select name="action"><option value="revokeSessions">Sitzungen beenden</option><option value="ban">Sperren</option><option value="unban">Freigeben</option></select></label>
+    <label>Eingriff <select name="action"><option selected value="revokeSessions">Sitzungen beenden</option><option value="ban">Sperren</option><option value="unban">Freigeben</option><option value="delete">Konto löschen</option></select></label>
     <label>Sperrdauer in Stunden (0 = unbefristet) <input name="hours" type="number" min="0" max="720" value="0"></label>
     <label>Grund <input name="reason" maxlength="200" required></label>
     <button type="submit">Ausführen</button>
