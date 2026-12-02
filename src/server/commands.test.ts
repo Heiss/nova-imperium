@@ -33,6 +33,47 @@ describe('operator commands', () => {
     expect(r.out[3]).toBe('No admin yet.');
   });
 
+  it('list the names that hide a character or are one name, and change nothing (#618)', async () => {
+    const r = run(['names']);
+    expect(await r.exec()).toBe(0);
+    expect(r.out).toEqual(['No name needs a look.']);
+    addUser(r.ctx, 'An\u200bna');
+    addUser(r.ctx, 'Émile');
+    addUser(r.ctx, 'émile', { email: 'zwei@example.org' });
+    expect(await r.exec()).toBe(0);
+    expect(r.out.slice(1)).toEqual([
+      [
+        'hidden characters: An\\u{200b}na',
+        'same name: Anna = An\\u{200b}na',
+        'same name: Émile = émile',
+      ].join('\n'),
+    ]);
+    expect(r.ctx.players.all().map((u) => u.name)).toEqual([
+      'Anna',
+      'An\u200bna',
+      'Émile',
+      'émile',
+    ]);
+    expect(
+      r.ctx.db
+        .prepare(
+          "SELECT category, action, detail FROM audit_events WHERE action = 'names'",
+        )
+        .all(),
+    ).toEqual([
+      {
+        category: 'admin.read',
+        action: 'names',
+        detail: '{"source":"operator"}',
+      },
+      {
+        category: 'admin.read',
+        action: 'names',
+        detail: '{"source":"operator"}',
+      },
+    ]);
+  });
+
   it('name an unknown player', async () => {
     const r = run(['admin', 'Bob']);
     expect(await r.exec()).toBe(1);

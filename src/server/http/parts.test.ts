@@ -4,7 +4,7 @@ import { RateLimiter } from './rate-limit.ts';
 import { PassThrough } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
 import { GameError } from '../game/context.ts';
-import { clientIp, cookies, readJson } from './request.ts';
+import { BodyTooLarge, clientIp, cookies, readJson } from './request.ts';
 import { loadStatic, resolveStatic } from './static.ts';
 
 describe('rate limiter', () => {
@@ -53,8 +53,10 @@ describe('request helpers', () => {
     await expect(send(['{"a":', '1}'])).resolves.toEqual({ a: 1 });
     await expect(send([])).resolves.toEqual({});
     await expect(send(['{"a":1}'], 7)).resolves.toEqual({ a: 1 });
-    await expect(send(['{"a":1}'], 6)).rejects.toThrow(
-      new GameError('Anfrage zu groß.'),
+    await expect(send(['{"a":1}'], 6)).rejects.toThrow(new BodyTooLarge());
+    // Once over the limit it rejects once and reads no further (#621).
+    await expect(send(['{"a":', '1,"b":', '2}'], 6)).rejects.toBeInstanceOf(
+      BodyTooLarge,
     );
     for (const text of ['null', '5', '"x"', 'true', '[1]', '{broken'])
       await expect(send([text])).rejects.toThrow(
