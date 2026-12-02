@@ -191,6 +191,10 @@ function expectOff(
   const state = stateFor(ctx, anna);
   for (const key of feature.state?.keys ?? []) {
     expect(state, `${name}: ${key}`).toHaveProperty(key);
+    // The achievements state holds today's reward: built while the switch is
+    // on it writes the row of the day, built while off it only reads one (#579,
+    // `storedDay`), so a fresh world has `daily: null` off. The test of
+    // „rewards switched off keep progress, claims and streak“ checks the rest.
     if (key !== 'achievements')
       expect(state[key], `${name}: ${key}`).toEqual(before[key]);
   }
