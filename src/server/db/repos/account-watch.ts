@@ -136,7 +136,7 @@ export interface AccountWatch {
 }
 
 /** An audit line of a case. */
-export interface CaseLine {
+interface CaseLine {
   id: number;
   target: string | null;
   detail: string;
