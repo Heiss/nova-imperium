@@ -4,9 +4,9 @@ import { menu, phoneMenu, TAB_GLYPHS, TAB_VIEWS } from './index.ts';
 // Every switch of a feature on but the daily reward; the marketplace is on
 // too, its view is offered only then (#404).
 const round = {
-  achievements: true,
-  daily: false,
-  guilds: true,
+  achievements: 1,
+  daily: 0,
+  guilds: 1,
   marketOn: 1,
 } as Parameters<typeof menu>[1];
 
@@ -37,7 +37,7 @@ describe('phone menu', () => {
     ]);
   });
   it('has no „Gilden“ in a round without guilds (#191)', () => {
-    const off = { ...round, guilds: false };
+    const off = { ...round, guilds: 0 };
     const views = (items: ReturnType<typeof menu>) =>
       items.flatMap((i) => (i === '-' ? [] : [i.view]));
     expect(views(menu(false, round))).toContain('guilds');

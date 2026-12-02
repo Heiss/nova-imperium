@@ -1,6 +1,7 @@
 // The tables of mount.ts and index.ts (#317): the views of every listed module.
 // A view key, a menu number, a tab number or a glyph defined twice stops the
 // start with both files named, so no view silently replaces another.
+import { anySwitchOn } from '../../core/round.ts';
 import type { V } from './common.ts';
 import type {
   ClientView,
@@ -135,19 +136,39 @@ export const assembleGlyphs = (listed: Listed): Record<string, string> =>
     ),
   );
 
-/** The rules of the views that are not always offered, by view key (#373). */
-export const assembleOffered = (listed: Listed): ReadonlyMap<string, Offered> =>
+/** The rule of a view bound to switches: offered while one of them is on (#579). */
+const bySwitch =
+  (names: string | readonly string[]): Offered =>
+  (round) =>
+    anySwitchOn(round as unknown as Record<string, unknown>, names);
+
+/**
+ * The rules of the views that are not always offered, by view key (#373):
+ * their `offered`, or the rule of their switches (#579); a view with both
+ * stops the start.
+ */
+export function assembleOffered(listed: Listed): ReadonlyMap<string, Offered> {
+  const both = declared(listed, 'switch').find((d) => d.view.offered);
+  if (both)
+    throw new Error(
+      `${both.file}: the view ${both.view.key} has a switch and offered; one rule (#579).`,
+    );
   // A Map: the name of a view comes from the address, and a plain object
   // would answer `constructor` or `hasOwnProperty` with a function of its
   // prototype (CodeQL js/unvalidated-dynamic-method-call on #395).
-  new Map(
+  return new Map(
     [
-      ...collect(
-        'offered',
-        declared(listed, 'offered').map((d) => [d.view.key, d.file, d.value]),
-      ),
+      ...collect('offered', [
+        ...declared(listed, 'offered').map(
+          (d) => [d.view.key, d.file, d.value] as const,
+        ),
+        ...declared(listed, 'switch').map(
+          (d) => [d.view.key, d.file, bySwitch(d.value)] as const,
+        ),
+      ]),
     ].map(([key, owned]) => [key, owned.value]),
   );
+}
 
 /** The marks of the menu entries, by view key (#426); one per view. */
 export const assembleHints = (

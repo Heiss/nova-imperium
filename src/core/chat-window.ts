@@ -4,27 +4,28 @@
 // „Verbandsangriff“: a number of 1 (An) and 0 (Aus), „An“ in a universe
 // without the key. Off, the window is gone; the guild chat and the private
 // messages stay where they are, under their own rules.
-import { LIVE_SWITCH } from './live-switch.ts';
+import { switchSetting } from './live-switch.ts';
 import type { RoundSetting } from './round.ts';
 
 /** The heading of the setting in the admin panel (#357) [V]. */
 export const roundHeading = 'Chatfenster';
 
 /** The switch as an entry of the registry of the round settings (#283, #310). */
-export const roundSettings = [
-  {
-    kind: 'number',
-    key: 'roundChatWindowOn',
-    explain: {
-      text: 'Blendet unten rechts ein Chatfenster mit dem Gilden-Chat und den privaten Nachrichten ein, nicht auf dem Telefon. Aus: kein Fenster; Gilden-Chat und Nachrichten bleiben unter „Gilden“ und „Nachrichten“.',
-    },
-    name: 'chatWindowOn',
-    label: 'Chatfenster',
-    order: 530,
-    ...LIVE_SWITCH,
+/** The switch of the chat window (#579, switchSetting). */
+const chatWindowSwitch = switchSetting({
+  key: 'roundChatWindowOn',
+  explain: {
+    text: 'Blendet unten rechts ein Chatfenster mit dem Gilden-Chat und den privaten Nachrichten ein, nicht auf dem Telefon. Aus: kein Fenster; Gilden-Chat und Nachrichten bleiben unter „Gilden“ und „Nachrichten“.',
   },
+  name: 'chatWindowOn',
+  label: 'Chatfenster',
+  order: 530,
+  blocks: [{ in: 'frame', part: 'the chat window (#496)' }],
+});
+
+export const roundSettings = [
+  chatWindowSwitch.setting,
 ] as const satisfies readonly RoundSetting[];
 
 /** Whether the round shows the chat window: „An“ by default (#496). */
-export const chatWindowOpen = (round: { chatWindowOn?: number }): boolean =>
-  round.chatWindowOn !== 0;
+export const chatWindowOpen = chatWindowSwitch.isOn;

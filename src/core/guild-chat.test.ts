@@ -12,6 +12,7 @@ import {
   chatUnread,
   chatUnreadCount,
   deleteChatError,
+  guildsOn,
   isChatEvent,
   MAX_CHAT_TEXT,
   seeChatError,
@@ -283,43 +284,58 @@ describe('the red mark on „Gilden“ (#169; owner, 2026-11-15)', () => {
   });
 });
 
-describe('the guild switch of a round (#191, #283)', () => {
+describe('the guild switch of a round (#191, #283; live since #579)', () => {
   const guilds = ROUND_SETTINGS.filter((s) => s.key === 'roundGuilds');
   const refused = (value: unknown) =>
-    roundRefused({ guilds: true }, { guilds: value }, guilds).length;
+    roundRefused({ guilds: 1 }, { guilds: value }, guilds).length;
 
-  it('is one entry of the registry: a switch, on by default, with its warning, not live', () => {
+  it('is one entry of the registry: a live switch „An“/„Aus“, on by default, with its warning', () => {
     expect(withoutExplain(guilds)).toEqual([
       {
-        kind: 'switch',
+        kind: 'number',
         key: 'roundGuilds',
         name: 'guilds',
         label: 'Gilden (mit Chat)',
         order: 30,
-        def: true,
-        refusal: 'Bitte auswählen, ob Gilden in der neuen Runde an sind.',
+        refusal: 'Bitte auswählen, ob Gilden an sind.',
         note: 'Eine neue Runde leert alle Gilden-Chats. Ohne Gilden werden alle Gilden mit Mitgliedern, Bewerbungen, Rängen und Chat gelöscht.',
+        min: 0,
+        max: 1,
+        def: 1,
+        choices: [
+          { value: 1, label: 'An' },
+          { value: 0, label: 'Aus' },
+        ],
+        live: true,
+        onOff: true,
       },
     ]);
     expect(guilds.map(roundFieldId)).toEqual(['round-guilds']);
-    expect(liveSpecs().map((s) => s.key)).not.toContain('roundGuilds');
+    expect(liveSpecs().map((s) => s.key)).toContain('roundGuilds');
   });
 
-  it('takes yes or no and refuses anything else', () => {
-    for (const value of [true, false, undefined])
-      expect(refused(value)).toBe(0);
-    for (const value of ['false', 'true', 0, 1, null, {}, []])
+  it('takes 1 or 0 and refuses anything else', () => {
+    for (const value of [1, 0, undefined]) expect(refused(value)).toBe(0);
+    for (const value of ['0', '1', true, false, 2, null, {}, []])
       expect(refused(value)).toBe(1);
   });
 
-  it('is refused exactly when it is not yes or no (property)', () => {
-    const value = fc.oneof(fc.boolean(), fc.constant(undefined), fc.anything());
+  it('is refused exactly when it is not 1 or 0 (property)', () => {
+    const value = fc.oneof(
+      fc.constantFrom(0, 1),
+      fc.constant(undefined),
+      fc.anything(),
+    );
     fc.assert(
       fc.property(value, (v) => {
-        expect(refused(v)).toBe(
-          v === undefined || typeof v === 'boolean' ? 0 : 1,
-        );
+        expect(refused(v)).toBe(v === undefined || v === 0 || v === 1 ? 0 : 1);
       }),
     );
+  });
+
+  it('is on with the value 1 and in a round without it', () => {
+    expect(guildsOn({ guilds: 1 })).toBe(true);
+    expect(guildsOn({ guilds: 0 })).toBe(false);
+    expect(guildsOn({})).toBe(true);
   });
 });

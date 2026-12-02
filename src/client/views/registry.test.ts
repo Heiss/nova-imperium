@@ -4,7 +4,7 @@
 // tables together are tested here too.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { RoundRules } from '../../core/round.ts';
+import { anySwitchOn, type RoundRules } from '../../core/round.ts';
 import {
   assembleGlyphs,
   assembleHtml,
@@ -49,9 +49,10 @@ const MEMBERS = [
   'hint',
   'tab',
   'offered',
+  'switch',
   'address',
 ];
-const round = { guilds: true, achievements: true, daily: false } as RoundRules;
+const round = { guilds: 1, achievements: 1, daily: 0 } as RoundRules;
 
 describe('the list of the client views', () => {
   it('names each module once, by its file in src/client/views', () => {
@@ -296,11 +297,9 @@ const PROTO = [
 ];
 
 describe('whether a view is offered (#373)', () => {
-  const ROUNDS = [true, false].flatMap((guilds) =>
-    [true, false].flatMap((achievements) =>
-      [true, false].map(
-        (daily) => ({ guilds, achievements, daily }) as RoundRules,
-      ),
+  const ROUNDS = [1, 0].flatMap((guilds) =>
+    [1, 0].flatMap((achievements) =>
+      [1, 0].map((daily) => ({ guilds, achievements, daily }) as RoundRules),
     ),
   );
   const shown = (items: ReturnType<typeof menu>) =>
@@ -313,7 +312,11 @@ describe('whether a view is offered (#373)', () => {
     const state = { round, me: { admin } } as unknown as GameState;
     for (const [, view] of views) {
       const on = offered(view.key, round, admin);
-      expect(on, view.key).toBe(view.offered?.(round, admin) ?? true);
+      // Its rule: `offered`, or one of its switches on (#579).
+      const rule = view.switch
+        ? anySwitchOn(round as unknown as Record<string, unknown>, view.switch)
+        : (view.offered?.(round, admin) ?? true);
+      expect(on, view.key).toBe(rule);
       if (view.menu) expect(shown(items).includes(view.key), view.key).toBe(on);
       if (view.tab) expect(tabs.includes(view.key), view.key).toBe(on);
       expect(hiddenView(view.key, state), view.key).toBe(!on);

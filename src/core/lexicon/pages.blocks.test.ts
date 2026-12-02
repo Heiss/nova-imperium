@@ -318,25 +318,25 @@ describe('Tagesbelohnung und Erfolge: the tables', () => {
   });
 
   it('says yes or no for the achievements and the daily rewards of the round', () => {
-    const facts = (round: Record<string, boolean>) =>
+    const facts = (round: Record<string, number>) =>
       blocks('rule-rewards', 'round', state(round)).find(
         (b) => b.t === 'facts',
       );
-    expect(facts({ achievements: true, daily: true })).toEqual({
+    expect(facts({ achievements: 1, daily: 1 })).toEqual({
       t: 'facts',
       items: [
         { label: 'Erfolge', text: 'ja' },
         { label: 'Tagesbelohnungen', text: 'ja' },
       ],
     });
-    expect(facts({ achievements: false, daily: false })).toEqual({
+    expect(facts({ achievements: 0, daily: 0 })).toEqual({
       t: 'facts',
       items: [
         { label: 'Erfolge', text: 'nein' },
         { label: 'Tagesbelohnungen', text: 'nein' },
       ],
     });
-    expect(facts({ achievements: false, daily: true })).toMatchObject({
+    expect(facts({ achievements: 0, daily: 1 })).toMatchObject({
       items: [{ text: 'nein' }, { text: 'ja' }],
     });
   });
@@ -656,20 +656,18 @@ describe('„Wie komme ich an mehr Rohstoffe?“ in a round with switches off (o
   });
 
   it('names the rewards while one of them is on, and not when both are off', () => {
-    expect(rows({ achievements: true, daily: false })).toContain('Belohnungen');
-    expect(rows({ achievements: false, daily: true })).toContain('Belohnungen');
-    expect(rows({ achievements: false, daily: false })).not.toContain(
-      'Belohnungen',
-    );
+    expect(rows({ achievements: 1, daily: 0 })).toContain('Belohnungen');
+    expect(rows({ achievements: 0, daily: 1 })).toContain('Belohnungen');
+    expect(rows({ achievements: 0, daily: 0 })).not.toContain('Belohnungen');
   });
 
   it('keeps the other rows in their order', () => {
-    expect(rows({ marketOn: 0, achievements: false, daily: false })).toEqual([
+    expect(rows({ marketOn: 0, achievements: 0, daily: 0 })).toEqual([
       'Mehr fördern',
       'Bergen',
       'Erbeuten',
     ]);
-    expect(rows({ marketOn: 1, achievements: true, daily: true })).toEqual([
+    expect(rows({ marketOn: 1, achievements: 1, daily: 1 })).toEqual([
       'Mehr fördern',
       'Tauschen',
       'Bergen',
