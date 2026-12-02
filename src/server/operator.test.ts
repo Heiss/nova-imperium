@@ -28,6 +28,13 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const cfg = () => testConfig({ dataDir: dir, port: 8123 });
+const host = (): Host => ({
+  root: dir,
+  uid: () => 1,
+  fetch: async () => ({ ok: true }),
+  readFile: () => '',
+  now: () => 0,
+});
 
 interface Run {
   code: number | null;
@@ -75,6 +82,14 @@ const auditActions = (): { action: string; detail: string }[] => {
 };
 
 describe('commands that need no database', () => {
+  it('takes the words after the command as it names them, and leaves the rest', async () => {
+    seed();
+    expect((await run(['db', 'check', 'more'])).code).toBe(0);
+    expect(
+      (await run(['health', '--cmdline'], { readFile: () => 'a\0b' })).out,
+    ).toEqual(['a b']);
+  });
+
   it('knows its command: anything else is left to the other commands', async () => {
     expect((await run(['admins'])).code).toBeNull();
     // A word of Object.prototype is no command.
@@ -98,6 +113,14 @@ describe('commands that need no database', () => {
     });
   });
 
+  it('`nova whoami` prints nothing where the system knows no user id', async () => {
+    expect(await run(['whoami'], { uid: () => undefined })).toEqual({
+      code: 0,
+      out: [''],
+      err: [],
+    });
+  });
+
   it('`nova whoami` prints the numeric user id the server runs as', async () => {
     expect(await run(['whoami'], { uid: () => 1000 })).toEqual({
       code: 0,
@@ -113,6 +136,71 @@ describe('commands that need no database', () => {
     expect(text).toContain('NOVA_PORT=8123');
     expect(text).toContain(`NOVA_DATA_DIR=${dir}`);
     expect(text).toContain('SMTP_PASSWORD=unset');
+  });
+
+  it('`nova config check` lists every setting with the value of the server', async () => {
+    const out: string[] = [];
+    await operatorCommand(
+      testConfig({
+        dataDir: '/data',
+        port: 8123,
+        host: '0.0.0.0',
+        publicUrl: 'https://game.example.org',
+        trustProxy: true,
+        emailLoginCodes: true,
+        webPush: true,
+        sessionDays: 11,
+        passwordMinLength: 12,
+        inviteDays: 5,
+        rateLimitAttempts: 7,
+        rateLimitMinutes: 3,
+        smtp: {
+          host: 'mail.example.org',
+          port: 587,
+          tls: 'starttls',
+          username: 'login',
+          password: 'geheim',
+          from: 'game@example.org',
+        },
+      }),
+      ['config', 'check', 'ignored'],
+      { out: (l) => out.push(l), err: () => undefined },
+      host(),
+    );
+    expect(out).toEqual([
+      'NOVA_PUBLIC_URL=https://game.example.org',
+      'NOVA_HOST=0.0.0.0',
+      'NOVA_PORT=8123',
+      'NOVA_DATA_DIR=/data',
+      'NOVA_TRUST_PROXY=1',
+      'NOVA_EMAIL_LOGIN_CODES=1',
+      'NOVA_WEB_PUSH=1',
+      'NOVA_SESSION_DAYS=11',
+      'NOVA_PASSWORD_MIN_LENGTH=12',
+      'NOVA_INVITE_DAYS=5',
+      'NOVA_RATE_LIMIT_ATTEMPTS=7',
+      'NOVA_RATE_LIMIT_MINUTES=3',
+      'SMTP_HOST=mail.example.org',
+      'SMTP_PORT=587',
+      'SMTP_TLS=starttls',
+      'SMTP_USERNAME=set',
+      'SMTP_PASSWORD=set',
+      'MAIL_FROM=game@example.org',
+    ]);
+  });
+
+  it('`nova config check` without a mail server names the mail settings empty', async () => {
+    const r = await run(['config', 'check']);
+    expect(r.out.slice(-6)).toEqual([
+      'SMTP_HOST=',
+      'SMTP_PORT=',
+      'SMTP_TLS=',
+      'SMTP_USERNAME=unset',
+      'SMTP_PASSWORD=unset',
+      'MAIL_FROM=',
+    ]);
+    expect(r.out).toContain('NOVA_TRUST_PROXY=0');
+    expect(r.out).toContain('NOVA_WEB_PUSH=0');
   });
 
   it('`nova config check` shows that a mail password is set, not what it is', async () => {
@@ -153,7 +241,11 @@ describe('commands that need no database', () => {
     expect(asked).toEqual(['http://127.0.0.1:8123/healthz']);
     expect(ok).toEqual({ code: 0, out: ['ok'], err: [] });
     const down = await run(['health'], { fetch: async () => ({ ok: false }) });
-    expect(down.code).toBe(1);
+    expect(down).toEqual({
+      code: 1,
+      out: [],
+      err: ['not healthy: /healthz did not answer ok'],
+    });
     const refused = await run(['health'], {
       fetch: async () => {
         throw new Error('ECONNREFUSED');
@@ -307,7 +399,7 @@ describe('commands on the database file', () => {
       'operatorMigrationsStatus',
     ]);
     for (const a of auditActions())
-      expect(JSON.parse(a.detail)).toMatchObject({ source: 'operator' });
+      expect(JSON.parse(a.detail)).toEqual({ source: 'operator', exit: 0 });
   });
 
   it('go on without an audit entry where the database is too old to take one', async () => {
