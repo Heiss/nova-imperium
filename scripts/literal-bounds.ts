@@ -30,8 +30,11 @@ export const ROOTS = ['src/client', 'src/core', 'src/features', 'src/server'];
 /** The helpers whose bounds are counted. */
 const BOUNDED = new Set(['str', 'int']);
 
-/** A number in a bound attribute of a Svelte component. */
-const SVELTE_BOUND = /(?<![\w-])(?:maxlength|minlength|min|max)=["{]?-?\d/g;
+/** The names of the bound attributes of a Svelte component, whatever the case. */
+const SVELTE_ATTRIBUTE = /(?<![\w-])(?:maxlength|minlength|min|max)(?=\s*=)/gi;
+
+/** What may stand between the `=` of a bound attribute and its number: quotes, braces, parentheses, signs, spaces. */
+const BEFORE_NUMBER = new Set([...'"\'{}()+- \t\r\n']);
 
 /** Whether a file of the repository is counted: code of the roots, no test. */
 export function counted(file: string): boolean {
@@ -44,40 +47,127 @@ export function counted(file: string): boolean {
   );
 }
 
-/** Whether an argument is a number written out: `20`, `1e9`, `-1`. */
-const isNumber = (node: typescript.Expression): boolean =>
-  typescript.isNumericLiteral(node) ||
-  (typescript.isPrefixUnaryExpression(node) &&
-    node.operator === typescript.SyntaxKind.MinusToken &&
-    typescript.isNumericLiteral(node.operand));
+/**
+ * Whether an expression is a number written out, however it is wrapped:
+ * `20`, `1e9`, `(20)`, `-1`, `+20`, `2 * 10`, `20 as number`. An expression
+ * with a name in it (`MAX - 1`) is no number: the limit is a constant then.
+ */
+function isNumber(node: typescript.Node): boolean {
+  if (typescript.isNumericLiteral(node)) return true;
+  if (
+    typescript.isParenthesizedExpression(node) ||
+    typescript.isAsExpression(node) ||
+    typescript.isNonNullExpression(node) ||
+    typescript.isSatisfiesExpression(node)
+  )
+    return isNumber(node.expression);
+  if (typescript.isPrefixUnaryExpression(node)) return isNumber(node.operand);
+  if (typescript.isBinaryExpression(node))
+    return isNumber(node.left) && isNumber(node.right);
+  return false;
+}
 
-/** The bounds written as numbers in the calls of `str` and `int` below a node. */
-function boundsBelow(node: typescript.Node): number {
-  let total =
-    typescript.isCallExpression(node) &&
-    typescript.isIdentifier(node.expression) &&
-    BOUNDED.has(node.expression.text)
-      ? node.arguments.slice(1).filter(isNumber).length
-      : 0;
+/** The named imports of a script: the local name and the name it has where it comes from. */
+function namedImports(source: typescript.SourceFile): [string, string][] {
+  return source.statements
+    .filter(typescript.isImportDeclaration)
+    .map((statement) => statement.importClause?.namedBindings)
+    .filter((bindings) => bindings !== undefined)
+    .filter(typescript.isNamedImports)
+    .flatMap((bindings) =>
+      bindings.elements.map((element): [string, string] => [
+        element.name.text,
+        (element.propertyName ?? element.name).text,
+      ]),
+    );
+}
+
+/** The local names under which `str` and `int` are imported, by an alias too. */
+function importedHelpers(source: typescript.SourceFile): {
+  names: Set<string>;
+} {
+  const names = new Set(BOUNDED);
+  for (const [local, original] of namedImports(source))
+    if (BOUNDED.has(original)) names.add(local);
+  return { names };
+}
+
+/** The name a call is made by: `str(…)`, `ctx.str(…)` or `context.str(…)`; undefined for any other callee. */
+function calleeOf(node: typescript.CallExpression): string | undefined {
+  const callee = node.expression;
+  if (typescript.isIdentifier(callee)) return callee.text;
+  if (typescript.isPropertyAccessExpression(callee)) return callee.name.text;
+  return undefined;
+}
+
+/** Whether the node is a call of `clean(…)`: the typed name that is cut afterwards. */
+const isCleanCall = (node: typescript.Node): boolean =>
+  typescript.isCallExpression(node) &&
+  typescript.isIdentifier(node.expression) &&
+  node.expression.text === 'clean';
+
+/**
+ * The bounds written as numbers below a node: after the first argument of a
+ * call of `str` or `int` (as a function, a method or an import under another
+ * name), and the end of the cut `clean(x).slice(0, N)` of a typed name.
+ */
+function boundsBelow(
+  node: typescript.Node,
+  helpers: ReturnType<typeof importedHelpers>,
+): number {
+  let total = typescript.isCallExpression(node)
+    ? boundsOfCall(node, helpers)
+    : 0;
   typescript.forEachChild(node, (child) => {
-    total += boundsBelow(child);
+    total += boundsBelow(child, helpers);
   });
   return total;
 }
 
-/** The bounds written as numbers in the calls of `str` and `int` of a script. */
-export const countCalls = (code: string): number =>
-  boundsBelow(
-    typescript.createSourceFile(
-      'bounds.ts',
-      code,
-      typescript.ScriptTarget.Latest,
-    ),
-  );
+/** The bounds written as numbers in one call, not below it. */
+function boundsOfCall(
+  node: typescript.CallExpression,
+  helpers: ReturnType<typeof importedHelpers>,
+): number {
+  const callee = calleeOf(node);
+  if (callee !== undefined && helpers.names.has(callee))
+    return node.arguments.slice(1).filter(isNumber).length;
+  return callee === 'slice' && isCleanSliceTo(node) ? 1 : 0;
+}
 
-/** The bounds written as numbers in a Svelte component. */
-export const countSvelte = (text: string): number =>
-  text.match(SVELTE_BOUND)?.length ?? 0;
+/** `clean(x).slice(0, N)`: the end of the cut is a number. */
+function isCleanSliceTo(node: typescript.CallExpression): boolean {
+  return (
+    typescript.isPropertyAccessExpression(node.expression) &&
+    isCleanCall(node.expression.expression) &&
+    node.arguments[1] !== undefined &&
+    isNumber(node.arguments[1])
+  );
+}
+
+/** The bounds written as numbers in the calls of `str` and `int` of a script. */
+export const countCalls = (code: string): number => {
+  const source = typescript.createSourceFile(
+    'bounds.ts',
+    code,
+    typescript.ScriptTarget.Latest,
+    true,
+  );
+  return boundsBelow(source, importedHelpers(source));
+};
+
+/** The bounds written as numbers in a Svelte component, whatever the spacing, quotes and case. */
+export function countSvelte(text: string): number {
+  let total = 0;
+  for (const found of text.matchAll(SVELTE_ATTRIBUTE)) {
+    let cursor = found.index + found[0].length;
+    while (/\s/.test(text[cursor] ?? '')) cursor++;
+    cursor++; // the "="
+    while (BEFORE_NUMBER.has(text[cursor] ?? '')) cursor++;
+    if (/\d/.test(text[cursor] ?? '')) total++;
+  }
+  return total;
+}
 
 /** The findings of a file by its name and content. */
 export const countFile = (file: string, text: string): number =>
