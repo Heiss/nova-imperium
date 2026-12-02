@@ -21,14 +21,52 @@ import { runCli } from './cli.ts';
 /** The marker of the issue, so a search updates its issue instead of opening another. */
 export const MARKER = '<!-- night-culprit -->';
 
-/** The files of the failed tests in the log of a job. */
+/** The file of a token such as `src/a.test.ts` or `e2e/b.spec.ts:12:5`, or undefined. */
+function fileOf(
+  token: string,
+  folder: string,
+  suffix: string,
+): string | undefined {
+  if (!token.startsWith(folder)) return undefined;
+  const end = token.indexOf(suffix);
+  return end < 0 ? undefined : token.slice(0, end + suffix.length);
+}
+
+/** Whether a line of the list reporter starts a failure: „1) [desktop] › e2e/…“. */
+function startsFailure(words: readonly string[]): boolean {
+  const [number, project] = words;
+  return (
+    number !== undefined &&
+    number.endsWith(')') &&
+    /^\d+$/.test(number.slice(0, -1)) &&
+    project?.startsWith('[') === true
+  );
+}
+
+/**
+ * The files of the failed tests in the log of a job, read word by word: a
+ * line „FAIL src/x.test.ts > …“ of Vitest, a line „1) [desktop] › e2e/y.spec.ts:12:5“
+ * of Playwright (no regular expression over the log, which is long).
+ */
 export function failedTests(log: string): { unit: string[]; e2e: string[] } {
-  const unique = (found: IterableIterator<RegExpMatchArray>): string[] =>
-    [...new Set([...found].map((m) => m[1]!))].sort();
-  return {
-    unit: unique(log.matchAll(/^\s*FAIL\s+(src\/\S+?\.test\.ts)/gm)),
-    e2e: unique(log.matchAll(/^\s*\d+\) \[[\w-]+\] › (e2e\/\S+?\.spec\.ts)/gm)),
-  };
+  const unit = new Set<string>();
+  const e2e = new Set<string>();
+  for (const line of log.split('\n')) {
+    const words = line.trim().split(/\s+/);
+    if (words[0] === 'FAIL') {
+      const file = words
+        .slice(1)
+        .map((word) => fileOf(word, 'src/', '.test.ts'))
+        .find((found) => found !== undefined);
+      if (file) unit.add(file);
+    } else if (startsFailure(words)) {
+      const file = words
+        .map((word) => fileOf(word, 'e2e/', '.spec.ts'))
+        .find((found) => found !== undefined);
+      if (file) e2e.add(file);
+    }
+  }
+  return { unit: [...unit].sort(), e2e: [...e2e].sort() };
 }
 
 /** What a step of the search found. */
