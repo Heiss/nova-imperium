@@ -64,12 +64,31 @@ function mailLoginCode(
   code: string,
   requestId: string,
 ): void {
-  const send = async (): Promise<void> =>
-    d.mailer!({
-      to: user.email!,
+  sendInBackground(
+    d,
+    user,
+    {
       subject: 'Dein Anmeldecode für Nova Imperium',
       text: mailText(code, `${d.cfg.publicUrl}/#code=${code}`),
-    });
+    },
+    requestId,
+  );
+}
+
+/** Text of the mail that tells the owner of an account about a lock (#619) [V]. */
+const LOCK_TEXT =
+  'Für dein Konto wurden zehnmal falsche Anmeldecodes eingegeben. Die Anmeldung mit Code ist deshalb für 15 Minuten gesperrt. Wenn du das nicht warst, ändere dein Passwort.';
+
+function sendInBackground(
+  d: AppDeps,
+  user: User,
+  mail: { subject: string; text: string },
+  requestId: string,
+): void {
+  if (!d.mailer || !user.email) return;
+  const to = user.email;
+  const mailer = d.mailer;
+  const send = async (): Promise<void> => mailer({ to, ...mail });
   void send().catch((error: unknown) => {
     d.log?.('Login code mail failed');
     noteServerError(
@@ -144,6 +163,17 @@ function codeReply(d: AppDeps, call: Call, enter: Enter): Reply {
     user = security.completeLogin(d.ctx, challenge, body.code);
   } catch (error) {
     record(d.ctx, entry, error instanceof GameError ? 'rejected' : 'error');
+    // The owner of the account learns that the code login is locked (#619).
+    if (error instanceof security.CodeLocked)
+      sendInBackground(
+        d,
+        error.user,
+        {
+          subject: 'Anmeldung mit Code gesperrt – Nova Imperium',
+          text: LOCK_TEXT,
+        },
+        requestId,
+      );
     if (link && pending && error instanceof GameError)
       throw new GameError(OLDER_LINK);
     throw error;
