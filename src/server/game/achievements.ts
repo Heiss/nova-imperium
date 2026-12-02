@@ -1,3 +1,4 @@
+import type { AccountDeletion } from '../db/account-deletion.ts';
 import type { AchievementState } from '../../core/achievements.ts';
 import {
   achievementOf,
@@ -324,3 +325,18 @@ export const roundReset = [
     clears: ['achievement_progress', 'achievement_claims', 'daily_rewards'],
   },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'achievement_progress',
+    how: 'cascade',
+    why: 'the progress of the account',
+  },
+  {
+    table: 'achievement_claims',
+    how: 'cascade',
+    why: 'its claimed achievements',
+  },
+  { table: 'daily_rewards', how: 'cascade', why: 'its daily rewards' },
+] satisfies readonly AccountDeletion[];

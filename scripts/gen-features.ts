@@ -88,6 +88,11 @@
 // src/server/round-reset.gen.ts (`ROUND_RESETS`), which only
 // src/server/game/admin.ts imports.
 //
+// The deletion of an account (#578): every file of src/server that exports
+// `accountDeletion` (what the deletion of an account does to each of its
+// tables) is listed in src/server/account-deletion.gen.ts
+// (`ACCOUNT_DELETIONS`), which only src/server/delete-account.ts imports.
+//
 // The inputs of the actions (#317): every file of src/core/actions that exports
 // `actionInputs` is listed in src/core/actions.gen.ts (`ACTION_INPUTS`), which
 // only src/core/actions.ts imports; the type `ActionMap` is derived from
@@ -175,8 +180,11 @@ export const OVERVIEW_LINES_FILE = 'lines.gen.ts';
 const OVERVIEW_LINES_EXPORT = /^export const overviewLines\b/m;
 /** The list of the round resets (#317) is in the server folder, next to the server features. */
 export const ROUND_RESET_FILE = 'round-reset.gen.ts';
+/** The list of what the deletion of an account does to each table (#578). */
+export const ACCOUNT_DELETION_FILE = 'account-deletion.gen.ts';
 /** The fixed name under which a file exports what a new round empties or keeps. */
 const ROUND_RESET_EXPORT = /^export const roundReset\b/m;
+const ACCOUNT_DELETION_EXPORT = /^export const accountDeletion\b/m;
 /** Where the inputs of the actions are (#317), and the list of them. */
 export const ACTIONS_DIR = 'src/core';
 export const ACTION_INPUTS_FILE = 'actions.gen.ts';
@@ -596,6 +604,22 @@ export function generateRoundResets(dir: string): boolean {
   );
 }
 
+/** The files of the server folder that export `accountDeletion` (#578). */
+export const scanAccountDeletions = (dir: string): string[] =>
+  scanExporting(dir, ACCOUNT_DELETION_EXPORT);
+
+/** The source of the list of the account deletions (#578). */
+export const renderAccountDeletions = (files: string[]): string =>
+  renderFeatureList(files, 'accountDeletion', 'ACCOUNT_DELETIONS');
+
+/** Writes the list of the account deletions when it changed; true if it did. */
+export function generateAccountDeletions(dir: string): boolean {
+  return write(
+    join(dir, ACCOUNT_DELETION_FILE),
+    renderAccountDeletions(scanAccountDeletions(dir)),
+  );
+}
+
 /** The files of the core folder that export `actionInputs` (#317). */
 export const scanActionInputs = (dir: string): string[] =>
   scanExporting(dir, ACTION_INPUTS_EXPORT);
@@ -659,6 +683,7 @@ if (import.meta.main)
     generateServerFeatures(SERVER_DIR);
     generateRepositories(REPOS_DIR);
     generateRoundResets(SERVER_DIR);
+    generateAccountDeletions(SERVER_DIR);
     generateClientViews(VIEWS_DIR);
     generateOptionBoxes(OPTION_BOXES_DIR);
     generatePushTopics(PUSH_TOPICS_DIR);

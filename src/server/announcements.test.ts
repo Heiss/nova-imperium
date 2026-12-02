@@ -1,0 +1,129 @@
+// The name of a deleted account in the admin's server messages (#590).
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import {
+  ANNOUNCEMENT_TITLE,
+  ANNOUNCEMENT_TOPIC,
+  DELETED_PLAYER,
+  forgetNameInAnnouncements,
+  withoutName,
+} from './announcements.ts';
+import { addUser, testCtx } from './test-helpers.ts';
+
+describe('withoutName (#590)', () => {
+  it('replaces the name as a whole word, case-sensitive [V]', () => {
+    const cases: [string, string][] = [
+      ['Anna', DELETED_PLAYER],
+      ['Grüße an Anna!', `Grüße an ${DELETED_PLAYER}!`],
+      [
+        'Anna, Bert und Anna.',
+        `${DELETED_PLAYER}, Bert und ${DELETED_PLAYER}.`,
+      ],
+      ['(Anna)', `(${DELETED_PLAYER})`],
+      ['Annabell', 'Annabell'],
+      ['MarAnna', 'MarAnna'],
+      ['Anna_1', 'Anna_1'],
+      ['Anna2', 'Anna2'],
+      ['ÄAnna', 'ÄAnna'],
+      ['Annaé', 'Annaé'],
+      ['anna und ANNA', 'anna und ANNA'],
+      ['AnnaAnna Anna', `AnnaAnna ${DELETED_PLAYER}`],
+      ['', ''],
+    ];
+    for (const [text, out] of cases)
+      expect(withoutName(text, 'Anna')).toBe(out);
+  });
+
+  it('takes a name with signs of a pattern literally', () => {
+    expect(withoutName('Gruß an x.y* und xay', 'x.y*')).toBe(
+      `Gruß an ${DELETED_PLAYER} und xay`,
+    );
+    expect(withoutName('aa aaa', 'aa')).toBe(`${DELETED_PLAYER} aaa`);
+  });
+
+  it('replaces a match once when the name overlaps itself', () => {
+    // „a-a“ stands twice in „a-a-a“, sharing the middle „a“: the second match
+    // starts inside the replaced one and is left alone.
+    expect(withoutName('a-a-a', 'a-a')).toBe(`${DELETED_PLAYER}-a`);
+  });
+
+  it('leaves a text without the name alone, and an empty name changes nothing', () => {
+    fc.assert(
+      fc.property(fc.string(), (text) => {
+        expect(withoutName(text, '')).toBe(text);
+        expect(withoutName(text.replaceAll('Q', ''), 'Q')).toBe(
+          text.replaceAll('Q', ''),
+        );
+      }),
+    );
+  });
+});
+
+describe('forgetNameInAnnouncements (#590)', () => {
+  const setup = () => {
+    const ctx = testCtx();
+    const anna = addUser(ctx, 'Anna');
+    ctx.db
+      .prepare("INSERT INTO push_subscriptions VALUES ('e', ?, 'k', 'a')")
+      .run(anna.id);
+    let seq = 0;
+    const report = (id: string, body: string): void => {
+      ctx.db
+        .prepare(
+          "INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES (?, ?, 1, ?, 'info', ?, ?)",
+        )
+        .run(id, anna.id, ++seq, ANNOUNCEMENT_TITLE, body);
+    };
+    const job = (key: string, body: string): void => {
+      ctx.db
+        .prepare(
+          "INSERT INTO push_jobs (endpoint, kind, event_key, due, retry_at, body, topic) VALUES ('e', 'announcement', ?, 0, 0, ?, ?)",
+        )
+        .run(key, body, ANNOUNCEMENT_TOPIC);
+    };
+    const bodyOf = (id: string): string =>
+      (
+        ctx.db.prepare('SELECT body FROM reports WHERE id = ?').get(id) as {
+          body: string;
+        }
+      ).body;
+    const changes = (): number =>
+      (ctx.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n;
+    return { ctx, report, job, bodyOf, changes };
+  };
+
+  it('rewrites the text of a report and the body of a waiting push that name the account', () => {
+    const { ctx, report, job, bodyOf } = setup();
+    report('named', '{"text": "Hallo Anna!", "x": 1}');
+    job('k1', 'Servernachricht: Hallo Anna!');
+    forgetNameInAnnouncements(ctx.db, 'Anna');
+    expect(JSON.parse(bodyOf('named'))).toEqual({
+      text: `Hallo ${DELETED_PLAYER}!`,
+      x: 1,
+    });
+    expect(ctx.db.prepare('SELECT body FROM push_jobs').get()).toEqual({
+      body: `Servernachricht: Hallo ${DELETED_PLAYER}!`,
+    });
+  });
+
+  it('does not write a report or a push in which the name is only part of a word', () => {
+    const { ctx, report, job, bodyOf, changes } = setup();
+    report('part', '{"text": "Annabell grüßt"}');
+    job('k2', 'Servernachricht: Annabell grüßt');
+    const before = changes();
+    forgetNameInAnnouncements(ctx.db, 'Anna');
+    expect(changes()).toBe(before);
+    expect(bodyOf('part')).toBe('{"text": "Annabell grüßt"}');
+  });
+
+  it('skips a report without a text, even when the name stands elsewhere in it', () => {
+    const { ctx, report, bodyOf, changes } = setup();
+    report('notext', '{"note": "Anna"}');
+    report('number', '{"text": 5, "note": "Anna"}');
+    const before = changes();
+    expect(() => forgetNameInAnnouncements(ctx.db, 'Anna')).not.toThrow();
+    expect(changes()).toBe(before);
+    expect(bodyOf('notext')).toBe('{"note": "Anna"}');
+    expect(bodyOf('number')).toBe('{"text": 5, "note": "Anna"}');
+  });
+});

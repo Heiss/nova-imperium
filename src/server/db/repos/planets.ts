@@ -1,5 +1,6 @@
 // Planets (#117): a planet with its buildings, ships, defense, production
 // shares and queues. The children are written with their planet, always.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Coords, Levels, Planet } from '../../../core/types.ts';
 import { isShip } from '../../../core/catalog.ts';
 import type { UsedSize } from '../../../core/universe.ts';
@@ -292,3 +293,30 @@ export const repository = {
 export const roundReset = [
   { order: 10, clears: ['planets', 'position_locks'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'planets',
+    how: 'cascade',
+    why: 'the planets and moons of the account',
+  },
+  {
+    table: 'position_locks',
+    how: 'keepAnonymised',
+    why: 'positions locked for a while, no account in them',
+  },
+  {
+    table: 'planet_buildings',
+    how: 'cascade',
+    why: 'the buildings of those planets',
+  },
+  {
+    table: 'planet_production',
+    how: 'cascade',
+    why: 'their production settings',
+  },
+  { table: 'planet_units', how: 'cascade', why: 'their ships and defense' },
+  { table: 'jump_gates', how: 'cascade', why: 'the jump gates of their moons' },
+  { table: 'shipyard_queue', how: 'cascade', why: 'their shipyard queues' },
+] satisfies readonly AccountDeletion[];

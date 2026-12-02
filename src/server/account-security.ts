@@ -1,3 +1,4 @@
+import type { AccountDeletion } from './db/account-deletion.ts';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import {
   hashToken,
@@ -402,3 +403,17 @@ export function purgeAccountTokens(ctx: Ctx): void {
 export const roundReset = [
   { keeps: ['account_tokens', 'login_failures'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'account_tokens',
+    how: 'cascade',
+    why: 'the login codes and tokens of the account',
+  },
+  {
+    table: 'login_failures',
+    how: 'cascade',
+    why: 'the failed second-factor attempts of the account',
+  },
+] satisfies readonly AccountDeletion[];

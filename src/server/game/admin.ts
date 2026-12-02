@@ -25,6 +25,7 @@ import type { ServerFeature } from './feature.ts';
 import { newScores } from './scores.ts';
 import { recheckHolds } from './holding.ts';
 import { forgetDeletedNames } from '../delete-account.ts';
+import { ANNOUNCEMENT_TITLE, ANNOUNCEMENT_TOPIC } from '../announcements.ts';
 
 export const requireAdmin = (u: { admin: boolean }): void => {
   if (!u.admin) fail('Nur der Admin darf das.');
@@ -125,8 +126,19 @@ export function announce(ctx: Ctx, input: unknown): number {
     addReport(
       ctx,
       player.id,
-      { time, type: 'info', title: 'Servernachricht', text: message },
-      { topic: 'announcement', body: `Servernachricht: ${message}` },
+      // The admin's own words: no player id is known in them [V] (#578);
+      // the deletion of an account rewrites its name in them (#590).
+      {
+        time,
+        type: 'info',
+        title: ANNOUNCEMENT_TITLE,
+        text: message,
+        participants: [],
+      },
+      {
+        topic: ANNOUNCEMENT_TOPIC,
+        body: `${ANNOUNCEMENT_TITLE}: ${message}`,
+      },
     );
   }
   return players.length;

@@ -2,6 +2,7 @@
 // and chat (#169). The rules of the ranks are in
 // src/server/game/guild-ranks.ts, those of the chat in
 // src/server/game/guild-chat.ts.
+import type { AccountDeletion } from '../account-deletion.ts';
 import { CHAT_HISTORY, type ChatEventKind } from '../../../core/guild-chat.ts';
 import {
   GUILD_RIGHTS,
@@ -472,3 +473,30 @@ export const roundReset = [
     when: (rules: RoundRules) => rules.guilds,
   },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'guilds',
+    how: 'deleteWhere',
+    order: 20,
+    where: 'founder = @id',
+    why: 'a guild the account founded goes with it (#191); the founder has no cascade',
+  },
+  {
+    table: 'guild_members',
+    how: 'cascade',
+    why: 'the memberships of the account',
+  },
+  { table: 'guild_ranks', how: 'cascade', why: 'the ranks of a deleted guild' },
+  {
+    table: 'guild_rank_rights',
+    how: 'cascade',
+    why: 'the rights of those ranks',
+  },
+  {
+    table: 'guild_chat',
+    how: 'setNull',
+    why: 'the chat of a guild stays; author, member and attacker lose the account',
+  },
+] satisfies readonly AccountDeletion[];

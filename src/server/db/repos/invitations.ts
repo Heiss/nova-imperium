@@ -1,4 +1,5 @@
 // Invitations (#117): registration only by invitation.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { Row } from './rows.ts';
@@ -95,3 +96,15 @@ export const repository = {
 export const roundReset = [
   { keeps: ['invitations'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'invitations',
+    how: 'deleteWhere',
+    order: 30,
+    where: 'email = @email',
+    holds: { email: 'email' },
+    why: 'the invitations to the e-mail of the account; one it created loses its creator (SET NULL)',
+  },
+] satisfies readonly AccountDeletion[];

@@ -1,91 +1,55 @@
+import { turnHomeAt } from '../core/holding.ts';
+import { ACCOUNT_DELETIONS } from './account-deletion.gen.ts';
+import { forgetNameInAnnouncements } from './announcements.ts';
 import { passwordMatches } from './auth.ts';
+import { runDeletion } from './db/account-deletion.ts';
 import type { User } from './db/repos/players.ts';
-import { coords, type Ctx, fail, str } from './game/context.ts';
-
-// Spy activity reports stored before the grimdark naming (#94) keep their
-// classic title, so both titles are matched. Battle reports are matched by
-// the names in their body, whatever their title says.
-function removeLinkedReports(ctx: Ctx, user: User): void {
-  const db = ctx.db;
-  const reports = db
-    .prepare(
-      `
-    DELETE FROM reports
-    WHERE EXISTS (SELECT 1 FROM json_each(body, '$.participants') WHERE value = @id)
-      OR json_extract(body, '$.attName') = @name
-      OR json_extract(body, '$.defName') = @name
-      OR (type = 'info' AND (
-        title = 'Lieferung von ' || @name
-        OR (title IN ('Auspex-Aktivität', 'Spionageaktivität') AND instr(json_extract(body, '$.text'),
-          'Eine fremde Flotte von ' || @name || ' [') = 1)
-      ))
-    RETURNING id
-  `,
-    )
-    .all({ id: user.id, name: user.name }) as { id: string }[];
-
-  const deleteTransport = db.prepare(`
-    DELETE FROM reports WHERE type = 'info'
-      AND title = 'Transport erreicht ' || ?
-      AND instr(json_extract(body, '$.text'), ' ' || ? || ' und liefert ') > 0
-    RETURNING id
-  `);
-  for (const planet of ctx.planets.all().filter((p) => p.owner === user.id)) {
-    const position = coords(planet);
-    reports.push(
-      ...(deleteTransport.all(position, position) as { id: string }[]),
-    );
-  }
-  const removePush = db.prepare(
-    "DELETE FROM push_jobs WHERE kind = 'messages' AND event_key = ?",
-  );
-  for (const report of reports) removePush.run(report.id);
-}
+import { type Ctx, fail, str } from './game/context.ts';
+import { turnBack } from './game/missions.ts';
 
 /**
- * Fleets of other players on their way to the account's planets turn back;
- * one that holds there (#55) flies home as if called back now.
+ * Fleets of other players on their way to the account's planets, or holding
+ * there (#55), turn home by the rule of the core (#578, `turnHomeAt`): one
+ * that holds or has arrived flies home as at the end of its holding time,
+ * one on its way like a recall. The target is gone, so they fly to where
+ * they came from.
  */
 function detachIncomingFleets(ctx: Ctx, user: User): void {
   const now = ctx.now();
-  ctx.db
-    .prepare(
-      `
-    UPDATE fleets SET state = 'back',
-      ret = CASE state WHEN 'out' THEN ? + max(0, min(?, arr) - dep)
-        WHEN 'hold' THEN ? + arr - dep ELSE ret END,
-      recalled = CASE WHEN state = 'back' THEN recalled ELSE 1 END,
-      to_planet = from_planet, to_g = from_g, to_s = from_s, to_p = from_p
-    WHERE owner != ? AND to_planet IN (SELECT id FROM planets WHERE owner = ?)
-  `,
-    )
-    .run(now, now, now, user.id, user.id);
+  const owned = new Set(
+    ctx.planets
+      .all()
+      .filter((p) => p.owner === user.id)
+      .map((p) => p.id),
+  );
+  for (const f of ctx.fleets.all()) {
+    // The account's own fleets go with it (cascade), whatever is done here.
+    if (!owned.has(f.to)) continue;
+    // One already on its way home keeps its return; it only points home.
+    if (f.state !== 'back') turnBack(ctx, f, turnHomeAt(f, now));
+    ctx.fleets.pointHome(f.id);
+  }
 }
 
 /**
  * The account and everything that hangs on it (#191): the player's own
  * deletion and the admin's (#541) run this same code, so both leave the same
- * database.
+ * database. What happens to each table is what its module declares
+ * (`accountDeletion`, db/account-deletion.ts, #578); this function names no
+ * table. The name in the admin's server messages becomes „Gelöschter
+ * Spieler“ (announcements.ts, #590).
  */
 function removeAccount(ctx: Ctx, user: User): void {
   ctx.tx(() => {
-    const db = ctx.db;
     detachIncomingFleets(ctx, user);
-    removeLinkedReports(ctx, user);
-    db.prepare('DELETE FROM guilds WHERE founder = ?').run(user.id);
-    db.prepare('DELETE FROM invitations WHERE email = ?').run(user.email);
-    db.prepare('DELETE FROM audit_events WHERE actor = ? OR target = ?').run(
-      user.id,
-      user.id,
-    );
-    db.prepare(
-      `
-      DELETE FROM passkey_challenges WHERE session_hash IN (
-        SELECT token_hash FROM sessions WHERE user_id = ?
-      )
-    `,
-    ).run(user.id);
-    db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+    runDeletion(ctx.db, ACCOUNT_DELETIONS, {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    });
+    // The admin's free text names a player by the name only (#590).
+    forgetNameInAnnouncements(ctx.db, user.name);
+    ctx.players.delete(user.id);
   });
 }
 

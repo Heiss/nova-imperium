@@ -1,3 +1,4 @@
+import type { AccountDeletion } from './db/account-deletion.ts';
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -203,3 +204,16 @@ export function removePasskey(
 export const roundReset = [
   { keeps: ['passkeys', 'passkey_challenges'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  { table: 'passkeys', how: 'cascade', why: 'the passkeys of the account' },
+  {
+    table: 'passkey_challenges',
+    how: 'deleteWhere',
+    order: 70,
+    where:
+      'session_hash IN (SELECT token_hash FROM sessions WHERE user_id = @id)',
+    why: 'the open challenges of its sessions, before the sessions go',
+  },
+] satisfies readonly AccountDeletion[];

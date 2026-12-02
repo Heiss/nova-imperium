@@ -256,6 +256,9 @@ describe('upgrade to migration 20', () => {
   it('deletes the chat with its guild and anonymises the messages of a deleted account', () => {
     const db = oldDatabase();
     migrate(db, throughNumber(20));
+    // The deletion of today runs on the database of today: it follows the
+    // declarations of every table (#578), the later ones too.
+    migrate(db, MIGRATIONS);
     const ctx = testCtx(1_000_000, 42, db);
     ctx.guilds.addChat('g1', 'u_Cora', 1, 'von Cora');
     ctx.guilds.addChat('g1', 'u_Anna', 2, 'von Anna');

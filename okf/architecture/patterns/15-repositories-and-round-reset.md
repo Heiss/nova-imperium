@@ -42,3 +42,43 @@ description: 'A repository exports repository, the tables a new round empties or
   guilds 20 (guilds off) and their chats 30, fleets 40, debris 50, last
   targets 60, surveys 70, market 80, push jobs 90, attack union invites 100,
   achievements 110.
+* **[E]** The deletion of an account (owner, 2026-12-01, #578): every table
+  declares what the deletion of an account does to it, in its module, like
+  the round reset (`cascade | setNull | deleteWhere | keepUntilRoundEnd |
+  keepAnonymised`); a test seeds a row of the account in every table of the
+  schema, deletes it and fails with „table X still holds a row of the
+  deleted account; declare accountDeletion in its module“. Every report
+  that names a player stores the ids of the players it names
+  (`participants`); the deletion finds reports only by them, never by a
+  title or a name.
+* **[V]** As built (#578): a file of `src/server` exports `accountDeletion`,
+  a list of `{ table, how, why, holds? }` (`src/server/db/account-deletion.ts`);
+  `deleteWhere` adds `order` and `where` (SQL with `@id`, `@name`,
+  `@email`), `setNull` optional `columns` without a foreign key; `holds`
+  names the columns that hold a player without a foreign key (`id`, `name`,
+  `email`, or `participants` in a JSON body). The list is
+  `src/server/account-deletion.gen.ts` (`ACCOUNT_DELETIONS`);
+  `removeAccount` (`src/server/delete-account.ts`) turns the fleets of
+  others to the account's planets home by the core rule (`turnHomeAt`), runs
+  `runDeletion` (the deletions by their order, then the columns set to NULL)
+  and deletes the account; it names no table. Orders: push jobs of the
+  reports 5, reports 10, guilds 20, invitations 30, audit 40, last targets
+  50, mail queue 60, passkey challenges 70.
+  `src/server/delete-account.schema.test.ts` seeds a marked row in every
+  table twice, once linked to the deleted account and once linked to the
+  other player with only the `holds` columns naming it, and requires that
+  no row still holds the account unless its table is `keepUntilRoundEnd`
+  (today `score_pass`), and that every table of the schema is declared
+  once. `ReportInput` requires `participants` (`[]` for a report that names
+  nobody else); the context of the tests refuses a report that names a
+  player besides its recipient without them in `participants`
+  (`src/server/test-helpers.ts`), so a producer that forgets one fails its
+  own tests.
+* **[V]** The admin's server messages (#590, coordinator for the owner,
+  2026-12-01): their text is the admin's free text, so it names a player by
+  the name only and has no `participants`. `removeAccount` replaces the
+  deleted player's name, as it was at the deletion, case-sensitive and as a
+  whole word (no letter, digit or `_` right before or after it), by
+  „Gelöschter Spieler“ in every report titled „Servernachricht“ and in every
+  push of one still waiting (`src/server/announcements.ts`). The guard of the
+  tests lets a server message name a player.

@@ -166,6 +166,7 @@ export function announceUpdate(ctx: Ctx, news: News): number {
           type: 'info',
           title: `Neu in Version ${version}`,
           text,
+          participants: [],
           // The browser shows the lines and a link to „Neuigkeiten“.
           news: version,
         },

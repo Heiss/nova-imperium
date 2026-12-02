@@ -5,6 +5,7 @@
 // src/server/game/private-messages.ts checks every action. A message is
 // delivered to two views: each side can hide it from its own view, and the row
 // goes once both did.
+import type { AccountDeletion } from '../account-deletion.ts';
 import { PM_HISTORY, PM_PAGE } from '../../../core/private-messages.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -409,3 +410,27 @@ export const roundReset = [
   { order: 120, clears: ['private_messages', 'message_reports'] },
   { keeps: ['message_blocks', 'message_options'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'private_messages',
+    how: 'setNull',
+    why: 'a conversation stays for the other player; the account leaves it',
+  },
+  {
+    table: 'message_reports',
+    how: 'setNull',
+    why: 'a reported message stays for the admin; the account leaves it',
+  },
+  {
+    table: 'message_blocks',
+    how: 'cascade',
+    why: 'the blocks of and against the account',
+  },
+  {
+    table: 'message_options',
+    how: 'cascade',
+    why: 'the message options of the account',
+  },
+] satisfies readonly AccountDeletion[];

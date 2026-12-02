@@ -106,10 +106,20 @@ function turnHome(ctx: Ctx, f: Fleet, at: number = ctx.now()): void {
   turnBack(ctx, f, turnHomeAt(f, at));
 }
 
+/**
+ * The players a report about the hold `f` concerns (#578): its guest and,
+ * while the place is there, its host, whoever of them the report names.
+ */
+export function partiesOf(ctx: Ctx, f: Fleet): string[] {
+  const host = ctx.planets.get(f.to)?.owner;
+  return host === undefined ? [f.owner] : [f.owner, host];
+}
+
 /** An info report about a hold to `uid`, pushed under „Wachen“ (#440, 243b and 283a). */
 function holdReport(
   ctx: Ctx,
   uid: string,
+  f: Fleet,
   at: number,
   title: string,
   text: string,
@@ -117,7 +127,7 @@ function holdReport(
   addReport(
     ctx,
     uid,
-    { time: at, type: 'info', title, text },
+    { time: at, type: 'info', title, text, participants: partiesOf(ctx, f) },
     { topic: 'holds' },
   );
 }
@@ -139,6 +149,7 @@ export function sendHome(ctx: Ctx, f: Fleet, at: number = ctx.now()): void {
       time: at,
       type: 'info',
       title: `Wache heimgeschickt ${coords(f.toC)}`,
+      participants: partiesOf(ctx, f),
       text: `Deine Wache bei ${placeOf(ctx, f)} wurde heimgeschickt: Der Gastgeber hat den Urlaubsmodus begonnen.`,
     },
     { topic: 'fleet' },
@@ -180,6 +191,7 @@ export function endNotAllowed(
   holdReport(
     ctx,
     f.owner,
+    f,
     at,
     `${HOLD_REPORT_TITLE.notAllowed} ${coords(f.toC)}`,
     `Deine Wache bei ${placeOf(ctx, f)} kehrt zurück: ${HOLD_REASON_TEXT[reason]}.`,
@@ -207,6 +219,7 @@ export function holdLaunched(ctx: Ctx, f: Fleet, host: string): void {
   holdReport(
     ctx,
     host,
+    f,
     f.dep,
     `${HOLD_REPORT_TITLE.launch} ${coords(f.toC)}`,
     `${playerOf(ctx, f.owner).name} schickt eine Wache zu ${placeOf(ctx, f)}. Ankunft: ${lockEndText(f.arr)}.`,
@@ -218,6 +231,7 @@ export function holdArrived(ctx: Ctx, f: Fleet, host: string): void {
   holdReport(
     ctx,
     host,
+    f,
     f.arr,
     `${HOLD_REPORT_TITLE.arrival} ${coords(f.toC)}`,
     `${playerOf(ctx, f.owner).name} hält mit einer Flotte Wache bei ${placeOf(ctx, f)} bis ${lockEndText(holdEnd(f))}.`,
@@ -246,6 +260,7 @@ const sendAway: Handler<'sendAway'> = (ctx, u, d) => {
   holdReport(
     ctx,
     f.owner,
+    f,
     t,
     `${HOLD_REPORT_TITLE.sentAway} ${coords(f.toC)}`,
     `${u.name} hat deine Wache bei ${placeOf(ctx, f)} weggeschickt. Deine Flotte kehrt zurück.`,

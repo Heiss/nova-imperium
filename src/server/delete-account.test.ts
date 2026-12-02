@@ -5,6 +5,7 @@ import {
   deleteAccount,
   forgetDeletedNames,
 } from './delete-account.ts';
+import { announce } from './game/admin.ts';
 import { GameError } from './game/context.ts';
 import { addPlanet, addUser, testCtx } from './test-helpers.ts';
 
@@ -25,12 +26,13 @@ function setup() {
   return { ctx, gone, stay, home, other };
 }
 
-const transport = (id: string, at: string) => ({
+const transport = (id: string, at: string, participants: string[]) => ({
   id,
   time: 1,
   type: 'info' as const,
   title: `Transport erreicht ${at}`,
   text: `Deine Flotte erreicht ${at} und liefert 10 Metall.`,
+  participants,
 });
 
 function fleet(over: Partial<Fleet>): Fleet {
@@ -65,10 +67,14 @@ describe('deleteAccount', () => {
     expect(ctx.players.get(gone.id)).not.toBeNull();
   });
 
-  it('removes transport reports to its own planets only, with their push jobs', () => {
+  it('removes the reports that name it by their participants, with their push jobs (#578)', () => {
     const { ctx, gone, stay, home, other } = setup();
-    ctx.reports.add(stay.id, transport('to-gone', '[1:1:4]'), 10);
-    ctx.reports.add(stay.id, transport('to-stay', '[1:1:9]'), 10);
+    ctx.reports.add(
+      stay.id,
+      transport('to-gone', '[1:1:4]', [stay.id, gone.id]),
+      10,
+    );
+    ctx.reports.add(stay.id, transport('to-stay', '[1:1:9]', [stay.id]), 10);
     const db = ctx.db;
     db.prepare("INSERT INTO push_subscriptions VALUES ('e', ?, 'k', 'a')").run(
       stay.id,
@@ -93,47 +99,41 @@ describe('deleteAccount', () => {
     ]);
   });
 
-  it('removes its spy and battle reports under the old and the new titles (#94)', () => {
+  it('finds reports only by their participants, never by a title or a name (owner, 2026-12-01, #578)', () => {
     const { ctx, gone, stay } = setup();
-    const spy = (id: string, title: string, name: string) => ({
+    const report = (id: string, title: string, participants: string[]) => ({
       id,
       time: 1,
       type: 'info' as const,
       title,
-      text: `Eine fremde Flotte von ${name} [1:1:4] wurde in der Nähe deines Planeten Heim [1:1:9] gesichtet.`,
+      text: participants.includes(gone.id)
+        ? 'Eine fremde Flotte von Gone [1:1:4] wurde gesichtet.'
+        : 'Eine fremde Flotte wurde gesichtet.',
+      participants,
     });
-    const battle = (id: string, title: string, attName: string) => ({
-      id,
-      time: 1,
-      type: 'battle' as const,
-      title,
-      attName,
-      defName: 'Stay',
-    });
-    // Reports stored before the grimdark naming keep their classic titles.
-    ctx.reports.add(stay.id, spy('old-spy', 'Spionageaktivität', 'Gone'), 10);
-    ctx.reports.add(stay.id, spy('new-spy', 'Auspex-Aktivität', 'Gone'), 10);
-    ctx.reports.add(stay.id, spy('other-spy', 'Auspex-Aktivität', 'Else'), 10);
     ctx.reports.add(
       stay.id,
-      spy('other-title', 'Lieferung von Else', 'Gone'),
+      report('named', 'Auspex-Aktivität', [gone.id]),
       10,
     );
     ctx.reports.add(
       stay.id,
-      battle('old-hit', 'Angriff auf Heim [1:1:9] durch Gone', 'Gone'),
+      report('both', 'Kampfbericht', [stay.id, gone.id]),
       10,
     );
+    // A report stored before #578 without participants is found by nothing
+    // (the migration gives the known ones theirs); written past the guard of
+    // the tests, which refuses such a report.
+    ctx.db
+      .prepare(
+        "INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES ('title-only', ?, 1, 98, 'info', 'Lieferung von Gone', '{\"text\":\"Gone\"}')",
+      )
+      .run(stay.id);
     ctx.reports.add(
       stay.id,
-      battle(
-        'new-hit',
-        'Feindkontakt! Heim [1:1:9] wird von Gone angegriffen',
-        'Gone',
-      ),
+      report('other', 'Auspex-Aktivität', [stay.id]),
       10,
     );
-
     deleteAccount(ctx, gone, 'secret1');
 
     expect(
@@ -141,7 +141,52 @@ describe('deleteAccount', () => {
         .ofPlayer(stay.id)
         .map((r) => r.id)
         .sort(),
-    ).toEqual(['other-spy', 'other-title']);
+    ).toEqual(['other', 'title-only']);
+  });
+
+  it('writes „Gelöschter Spieler“ for its name in the server messages and their waiting pushes (#590)', () => {
+    const { ctx, gone, stay } = setup();
+    const third = addUser(ctx, 'Goner');
+    const db = ctx.db;
+    db.prepare("INSERT INTO push_subscriptions VALUES ('e', ?, 'k', 'a')").run(
+      stay.id,
+    );
+    announce(ctx, 'Glückwunsch an Gone und Gonerich, nicht an gone.');
+    announce(ctx, 'Gonerich gewinnt.');
+    // Another report of the same words that is no server message stays;
+    // written past the guard of the tests, which refuses it.
+    db.prepare(
+      "INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES ('own', ?, 1, 97, 'info', 'Notiz', '{\"text\":\"Gone\"}')",
+    ).run(stay.id);
+    const texts = (id: string) =>
+      ctx.reports
+        .ofPlayer(id)
+        .map((r) => `${r.title}: ${(r as { text?: string }).text}`)
+        .sort();
+
+    deleteAccount(ctx, gone, 'secret1');
+
+    const after = [
+      'Notiz: Gone',
+      'Servernachricht: Glückwunsch an Gelöschter Spieler und Gonerich, nicht an gone.',
+      'Servernachricht: Gonerich gewinnt.',
+    ];
+    expect(texts(stay.id)).toEqual(after);
+    expect(texts(third.id)).toEqual(after.slice(1));
+    expect(
+      db.prepare('SELECT body FROM push_jobs ORDER BY body').pluck().all(),
+    ).toEqual([after[1], after[2]]);
+  });
+
+  it('finds a name with a quote or a backslash in a server message too (#590)', () => {
+    const ctx = testCtx();
+    const gone = addUser(ctx, 'Ö"\\x');
+    const stay = addUser(ctx, 'Stay');
+    announce(ctx, 'Tschüss Ö"\\x.');
+    deleteAccount(ctx, gone, 'secret1');
+    expect(ctx.reports.ofPlayer(stay.id)).toMatchObject([
+      { text: 'Tschüss Gelöschter Spieler.' },
+    ]);
   });
 
   it('sends fleets on their way to its planets home', () => {
@@ -157,7 +202,8 @@ describe('deleteAccount', () => {
     ctx.fleets.save(
       fleet({ id: 'elsewhere', to: 'p1_1_9', toC: { g: 1, s: 1, p: 9 } }),
     );
-    // A fleet that holds there (#55) is home after the time of its flight.
+    // A fleet that holds there (#55) is home after the time of its flight,
+    // by the rule of the core (#578, turnHomeAt): no recall mark.
     ctx.fleets.save(
       fleet({
         id: 'hold',
@@ -174,7 +220,7 @@ describe('deleteAccount', () => {
 
     expect(ctx.fleets.get('hold')).toMatchObject({
       state: 'back',
-      recalled: true,
+      recalled: false,
       ret: now + 600,
       to: 'p1_1_9',
     });
@@ -187,9 +233,11 @@ describe('deleteAccount', () => {
       to: 'p1_1_9',
       toC: { g: 1, s: 1, p: 9 },
     });
+    // One that arrived but was not yet handled flies home from its arrival
+    // (#578, the core's homeAt).
     expect(ctx.fleets.get('late')).toMatchObject({
       state: 'back',
-      ret: now + 800,
+      ret: now + 700,
     });
     expect(ctx.fleets.get('back')).toMatchObject({
       state: 'back',
@@ -247,7 +295,11 @@ function richWorld() {
   const w = setup();
   const boss = addUser(w.ctx, 'Boss', { admin: true });
   const db = w.ctx.db;
-  w.ctx.reports.add(w.stay.id, transport('to-gone', '[1:1:4]'), 10);
+  w.ctx.reports.add(
+    w.stay.id,
+    transport('to-gone', '[1:1:4]', [w.stay.id, w.gone.id]),
+    10,
+  );
   w.ctx.fleets.save(fleet({}));
   db.prepare(
     "INSERT INTO guilds (id, tag, name, description, founder) VALUES ('g1', 'GG', 'Gilde', '', ?)",

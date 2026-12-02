@@ -108,6 +108,7 @@ function notStarted(ctx: Ctx, row: Union, at: number, text: string): void {
       time: at,
       type: 'info',
       title: NOT_STARTED.title(coords(row.toC)),
+      participants: [],
       text,
     },
     { topic: 'fleet' },

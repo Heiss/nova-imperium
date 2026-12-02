@@ -17,6 +17,7 @@ import { openDatabase, type Db } from './db/database.ts';
 import type { User } from './db/repos/players.ts';
 import { Store } from './db/store.ts';
 import { createCtx, type Ctx } from './game/context.ts';
+import { ANNOUNCEMENT_TITLE } from './announcements.ts';
 
 export interface TestCtx extends Ctx {
   clock: { t: number };
@@ -97,6 +98,51 @@ export const loose = <K extends ActionName>(input: object): Wire<K> =>
 const testDataKey = Buffer.alloc(32, 7);
 const testVault = createVault(testDataKey);
 
+/** A name as a whole word, its letters escaped. */
+const wholeWord = (name: string): RegExp =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}_])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`,
+    'u',
+  );
+
+/**
+ * Every report a test writes is checked (#578): a player other than its
+ * recipient whose name stands in the report must be among its
+ * `participants`, so the deletion of that account finds the report, and
+ * every participant is a player. A producer that forgets one, or names a
+ * wrong one, fails its own tests. A server message is the admin's free
+ * text: the deletion rewrites a name in it instead (announcements.ts, #590).
+ */
+function guardParticipants(store: Store): void {
+  const reports = store.repos.reports;
+  const add = reports.add.bind(reports);
+  reports.add = (uid, report, keep) => {
+    const { participants = [], ...rest } = report as typeof report & {
+      participants?: readonly string[];
+    };
+    const words =
+      report.title === ANNOUNCEMENT_TITLE ? '' : JSON.stringify(rest);
+    const players = store.repos.players.all();
+    const unknown = participants.filter(
+      (id) => !players.some((player) => player.id === id),
+    );
+    if (unknown.length)
+      throw new Error(
+        `The report „${report.title}“ to ${uid} has participants that are no players: ${unknown.join(', ')} (#578).`,
+      );
+    for (const player of players)
+      if (
+        player.id !== uid &&
+        !participants.includes(player.id) &&
+        wholeWord(player.name).test(words)
+      )
+        throw new Error(
+          `The report „${report.title}“ to ${uid} names ${player.name} (${player.id}) without them in participants (#578).`,
+        );
+    add(uid, report, keep);
+  };
+}
+
 export function testCtx(start = 1_000_000, seed = 42, db?: Db): TestCtx {
   const clock = { t: start };
   let n = 0;
@@ -105,6 +151,7 @@ export function testCtx(start = 1_000_000, seed = 42, db?: Db): TestCtx {
   const statements = statementCache(db);
   if (own) statements.on();
   const store = new Store(db);
+  guardParticipants(store);
   return {
     ...createCtx(store, {
       now: () => clock.t,

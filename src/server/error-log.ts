@@ -3,6 +3,7 @@
 // log (purgeAudit). Every text is scrubbed before it is stored: no
 // passwords, session or invitation tokens, email login codes or email
 // addresses; request bodies are never stored.
+import type { AccountDeletion } from './db/account-deletion.ts';
 import { CLIENT_ERROR_KINDS, ERROR_FIELDS as MAX } from '../core/error-log.ts';
 import { DAY, pageWindow } from './audit.ts';
 import type { User } from './db/repos/players.ts';
@@ -340,3 +341,8 @@ export function errorPage(ctx: Ctx, body: Record<string, unknown>) {
 export const roundReset = [
   { keeps: ['error_events'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  { table: 'error_events', how: 'cascade', why: 'the errors of the account' },
+] satisfies readonly AccountDeletion[];
