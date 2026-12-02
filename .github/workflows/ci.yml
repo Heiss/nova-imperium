@@ -110,10 +110,8 @@ jobs:
       proof-mutation: ${{ steps.proof.outputs.proof-mutation }}
       proof-compose: ${{ steps.proof.outputs.proof-compose }}
       proof-site: ${{ steps.proof.outputs.proof-site }}
-      proof-security: ${{ steps.proof.outputs.proof-security }}
+      proof-static: ${{ steps.proof.outputs.proof-static }}
       proof-migrations: ${{ steps.proof.outputs.proof-migrations }}
-      proof-workflows: ${{ steps.proof.outputs.proof-workflows }}
-      proof-redos: ${{ steps.proof.outputs.proof-redos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
@@ -156,7 +154,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if proofs=$(node scripts/already-tested.ts decide "$HEAD_SHA" "$BRANCH"); then
-            grep -E '^proof-(check|e2e|mutation|compose|site|security|migrations|workflows|redos)=' <<< "$proofs" >> "$GITHUB_OUTPUT" || true
+            grep -E '^proof-(check|e2e|mutation|compose|site|static|migrations)=' <<< "$proofs" >> "$GITHUB_OUTPUT" || true
           else
             echo "::warning::No lookup of an earlier run: this push runs everything."
           fi
@@ -1164,14 +1162,23 @@ jobs:
         if: always()
         run: docker compose down --volumes
 
-  # Secrets in the history (of a pull request its own commits, 143a) and
-  # known holes in the production dependencies. Runs for every change,
-  # documentation included.
-  security:
-    name: Secrets and dependencies
+  # The checks of the sources that need no build, in one job instead of
+  # three (one runner, one checkout, one install; owner, 2026-12-01, #610):
+  # secrets in the history (of a pull request its own commits, 143a), known
+  # holes in the production dependencies, the workflows themselves
+  # (actionlint: syntax, expressions, shell; zizmor: security, e.g. unpinned
+  # actions, persisted credentials) and regular expressions that take
+  # polynomial or exponential time (eslint-plugin-redos,
+  # eslint.redos.config.js; #367, owner, 2026-11-25, 80a/81a; the ESLint cache
+  # is kept per lockfile and configuration, so only changed files are checked
+  # again). Runs for every change, documentation included. CodeQL stays its
+  # own job: its action needs it; the documentation website stays its own
+  # job, whose proof says that it was built.
+  static:
+    name: Secrets, dependencies, workflows and ReDoS
     # Not for a draft (#606).
     needs: changes
-    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-security == ''
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-static == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1224,6 +1231,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: No known high or critical holes in the production dependencies
         run: pnpm audit --audit-level high
+      - name: ESLint cache of the ReDoS lint
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/eslint-redos
+          key: redos-${{ hashFiles('pnpm-lock.yaml', 'eslint.redos.config.js', 'eslint.config.js') }}-${{ github.sha }}
+          restore-keys: redos-${{ hashFiles('pnpm-lock.yaml', 'eslint.redos.config.js', 'eslint.config.js') }}-
+      - run: pnpm lint:redos
+      - name: actionlint
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo \
+            rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pipx run zizmor==1.33.1 --format github .github/workflows
 
   # A migration on main is never removed or changed and keeps its ID;
   # existing databases would skip it silently. A new migration sorts after
@@ -1290,57 +1312,6 @@ jobs:
             fi
             node .github/scripts/migrations-gate.mjs "$BASE" "$RELEASE"
           fi
-
-  # The workflows themselves: actionlint (syntax, expressions, shell) and
-  # zizmor (security, e.g. unpinned actions, persisted credentials).
-  # Runs for every change, documentation included.
-  workflows:
-    name: Workflow lint
-    # Not for a draft (#606).
-    needs: changes
-    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-workflows == ''
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: actionlint
-        run: |
-          docker run --rm -v "$PWD:/repo:ro" -w /repo \
-            rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
-      - name: zizmor
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: pipx run zizmor==1.33.1 --format github .github/workflows
-
-  # Regular expressions that take polynomial or exponential time
-  # (eslint-plugin-redos, eslint.redos.config.js; #367, owner, 2026-11-25,
-  # 80a/81a). Runs for every change, like the workflow lint. The ESLint
-  # cache is kept per lockfile and configuration, so only changed files are
-  # checked again.
-  redos:
-    name: ReDoS lint
-    # Not for a draft (#606).
-    needs: changes
-    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-redos == ''
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: ESLint cache of the ReDoS lint
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules/.cache/eslint-redos
-          key: redos-${{ hashFiles('pnpm-lock.yaml', 'eslint.redos.config.js', 'eslint.config.js') }}-${{ github.sha }}
-          restore-keys: redos-${{ hashFiles('pnpm-lock.yaml', 'eslint.redos.config.js', 'eslint.config.js') }}-
-      - run: pnpm lint:redos
 
   # Static analysis. A finding of security severity 7.0 or more blocks. Runs
   # for every change, documentation included: the ruleset of main waits for a
@@ -1410,10 +1381,8 @@ jobs:
     needs:
       [
         changes,
-        security,
+        static,
         migrations,
-        workflows,
-        redos,
         codeql,
         fragments,
         sources,
@@ -1450,10 +1419,8 @@ jobs:
       - name: Evaluate the result
         env:
           CHANGES: ${{ needs.changes.result }}
-          SECURITY: ${{ needs.security.result }}
+          STATIC: ${{ needs.static.result }}
           MIGRATIONS: ${{ needs.migrations.result }}
-          WORKFLOWS: ${{ needs.workflows.result }}
-          REDOS: ${{ needs.redos.result }}
           SCOPE: ${{ needs.changes.outputs.scope }}
           CODE: ${{ needs.changes.outputs.code }}
           IMAGE: ${{ needs.changes.outputs.image }}
@@ -1477,10 +1444,8 @@ jobs:
           PROOF_MUTATION: ${{ needs.changes.outputs.proof-mutation }}
           PROOF_COMPOSE: ${{ needs.changes.outputs.proof-compose }}
           PROOF_SITE: ${{ needs.changes.outputs.proof-site }}
-          PROOF_SECURITY: ${{ needs.changes.outputs.proof-security }}
+          PROOF_STATIC: ${{ needs.changes.outputs.proof-static }}
           PROOF_MIGRATIONS: ${{ needs.changes.outputs.proof-migrations }}
-          PROOF_WORKFLOWS: ${{ needs.changes.outputs.proof-workflows }}
-          PROOF_REDOS: ${{ needs.changes.outputs.proof-redos }}
           EVENT: ${{ github.event_name }}
           BRANCH: ${{ github.ref_name }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
@@ -1519,10 +1484,8 @@ jobs:
           # The cheap jobs too: a push skips them with the proof of the pull
           # request that ran them on the identical tree (owner, 2026-12-02,
           # #655); CodeQL has its own rules.
-          require_success_or_proof "Secrets and dependencies" "$SECURITY" "$PROOF_SECURITY"
+          require_success_or_proof "Secrets, dependencies, workflows and ReDoS" "$STATIC" "$PROOF_STATIC"
           require_success_or_proof "Migrations append-only" "$MIGRATIONS" "$PROOF_MIGRATIONS"
-          require_success_or_proof "Workflow lint" "$WORKFLOWS" "$PROOF_WORKFLOWS"
-          require_success_or_proof "ReDoS lint" "$REDOS" "$PROOF_REDOS"
           require_success "CodeQL" "$CODEQL"
 
           # A push to main runs no mutation job ("nightly", #370, 200a); a
