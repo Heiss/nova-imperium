@@ -565,7 +565,7 @@ src/core/battle-reference.test.ts 52
 src/core/battle.test.ts 117
 src/core/battle.ts 39
 src/core/bot-brake.test.ts 11
-src/core/bot-brake.ts 23
+src/core/bot-brake.ts 25
 src/core/bot-hints.test.ts 19
 src/core/bot-hints.ts 18
 src/core/cancel-order.test.ts 82
