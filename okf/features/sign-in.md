@@ -65,8 +65,9 @@ gave `0`). Own pull request after #395 (98a).
   it set up the mail code is off for the account (102a); a lost
   authenticator is reset only by the admin (103c); „Passwort vergessen“ with
   an authenticator asks for its code too (104). **[E]** The secret is stored
-  plain in the database, like the VAPID key, never in the journal, the audit
-  log, the error log, an export or the state (127a). **[V]** Own RFC 6238 on
+  sealed with AES-256-GCM under the data key (#620, owner, 2026-12-01, which
+  replaces 127a: plain in the database), never in the journal, the audit log,
+  the error log, an export or the state. **[V]** Own RFC 6238 on
   node:crypto (SHA-1, 6 digits, 30 s, ±1 step, five attempts, a used step
   refused again); the QR code by `qrcode-generator` on the client after the
   supply-chain check, pinned exactly.
@@ -133,3 +134,21 @@ gave `0`). Own pull request after #395 (98a).
     takes it from the password field of the form above the list.
   * The code of the app is compared with `timingSafeEqual`, every step of the
     window, whatever fits.
+* **[E]** The data key (#620, owner, 2026-12-01): the TOTP secrets and the VAPID
+  private key are sealed with AES-256-GCM under a key from the secret file
+  `NOVA_DATA_KEY_FILE` (`secrets/data_key` in Compose, 32 random bytes as
+  base64, made by `docker/init-env.sh` with `umask 077`), never stored in
+  `/data` (the plain variable `NOVA_DATA_KEY` is accepted for throwaway test
+  runs only: the E2E server and the check without AVX; `compose.yaml` passes
+  the file alone); a server without it does not start and the error says how to make
+  it. **[V]** Also the auth secret of a push device (`p256dh` is a public key
+  and stays plain). **[V]** No migration: the columns are text, a sealed value
+  is `enc:v1:` and base64url of nonce, cipher text and tag, the place
+  (`totp:<account>`, `push_keys:1`, `push_subscriptions:<endpoint>`) is
+  authenticated with it; what an older server stored plain is sealed at the
+  start (`src/server/seal-stored.ts`, once, idempotent) and read as it is
+  until then. The key must be backed up apart from the data
+  (`docs/operations.md`): without it the secrets are lost and players set up
+  the app again. Older automatic backups (`nova.sqlite.vN.bak`) and tarballs
+  from before the first start with the key still hold plain secrets.
+* **[V]** A key that does not fit (review of #632): at the start the server opens every sealed value of `totp`, `push_keys` and `push_subscriptions` and refuses to start on the first that does not open, exit 1, with the place named and „restore the old secrets/data_key“; the database stays as it was and nothing plain is sealed before the check passes (`checkStoredSecrets`, `WrongDataKey`). A realistic cause is a restored volume on a new host where `docker/init-env.sh` made a new `secrets/data_key`.
