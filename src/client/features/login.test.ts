@@ -240,6 +240,26 @@ describe('the name at the registration (#581)', () => {
   });
 });
 
+describe('the name at the registration is cleaned as on the server (review of #663)', () => {
+  it('refuses a name whose invisible characters leave less than the shortest, as the server does', async () => {
+    Object.assign(client.ui, {
+      auth: 'register',
+      invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
+    });
+    // The zero-width space, the soft hyphen and a right-to-left mark stay in
+    // the field, the server takes them out: the verdict must be the same.
+    for (const typed of ['A\u200b', 'A\u00ad', '\u202eA']) {
+      fields['#a_name'] = { value: typed };
+      const context = fakeCtx();
+      await forms(context).authform!();
+      expect(context.api, typed).not.toHaveBeenCalled();
+      expect(context.toast, typed).toHaveBeenCalledWith(
+        PLAYER_NAME_ERROR.short,
+      );
+    }
+  });
+});
+
 describe('the too long names at the registration (#581)', () => {
   it('refuses a too long name and a too long planet name before sending, with their words', async () => {
     Object.assign(client.ui, {

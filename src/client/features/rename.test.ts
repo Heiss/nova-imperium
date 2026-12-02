@@ -54,6 +54,14 @@ describe('renaming a planet or a moon', () => {
     expect(ctx.act).not.toHaveBeenCalled();
   });
 
+  it('cleans the name as the server does: only invisible characters is empty (review of #663)', () => {
+    const context = fakeCtx();
+    field.value = '\u200b\u00ad';
+    clientFeature.acts(context).doRename();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenCalledWith(PLANET_NAME_ERROR.empty);
+  });
+
   it('names the refusal of the server before sending: empty or too long (#581)', () => {
     const context = fakeCtx();
     field.value = '   ';

@@ -5,6 +5,7 @@
 // same functions where it hides what the own rank may not do. The rank rules
 // themselves stay in guild-ranks.ts (#163) and are the parts used here.
 // Finding the acting member and its guild stays on the server (`actor`).
+import { clean } from './clean-text.ts';
 import {
   assignError,
   belowLeitung,
@@ -49,16 +50,14 @@ export interface GuildProfile {
 /** A refused profile: the tag, the name, the text, or tag or name taken. */
 export type ProfileError = 'tag' | 'name' | 'text' | 'taken';
 
-/** The profile of a guild as typed: the tag in upper case, all trimmed. */
+/** The profile of a guild as typed: the tag in upper case, the tag and the name cleaned as on the server, all trimmed. */
 export const typedProfile = (typed: {
   tag: unknown;
   name: unknown;
   description: unknown;
 }): GuildProfile => ({
-  tag: String(typed.tag ?? '')
-    .trim()
-    .toUpperCase(),
-  name: String(typed.name ?? '').trim(),
+  tag: clean(typed.tag).toUpperCase(),
+  name: clean(typed.name),
   description: String(typed.description ?? '').trim(),
 });
 

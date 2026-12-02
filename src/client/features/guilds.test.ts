@@ -316,6 +316,17 @@ describe('the forms of the guilds', () => {
     expect(context.toast).toHaveBeenCalledTimes(2);
   });
 
+  it('cleans the name as the server does before it asks the limits (review of #663)', async () => {
+    const context = fakeCtx();
+    profile();
+    fields['#guild_tag'] = { value: 'ABC' };
+    // Three characters typed, two left after the server took the zero-width one out.
+    fields['#guild_name'] = { value: 'Ab\u200b' };
+    await forms(context).guildform!();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenCalledWith(PROFILE_ERROR.name);
+  });
+
   it('saves the profile of an own guild and stays', async () => {
     const ctx = fakeCtx();
     profile();

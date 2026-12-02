@@ -4,6 +4,7 @@
 // ändern“ of the options (the same call as the new password). The screens are
 // views/Auth.svelte; what the steps remember between two screens is
 // logic/login.ts.
+import { clean } from '../../core/clean-text.ts';
 import { planetNameError } from '../../core/planet-name.ts';
 import { PLANET_NAME_ERROR } from '../../core/planet-name-texts.ts';
 import { playerNameError } from '../../core/player-name.ts';
@@ -62,10 +63,10 @@ async function submitAuth(ctx: ClientCtx): Promise<void> {
   };
   if (registering) {
     // The check of the server (#581): the same rule and words before sending.
-    const nameError = playerNameError(val('#a_name').trim());
+    const nameError = playerNameError(clean(val('#a_name')));
     if (nameError) return ctx.toast(PLAYER_NAME_ERROR[nameError]);
     const planetError = planetNameError(
-      val('#a_planet').trim() || 'Heimatplanet',
+      clean(val('#a_planet')) || 'Heimatplanet',
     );
     if (planetError) return ctx.toast(PLANET_NAME_ERROR[planetError]);
     Object.assign(body, {
