@@ -4,6 +4,13 @@ import { GameError } from '../game/context.ts';
 
 const MAX_BODY = 65536;
 
+/** A body over the limit: answered once with 413, then the connection is closed (#621). */
+export class BodyTooLarge extends GameError {
+  constructor() {
+    super('Anfrage zu groß.');
+  }
+}
+
 export function readJson(
   req: IncomingMessage,
   limit = MAX_BODY,
@@ -11,11 +18,17 @@ export function readJson(
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
+    let over = false;
     req.on('data', (c: Buffer) => {
+      // Over the limit the first chunk rejects once; what follows is dropped
+      // unread and the handler closes the connection (#621).
+      if (over) return;
       size += c.length;
-      // Over the limit: answer at once and drop the rest of the body.
-      if (size > limit) reject(new GameError('Anfrage zu groß.'));
-      else chunks.push(c);
+      if (size > limit) {
+        over = true;
+        chunks.length = 0;
+        reject(new BodyTooLarge());
+      } else chunks.push(c);
     });
     req.on('end', () => {
       const value = parse(Buffer.concat(chunks).toString('utf8'));

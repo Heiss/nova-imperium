@@ -117,12 +117,15 @@ describe('the limit of game actions per account (#328)', () => {
   it('counts only actions and reports: not GETs, not the activity ping', async () => {
     const s = await twoPlayers();
     await login(s, 'Anna');
-    for (let i = 0; i < 130; i++) {
+    // Changed on purpose since #621: the reads have a limit of their own
+    // (120 a minute, together), so 60 of each stay below it and still show
+    // that they do not use up the 120 actions.
+    for (let i = 0; i < 60; i++) {
       expect((await s.call('GET', '/api/state')).status).toBe(200);
       expect((await s.call('POST', '/api/activity', {})).status).toBe(200);
     }
     await fill(s, 120);
-    // 380 real HTTP requests (260 of them the whole state or a write): about
+    // 240 real HTTP requests (120 of them the whole state or a write): about
     // 2 s alone and over the default 5 s while the other test files load the
     // machine; the cases and the assertions are the ones that must be kept.
   }, 60_000);
