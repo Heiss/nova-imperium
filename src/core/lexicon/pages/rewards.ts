@@ -4,10 +4,11 @@
 // Claude for the owner to check ([V], #288).
 import {
   ACHIEVEMENTS,
+  achievementsOn,
   CATEGORIES,
+  dailyOn,
   LEVEL_REWARD,
   REWARD_CAP,
-  rewardsOn,
   UNIT_REWARD,
 } from '../../achievements.ts';
 import {
@@ -142,15 +143,15 @@ const roundSection = (s: LexState): PageSection =>
       'Der Admin legt je Runde fest, ob es Erfolge und Tagesbelohnungen gibt.',
     ),
     facts([
-      ['Erfolge', yesNo(s.round.achievements)],
-      ['Tagesbelohnungen', yesNo(s.round.daily)],
+      ['Erfolge', yesNo(achievementsOn(s.round))],
+      ['Tagesbelohnungen', yesNo(dailyOn(s.round))],
     ]),
   );
 
 const page: PageDef = {
   id: 'rule-rewards',
   // Hidden in a round without achievements and daily rewards, as its view (#404).
-  offered: rewardsOn,
+  switch: ['achievements', 'daily'],
   kind: 'rule',
   title: 'Tagesbelohnung und Erfolge',
   line: 'Wie die Tagesbelohnung wächst und was die Erfolge auszahlen.',

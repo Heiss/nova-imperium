@@ -31,28 +31,26 @@ export const achievementStatus = (
 export const achievementOf = (id: unknown): Achievement | undefined =>
   ACHIEVEMENTS.find((item) => item.id === id);
 
-/** Why an achievement cannot be claimed: off in the round, unknown, no planet, not reached. */
-export type ClaimError = 'off' | 'unknown' | 'planet' | 'open';
-
 /**
- * `claimAchievement`: achievements in the round, a known achievement, a home
- * planet, then the progress at its target.
+ * Why an achievement cannot be claimed: unknown, no planet, not reached. A
+ * round without achievements is refused by their switch (#579).
  */
+export type ClaimError = 'unknown' | 'planet' | 'open';
+
+/** `claimAchievement`: a known achievement, a home planet, then the progress at its target. */
 export function claimError(
-  on: boolean,
   item: Achievement | undefined,
   planet: boolean,
   progress: Readonly<Record<string, number>>,
 ): ClaimError | null {
-  if (!on) return 'off';
   if (!item) return 'unknown';
   if (!planet) return 'planet';
   return reached(item, progress) ? null : 'open';
 }
 
-/** Why the daily reward cannot be claimed: off in the round, or no planet. */
-export type DailyError = 'off' | 'planet';
+/** Why the daily reward cannot be claimed: no planet. A round without it is refused by its switch (#579). */
+export type DailyError = 'planet';
 
-/** `claimDailyReward`: daily rewards in the round, then a home planet. */
-export const dailyError = (on: boolean, planet: boolean): DailyError | null =>
-  !on ? 'off' : planet ? null : 'planet';
+/** `claimDailyReward`: a home planet. */
+export const dailyError = (planet: boolean): DailyError | null =>
+  planet ? null : 'planet';

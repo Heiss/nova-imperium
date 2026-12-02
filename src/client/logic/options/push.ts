@@ -2,6 +2,7 @@
 // only on a server with Web Push.
 import { type PushKind, pushKinds, shownPushOff } from '../push-options.ts';
 import type { OptionsState } from './state.ts';
+import { guildsOn } from '../../../core/guild-chat.ts';
 
 /** The part of the page the box shows. */
 export interface PushPart {
@@ -14,7 +15,7 @@ export const pushPart = ({ s, ui }: OptionsState): PushPart => ({
   pushKinds: pushKinds(
     ui.webPush,
     shownPushOff(ui, s.me.pushOff),
-    s.round.guilds,
+    guildsOn(s.round),
   ),
 });
 

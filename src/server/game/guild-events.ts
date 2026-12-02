@@ -12,6 +12,7 @@ import type { Fleet } from '../../core/types.ts';
 import type { ChatEventRow, Guild, GuildPlayer } from '../db/repos/guilds.ts';
 import { queuePush } from '../push-store.ts';
 import { coords, type Ctx } from './context.ts';
+import { guildsOn } from './round.ts';
 
 /** The members of a guild, by id; an anonymous author (null) is none of them. */
 export function membersOf(
@@ -42,7 +43,9 @@ const PUSH_TEXT = {
 /**
  * Every member who reads the chat, but those in `except`, gets a push of
  * the kind „guild-chat“ for a message or „guild-events“ for an event (#192,
- * D5); it opens the guild view.
+ * D5); it opens the guild view. Nobody gets one while guilds are switched
+ * off (#597): the options for them are hidden then, so no one could turn
+ * them off.
  */
 export function notify(
   ctx: Ctx,
@@ -51,6 +54,7 @@ export function notify(
   id: number,
   except: readonly string[],
 ): void {
+  if (!guildsOn(ctx)) return;
   const ranks = new Map(
     ctx.guilds.ranks(guild.id).map((r) => [r.id, r.rights]),
   );
@@ -68,6 +72,9 @@ export function notify(
 /**
  * Writes an event into the chat of a guild (D3, D4) and pushes it to the
  * readers, but not to the member it is about nor to the one who caused it.
+ * While guilds are switched off nothing is written: the events come from the
+ * actions of other features too (an attack at a member), and a
+ * switched-off feature has no side effect (#597).
  */
 function chatEvent(
   ctx: Ctx,
@@ -75,6 +82,7 @@ function chatEvent(
   event: ChatEventRow,
   by: string | null = null,
 ): void {
+  if (!guildsOn(ctx)) return;
   const g = ctx.guilds.get(guild)!;
   const id = ctx.guilds.addChatEvent(guild, Math.floor(ctx.now()), event);
   notify(ctx, g, 'guild-events', id, by ? [event.member, by] : [event.member]);

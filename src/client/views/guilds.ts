@@ -1,6 +1,5 @@
 import { guildHint } from '../logic/menu-hints.ts';
 import { type ComponentProps, mount, unmount } from 'svelte';
-import { guildsOn } from '../../core/guild-chat.ts';
 import {
   adminChatPage,
   dissolvePage,
@@ -54,7 +53,7 @@ export const clientViews = [
     address: ['guild'],
     fresh: true,
     // No guild view in a round with guilds off (#191).
-    offered: guildsOn,
+    switch: 'guilds',
     menu: { order: 120, label: 'Gilden' },
   },
 ] satisfies readonly ClientView[];

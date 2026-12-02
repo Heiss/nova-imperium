@@ -7,7 +7,7 @@ import { disablePush } from '../push.ts';
 import { clientFeature, deleteAccount } from './account-delete.ts';
 
 beforeEach(() => {
-  client.game = { round: { guilds: true } } as never;
+  client.game = { round: { guilds: true }, me: { leadsGuild: false } } as never;
 });
 afterEach(() => {
   client.game = null;

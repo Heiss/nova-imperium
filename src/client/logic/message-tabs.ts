@@ -10,6 +10,7 @@ import {
   privateUnread,
   type MessageTab,
 } from './private-messages.ts';
+import { guildsOn } from '../../core/guild-chat.ts';
 import type { GameState } from './types.ts';
 
 export interface MessageTabModel {
@@ -21,12 +22,21 @@ export interface MessageTabModel {
 export const counted = (label: string, n: number): string =>
   n ? `${label} (${n})` : label;
 
+/**
+ * The chat of the own guild while guilds are on: switched off, the state
+ * keeps it, and the tab and the chat window do not show it (#579).
+ */
+export const guildChat = (
+  s: Pick<GameState, 'guilds' | 'round'>,
+): NonNullable<NonNullable<GameState['guilds']>['chat']> | null =>
+  guildsOn(s.round) ? (s.guilds?.chat ?? null) : null;
+
 /** The count of the tab „Gilde“: the new entries of the guild chat, 0 without a chat. */
-export const guildUnread = (s: Pick<GameState, 'guilds'>): number =>
-  s.guilds?.chat?.unreadCount ?? 0;
+export const guildUnread = (s: Pick<GameState, 'guilds' | 'round'>): number =>
+  guildChat(s)?.unreadCount ?? 0;
 
 export function messageTabs(
-  s: Pick<GameState, 'guilds' | 'privateMessages'>,
+  s: Pick<GameState, 'guilds' | 'privateMessages' | 'round'>,
   lock: boolean,
 ): MessageTabModel[] {
   const counts: Partial<Record<MessageTab, number>> = {
@@ -35,7 +45,7 @@ export function messageTabs(
   };
   return (Object.keys(MESSAGE_TABS) as MessageTab[])
     .filter((key) => !(lock && (key === 'reports' || key === 'guild')))
-    .filter((key) => key !== 'guild' || !!s.guilds?.chat)
+    .filter((key) => key !== 'guild' || !!guildChat(s))
     .map((key) => ({
       key,
       label: counted(MESSAGE_TABS[key], counts[key] ?? 0),

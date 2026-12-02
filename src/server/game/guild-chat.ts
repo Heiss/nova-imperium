@@ -196,7 +196,7 @@ export function adminGuildChat(ctx: Ctx, id: string) {
 }
 
 export const serverFeature = {
-  enabled: (round) => round.guilds,
-  off: GUILDS_OFF,
+  // The switch of the round (#191, #374; #579).
+  switch: { name: 'guilds', off: GUILDS_OFF },
   actions: { sendGuildChat, deleteGuildChat, seeGuildChat },
 } satisfies ServerFeature;

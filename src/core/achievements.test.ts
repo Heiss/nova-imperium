@@ -4,7 +4,14 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { withoutExplain } from '../test/explain.ts';
 import { roundDefaults } from '../test/fixtures.ts';
-import { ACHIEVEMENTS, CATEGORIES, type Achievement } from './achievements.ts';
+import {
+  ACHIEVEMENTS,
+  achievementsOn,
+  CATEGORIES,
+  dailyOn,
+  rewardsOn,
+  type Achievement,
+} from './achievements.ts';
 import { BUILD, DEF, RES, SHIPS } from './catalog.ts';
 import { lvlCost } from './economy.ts';
 import {
@@ -107,36 +114,43 @@ describe('achievements', () => {
   });
 });
 
-describe('the reward options of a round (#214, #283)', () => {
+describe('the reward options of a round (#214, #283; live since #579)', () => {
   const rewards = ROUND_SETTINGS.filter((s) => s.group?.name === 'rewards');
-  const group = { name: 'rewards', legend: 'Belohnungen für die neue Runde' };
-  const refusal =
-    'Bitte beide Belohnungseinstellungen für die neue Runde auswählen.';
+  const group = { name: 'rewards', legend: 'Belohnungen' };
+  const refusal = 'Bitte beide Belohnungseinstellungen auswählen.';
   const defaults = roundDefaults();
   const refused = (data: Record<string, unknown>) =>
     roundRefused(defaults, data, rewards).map((s) => s.name);
+  const SWITCH = {
+    kind: 'number',
+    group,
+    refusal,
+    min: 0,
+    max: 1,
+    def: 1,
+    choices: [
+      { value: 1, label: 'An' },
+      { value: 0, label: 'Aus' },
+    ],
+    live: true,
+    onOff: true,
+  };
 
-  it('are two switches, first in the dialog, in one fieldset with one legend', () => {
+  it('are two live switches „An“/„Aus“, first in the dialog, in one fieldset with one legend', () => {
     expect(withoutExplain(rewards)).toEqual([
       {
-        kind: 'switch',
+        ...SWITCH,
         key: 'roundAchievements',
         name: 'achievements',
         label: 'Achievements aktivieren',
         order: 10,
-        group,
-        def: true,
-        refusal,
       },
       {
-        kind: 'switch',
+        ...SWITCH,
         key: 'roundDaily',
         name: 'daily',
         label: 'Tagesbelohnungen aktivieren',
         order: 20,
-        group,
-        def: true,
-        refusal,
       },
     ]);
     expect(rewards.map(roundFieldId)).toEqual([
@@ -145,12 +159,12 @@ describe('the reward options of a round (#214, #283)', () => {
     ]);
     expect(rewards[0]!.group).toBe(rewards[1]!.group);
     // Existing universes start with both on.
-    expect(defaults).toMatchObject({ achievements: true, daily: true });
+    expect(defaults).toMatchObject({ achievements: 1, daily: 1 });
   });
 
-  it('take yes or no for each of them', () => {
-    for (const achievements of [true, false])
-      for (const daily of [true, false]) {
+  it('take 1 or 0 for each of them', () => {
+    for (const achievements of [1, 0])
+      for (const daily of [1, 0]) {
         const data = { rewards: { achievements, daily } };
         expect(refused(data)).toEqual([]);
         expect(roundValues(defaults, data, rewards)).toEqual({
@@ -161,35 +175,50 @@ describe('the reward options of a round (#214, #283)', () => {
   });
 
   it('keep the current options when they are not sent', () => {
-    const current = { achievements: false, daily: true };
+    const current = { achievements: 0, daily: 1 };
     expect(roundValues(current, {}, rewards)).toEqual(current);
   });
 
-  it('are refused together when they are not both yes or no, once per group', () => {
+  it('are refused together when they are not both 1 or 0, once per group', () => {
     const both = ['achievements', 'daily'];
     for (const [data, wrong] of [
       [null, both],
       [{}, both],
       [5, both],
       ['yes', both],
-      [{ achievements: true }, ['daily']],
-      [{ daily: true }, ['achievements']],
-      [{ achievements: 'true', daily: true }, ['achievements']],
-      [{ achievements: true, daily: 1 }, ['daily']],
+      [{ achievements: 1 }, ['daily']],
+      [{ daily: 1 }, ['achievements']],
+      [{ achievements: '1', daily: 1 }, ['achievements']],
+      [{ achievements: 1, daily: true }, ['daily']],
+      [{ achievements: 1, daily: 2 }, ['daily']],
     ] as const)
       expect(refused({ rewards: data }), JSON.stringify(data)).toEqual(wrong);
   });
 
-  it('are refused exactly when one is not yes or no (property)', () => {
-    const value = fc.oneof(fc.boolean(), fc.constant(undefined), fc.anything());
+  it('are refused exactly when one is not 1 or 0 (property)', () => {
+    const ok = (v: unknown) => v === 0 || v === 1;
+    const value = fc.oneof(
+      fc.constantFrom(0, 1),
+      fc.constant(undefined),
+      fc.anything(),
+    );
     fc.assert(
       fc.property(value, value, (achievements, daily) => {
         const wrong = refused({ rewards: { achievements, daily } });
-        expect(wrong.includes('achievements')).toBe(
-          typeof achievements !== 'boolean',
-        );
-        expect(wrong.includes('daily')).toBe(typeof daily !== 'boolean');
+        expect(wrong.includes('achievements')).toBe(!ok(achievements));
+        expect(wrong.includes('daily')).toBe(!ok(daily));
       }),
     );
+  });
+
+  it('are on in a round with the value 1 and in a round without it (#579)', () => {
+    expect(achievementsOn({ achievements: 1 })).toBe(true);
+    expect(achievementsOn({ achievements: 0 })).toBe(false);
+    expect(achievementsOn({})).toBe(true);
+    expect(dailyOn({ daily: 1 })).toBe(true);
+    expect(dailyOn({ daily: 0 })).toBe(false);
+    expect(rewardsOn({ achievements: 0, daily: 1 })).toBe(true);
+    expect(rewardsOn({ achievements: 1, daily: 0 })).toBe(true);
+    expect(rewardsOn({ achievements: 0, daily: 0 })).toBe(false);
   });
 });

@@ -18,7 +18,7 @@ const view = (over: Record<string, unknown> = {}): V =>
   ({
     s: {
       me: { id: 'u_me', probes: 4, explain: 'hidden', levelTable: 'always' },
-      round: { number: 2, mainLock: 7, vacationHours: 24, guilds: true },
+      round: { number: 2, mainLock: 7, vacationHours: 24, guilds: 1 },
       galaxy: [],
     },
     ui: { view: 'help', animations: true },
@@ -121,21 +121,33 @@ describe('the page „Optionen“', () => {
 
 describe('the sentence of „Account löschen“ (#191)', () => {
   it('names the guild only in a round with guilds', () => {
-    expect(deleteAccountText({ guilds: true } as RoundRules)).toBe(
+    expect(deleteAccountText({ guilds: 1 } as RoundRules)).toBe(
       'Dein Konto und deine Spielstände werden dauerhaft gelöscht. Leitest du eine Gilde, wird sie aufgelöst.',
     );
-    expect(deleteAccountText({ guilds: false } as RoundRules)).toBe(
+    expect(deleteAccountText({ guilds: 0 } as RoundRules)).toBe(
       'Dein Konto und deine Spielstände werden dauerhaft gelöscht.',
     );
+  });
+
+  it('names the guild with guilds off for the founder of one, as the server dissolves it then too (#597)', () => {
+    const off = { guilds: 0 } as RoundRules;
+    expect(deleteAccountText(off, true)).toBe(
+      'Dein Konto und deine Spielstände werden dauerhaft gelöscht. Leitest du eine Gilde, wird sie aufgelöst.',
+    );
+    expect(deleteAccountDialogText(off, true)).toBe(
+      'Dein Konto und deine Spielstände werden unwiderruflich gelöscht. Eine von dir geleitete Gilde wird aufgelöst.',
+    );
+    expect(deleteAccountText(off, false)).not.toContain('Gilde');
+    expect(deleteAccountDialogText(off, false)).not.toContain('Gilde');
   });
 });
 
 describe('the sentence of the confirmation of „Account löschen“ (#191)', () => {
   it('names a led guild only in a round with guilds', () => {
-    expect(deleteAccountDialogText({ guilds: true })).toBe(
+    expect(deleteAccountDialogText({ guilds: 1 })).toBe(
       'Dein Konto und deine Spielstände werden unwiderruflich gelöscht. Eine von dir geleitete Gilde wird aufgelöst.',
     );
-    expect(deleteAccountDialogText({ guilds: false })).toBe(
+    expect(deleteAccountDialogText({ guilds: 0 })).toBe(
       'Dein Konto und deine Spielstände werden unwiderruflich gelöscht.',
     );
   });

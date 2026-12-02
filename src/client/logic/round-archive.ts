@@ -4,6 +4,7 @@
 // admin, as the page the component RoundArchive renders (#118, bundle 7). The
 // server decides who may see what; the page here only shows what it sent. The
 // texts are drafts of Claude [V].
+import { OLD_YES_NO_KEYS } from '../../core/live-switch.ts';
 import { ROUND_SETTINGS, type RoundSetting } from '../../core/round.ts';
 import {
   type HistoryEntry,
@@ -153,7 +154,9 @@ export function needsLoad(user: string, round: number): boolean {
 
 /** The value of a setting as the list shows it. */
 function valueText(s: RoundSetting, value: unknown): string {
-  if (s.kind === 'switch') return value ? 'an' : 'aus';
+  // The three switches that were yes or no before #579 keep „an“ and „aus“ [V].
+  if (s.kind === 'switch' || OLD_YES_NO_KEYS.includes(s.key))
+    return value ? 'an' : 'aus';
   return (
     (s.choices?.find((c) => c.value === value)?.label ?? String(value)) || '-'
   );
@@ -169,9 +172,18 @@ export function rulesDiff(
   settings: readonly RoundSetting[] = ROUND_SETTINGS,
 ): string[] {
   return settings
-    .filter((s) => s.name in rules && rules[s.name] !== s.def)
-    .map((s) => `${s.label}: ${valueText(s, rules[s.name])}`);
+    .filter((s) => s.name in rules && archived(s, rules[s.name]) !== s.def)
+    .map((s) => `${s.label}: ${valueText(s, archived(s, rules[s.name]))}`);
 }
+
+/**
+ * A value as an archive stored it: a switch that is live since #579
+ * (achievements, daily reward, guilds) was yes or no before, 1 or 0 now.
+ */
+const archived = (s: RoundSetting, value: unknown): unknown =>
+  s.kind === 'number' && s.onOff && typeof value === 'boolean'
+    ? Number(value)
+    : value;
 
 /** Where an own or foreign place is: „2 von 3“. */
 const place = (s: { rank: number; of: number }): string =>

@@ -1339,7 +1339,7 @@ describe('the state', () => {
     ctx.fleets.invite(next, 'u_Bert');
     runAction(ctx, 'u_Ada', {
       type: 'reset',
-      rewards: { achievements: true, daily: true },
+      rewards: { achievements: 1, daily: 1 },
     });
     expect(ctx.fleets.invitedTo('u_Bert')).toEqual([]);
     expect(ctx.unions.get(next)).toBeNull();
