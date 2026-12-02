@@ -1438,6 +1438,7 @@ src/test/image-pins.test.ts 8
 src/test/jsdoc-blocks.test.ts 7
 src/test/level-view.ts 14
 src/test/lexicon-states.ts 4
+src/test/lint-options.test.ts 2
 src/test/market-reference.test.ts 56
 src/test/market-view.ts 1
 src/test/markup.ts 25
