@@ -2,6 +2,7 @@
 // not read the real clock. The lint rule must catch every form of the read and
 // cover every file a test draws on, not only `Date.now()` in a `*.test.ts`
 // (review of #559).
+import { execFileSync } from 'node:child_process';
 import { ESLint, Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
@@ -82,4 +83,30 @@ describe('the rule of the clock in tests (#552)', () => {
       expect(reports(options, 'const a = Date.now();'), file).toEqual([]);
     },
   );
+});
+
+describe('the clock block keeps every other rule of the files it covers (review of #559)', () => {
+  // `no-restricted-syntax` is one rule: the last block that sets it replaces
+  // the options of an earlier one. A file that the block of the HTML sinks
+  // (#623) and the block of the clock both cover must keep both lists.
+  const helpers = execFileSync('git', ['ls-files', 'src/**/test-helpers.ts'], {
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter(Boolean);
+
+  it('finds the helpers of the tests it covers', () => {
+    expect(helpers).toContain('src/server/test-helpers.ts');
+  });
+
+  it.each(helpers)('keeps every sink selector for %s', async (file) => {
+    // A file of the game that the sink block covers and the clock block does not.
+    const sinks = await restricted('src/server/game/state.ts');
+    expect(sinks.length).toBeGreaterThan(0);
+    const effective = JSON.stringify(await restricted(file));
+    for (const selector of sinks)
+      expect(effective, JSON.stringify(selector)).toContain(
+        JSON.stringify(selector).slice(1, -1),
+      );
+  });
 });

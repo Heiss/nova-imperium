@@ -35,6 +35,22 @@ export const ignores = [
 ];
 
 /**
+ * The selectors of the HTML sinks (#623): no HTML into the page outside the
+ * files of html-sinks.json. `no-restricted-syntax` is one rule, so every block
+ * that sets it must carry these for the files the sink block covers.
+ */
+const SINK_SELECTORS = [
+  "AssignmentExpression[left.type='MemberExpression'][left.property.name=/^(innerHTML|outerHTML)$/]",
+  "AssignmentExpression[left.type='MemberExpression'][left.property.value=/^(innerHTML|outerHTML)$/]",
+  'CallExpression[callee.property.name=/^(insertAdjacentHTML|createContextualFragment)$/]',
+  "CallExpression[callee.object.name='document'][callee.property.name=/^write(ln)?$/]",
+].map((selector) => ({
+  selector,
+  message:
+    'Writes HTML into the page: use a component (it escapes by itself), or list the file with its reason in html-sinks.json (#623).',
+}));
+
+/**
  * The ways to read the real clock, by their syntax tree: the bare forms and
  * the ones through `globalThis`, a computed name, a reference, a destructuring,
  * `Date()` without `new` and `Reflect.construct` (review of #559). A date made
@@ -84,6 +100,12 @@ const CLOCK_READS = [
   ],
 ].map(([selector, message]) => ({ selector, message }));
 
+/** The clock rule as options of `no-restricted-syntax`. */
+const CLOCK_OPTIONS = CLOCK_READS.map(({ selector, message }) => ({
+  selector,
+  message: `Tests take the time from the injected clock or a fixed value (#552): ${message}.`,
+}));
+
 export default defineConfig(
   { ignores },
   js.configs.recommended,
@@ -120,19 +142,7 @@ export default defineConfig(
     files: ['src/**/*.ts'],
     ignores: ['**/*.test.ts', 'src/test/**', ...htmlSinks],
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...[
-          "AssignmentExpression[left.type='MemberExpression'][left.property.name=/^(innerHTML|outerHTML)$/]",
-          "AssignmentExpression[left.type='MemberExpression'][left.property.value=/^(innerHTML|outerHTML)$/]",
-          'CallExpression[callee.property.name=/^(insertAdjacentHTML|createContextualFragment)$/]',
-          "CallExpression[callee.object.name='document'][callee.property.name=/^write(ln)?$/]",
-        ].map((selector) => ({
-          selector,
-          message:
-            'Writes HTML into the page: use a component (it escapes by itself), or list the file with its reason in html-sinks.json (#623).',
-        })),
-      ],
+      'no-restricted-syntax': ['error', ...SINK_SELECTORS],
     },
   },
   {
@@ -155,13 +165,17 @@ export default defineConfig(
       'e2e/*.ts',
     ],
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...CLOCK_READS.map(({ selector, message }) => ({
-          selector,
-          message: `Tests take the time from the injected clock or a fixed value (#552): ${message}.`,
-        })),
-      ],
+      'no-restricted-syntax': ['error', ...CLOCK_OPTIONS],
+    },
+  },
+  // A helper of the tests in src/ is covered by the block of the HTML sinks
+  // and by the one of the clock: `no-restricted-syntax` is one rule, so it
+  // gets both lists (review of #559).
+  {
+    files: ['src/**/test-helpers.ts'],
+    ignores: htmlSinks,
+    rules: {
+      'no-restricted-syntax': ['error', ...SINK_SELECTORS, ...CLOCK_OPTIONS],
     },
   },
   // Type-aware rules (#580, owner, 2026-12-01): the rules with few findings,
