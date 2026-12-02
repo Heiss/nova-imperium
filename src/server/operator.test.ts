@@ -4,10 +4,12 @@
 // refused migration, and never start a migration themselves. Each one is
 // audited as `source: operator` where the database can take the entry.
 import {
+  closeSync,
+  fstatSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -444,7 +446,12 @@ describe('commands on the database file', () => {
     expect(r.code).toBe(0);
     const target = path.join(dir, 'backups', 'nova-20261202T030405.sqlite');
     expect(r.out).toEqual([`Backup written: ${target}`]);
-    expect(statSync(target).mode & 0o777).toBe(0o600);
+    const fd = openSync(target, 'r');
+    try {
+      expect(fstatSync(fd).mode & 0o777).toBe(0o600);
+    } finally {
+      closeSync(fd);
+    }
     const copy = new Database(target, { readonly: true });
     expect(copy.prepare('SELECT name FROM users').pluck().all()).toEqual([
       'Anna',
