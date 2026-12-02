@@ -88,7 +88,7 @@ export function reaching(
 
 /** The answer: everything, or the listed files. */
 export type Selection =
-  { all: true; why: string } | { all: false; files: string[] };
+  { complete: true; reason: string } | { complete: false; files: string[] };
 
 const isTest = (file: string): boolean => /\.test\.ts$/.test(file);
 
@@ -100,10 +100,13 @@ export function unitTests(
   tests: readonly string[],
 ): Selection {
   if (changed === null)
-    return { all: true, why: 'the changed files are not known' };
+    return { complete: true, reason: 'the changed files are not known' };
   const trigger = changed.find((file) => matches(file, scope.everything));
   if (trigger !== undefined)
-    return { all: true, why: `${trigger} is in the table "everything"` };
+    return {
+      complete: true,
+      reason: `${trigger} is in the table "everything"`,
+    };
   const reached = reaching(changed, dependents);
   const picked = tests.filter(
     (test) =>
@@ -111,7 +114,7 @@ export function unitTests(
       scope.always.includes(test) ||
       changed.some((file) => matches(file, scope.reads[test] ?? [])),
   );
-  return { all: false, files: picked.sort() };
+  return { complete: false, files: picked.sort() };
 }
 
 /** The specs of the areas a change touches. */
@@ -132,20 +135,23 @@ export function e2eSpecs(
   specs: readonly string[],
 ): Selection {
   if (changed === null)
-    return { all: true, why: 'the changed files are not known' };
+    return { complete: true, reason: 'the changed files are not known' };
   const trigger = changed.find((file) => matches(file, areas.everything));
   if (trigger !== undefined)
-    return { all: true, why: `${trigger} is in the table "everything"` };
+    return {
+      complete: true,
+      reason: `${trigger} is in the table "everything"`,
+    };
   // A spec that changed runs itself, whatever its area.
-  const own = changed.filter((file) => file.endsWith('.spec.ts'));
+  const ownSpecs = changed.filter((file) => file.endsWith('.spec.ts'));
   const picked = new Set([
     ...areas.smoke,
     ...specsOfTouched(changed, areas),
-    ...own,
+    ...ownSpecs,
   ]);
   return {
-    all: false,
-    files: [...picked].filter((s) => specs.includes(s)).sort(),
+    complete: false,
+    files: [...picked].filter((entry) => specs.includes(entry)).sort(),
   };
 }
 
@@ -156,7 +162,7 @@ export function readTables(root = '.'): { scope: Scope; areas: Areas } {
   return { scope: read<Scope>(SCOPE_FILE), areas: read<Areas>(AREAS_FILE) };
 }
 
-const git = (...args: string[]): string =>
+const gitText = (...args: string[]): string =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 /**
@@ -166,9 +172,9 @@ const git = (...args: string[]): string =>
  */
 export function changedFiles(base?: string): string[] | null {
   try {
-    const from = base ?? git('merge-base', 'origin/main', 'HEAD').trim();
+    const from = base ?? gitText('merge-base', 'origin/main', 'HEAD').trim();
     if (from === '') return null;
-    return git('diff', '--name-only', '--no-renames', from, 'HEAD')
+    return gitText('diff', '--name-only', '--no-renames', from, 'HEAD')
       .split('\n')
       .filter(Boolean);
   } catch {
@@ -178,7 +184,7 @@ export function changedFiles(base?: string): string[] | null {
 
 /** The tracked files of the repository. */
 export const trackedFiles = (): string[] =>
-  git('ls-files', '-z').split('\0').filter(Boolean);
+  gitText('ls-files', '-z').split('\0').filter(Boolean);
 
 /** The import graph of the repository (dependency-cruiser, as `pnpm lint:deps`). */
 export function cruise(): Cruise {
@@ -216,15 +222,15 @@ function main(): number {
             changed,
             scope,
             dependentsOf(cruise()),
-            files.filter((f) => isTest(f) && f.startsWith('src/')),
+            files.filter((file) => isTest(file) && file.startsWith('src/')),
           )
       : e2eSpecs(
           changed,
           areas,
-          files.filter((f) => f.endsWith('.spec.ts')),
+          files.filter((file) => file.endsWith('.spec.ts')),
         );
-  if (selection.all) {
-    console.error(`Everything runs: ${selection.why}.`);
+  if (selection.complete) {
+    console.error(`Everything runs: ${selection.reason}.`);
     console.log('ALL');
   } else console.log(selection.files.join('\n'));
   return 0;

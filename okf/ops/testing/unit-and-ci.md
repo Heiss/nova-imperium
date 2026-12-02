@@ -124,7 +124,7 @@ description: 'The rules of muffelblog this project follows, which pushes run the
   pull request; `scripts/ci-timing.ts` measures the wall time, the longest
   wait for a runner and the runner minutes of a run, and the workflow
   `ci-time.yml` compares the median of the last ten green pull request
-  runs with the budget of six minutes [V] every day (only the owner raises it).
+  runs with the budget of six minutes [V] in `budgets.json` (`ciTime.prMinutes`, a ratchet: only the owner raises it) every day.
 * **[V]** The night: `ci.yml` 01:07, `mutation.yml` 02:23 and
   `migrations-nightly.yml` 03:41 UTC, one after the other (#610). A red night
   run of `ci.yml` or the migration tests starts `night-culprit.yml`

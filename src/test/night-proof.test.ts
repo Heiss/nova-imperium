@@ -9,15 +9,15 @@ import {
   proofRun,
 } from '../../scripts/night-proof.ts';
 
-const SHA = 'a'.repeat(40);
+const COMMIT_HASH = 'a'.repeat(40);
 const REPO = 'Heiss/nova-imperium';
 
-const run = (over: Record<string, unknown> = {}) => ({
+const workflowRun = (over: Record<string, unknown> = {}) => ({
   id: 7,
   event: 'schedule',
   status: 'completed',
   conclusion: 'success',
-  head_sha: SHA,
+  head_sha: COMMIT_HASH,
   head_branch: 'main',
   html_url: 'https://github.com/x/runs/7',
   head_repository: { full_name: REPO },
@@ -25,31 +25,39 @@ const run = (over: Record<string, unknown> = {}) => ({
 });
 
 /** An API that answers each workflow with the runs given. */
-const api =
+const apiCall =
   (byWorkflow: Record<string, unknown[]>): Api =>
   (path) => {
     const name = /workflows\/([\w.-]+)\/runs/.exec(path)![1]!;
     return { workflow_runs: byWorkflow[name] ?? [] };
   };
-const all = (r: unknown[]) =>
-  Object.fromEntries(NIGHT_WORKFLOWS.map((w) => [w, r]));
+const complete = (answer: unknown[]) =>
+  Object.fromEntries(NIGHT_WORKFLOWS.map((name) => [name, answer]));
 
 describe('the proof of a night run (#655)', () => {
   it('names the three runs when each night workflow succeeded on the commit', () => {
-    const proof = nightProof(api(all([run()])), SHA, REPO);
-    expect(proof).toContain(`the complete night run of main ${SHA}`);
+    const proof = nightProof(
+      apiCall(complete([workflowRun()])),
+      COMMIT_HASH,
+      REPO,
+    );
+    expect(proof).toContain(`the complete night run of main ${COMMIT_HASH}`);
     for (const workflow of NIGHT_WORKFLOWS) expect(proof).toContain(workflow);
   });
 
   it('proves nothing when one workflow has no good run, whatever the others did', () => {
     for (const missing of NIGHT_WORKFLOWS)
       expect(
-        nightProof(api({ ...all([run()]), [missing]: [] }), SHA, REPO),
+        nightProof(
+          apiCall({ ...complete([workflowRun()]), [missing]: [] }),
+          COMMIT_HASH,
+          REPO,
+        ),
       ).toBe('');
   });
 
   it('counts only a completed successful schedule run of main of this repository on exactly that commit', () => {
-    for (const bad of [
+    for (const failing of [
       { conclusion: 'failure' },
       { conclusion: 'cancelled' },
       { conclusion: null, status: 'in_progress' },
@@ -61,28 +69,37 @@ describe('the proof of a night run (#655)', () => {
       { head_repository: null },
     ])
       expect(
-        proofRun({ workflow_runs: [run(bad)] }, SHA, REPO),
-        JSON.stringify(bad),
+        proofRun({ workflow_runs: [workflowRun(failing)] }, COMMIT_HASH, REPO),
+        JSON.stringify(failing),
       ).toBeNull();
     // A later red run does not take away an earlier green one of the same commit.
     expect(
       proofRun(
-        { workflow_runs: [run({ id: 9, conclusion: 'failure' }), run()] },
-        SHA,
+        {
+          workflow_runs: [
+            workflowRun({ id: 9, conclusion: 'failure' }),
+            workflowRun(),
+          ],
+        },
+        COMMIT_HASH,
         REPO,
       )?.id,
     ).toBe(7);
   });
 
   it('fails closed on a wrong answer, a broken API and a wrong commit or repository', () => {
-    expect(proofRun({}, SHA, REPO)).toBeNull();
-    expect(proofRun({ workflow_runs: 'x' }, SHA, REPO)).toBeNull();
-    expect(proofRun(null, SHA, REPO)).toBeNull();
+    expect(proofRun({}, COMMIT_HASH, REPO)).toBeNull();
+    expect(proofRun({ workflow_runs: 'x' }, COMMIT_HASH, REPO)).toBeNull();
+    expect(proofRun(null, COMMIT_HASH, REPO)).toBeNull();
     const broken: Api = () => {
       throw new Error('HTTP 502');
     };
-    expect(nightProof(broken, SHA, REPO)).toBe('');
-    expect(nightProof(api(all([run()])), 'main', REPO)).toBe('');
-    expect(nightProof(api(all([run()])), SHA, 'not a repo')).toBe('');
+    expect(nightProof(broken, COMMIT_HASH, REPO)).toBe('');
+    expect(nightProof(apiCall(complete([workflowRun()])), 'main', REPO)).toBe(
+      '',
+    );
+    expect(
+      nightProof(apiCall(complete([workflowRun()])), COMMIT_HASH, 'not a repo'),
+    ).toBe('');
   });
 });

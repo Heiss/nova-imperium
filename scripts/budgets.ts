@@ -54,6 +54,11 @@ export interface Budgets {
   };
   /** Gzip bytes by the name of the file without its hash. */
   bundle: Record<string, number>;
+  /** The time of the CI of a pull request (#655). */
+  ciTime: {
+    /** The median wall time of the last green runs, in minutes [V]; scripts/ci-timing.ts. */
+    prMinutes: number;
+  };
 }
 
 /** The name of a file of the build without the hash of a chunk. */
@@ -148,6 +153,7 @@ export function raises(now: Budgets, base: Budgets): string[] {
       );
   rise('state.ms', now.state.ms, base.state.ms);
   rise('state.heavyMs', now.state.heavyMs, base.state.heavyMs);
+  rise('ciTime.prMinutes', now.ciTime.prMinutes, base.ciTime?.prMinutes);
   for (const [file, size] of Object.entries(now.bundle))
     rise(`bundle ${file}`, size, base.bundle[file]);
   // A new file is fine while the bundle as a whole does not grow: a chunk

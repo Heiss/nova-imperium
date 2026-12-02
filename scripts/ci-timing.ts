@@ -10,10 +10,8 @@
 //   node scripts/ci-timing.ts check            the median of the last pull
 //        request runs against the budget; exit 1 above it
 import { gh } from './already-tested.ts';
+import { readBudgets } from './budgets.ts';
 import { runCli } from './cli.ts';
-
-/** The budget of a pull request run, in minutes of wall time [V]; the owner raises it, nobody else (#655). */
-export const PR_BUDGET_MINUTES = 6;
 
 /** How many of the last green pull request runs the median reads. */
 export const SAMPLE = 10;
@@ -34,33 +32,36 @@ export interface RunNumbers {
   slowest: string;
 }
 
-const minutes = (from: string, to: string): number =>
-  (Date.parse(to) - Date.parse(from)) / 60_000;
+const minutes = (from: string, until: string): number =>
+  (Date.parse(until) - Date.parse(from)) / 60_000;
 
 /** The numbers of one run from its jobs; skipped jobs (no start) count nothing. */
 export function runNumbers(jobs: readonly JobTimes[]): RunNumbers | null {
   const done = jobs.filter(
-    (job): job is JobTimes & { started_at: string; completed_at: string } =>
-      job.started_at !== null &&
-      job.completed_at !== null &&
-      job.conclusion !== 'skipped',
+    (
+      jobRow,
+    ): jobRow is JobTimes & { started_at: string; completed_at: string } =>
+      jobRow.started_at !== null &&
+      jobRow.completed_at !== null &&
+      jobRow.conclusion !== 'skipped',
   );
   if (done.length === 0) return null;
-  const starts = done.map((job) => Date.parse(job.started_at));
-  const ends = done.map((job) => Date.parse(job.completed_at));
-  const slowest = done.reduce((a, b) =>
-    minutes(a.started_at, a.completed_at) >=
-    minutes(b.started_at, b.completed_at)
-      ? a
-      : b,
+  const starts = done.map((jobRow) => Date.parse(jobRow.started_at));
+  const ends = done.map((jobRow) => Date.parse(jobRow.completed_at));
+  const slowest = done.reduce((first, second) =>
+    minutes(first.started_at, first.completed_at) >=
+    minutes(second.started_at, second.completed_at)
+      ? first
+      : second,
   );
   return {
     wallMinutes: (Math.max(...ends) - Math.min(...starts)) / 60_000,
     waitingMinutes: Math.max(
-      ...done.map((job) => minutes(job.created_at, job.started_at)),
+      ...done.map((jobRow) => minutes(jobRow.created_at, jobRow.started_at)),
     ),
     runnerMinutes: done.reduce(
-      (sum, job) => sum + minutes(job.started_at, job.completed_at),
+      (total, jobRow) =>
+        total + minutes(jobRow.started_at, jobRow.completed_at),
       0,
     ),
     jobs: done.length,
@@ -71,24 +72,24 @@ export function runNumbers(jobs: readonly JobTimes[]): RunNumbers | null {
 /** The median of numbers; NaN for none. */
 export function median(values: readonly number[]): number {
   if (values.length === 0) return NaN;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
+  const sorted = [...values].sort((first, second) => first - second);
+  const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2
-    ? sorted[mid]!
-    : (sorted[mid - 1]! + sorted[mid]!) / 2;
+    ? sorted[middle]!
+    : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
 /** Whether the median wall time of the runs is within the budget; no runs pass nothing to judge. */
 export function withinBudget(
   walls: readonly number[],
-  budget = PR_BUDGET_MINUTES,
-): { ok: boolean; median: number } {
-  const mid = median(walls);
-  return { ok: Number.isNaN(mid) || mid <= budget, median: mid };
+  budget: number,
+): { within: boolean; median: number } {
+  const middle = median(walls);
+  return { within: Number.isNaN(middle) || middle <= budget, median: middle };
 }
 
-const format = (n: RunNumbers): string =>
-  `wall ${n.wallMinutes.toFixed(1)} min, longest wait for a runner ${n.waitingMinutes.toFixed(1)} min, ${n.runnerMinutes.toFixed(1)} runner minutes, ${n.jobs} jobs, slowest "${n.slowest}"`;
+const format = (figures: RunNumbers): string =>
+  `wall ${figures.wallMinutes.toFixed(1)} min, longest wait for a runner ${figures.waitingMinutes.toFixed(1)} min, ${figures.runnerMinutes.toFixed(1)} runner minutes, ${figures.jobs} jobs, slowest "${figures.slowest}"`;
 
 function numbersOfRun(repo: string, id: number): RunNumbers | null {
   const answer = gh(
@@ -98,10 +99,10 @@ function numbersOfRun(repo: string, id: number): RunNumbers | null {
 }
 
 function main(): number {
-  const [command, arg] = process.argv.slice(2);
+  const [command, argument] = process.argv.slice(2);
   const repo = process.env.GITHUB_REPOSITORY ?? '';
-  if (command === 'run' && arg) {
-    const numbers = numbersOfRun(repo, Number(arg));
+  if (command === 'run' && argument) {
+    const numbers = numbersOfRun(repo, Number(argument));
     console.log(numbers ? format(numbers) : 'no job ran');
     return 0;
   }
@@ -112,18 +113,19 @@ function main(): number {
       ) as { workflow_runs: { id: number }[] }
     ).workflow_runs;
     const walls = runs
-      .map((run) => numbersOfRun(repo, run.id))
-      .filter((n): n is RunNumbers => n !== null)
-      .map((n) => n.wallMinutes);
-    const { ok, median: mid } = withinBudget(walls);
+      .map((workflowRun) => numbersOfRun(repo, workflowRun.id))
+      .filter((figures): figures is RunNumbers => figures !== null)
+      .map((figures) => figures.wallMinutes);
+    const budget = readBudgets().ciTime.prMinutes;
+    const { within: within, median: middle } = withinBudget(walls, budget);
     console.log(
-      `Median wall time of the last ${walls.length} green pull request runs: ${mid.toFixed(1)} min (budget ${PR_BUDGET_MINUTES} min).`,
+      `Median wall time of the last ${walls.length} green pull request runs: ${middle.toFixed(1)} min (budget ${budget} min).`,
     );
-    if (!ok)
+    if (!within)
       console.error(
         '::error::The pull request CI is over its time budget (#655).',
       );
-    return ok ? 0 : 1;
+    return within ? 0 : 1;
   }
   console.error('Usage: ci-timing.ts run <run-id> | check');
   return 1;

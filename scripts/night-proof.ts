@@ -40,48 +40,58 @@ const isRun = (value: unknown): value is Run =>
   typeof value === 'object' && value !== null && 'id' in value;
 
 /** The night run of one workflow that proves the commit, or null. */
-export function proofRun(runs: unknown, sha: string, repo: string): Run | null {
+export function proofRun(
+  runs: unknown,
+  revision: string,
+  repo: string,
+): Run | null {
   const list = (runs as { workflow_runs?: unknown })?.workflow_runs;
   if (!Array.isArray(list)) return null;
   const found = list
     .filter(isRun)
     .filter(
-      (run) =>
-        run.event === 'schedule' &&
-        run.status === 'completed' &&
-        run.conclusion === 'success' &&
-        run.head_sha === sha &&
-        run.head_branch === 'main' &&
-        run.head_repository?.full_name === repo,
+      (workflowRun) =>
+        workflowRun.event === 'schedule' &&
+        workflowRun.status === 'completed' &&
+        workflowRun.conclusion === 'success' &&
+        workflowRun.head_sha === revision &&
+        workflowRun.head_branch === 'main' &&
+        workflowRun.head_repository?.full_name === repo,
     )
-    .sort((a, b) => b.id - a.id);
+    .sort((first, second) => second.id - first.id);
   return found[0] ?? null;
 }
 
 /** What proves the commit: one line naming the three runs, or '' when one is missing. */
-export function nightProof(api: Api, sha: string, repo: string): string {
-  if (!/^[0-9a-f]{40}$/.test(sha) || !/^[\w.-]+\/[\w.-]+$/.test(repo))
+export function nightProof(
+  apiCall: Api,
+  revision: string,
+  repo: string,
+): string {
+  if (!/^[0-9a-f]{40}$/.test(revision) || !/^[\w.-]+\/[\w.-]+$/.test(repo))
     return '';
   const proofs: string[] = [];
   for (const workflow of NIGHT_WORKFLOWS) {
     let runs: unknown;
     try {
-      runs = api(
-        `/repos/${repo}/actions/workflows/${workflow}/runs?event=schedule&head_sha=${sha}&per_page=20`,
+      runs = apiCall(
+        `/repos/${repo}/actions/workflows/${workflow}/runs?event=schedule&head_sha=${revision}&per_page=20`,
       );
     } catch {
       return '';
     }
-    const run = proofRun(runs, sha, repo);
-    if (!run) return '';
-    proofs.push(`${workflow} run ${run.id} (${run.html_url ?? 'no url'})`);
+    const workflowRun = proofRun(runs, revision, repo);
+    if (!workflowRun) return '';
+    proofs.push(
+      `${workflow} run ${workflowRun.id} (${workflowRun.html_url ?? 'no url'})`,
+    );
   }
-  return `the complete night run of main ${sha}: ${proofs.join(', ')}`;
+  return `the complete night run of main ${revision}: ${proofs.join(', ')}`;
 }
 
 function main(): number {
-  const sha = process.argv[2] ?? '';
-  const proof = nightProof(gh, sha, process.env.GITHUB_REPOSITORY ?? '');
+  const revision = process.argv[2] ?? '';
+  const proof = nightProof(gh, revision, process.env.GITHUB_REPOSITORY ?? '');
   console.log(`reuse=${proof.replace(/[\r\n]/g, ' ')}`);
   return 0;
 }

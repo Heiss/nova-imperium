@@ -28,8 +28,8 @@ function fileOf(
   suffix: string,
 ): string | undefined {
   if (!token.startsWith(folder)) return undefined;
-  const end = token.indexOf(suffix);
-  return end < 0 ? undefined : token.slice(0, end + suffix.length);
+  const finish = token.indexOf(suffix);
+  return finish < 0 ? undefined : token.slice(0, finish + suffix.length);
 }
 
 /** Whether a line of the list reporter starts a failure: „1) [desktop] › e2e/…“. */
@@ -48,10 +48,13 @@ function startsFailure(words: readonly string[]): boolean {
  * line "FAIL <file> > ..." of Vitest, a line "1) [desktop] › <spec>:12:5"
  * of Playwright (no regular expression over the log, which is long).
  */
-export function failedTests(log: string): { unit: string[]; e2e: string[] } {
+export function failedTests(logText: string): {
+  unit: string[];
+  browser: string[];
+} {
   const unit = new Set<string>();
-  const e2e = new Set<string>();
-  for (const line of log.split('\n')) {
+  const browser = new Set<string>();
+  for (const line of logText.split('\n')) {
     const words = line.trim().split(/\s+/);
     if (words[0] === 'FAIL') {
       const file = words
@@ -63,16 +66,16 @@ export function failedTests(log: string): { unit: string[]; e2e: string[] } {
       const file = words
         .map((word) => fileOf(word, 'e2e/', '.spec.ts'))
         .find((found) => found !== undefined);
-      if (file) e2e.add(file);
+      if (file) browser.add(file);
     }
   }
-  return { unit: [...unit].sort(), e2e: [...e2e].sort() };
+  return { unit: [...unit].sort(), browser: [...browser].sort() };
 }
 
 /** What a step of the search found. */
 export interface Step {
   commit: string;
-  bad: boolean;
+  failing: boolean;
 }
 
 /**
@@ -86,30 +89,30 @@ export function bisect(
 ): { culprit: string | null; steps: Step[] } {
   const steps: Step[] = [];
   const test = (commit: string): boolean => {
-    const bad = isBad(commit);
-    steps.push({ commit, bad });
-    return bad;
+    const failing = isBad(commit);
+    steps.push({ commit, failing: failing });
+    return failing;
   };
   const last = commits.at(-1);
   if (last === undefined || !test(last)) return { culprit: null, steps };
-  let low = 0;
+  let lowest = 0;
   let high = commits.length - 1;
   // Invariant: commits[high] is bad, everything before commits[low] is good.
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
+  while (lowest < high) {
+    const middle = Math.floor((lowest + high) / 2);
     if (test(commits[middle]!)) high = middle;
-    else low = middle + 1;
+    else lowest = middle + 1;
   }
   return { culprit: commits[high]!, steps };
 }
 
 export interface Plan {
   good: string;
-  bad: string;
+  failing: string;
   commits: string[];
   unit: string[];
-  e2e: string[];
-  run: string;
+  browser: string[];
+  workflowRun: string;
 }
 
 export interface Result {
@@ -117,39 +120,40 @@ export interface Result {
   culprit: string | null;
   steps: Step[];
   /** The pull request of the culprit, when GitHub names one. */
-  pull: { number: number; title: string; url: string } | null;
+  pull: { number: number; title: string; address: string } | null;
 }
 
 /** The text of the issue. */
 export function issueText(result: Result): { title: string; body: string } {
   const { plan, culprit, pull, steps } = result;
-  const short = (sha: string): string => sha.slice(0, 10);
+  const short = (revision: string): string => revision.slice(0, 10);
   const what = [
-    ...plan.unit.map((t) => `unit: ${t}`),
-    ...plan.e2e.map((t) => `E2E: ${t}`),
+    ...plan.unit.map((item) => `unit: ${item}`),
+    ...plan.browser.map((item) => `E2E: ${item}`),
   ];
   const lines = [
     MARKER,
-    `The night run ${plan.run} on main is red. Last green night run: ${short(plan.good)}; red: ${short(plan.bad)}; ${plan.commits.length} merge(s) in between.`,
+    `The night run ${plan.workflowRun} on main is red. Last green night run: ${short(plan.good)}; red: ${short(plan.failing)}; ${plan.commits.length} merge(s) in between.`,
     '',
     what.length > 0
-      ? `Failed tests, run at each step:\n${what.map((t) => `* ${t}`).join('\n')}`
+      ? `Failed tests, run at each step:\n${what.map((item) => `* ${item}`).join('\n')}`
       : 'No failed test could be read from the log; the search did not run.',
     '',
   ];
   if (culprit === null)
     lines.push(
       steps.length > 0
-        ? `The last commit ${short(plan.bad)} passed the failed tests when run again: a flaky test or a night-only cause. No culprit.`
+        ? `The last commit ${short(plan.failing)} passed the failed tests when run again: a flaky test or a night-only cause. No culprit.`
         : 'No culprit found.',
     );
   else
     lines.push(
-      `First failing commit: ${short(culprit)}${pull ? `, pull request #${pull.number} „${pull.title}“ (${pull.url})` : ' (no pull request found for it)'}.`,
+      `First failing commit: ${short(culprit)}${pull ? `, pull request #${pull.number} „${pull.title}“ (${pull.address})` : ' (no pull request found for it)'}.`,
       '',
       'Steps (oldest side good):',
       ...steps.map(
-        (s) => `* ${short(s.commit)}: ${s.bad ? 'fails' : 'passes'}`,
+        (entry) =>
+          `* ${short(entry.commit)}: ${entry.failing ? 'fails' : 'passes'}`,
       ),
     );
   lines.push(
@@ -159,7 +163,7 @@ export function issueText(result: Result): { title: string; body: string } {
   return {
     title: pull
       ? `Night run red: #${pull.number} ${pull.title}`
-      : `Night run red on ${short(plan.bad)}`,
+      : `Night run red on ${short(plan.failing)}`,
     body: lines.join('\n'),
   };
 }
@@ -167,7 +171,7 @@ export function issueText(result: Result): { title: string; body: string } {
 type Api = (path: string, ...extra: string[]) => string;
 
 /** The REST API through gh (GH_TOKEN). */
-const gh: Api = (path, ...extra) =>
+const githubApi: Api = (path, ...extra) =>
   execFileSync('gh', ['api', '--method', 'GET', path, ...extra], {
     encoding: 'utf8',
     maxBuffer: 256 << 20,
@@ -177,77 +181,80 @@ const gh: Api = (path, ...extra) =>
 const json = <T>(text: string): T => JSON.parse(text) as T;
 
 /** Reads the red run: the commits since the last green night run and the failed tests. */
-export function plan(api: Api, repo: string, runId: string): Plan {
-  const run = json<{
+export function plan(apiCall: Api, repo: string, runId: string): Plan {
+  const workflowRun = json<{
     id: number;
     name: string;
     head_sha: string;
     html_url: string;
     created_at: string;
     workflow_id: number;
-  }>(api(`/repos/${repo}/actions/runs/${runId}`));
+  }>(apiCall(`/repos/${repo}/actions/runs/${runId}`));
   const green = json<{
     workflow_runs: { head_sha: string; created_at: string }[];
   }>(
-    api(
-      `/repos/${repo}/actions/workflows/${run.workflow_id}/runs?event=schedule&branch=main&status=success&per_page=30`,
+    apiCall(
+      `/repos/${repo}/actions/workflows/${workflowRun.workflow_id}/runs?event=schedule&branch=main&status=success&per_page=30`,
     ),
-  ).workflow_runs.find((r) => r.created_at < run.created_at);
+  ).workflow_runs.find((answer) => answer.created_at < workflowRun.created_at);
   if (!green) throw new Error('No green night run before the red one.');
   const between = json<{ commits: { sha: string }[] }>(
-    api(`/repos/${repo}/compare/${green.head_sha}...${run.head_sha}`),
-  ).commits.map((c) => c.sha);
+    apiCall(
+      `/repos/${repo}/compare/${green.head_sha}...${workflowRun.head_sha}`,
+    ),
+  ).commits.map((entry) => entry.sha);
   const jobs = json<{
     jobs: { id: number; conclusion: string | null }[];
-  }>(api(`/repos/${repo}/actions/runs/${runId}/jobs?per_page=100`)).jobs.filter(
-    (job) => job.conclusion === 'failure',
-  );
+  }>(
+    apiCall(`/repos/${repo}/actions/runs/${runId}/jobs?per_page=100`),
+  ).jobs.filter((jobRow) => jobRow.conclusion === 'failure');
   const unit = new Set<string>();
-  const e2e = new Set<string>();
-  for (const job of jobs) {
+  const browser = new Set<string>();
+  for (const jobRow of jobs) {
     const found = failedTests(
-      api(`/repos/${repo}/actions/jobs/${job.id}/logs`),
+      apiCall(`/repos/${repo}/actions/jobs/${jobRow.id}/logs`),
     );
-    found.unit.forEach((t) => unit.add(t));
-    found.e2e.forEach((t) => e2e.add(t));
+    found.unit.forEach((item) => unit.add(item));
+    found.browser.forEach((item) => browser.add(item));
   }
   return {
     good: green.head_sha,
-    bad: run.head_sha,
+    failing: workflowRun.head_sha,
     commits: between,
     unit: [...unit].sort(),
-    e2e: [...e2e].sort(),
-    run: run.html_url,
+    browser: [...browser].sort(),
+    workflowRun: workflowRun.html_url,
   };
 }
 
-const sh = (command: string, args: string[]): boolean =>
+const shell = (command: string, args: string[]): boolean =>
   spawnSync(command, args, { stdio: 'inherit' }).status === 0;
 
 /** Whether the failed tests fail at the commit (the checkout is moved there). */
 function failsAt(commit: string, found: Plan): boolean {
-  if (!sh('git', ['checkout', '--quiet', '--detach', commit])) return true;
-  if (!sh('pnpm', ['install', '--frozen-lockfile'])) return true;
+  if (!shell('git', ['checkout', '--quiet', '--detach', commit])) return true;
+  if (!shell('pnpm', ['install', '--frozen-lockfile'])) return true;
   if (
     found.unit.length > 0 &&
-    !sh('pnpm', ['exec', 'vitest', 'run', ...found.unit])
+    !shell('pnpm', ['exec', 'vitest', 'run', ...found.unit])
   )
     return true;
-  if (found.e2e.length > 0) {
-    if (!sh('pnpm', ['build'])) return true;
-    if (!sh('pnpm', ['exec', 'playwright', 'test', ...found.e2e])) return true;
+  if (found.browser.length > 0) {
+    if (!shell('pnpm', ['build'])) return true;
+    if (!shell('pnpm', ['exec', 'playwright', 'test', ...found.browser]))
+      return true;
   }
   return false;
 }
 
-function pullOf(api: Api, repo: string, sha: string): Result['pull'] {
+function pullOf(apiCall: Api, repo: string, revision: string): Result['pull'] {
   try {
     const pulls = json<{ number: number; title: string; html_url: string }[]>(
-      api(`/repos/${repo}/commits/${sha}/pulls`),
+      apiCall(`/repos/${repo}/commits/${revision}/pulls`),
     );
     const first = pulls[0];
     return first
-      ? { number: first.number, title: first.title, url: first.html_url }
+      ? { number: first.number, title: first.title, address: first.html_url }
       : null;
   } catch {
     return null;
@@ -255,13 +262,13 @@ function pullOf(api: Api, repo: string, sha: string): Result['pull'] {
 }
 
 /** Opens the issue of the search, or adds the result to the one that is open. */
-function publish(api: Api, repo: string, result: Result): void {
+function publish(apiCall: Api, repo: string, result: Result): void {
   const { title, body } = issueText(result);
   const open = json<{ number: number; body?: string }[]>(
-    api(`/repos/${repo}/issues?state=open&per_page=100`),
+    apiCall(`/repos/${repo}/issues?state=open&per_page=100`),
   ).find((issue) => issue.body?.includes(MARKER));
   const args = (fields: Record<string, string>): string[] =>
-    Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`]);
+    Object.entries(fields).flatMap(([k, value]) => ['-f', `${k}=${value}`]);
   if (open)
     execFileSync(
       'gh',
@@ -289,29 +296,29 @@ function publish(api: Api, repo: string, result: Result): void {
 }
 
 function main(): number {
-  const [command, arg] = process.argv.slice(2);
+  const [command, argument] = process.argv.slice(2);
   const repo = process.env.GITHUB_REPOSITORY ?? '';
-  if (command === 'plan' && arg) {
-    console.log(JSON.stringify(plan(gh, repo, arg)));
+  if (command === 'plan' && argument) {
+    console.log(JSON.stringify(plan(githubApi, repo, argument)));
     return 0;
   }
-  if (command === 'bisect' && arg) {
-    const found = json<Plan>(readFileSync(arg, 'utf8'));
+  if (command === 'bisect' && argument) {
+    const found = json<Plan>(readFileSync(argument, 'utf8'));
     const { culprit, steps } =
-      found.unit.length + found.e2e.length === 0
+      found.unit.length + found.browser.length === 0
         ? { culprit: null, steps: [] }
         : bisect(found.commits, (commit) => failsAt(commit, found));
     const result: Result = {
       plan: found,
       culprit,
       steps,
-      pull: culprit ? pullOf(gh, repo, culprit) : null,
+      pull: culprit ? pullOf(githubApi, repo, culprit) : null,
     };
     console.log(JSON.stringify(result));
     return 0;
   }
-  if (command === 'issue' && arg) {
-    publish(gh, repo, json<Result>(readFileSync(arg, 'utf8')));
+  if (command === 'issue' && argument) {
+    publish(githubApi, repo, json<Result>(readFileSync(argument, 'utf8')));
     return 0;
   }
   console.error(

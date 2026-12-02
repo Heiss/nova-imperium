@@ -13,7 +13,7 @@ import {
 
 describe('the failed tests of a log', () => {
   it('reads the files of the failed unit tests and E2E specs, each once', () => {
-    const log = [
+    const logText = [
       ' ✓ src/a.test.ts (3 tests)',
       ' FAIL  src/server/x.test.ts > a > b',
       ' FAIL  src/server/x.test.ts > a > c',
@@ -23,11 +23,11 @@ describe('the failed tests of a log', () => {
       '  3) [desktop] › e2e/fleet-send.spec.ts:40:5 › again',
       '  ✘  4 [desktop] › e2e/ignored.spec.ts:1:1 › not the summary form',
     ].join('\n');
-    expect(failedTests(log)).toEqual({
+    expect(failedTests(logText)).toEqual({
       unit: ['src/core/y.test.ts', 'src/server/x.test.ts'],
-      e2e: ['e2e/fleet-send.spec.ts', 'e2e/header.spec.ts'],
+      browser: ['e2e/fleet-send.spec.ts', 'e2e/header.spec.ts'],
     });
-    expect(failedTests('all green')).toEqual({ unit: [], e2e: [] });
+    expect(failedTests('all green')).toEqual({ unit: [], browser: [] });
   });
 });
 
@@ -36,20 +36,22 @@ describe('the halving of the merges of the day', () => {
 
   it('finds the first failing commit with few tests, whichever it is', () => {
     for (let first = 0; first < commits.length; first++) {
-      const bad = new Set(commits.slice(first));
-      const { culprit, steps } = bisect(commits, (c) => bad.has(c));
+      const failing = new Set(commits.slice(first));
+      const { culprit, steps } = bisect(commits, (item) => failing.has(item));
       expect(culprit).toBe(commits[first]);
       // The last commit once, then at most log2 of the range.
       expect(steps.length).toBeLessThanOrEqual(1 + 3);
       // A commit is tested once.
-      expect(new Set(steps.map((s) => s.commit)).size).toBe(steps.length);
+      expect(new Set(steps.map((entry) => entry.commit)).size).toBe(
+        steps.length,
+      );
     }
   });
 
   it('names no culprit when the last commit passes again or there is none', () => {
     expect(bisect(commits, () => false)).toEqual({
       culprit: null,
-      steps: [{ commit: 'c8', bad: false }],
+      steps: [{ commit: 'c8', failing: false }],
     });
     expect(bisect([], () => true)).toEqual({ culprit: null, steps: [] });
     expect(bisect(['only'], () => true).culprit).toBe('only');
@@ -59,11 +61,11 @@ describe('the halving of the merges of the day', () => {
 describe('the issue', () => {
   const plan = {
     good: 'a'.repeat(40),
-    bad: 'b'.repeat(40),
+    failing: 'b'.repeat(40),
     commits: ['x', 'y'],
     unit: ['src/a.test.ts'],
-    e2e: ['e2e/b.spec.ts'],
-    run: 'https://github.com/o/r/actions/runs/1',
+    browser: ['e2e/b.spec.ts'],
+    workflowRun: 'https://github.com/o/r/actions/runs/1',
   };
 
   it('names the pull request, the failed tests and the steps, and carries the marker', () => {
@@ -71,13 +73,13 @@ describe('the issue', () => {
       plan,
       culprit: 'y'.repeat(40),
       steps: [
-        { commit: 'b'.repeat(40), bad: true },
-        { commit: 'x'.repeat(40), bad: false },
+        { commit: 'b'.repeat(40), failing: true },
+        { commit: 'x'.repeat(40), failing: false },
       ],
       pull: {
         number: 321,
         title: 'Fleets',
-        url: 'https://github.com/o/r/pull/321',
+        address: 'https://github.com/o/r/pull/321',
       },
     };
     const { title, body } = issueText(result);
@@ -93,10 +95,10 @@ describe('the issue', () => {
     const { title, body } = issueText({
       plan,
       culprit: null,
-      steps: [{ commit: plan.bad, bad: false }],
+      steps: [{ commit: plan.failing, failing: false }],
       pull: null,
     });
-    expect(title).toBe(`Night run red on ${plan.bad.slice(0, 10)}`);
+    expect(title).toBe(`Night run red on ${plan.failing.slice(0, 10)}`);
     expect(body).toContain('flaky test or a night-only cause');
     expect(body).toContain('it changes nothing in the repository');
   });

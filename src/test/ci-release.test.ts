@@ -452,15 +452,19 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
       { GH_FAILS: '1' },
     ];
     for (const night of nights) {
-      const { code, out, written } = detectIn(
-        ['VERSION', 'CHANGELOG.md', 'changes/neu.md'],
-        { ...release, ...night },
-      );
-      expect(code, out).toBe(0);
+      const {
+        code,
+        out: output,
+        written,
+      } = detectIn(['VERSION', 'CHANGELOG.md', 'changes/neu.md'], {
+        ...release,
+        ...night,
+      });
+      expect(code, output).toBe(0);
       expect(written).toBe(
         'code=true\nimage=true\nmutation=true\nsite=true\nscope=full\n',
       );
-      expect(out).toContain('the complete set runs here');
+      expect(output).toContain('the complete set runs here');
     }
   });
 
@@ -592,19 +596,19 @@ describe('CI Gate', () => {
       MUTATED: 'true',
       SITE_SOURCES: 'true',
     };
-    const ok = evaluate(full);
-    expect(ok.code, ok.out).toBe(0);
-    expect(ok.out).toContain('the complete set ran here');
-    for (const env of [
+    const accepted = evaluate(full);
+    expect(accepted.code, accepted.out).toBe(0);
+    expect(accepted.out).toContain('the complete set ran here');
+    for (const change of [
       { CODE: 'false' },
       { IMAGE: 'false' },
       { MUTATED: 'false' },
       { SITE_SOURCES: 'false' },
       { SCOPE: 'selected' },
     ]) {
-      const { code, out } = evaluate({ ...full, ...env });
+      const { code, out: output } = evaluate({ ...full, ...change });
       expect(code).toBe(1);
-      expect(out).toContain(
+      expect(output).toContain(
         '::error::A release pull request without a complete night run',
       );
     }
@@ -624,9 +628,9 @@ describe('CI Gate', () => {
       { ...skipped, ...hotfix, CODE: 'true' },
       { ...skipped, HEAD_REF: 'release/other', MUTATED: 'true' },
     ]) {
-      const { code, out } = evaluate({ SCOPE: 'reuse', ...env });
+      const { code, out: output } = evaluate({ SCOPE: 'reuse', ...env });
       expect(code).toBe(1);
-      expect(out).toContain('runs no expensive job');
+      expect(output).toContain('runs no expensive job');
     }
   });
 
@@ -809,22 +813,26 @@ describe('CI Gate', () => {
       ['WORKFLOWS', 'PROOF_WORKFLOWS', 'Workflow lint'],
       ['REDOS', 'PROOF_REDOS', 'ReDoS lint'],
     ] as const;
-    for (const [job, proof, name] of cheap) {
+    for (const [jobKey, proof, name] of cheap) {
       // Proven and skipped: green.
-      const proven = evaluate({ ...push, [job]: 'skipped', [proof]: 'run 9' });
+      const proven = evaluate({
+        ...push,
+        [jobKey]: 'skipped',
+        [proof]: 'run 9',
+      });
       expect(proven.code, proven.out).toBe(0);
       expect(proven.out).toContain(
         `${name}: skipped, it succeeded on the identical tree: run 9`,
       );
-      // Skipped without a proof, and a proof on a job that ran: red.
-      expect(evaluate({ ...push, [job]: 'skipped' }).code).toBe(1);
+      // Skipped without a proof, and a proof on a jobKey that ran: red.
+      expect(evaluate({ ...push, [jobKey]: 'skipped' }).code).toBe(1);
       expect(evaluate({ ...push, [proof]: 'run 9' }).code).toBe(1);
       // A proof counts only on a push.
       expect(
         evaluate({
           ...push,
           EVENT: 'pull_request',
-          [job]: 'skipped',
+          [jobKey]: 'skipped',
           [proof]: 'x',
         }).code,
       ).toBe(1);
