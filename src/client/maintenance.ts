@@ -27,7 +27,7 @@ export function showMaintenance(notice: string): void {
     document.body.prepend(banner);
   }
   banner.textContent = `Wartung – ${notice}`;
-  if (text === null) setTimeout(checkBack, POLL_MS);
+  if (text === null) setTimeout(() => void checkBack(), POLL_MS);
   text = notice;
 }
 
@@ -44,5 +44,5 @@ async function checkBack(): Promise<void> {
   } catch {
     // still down
   }
-  setTimeout(checkBack, POLL_MS);
+  setTimeout(() => void checkBack(), POLL_MS);
 }
