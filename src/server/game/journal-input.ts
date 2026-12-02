@@ -180,7 +180,6 @@ function storedField(
 const specOf = (type: string): Spec =>
   Object.hasOwn(SPECS, type) ? SPECS[type]! : {};
 
-/** The input of an action as the journal keeps it; the field `type` is the cause and not part of it. */
 /**
  * The fields of a request body that are no input of the action: its type, and
  * the newest message of the open conversation the browser names in every
@@ -189,6 +188,7 @@ const specOf = (type: string): Spec =>
  */
 const NOT_INPUT: ReadonlySet<string> = new Set(['type', 'pmAfter']);
 
+/** The input of an action as the journal keeps it; the field `type` is the cause and not part of it. */
 export function inputOf(
   ctx: Ctx,
   seatOfAccount: (id: string) => number | null,

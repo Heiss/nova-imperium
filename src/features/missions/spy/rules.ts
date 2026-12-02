@@ -26,3 +26,5 @@ export const canSend = (fleet: SendFleet): SendError | undefined =>
   Object.keys(fleet.ships).some((k) => k !== 'probe')
     ? 'probesOnly'
     : spyTechError(fleet.research?.spy ?? 0);
+/** The noob protection lapses where a third player's fleet holds (#440, 281b). */
+export const lapsesAtHold = true;

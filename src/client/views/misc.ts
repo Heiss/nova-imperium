@@ -50,7 +50,6 @@ export const notificationBoxes = (
   `${pushKindsBox(s, ui)}
  ${box('Browser-Benachrichtigungen', '<p>Meldungen zu Aufträgen, Flotten und neuen Nachrichten auf diesem Gerät.</p><button data-act="pushEnable">Aktivieren</button> <button data-act="pushDisable">Deaktivieren</button>')}`;
 
-/** A sentence about guilds, only in a round with guilds (#191). */
 /** The box „Account löschen“ of the options. */
 export const deleteAccountBox = (round: RoundRules): string =>
   box(
