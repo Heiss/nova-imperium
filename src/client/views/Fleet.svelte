@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
   // The fleet view (#118, bundle 3; okf/architecture/patterns.md,
   // section 9), from fleetPage() of logic/fleet.ts. Its buttons and links
   // carry data-act, which main.ts handles; features/fleet.ts reads the form
@@ -61,7 +62,7 @@
                 value={fleetForm.invite[union.id]}
                 oninput={(e) =>
                   (fleetForm.invite[union.id] = e.currentTarget.value)}
-                maxlength="20"
+                maxlength={MAX_PLAYER_NAME}
                 placeholder="Spielername"
                 aria-label="Spieler zum Angriffsverband einladen"
               />

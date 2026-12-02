@@ -23,11 +23,7 @@ import {
 import { cancelOrder as takeOutOrder } from '../../core/cancel-order.ts';
 import { type ExplainMode, storedMode } from '../../core/explain.ts';
 import { isLevelMode, type LevelMode } from '../../core/level-overview.ts';
-import {
-  MAX_PLANET_NAME,
-  type PlanetNameError,
-  planetNameError,
-} from '../../core/planet-name.ts';
+import { PLANET_NAME_ERROR, planetNameError } from '../../core/planet-name.ts';
 import {
   energyNeed,
   energyShort,
@@ -48,7 +44,7 @@ import {
   scheduleShipyard,
 } from '../push-store.ts';
 import type { User } from '../db/repos/players.ts';
-import { type Ctx, fail, fmt, int, str, universe } from './context.ts';
+import { clean, type Ctx, fail, fmt, int, universe } from './context.ts';
 import { mainPlanet } from './main-planet.ts';
 
 export type Data = Record<string, unknown>;
@@ -363,15 +359,10 @@ export const pct: Handler<'pct'> = (ctx, u, d) => {
   return null;
 };
 
-/** The refusals of `planetNameError` (#214). */
-const RENAME_ERROR: Readonly<Record<PlanetNameError, string>> = {
-  empty: 'Bitte einen Namen eingeben.',
-};
-
 export const rename: Handler<'rename'> = (ctx, u, d) => {
-  const n = str(d.name, MAX_PLANET_NAME);
+  const n = clean(d.name);
   const error = planetNameError(n);
-  if (error) fail(RENAME_ERROR[error]);
+  if (error) fail(PLANET_NAME_ERROR[error]);
   const p = mine(ctx, u, d.planet);
   p.name = n;
   ctx.planets.save(p);

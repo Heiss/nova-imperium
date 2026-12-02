@@ -1,3 +1,5 @@
+import { MAX_PLANET_NAME, PLANET_NAME_ERROR } from '../../core/planet-name.ts';
+import { MAX_PLAYER_NAME, PLAYER_NAME_ERROR } from '../../core/player-name.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '../logic/login.ts';
 import { client } from '../logic/state.svelte.ts';
@@ -185,6 +187,8 @@ describe('the registration', () => {
       auth: 'register',
       invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
     });
+    // A name the check of the server takes (#581).
+    fields['#a_name'] = { value: 'Anna' };
     const ctx = fakeCtx({ api: vi.fn(async () => ({ loginRequired: true })) });
     await forms(ctx).authform!();
     expect(client.ui.auth).toBe('login');
@@ -192,6 +196,71 @@ describe('the registration', () => {
     expect(ctx.toast).toHaveBeenCalledWith(
       'Konto erstellt. Melde dich jetzt an.',
     );
+  });
+});
+
+describe('the name at the registration (#581)', () => {
+  it('is refused before sending when it is shorter than the server takes, with its words', async () => {
+    Object.assign(client.ui, {
+      auth: 'register',
+      invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
+    });
+    fields['#a_name'] = { value: ' A ' };
+    fields['#a_pw'] = { value: 'geheim' };
+    const ctx = fakeCtx();
+    await forms(ctx).authform!();
+    expect(ctx.api).not.toHaveBeenCalled();
+    expect(ctx.toast).toHaveBeenCalledWith(PLAYER_NAME_ERROR.short);
+    expect(client.ui.auth).toBe('register');
+  });
+
+  it('lets a name of the shortest length through, and a login is not checked', async () => {
+    Object.assign(client.ui, {
+      auth: 'register',
+      invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
+    });
+    fields['#a_name'] = { value: 'Ab' };
+    const ctx = fakeCtx({ api: vi.fn(async () => ({ loginRequired: true })) });
+    await forms(ctx).authform!();
+    expect(ctx.api).toHaveBeenCalledTimes(1);
+    Object.assign(client.ui, { auth: 'login', invite: null });
+    fields['#a_name'] = { value: 'A' };
+    const login = fakeCtx({ api: vi.fn(async () => ({})) });
+    await forms(login).authform!();
+    expect(login.api).toHaveBeenCalledWith(
+      '/api/login',
+      expect.objectContaining({ name: 'A' }),
+    );
+  });
+});
+
+describe('the too long names at the registration (#581)', () => {
+  it('refuses a too long name and a too long planet name before sending, with their words', async () => {
+    Object.assign(client.ui, {
+      auth: 'register',
+      invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
+    });
+    fields['#a_name'] = { value: 'x'.repeat(MAX_PLAYER_NAME + 1) };
+    const ctx = fakeCtx();
+    await forms(ctx).authform!();
+    fields['#a_name'] = { value: 'Anna' };
+    fields['#a_planet'] = { value: 'y'.repeat(MAX_PLANET_NAME + 1) };
+    await forms(ctx).authform!();
+    expect(ctx.api).not.toHaveBeenCalled();
+    expect(ctx.toast).toHaveBeenNthCalledWith(1, PLAYER_NAME_ERROR.long);
+    expect(ctx.toast).toHaveBeenNthCalledWith(2, PLANET_NAME_ERROR.long);
+  });
+
+  it('takes an empty planet name as the default one', async () => {
+    Object.assign(client.ui, {
+      auth: 'register',
+      invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
+    });
+    fields['#a_name'] = { value: 'Anna' };
+    fields['#a_planet'] = { value: '  ' };
+    const ctx = fakeCtx({ api: vi.fn(async () => ({ loginRequired: true })) });
+    await forms(ctx).authform!();
+    expect(ctx.api).toHaveBeenCalledTimes(1);
   });
 });
 

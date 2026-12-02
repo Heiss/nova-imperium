@@ -35,7 +35,7 @@ import type {
   Rank,
 } from '../db/repos/guilds.ts';
 import type { Handler } from './actions.ts';
-import { fail, str, type Ctx } from './context.ts';
+import { clean, fail, str, type Ctx } from './context.ts';
 import { GUILDS_OFF } from './round.ts';
 import { rankEvent } from './guild-events.ts';
 import { recheckHolds } from './holding.ts';
@@ -248,7 +248,7 @@ const assignGuildRank: Handler<'assignGuildRank'> = (ctx, user, d) => {
  */
 const dissolveGuild: Handler<'dissolveGuild'> = (ctx, user, d) => {
   const a = actor(ctx, user.id);
-  refuse(dissolveError(asRule(a), str(d.tag, 30), a.guild.tag), {
+  refuse(dissolveError(asRule(a), clean(d.tag), a.guild.tag), {
     lead: 'Nur die Gildenleitung kann die Gilde auflösen.',
     tag: 'Das Kürzel stimmt nicht.',
   });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
   // „Freunde“ (#118, bundle 7; #227, okf/features/buddy-list.md;
   // okf/architecture/patterns.md, section 9), from friendsPage() of
   // logic/friends.ts: the friends with their contact and status, the open
@@ -88,7 +89,7 @@
     <label for="friend_name">Name</label>
     <input
       id="friend_name"
-      maxlength="20"
+      maxlength={MAX_PLAYER_NAME}
       required
       autocomplete="off"
       value={drafts.get('friendName')}

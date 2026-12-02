@@ -13,7 +13,7 @@ import {
 } from '../../core/friends.ts';
 import type { User } from '../db/repos/players.ts';
 import type { Handler } from './actions.ts';
-import { type Ctx, fail, str } from './context.ts';
+import { clean, type Ctx, fail, str } from './context.ts';
 import { recheckHolds } from './holding.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 import type { StateShape } from '../../core/state/friends.ts';
@@ -52,7 +52,7 @@ const byId = (ctx: Ctx, uid: unknown): User | null =>
 
 /** Asks the player named `d.name` for a friendship. */
 const requestFriend: Handler<'requestFriend'> = (ctx, u, d) => {
-  const other = check(ctx, u, 'request', ctx.players.byName(str(d.name, 20)));
+  const other = check(ctx, u, 'request', ctx.players.byName(clean(d.name)));
   ctx.friends.request(u.id, other.id);
   return 'Anfrage gesendet.';
 };

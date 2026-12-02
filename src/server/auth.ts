@@ -11,11 +11,13 @@ import { DEFAULT_LEVEL_MODE } from '../core/level-overview.ts';
 import { type Config, MAX_PASSWORD, NUMBERS } from './config.ts';
 import type { Invitation } from './db/repos/invitations.ts';
 import type { User } from './db/repos/players.ts';
-import { type Ctx, fail, int, str } from './game/context.ts';
+import { clean, type Ctx, fail, int, str } from './game/context.ts';
 import { recordActivity } from './game/activity.ts';
 import { nameTaken } from './name-key.ts';
 import { ensureActive, suspension } from './game/moderation.ts';
 import { placePlanet } from './game/planets.ts';
+import { PLANET_NAME_ERROR, planetNameError } from '../core/planet-name.ts';
+import { PLAYER_NAME_ERROR, playerNameError } from '../core/player-name.ts';
 
 const DAY = 86400000;
 
@@ -120,7 +122,8 @@ function checkAccount(
   pw: string,
   minimum: number,
 ): void {
-  if (name.length < 2) fail('Der Name braucht mindestens 2 Zeichen.');
+  const nameError = playerNameError(name);
+  if (nameError) fail(PLAYER_NAME_ERROR[nameError]);
   validatePassword(pw, minimum);
   if (nameTaken(ctx.players.all(), name)) fail('Der Name ist schon vergeben.');
 }
@@ -140,9 +143,12 @@ export function register(
   minimum: number = NUMBERS.passwordMinLength.def,
 ): User {
   const inv = openInvitation(ctx, d.token);
-  const name = str(d.name, 20);
+  const name = clean(d.name);
   const pw = String(d.password ?? '');
   checkAccount(ctx, name, pw, minimum);
+  const planet = clean(d.planet) || 'Heimatplanet';
+  const planetError = planetNameError(planet);
+  if (planetError) fail(PLANET_NAME_ERROR[planetError]);
   if (ctx.players.byEmail(inv.email))
     fail('Mit dieser Adresse spielt schon jemand.');
   const u: User = {
@@ -166,17 +172,12 @@ export function register(
   ctx.players.save(u);
   ctx.invitations.use(inv.id, ctx.now());
   const galaxies = ctx.admin.universe().galaxies;
-  placePlanet(
-    ctx,
-    u.id,
-    str(d.planet, 20) || 'Heimatplanet',
-    int(d.gal, 1, galaxies),
-  );
+  placePlanet(ctx, u.id, planet, int(d.gal, 1, galaxies));
   return u;
 }
 
 export function login(ctx: Ctx, name: unknown, password: unknown): User {
-  const u = ctx.players.byName(str(name, 20));
+  const u = ctx.players.byName(clean(name));
   const pw = String(password ?? '');
   if (!u) {
     if (pw.length <= MAX_PASSWORD * 2) hashPassword(pw, 'unknown-account');

@@ -367,6 +367,13 @@ jobs:
       - run: pnpm lint:size HEAD^1
       - run: pnpm format:check
       - run: pnpm typecheck
+      # The limits written as numbers (scripts/literal-bounds.ts, #581):
+      # literal-bounds.txt holds today's per file and may only shrink,
+      # against the base HEAD^1 (scripts/ratchet.ts of #546); a raise passes
+      # only with the label "owner-review".
+      - run: pnpm lint:bounds HEAD^1
+        env:
+          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
       - run: pnpm test:coverage
       - run: pnpm build

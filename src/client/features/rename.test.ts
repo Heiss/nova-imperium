@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAX_PLANET_NAME, PLANET_NAME_ERROR } from '../../core/planet-name.ts';
 import { client } from '../logic/state.svelte.ts';
 import type { V } from '../views/common.ts';
 import { clientFeature } from './rename.ts';
@@ -50,5 +51,16 @@ describe('renaming a planet or a moon', () => {
     clientFeature.acts(ctx).doRename();
     expect(ctx.modal).toHaveBeenCalledWith('');
     expect(ctx.act).not.toHaveBeenCalled();
+  });
+
+  it('names the refusal of the server before sending: empty or too long (#581)', () => {
+    const ctx = fakeCtx();
+    field.value = '   ';
+    clientFeature.acts(ctx).doRename();
+    field.value = 'x'.repeat(MAX_PLANET_NAME + 1);
+    clientFeature.acts(ctx).doRename();
+    expect(ctx.act).not.toHaveBeenCalled();
+    expect(ctx.toast).toHaveBeenNthCalledWith(1, PLANET_NAME_ERROR.empty);
+    expect(ctx.toast).toHaveBeenNthCalledWith(2, PLANET_NAME_ERROR.long);
   });
 });
