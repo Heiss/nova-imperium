@@ -211,7 +211,7 @@ CREATE TABLE fleets (
       gift INTEGER NOT NULL DEFAULT 0 CHECK (gift IN (0, 1)),
       hold INTEGER NOT NULL DEFAULT 0 CHECK (hold >= 0),
       aim TEXT
-    , union_id TEXT) STRICT;
+    , union_id TEXT, seq INTEGER NOT NULL DEFAULT 0 CHECK (seq >= 0)) STRICT;
 
 CREATE TABLE friendships (
       requester TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -597,6 +597,12 @@ CREATE TABLE users (
   , explain_mode TEXT NOT NULL DEFAULT 'icon'
     CHECK (explain_mode IN ('always', 'icon', 'hidden')), rq_planet TEXT, main_planet TEXT, main_switched INTEGER, active_at INTEGER, vacation INTEGER, level_table TEXT NOT NULL DEFAULT 'icon'
       CHECK (level_table IN ('always', 'icon', 'hidden')), main_lock_end INTEGER) STRICT;
+
+CREATE TRIGGER fleets_seq AFTER INSERT ON fleets
+    BEGIN
+      UPDATE fleets SET seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM fleets)
+      WHERE id = NEW.id;
+    END;
 
 CREATE TRIGGER private_messages_orphans AFTER DELETE ON users
     BEGIN

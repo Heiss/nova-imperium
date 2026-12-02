@@ -201,10 +201,14 @@ export function dailyBeat(ctx: Ctx): void {
  * (owner, 2026-12-01, #579).
  */
 function dailyState(
-  ctx: Ctx,
+  live: Ctx,
   uid: string,
   on: boolean,
 ): AchievementState['daily'] {
+  // One timestamp for the day, the streak and the reward (#556, 7), as in
+  // claimDailyReward: a state at UTC midnight shows one day throughout.
+  const at = live.now();
+  const ctx: Ctx = { ...live, now: () => at };
   const day = dayOf(ctx);
   const daily = on ? recordDay(ctx, uid, day) : storedDay(ctx, uid);
   if (!daily) return null;

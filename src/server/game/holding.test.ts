@@ -407,7 +407,8 @@ describe('holding', () => {
     });
     ctx.clock.t = f.arr;
     tick(ctx);
-    expect(ctx.fleets.get(f.id)!.state).toBe('hold');
+    // A hold of 0 hours ends in the same tick as it arrives (#556, 2).
+    expect(ctx.fleets.get(f.id)!.state).toBe(hours ? 'hold' : 'back');
     ctx.clock.t = f.arr + hours * HOUR_MS;
     tick(ctx);
     expect(ctx.fleets.get(f.id)!.state).toBe('back');

@@ -145,54 +145,152 @@ export function comeHome(ctx: Ctx, f: Fleet): void {
   ctx.fleets.delete(f.id);
 }
 
-/** Processes all due fleets in time order. A broken fleet is logged and removed. */
+/** What became of a due event: it ran, was no longer due, or waits for a busy writer. */
+type Run = 'ran' | 'skipped' | 'busy';
+
+/** One event of a due fleet in its own transaction. */
+function runFleet(
+  ctx: Ctx,
+  f: Fleet,
+  now: number,
+  log: (msg: string, e: unknown) => void,
+): Run {
+  let run: Run = 'ran';
+  try {
+    ctx.tx(() => {
+      const live = ctx.fleets.get(f.id);
+      if (!live || dueAt(live) > now) {
+        run = 'skipped';
+        return;
+      }
+      // The journal of the round: one event per arrival, end of holding and return (#235).
+      const at = dueAt(live);
+      beginCause(at);
+      const before = fleetBefore(ctx, live);
+      const kind = {
+        out: EVENT_KIND.arrival,
+        hold: EVENT_KIND.hold,
+        back: EVENT_KIND.return,
+      }[live.state];
+      if (live.state === 'out') arrive(ctx, live);
+      // A Halten flies home at the end of its holding time (#55).
+      else if (live.state === 'hold') endHold(ctx, live);
+      else comeHome(ctx, live);
+      journalFleet(ctx, kind, live, at, before);
+    });
+  } catch (e) {
+    dropCause();
+    // Leave the fleet in place for the next tick when another writer holds
+    // the lock, and every planned start after it too, so the order holds (#478).
+    if (isDatabaseBusy(e)) return 'busy';
+    log(`Fleet ${f.id} failed and was removed`, e);
+    ctx.fleets.delete(f.id);
+  }
+  return run;
+}
+
+/** What a due fleet is about to do: the same twice means it did not move on. */
+const stepOf = (f: Fleet): string => `${f.id} ${f.state} ${dueAt(f)}`;
+
+/** The next due event of a tick: its name, what it is, and how it runs. */
+interface DueEvent {
+  key: string;
+  /** The fleet or the union it belongs to. */
+  id: string;
+  start: boolean;
+  run(): Run;
+}
+
+/** The events a tick passes over: they ran and were due again unchanged. */
+interface Stuck {
+  fleets: string[];
+  starts: Set<string>;
+}
+
+/** The earliest due event but the stuck ones; a planned start after the fleets of the same second (#556, 3). */
+function nextEvent(
+  ctx: Ctx,
+  now: number,
+  log: (msg: string, e: unknown) => void,
+  stuck: Stuck,
+): DueEvent | null {
+  const f = ctx.fleets.nextDue(now, stuck.fleets);
+  const start = ctx.unions.dueStarts(now).find((u) => !stuck.starts.has(u.id));
+  if (start && (!f || start.start!.at < dueAt(f)))
+    return {
+      key: `union ${start.id} start`,
+      id: start.id,
+      start: true,
+      run: () => runStart(ctx, start.id, now, log),
+    };
+  if (!f) return null;
+  return {
+    key: `fleet ${stepOf(f)}`,
+    id: f.id,
+    start: false,
+    run: () => runFleet(ctx, f, now, log),
+  };
+}
+
+/**
+ * The events this server already alarmed the admin about: one entry in the
+ * error log per stuck event, not one per second of the clock [V].
+ */
+const alarmed = new Set<string>();
+
+/** Passes over an event that did not move on for the rest of the tick, and alarms the admin once. */
+function passOver(
+  e: DueEvent,
+  stuck: Stuck,
+  log: (msg: string, e: unknown) => void,
+): void {
+  if (e.start) stuck.starts.add(e.id);
+  else stuck.fleets.push(e.id);
+  if (alarmed.has(e.key)) return;
+  alarmed.add(e.key);
+  log(
+    `The ${e.key} did not move on; it is kept and skipped`,
+    new Error(`Stuck event: ${e.key}`),
+  );
+}
+
+/**
+ * Processes everything due by now in time order, one event at a time: after
+ * each, the earliest due event is read again, so an event that one creates
+ * (a return started by an arrival) runs in this tick at its place in time
+ * (#556, 2). The planned starts of attack unions (#478) go in the order of
+ * time with the fleets, after the fleets of the same second (#556, 3). A
+ * broken fleet is logged and removed. An event that ran and is due again
+ * unchanged is passed over for the rest of this tick and kept, and the admin
+ * gets an alarm in the error log, once (owner, 2026-12-01). Answers the
+ * number of events that ran.
+ */
 export function tick(
   ctx: Ctx,
   log: (msg: string, e: unknown) => void = console.error,
 ): number {
   const now = ctx.now();
-  const due = ctx.fleets.due(now);
-  // The planned starts of attack unions (#478) go in the order of time with
-  // the fleets: a battle at the planet before the start comes first.
-  const starts = ctx.unions.dueStarts(now);
-  let next = 0;
-  const startUntil = (t: number): boolean => {
-    for (; next < starts.length && starts[next]!.start!.at <= t; next++)
-      if (!runStart(ctx, starts[next]!.id, now, log)) return false;
-    return true;
-  };
-  for (const f of due) {
-    if (!startUntil(dueAt(f))) return due.length + next;
-    try {
-      ctx.tx(() => {
-        const live = ctx.fleets.get(f.id);
-        if (!live || dueAt(live) > now) return;
-        // The journal of the round: one event per arrival, end of holding and return (#235).
-        const at = dueAt(live);
-        beginCause(at);
-        const before = fleetBefore(ctx, live);
-        const kind = {
-          out: EVENT_KIND.arrival,
-          hold: EVENT_KIND.hold,
-          back: EVENT_KIND.return,
-        }[live.state];
-        if (live.state === 'out') arrive(ctx, live);
-        // A Halten flies home at the end of its holding time (#55).
-        else if (live.state === 'hold') endHold(ctx, live);
-        else comeHome(ctx, live);
-        journalFleet(ctx, kind, live, at, before);
-      });
-    } catch (e) {
-      dropCause();
-      // Leave the fleet in place for the next tick when another writer holds
-      // the lock, and every planned start after it too, so the order holds (#478).
-      if (isDatabaseBusy(e)) return due.length + next;
-      log(`Fleet ${f.id} failed and was removed`, e);
-      ctx.fleets.delete(f.id);
+  const seen = new Map<string, Run>();
+  const stuck: Stuck = { fleets: [], starts: new Set() };
+  let done = 0;
+  for (
+    let e = nextEvent(ctx, now, log, stuck);
+    e;
+    e = nextEvent(ctx, now, log, stuck)
+  ) {
+    const before = seen.get(e.key);
+    // Listed again after it was no longer due: the list is behind, stop.
+    if (before === 'skipped') return done;
+    if (before === 'ran') {
+      passOver(e, stuck, log);
+      continue;
     }
+    const run = e.run();
+    if (run === 'busy') return done;
+    seen.set(e.key, run);
+    if (run === 'ran') done++;
   }
-  startUntil(now);
-  return due.length + next;
+  return done;
 }
 
 /**
@@ -207,19 +305,23 @@ function runStart(
   id: string,
   now: number,
   log: (msg: string, e: unknown) => void,
-): boolean {
+): Run {
+  let run: Run = 'ran';
   try {
     ctx.tx(() => {
       const live = ctx.unions.get(id);
-      if (!live?.start || live.start.at > now) return;
+      if (!live?.start || live.start.at > now) {
+        run = 'skipped';
+        return;
+      }
       startPlanned(ctx, live);
     });
-    return true;
+    return run;
   } catch (e) {
-    if (isDatabaseBusy(e)) return false;
+    if (isDatabaseBusy(e)) return 'busy';
     log(`Planned start ${id} failed and was removed`, e);
     failedStart(ctx, id, log);
-    return true;
+    return 'ran';
   }
 }
 
