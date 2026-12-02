@@ -472,9 +472,11 @@ function actionRoute(
       keyOf(call.req),
       () => {
         // Per account; every action counts, refused ones too (#328); a
-        // braked account is braked on top (#468).
+        // braked account is braked on top (#468), but never in an action of
+        // the admin (review of #501).
         actions.check(user, call.requestId);
-        actions.brake(user, call.requestId, String(call.body.type));
+        const type = String(call.body.type);
+        if (!ADMIN_ACTIONS.has(type)) actions.brake(user, call.requestId, type);
         return actionReply(ctx, user, call);
       },
       (reply) => freshState(reply, () => actionState(ctx, user, call)),

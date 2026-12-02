@@ -51,7 +51,8 @@ if [ -z "$ok" ]; then
 fi
 # It really runs under QEMU; matched in the shell, not by a pipe into
 # grep -q, whose early exit could fail the pipe under pipefail.
-cmdline=$(docker exec nova-noavx sh -c 'tr "\0" " " < /proc/1/cmdline' || true)
+# The image has no shell (#594): `nova health --cmdline` reads /proc/1/cmdline.
+cmdline=$(docker exec nova-noavx nova health --cmdline || true)
 if [[ "$cmdline" != *'qemu-x86_64-static -cpu Denverton'* ]]; then
   echo "PID 1 runs: $cmdline"
   docker logs --tail 60 nova-noavx || true

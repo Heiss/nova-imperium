@@ -18,7 +18,12 @@ export const part: SeedPart = {
     if (store.planet(id))
       throw new Error(`[${to.g}:${to.s}:${to.p}] is taken by another planet`);
     const moved = { ...old, id, g: to.g, s: to.s, p: to.p };
+    // The id is the position, so this is a new row: what the row holds beyond
+    // the fields of Planet goes with it, the activity of the registration login
+    // (#643; src/test/seed-relocate.test.ts lists the columns).
+    const active = store.repos.planets.activeAt(old.id);
     store.savePlanet(moved);
+    if (active !== null) store.repos.planets.markActive([id], active);
     store.repos.planets.delete(old.id);
     s.planet = moved;
     s.home = { ...moved };

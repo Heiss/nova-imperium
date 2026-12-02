@@ -51,7 +51,14 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   schema change (#618). A look-alike of another script (Cyrillic „а“) is still
   a new name: that needs a table of confusables and is a proposal, not built.
   `nova names` lists the names that exist and hold a hidden character or are one
-  name; it changes nothing.
+  name; it changes nothing. The name of a guild is checked the same way
+  (`nameKey` against the names of the other guilds, also when a guild is
+  renamed), and `nova names` lists guild names with „guild“ in front; a tag is
+  ASCII letters and digits by its rule, so the unique index of the tag is
+  enough (#626). A look-alike of another script stays a proposal: refuse a name
+  that mixes Latin with Cyrillic or Greek letters (no data, a few lines), and
+  a small table of look-alikes folded into the key (catches a name wholly in
+  one script too); owner decision open **[V]**.
 
 # Tests
 

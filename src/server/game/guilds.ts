@@ -1,4 +1,7 @@
-import type { Guild as PublicGuild } from '../../core/state/guilds.ts';
+import type {
+  Guild as PublicGuild,
+  StateShape,
+} from '../../core/state/guilds.ts';
 import { highscoreShows, SHOWS } from '../../core/highscore-categories.ts';
 import {
   applyError,
@@ -17,6 +20,7 @@ import { GUILDS_OFF } from './round.ts';
 import { chatState } from './guild-chat.ts';
 import { memberEvent, rankEvent } from './guild-events.ts';
 import { recheckHolds } from './holding.ts';
+import { nameTaken } from '../name-key.ts';
 import { renderProfile } from './profile-markdown.ts';
 import {
   actor,
@@ -30,7 +34,6 @@ import {
   type Actor,
 } from './guild-ranks.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
-import type { StateShape } from '../../core/state/guilds.ts';
 
 const JOINED = 'Du hast bereits eine Gilde oder eine offene Bewerbung.';
 const NO_GUILD = 'Diese Gilde gibt es nicht.';
@@ -52,9 +55,13 @@ function profile(d: Wire<'createGuild' | 'updateGuild'>): GuildProfile {
   };
 }
 
-/** Whether a guild other than `except` has the tag or the name. */
+/** Whether a guild other than `except` has the tag, or a name that is the same name by `nameKey` (#626). */
 const taken = (ctx: Ctx, p: GuildProfile, except = ''): boolean =>
-  ctx.guilds.taken(except, p.tag, p.name);
+  ctx.guilds.taken(except, p.tag, p.name) ||
+  nameTaken(
+    ctx.guilds.all().filter((g) => g.id !== except),
+    p.name,
+  );
 
 /** Whether the player is in a guild or has an open application. */
 const joined = (ctx: Ctx, uid: string): boolean => !!ctx.guilds.membership(uid);

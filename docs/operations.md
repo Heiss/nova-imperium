@@ -191,8 +191,11 @@ or the newest base image; its pull request and its release pull request
 merge themselves when the CI Gate is green, so `stable` gets the fix without
 the unreleased work of `main`. An issue „Sicherheits-Hotfix sec-<id>“
 reports it; merge the pull request `hotfix/sec-<id>` → `main` afterwards.
-The image installs Debian's security updates at build time, so a fix in
-Debian does not wait for a new official Node image.
+The image installs Debian's security updates in its build stage and copies
+Node with the libraries it needs into an image without a shell (`FROM
+scratch`), so a fix in Debian does not wait for a new official Node image. There
+is no shell and no other program in the container: use `nova <command>` and
+`docker compose cp`.
 Setup: Dependabot alerts on, Dependabot security updates off (Renovate
 opens those pull requests), „Allow auto-merge“ on, and the release App as
 bypass in the ruleset that restricts creating `hotfix/**`.
@@ -215,6 +218,13 @@ a file that exists. Then back the key up **apart from the data** (see
 „Backup and restore“). At its first start the new version seals the TOTP
 secrets, the push keys and the push auth secrets that are still stored in plain
 text; an older backup from before that still holds them in plain text.
+
+Every release image has a provenance attestation (where and how it was built),
+stored in the registry next to it. Check it before you run an image:
+
+```bash
+gh attestation verify oci://ghcr.io/heiss/nova-imperium:26.11.0 --repo heiss/nova-imperium
+```
 
 Tags: `26.11.0` for every release, `latest` and `stable` for the newest
 release, and `next` for the newest state of `main`: it is built after every
