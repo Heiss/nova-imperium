@@ -127,6 +127,22 @@ interface CaseRow {
   closed: number | null;
 }
 
+/**
+ * The detail of an open case after another report: a list (the contacts) is
+ * continued with the new entries, any other value is the latest one (review
+ * of #574: the earlier contacts must not vanish).
+ */
+function joined(saved: string, added: object): Record<string, unknown> {
+  const before = JSON.parse(saved) as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...before };
+  for (const [name, value] of Object.entries(added)) {
+    const old = before[name];
+    out[name] =
+      Array.isArray(old) && Array.isArray(value) ? [...old, ...value] : value;
+  }
+  return out;
+}
+
 class SqliteAccountWatch implements AccountWatch {
   private readonly db: Db;
 
@@ -211,13 +227,19 @@ class SqliteAccountWatch implements AccountWatch {
   ): boolean {
     const key = [...members].sort().join(' ');
     const text = JSON.stringify(detail);
-    const counted = this.db
+    const open = this.db
       .prepare(
-        `UPDATE account_cases SET last = ?, times = times + 1, detail = ?
-         WHERE kind = ? AND members = ? AND closed IS NULL`,
+        'SELECT id, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL',
       )
-      .run(at, text, kind, key);
-    if (counted.changes) return false;
+      .get(kind, key) as { id: number; detail: string } | undefined;
+    if (open) {
+      this.db
+        .prepare(
+          'UPDATE account_cases SET last = ?, times = times + 1, detail = ? WHERE id = ?',
+        )
+        .run(at, JSON.stringify(joined(open.detail, detail)), open.id);
+      return false;
+    }
     this.db
       .prepare(
         'INSERT INTO account_cases (kind, members, first, last, times, detail) VALUES (?, ?, ?, ?, 1, ?)',

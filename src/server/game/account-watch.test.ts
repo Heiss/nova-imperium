@@ -502,6 +502,38 @@ describe('the repository of the watch (#540)', () => {
     ]);
   });
 
+  it('appends the contacts of a later report to those of the open case, a closed case starts again (review of #574)', () => {
+    const ctx = world();
+    const one = { sender: 'u_Anna', kind: 'attack', at: NOON };
+    const two = { sender: 'u_Bert', kind: 'spy', at: NOON + 5 };
+    ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON, {
+      contacts: [one],
+    });
+    ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 5, {
+      contacts: [two],
+    });
+    expect(ctx.accountWatch.cases()).toMatchObject([
+      { times: 2, detail: { contacts: [one, two] } },
+    ]);
+    // A detail that is no list is the latest one: the minute of sharing.
+    ctx.accountWatch.report('sharing', ['u_Anna'], NOON, { minute: 1 });
+    ctx.accountWatch.report('sharing', ['u_Anna'], NOON, { minute: 2 });
+    expect(
+      ctx.accountWatch.cases().find((c) => c.kind === 'sharing')?.detail,
+    ).toEqual({ minute: 2 });
+    const [open] = ctx.accountWatch.cases();
+    ctx.accountWatch.close(open!.id, NOON + 9);
+    ctx.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON + 10, {
+      contacts: [two],
+    });
+    expect(
+      ctx.accountWatch
+        .cases()
+        .filter((c) => c.kind === 'multiple' && c.closed === null)
+        .map((c) => c.detail),
+    ).toEqual([{ contacts: [two] }]);
+  });
+
   it('asks, refuses, counts the open requests and ends a shared connection', () => {
     const ctx = world();
     expect(ctx.accountWatch.ask('u_Bert', 'u_Anna', NOON)).toBe(true);
