@@ -119,6 +119,23 @@ describe('the deletion of an account over the whole schema (#578)', () => {
     },
   );
 
+  it('names a known way for every declaration', () => {
+    // The five ways are pinned by hand: a way a typo or a change turned into
+    // another word would still run (a cascade by the foreign key deletes the
+    // rows whatever the word says), so nothing else tells it.
+    const ways = [
+      'cascade',
+      'setNull',
+      'deleteWhere',
+      'keepUntilRoundEnd',
+      'keepAnonymised',
+    ];
+    const unknown = [...declared().values()]
+      .filter((d) => !ways.includes(d.how))
+      .map((d) => `${d.table}: ${d.how}`);
+    expect(unknown).toEqual([]);
+  });
+
   it('says why of every declaration, in words', () => {
     // The text is what a reader of the module learns of the deletion: a
     // declaration with an empty one, or only a word, tells nothing.
