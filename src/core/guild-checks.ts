@@ -125,7 +125,7 @@ export function leaveError(
 export const findRank = <R extends { id: string }>(
   ranks: readonly R[],
   id: unknown,
-): R | undefined => ranks.find((r) => r.id === id);
+): R | undefined => ranks.find((rank) => rank.id === id);
 
 /** Another member of the actor's guild: its place, and whether it is the actor. */
 export interface MemberTarget {
@@ -222,8 +222,8 @@ export function moveRankError(
 ): 'right' | 'rank' | 'lower' | 'end' | null {
   const managed = managedError(actor, ranks, id);
   if (managed) return managed;
-  const at = ranks.findIndex((r) => r.id === id);
-  const other = ranks[up ? at - 1 : at + 1];
+  const index = ranks.findIndex((rank) => rank.id === id);
+  const other = ranks[up ? index - 1 : index + 1];
   if (!other) return 'end';
   return isBelow(actor.position, other.position) ? null : 'lower';
 }

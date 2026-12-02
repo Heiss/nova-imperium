@@ -101,15 +101,15 @@ describe('the buddy list', () => {
   });
 
   it('names the main planet the state gives, as the Highscore does, and no other (#550)', () => {
-    const s = state();
-    expect(mainPlanetOf(s, 'u_Bert')).toBe(main);
+    const snapshot = state();
+    expect(mainPlanetOf(snapshot, 'u_Bert')).toBe(main);
     // No id in the state, an id the list does not hold, a player not there.
-    expect(mainPlanetOf(s, 'u_Cora')).toBeNull();
-    s.players.u_Cora!.mainPlanet = 'p9_9_9';
-    expect(mainPlanetOf(s, 'u_Cora')).toBeNull();
-    s.players.u_Cora!.mainPlanet = null;
-    expect(mainPlanetOf(s, 'u_Cora')).toBeNull();
-    expect(mainPlanetOf(s, 'u_Gone')).toBeNull();
+    expect(mainPlanetOf(snapshot, 'u_Cora')).toBeNull();
+    snapshot.players.u_Cora!.mainPlanet = 'p9_9_9';
+    expect(mainPlanetOf(snapshot, 'u_Cora')).toBeNull();
+    snapshot.players.u_Cora!.mainPlanet = null;
+    expect(mainPlanetOf(snapshot, 'u_Cora')).toBeNull();
+    expect(mainPlanetOf(snapshot, 'u_Gone')).toBeNull();
   });
 });
 

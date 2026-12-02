@@ -179,25 +179,25 @@ export function register(
 }
 
 export function login(ctx: Ctx, name: unknown, password: unknown): User {
-  const u = ctx.players.byName(clean(name));
+  const account = ctx.players.byName(clean(name));
   const pw = String(password ?? '');
-  if (!u) {
+  if (!account) {
     if (pw.length <= MAX_PASSWORD * 2) hashPassword(pw, 'unknown-account');
     return fail('Name oder Passwort falsch.');
   }
-  if (!passwordMatches(u, pw)) return fail('Name oder Passwort falsch.');
-  ensureActive(ctx, u.id);
-  if (!u.pw.startsWith(PROFILE)) {
+  if (!passwordMatches(account, pw)) return fail('Name oder Passwort falsch.');
+  ensureActive(ctx, account.id);
+  if (!account.pw.startsWith(PROFILE)) {
     const upgraded = passwordFields(pw);
     const update = ctx.db
       .prepare(
         'UPDATE users SET pw_hash = ?, salt = ? WHERE id = ? AND pw_hash = ? AND salt = ?',
       )
-      .run(upgraded.pw, upgraded.salt, u.id, u.pw, u.salt);
+      .run(upgraded.pw, upgraded.salt, account.id, account.pw, account.salt);
     if (!update.changes) return fail('Name oder Passwort falsch.');
-    Object.assign(u, upgraded);
+    Object.assign(account, upgraded);
   }
-  return u;
+  return account;
 }
 
 // ----- sessions -----

@@ -66,7 +66,7 @@ e2e/lexicanum.spec.ts 21
 e2e/lexicon-focus.spec.ts 13
 e2e/mail-accounts.spec.ts 16
 e2e/mail.ts 7
-e2e/main-planet.spec.ts 13
+e2e/main-planet.spec.ts 11
 e2e/marketplace.spec.ts 27
 e2e/missiles.spec.ts 61
 e2e/moon-chance.spec.ts 23
@@ -189,7 +189,7 @@ src/client/features/galaxy-protection.test.ts 17
 src/client/features/galaxy.test.ts 93
 src/client/features/galaxy.ts 45
 src/client/features/guilds.test.ts 61
-src/client/features/guilds.ts 35
+src/client/features/guilds.ts 34
 src/client/features/highscore.test.ts 4
 src/client/features/highscore.ts 1
 src/client/features/holding.test.ts 22
@@ -198,7 +198,7 @@ src/client/features/install.test.ts 10
 src/client/features/level-overview.test.ts 1
 src/client/features/level-overview.ts 2
 src/client/features/lexicanum.ts 8
-src/client/features/login.test.ts 46
+src/client/features/login.test.ts 30
 src/client/features/login.ts 19
 src/client/features/market.test.ts 30
 src/client/features/market.ts 7
@@ -306,7 +306,7 @@ src/client/logic/form-state.svelte.ts 1
 src/client/logic/format.test.ts 6
 src/client/logic/format.ts 22
 src/client/logic/friends.test.ts 44
-src/client/logic/friends.ts 19
+src/client/logic/friends.ts 18
 src/client/logic/galaxy-position.svelte.test.ts 28
 src/client/logic/galaxy-position.svelte.ts 4
 src/client/logic/galaxy-shown.test.ts 4
@@ -322,7 +322,7 @@ src/client/logic/guilds.test.ts 70
 src/client/logic/guilds.ts 63
 src/client/logic/header.test.ts 6
 src/client/logic/header.ts 3
-src/client/logic/highscore.test.ts 40
+src/client/logic/highscore.test.ts 32
 src/client/logic/highscore.ts 12
 src/client/logic/icons.test.ts 7
 src/client/logic/icons.ts 24
@@ -642,7 +642,7 @@ src/core/guild-chat.registry.test.ts 14
 src/core/guild-chat.test.ts 32
 src/core/guild-chat.ts 14
 src/core/guild-checks.test.ts 29
-src/core/guild-checks.ts 9
+src/core/guild-checks.ts 7
 src/core/guild-ranks.registry.test.ts 9
 src/core/guild-ranks.test.ts 3
 src/core/guild-ranks.ts 13
@@ -998,7 +998,7 @@ src/server/audit.test.ts 16
 src/server/audit.ts 8
 src/server/auth.limits.test.ts 21
 src/server/auth.test.ts 42
-src/server/auth.ts 38
+src/server/auth.ts 37
 src/server/authenticator.ts 16
 src/server/cli.ts 17
 src/server/commands.test.ts 23
@@ -1172,7 +1172,7 @@ src/server/game/achievements.test.ts 91
 src/server/game/achievements.ts 73
 src/server/game/action-contract.test.ts 2
 src/server/game/actions.test.ts 788
-src/server/game/actions.ts 125
+src/server/game/actions.ts 122
 src/server/game/activity.test.ts 46
 src/server/game/activity.ts 15
 src/server/game/admin-state.ts 5
@@ -1221,7 +1221,7 @@ src/server/game/guild-ranks.ts 51
 src/server/game/guild-switch-effects.test.ts 39
 src/server/game/guild-switch.test.ts 37
 src/server/game/guilds.test.ts 129
-src/server/game/guilds.ts 54
+src/server/game/guilds.ts 53
 src/server/game/highscore.test.ts 111
 src/server/game/highscore.ts 1
 src/server/game/hold-rework.test.ts 173
@@ -1264,7 +1264,7 @@ src/server/game/position-lock.ts 5
 src/server/game/presets.test.ts 5
 src/server/game/private-messages-size.test.ts 7
 src/server/game/private-messages.test.ts 200
-src/server/game/private-messages.ts 69
+src/server/game/private-messages.ts 68
 src/server/game/profile-markdown.ts 3
 src/server/game/quick-targets.test.ts 82
 src/server/game/quick-targets.ts 23
@@ -1293,7 +1293,7 @@ src/server/game/scores.test.ts 111
 src/server/game/scores.ts 31
 src/server/game/state-budget.test.ts 45
 src/server/game/state.test.ts 77
-src/server/game/state.ts 64
+src/server/game/state.ts 56
 src/server/game/surveys.ts 1
 src/server/game/trading-post-off.test.ts 46
 src/server/game/union-start.test.ts 267
@@ -1425,7 +1425,7 @@ src/test/guilds-reference.test.ts 151
 src/test/guilds-view.ts 1
 src/test/hidden-characters.ts 4
 src/test/highscore-hidden-views.test.ts 29
-src/test/highscore-reference.test.ts 41
+src/test/highscore-reference.test.ts 40
 src/test/highscore-view.ts 1
 src/test/hotfix-back.test.ts 37
 src/test/html-pieces-frozen.ts 28

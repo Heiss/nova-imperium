@@ -32,11 +32,13 @@ export interface Contact extends Named {
  * does not hold it. No other planet stands in for it.
  */
 export const mainPlanetOf = (
-  s: Pick<GameState, 'galaxy' | 'players'>,
+  snapshot: Pick<GameState, 'galaxy' | 'players'>,
   owner: string,
 ): GalaxyPlanet | null => {
-  const id = s.players[owner]?.mainPlanet;
-  return id ? (s.galaxy.find((p) => p.id === id) ?? null) : null;
+  const id = snapshot.players[owner]?.mainPlanet;
+  return id
+    ? (snapshot.galaxy.find((planet) => planet.id === id) ?? null)
+    : null;
 };
 
 /** A planet with the link to its system on the Sternenkarte: its name, the system and the place as text. */

@@ -89,20 +89,20 @@ function ownMessage(ctx: Ctx, uid: string, id: unknown): PrivateMessage {
 
 const sendPrivateMessage: Handler<'sendPrivateMessage'> = (ctx, u, d) => {
   const text = pmText(d.text);
-  const to = ctx.players.byName(clean(d.name));
+  const target = ctx.players.byName(clean(d.name));
   const store = ctx.privateMessages;
   const error = sendError({
     sender: u.id,
-    recipient: to?.id ?? null,
-    blocked: !!to && store.isBlocked(to.id, u.id),
-    friendsOnly: !!to && store.friendsOnly(to.id),
-    friends: !!to && friends(ctx, u.id, to.id),
+    recipient: target?.id ?? null,
+    blocked: !!target && store.isBlocked(target.id, u.id),
+    friendsOnly: !!target && store.friendsOnly(target.id),
+    friends: !!target && friends(ctx, u.id, target.id),
   });
   if (error) refuse(error);
   const now = ctx.now();
   if (pmTooSoon(now, store.lastSent(u.id))) refuse('rate');
-  const id = store.add(u.id, to!.id, Math.floor(now), text);
-  queuePush(ctx, to!.id, {
+  const id = store.add(u.id, target!.id, Math.floor(now), text);
+  queuePush(ctx, target!.id, {
     kind: 'messages',
     topic: 'private-messages',
     key: `pm${id}`,

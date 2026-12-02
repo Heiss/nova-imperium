@@ -18,7 +18,7 @@
 //   node scripts/literal-bounds.ts --write   lowers the file to the findings
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import typescript from 'typescript';
 import { type Counts, type Ratchet, ratchetCli } from './ratchet.ts';
 
 /** The ratchet file. */
@@ -45,21 +45,21 @@ export function counted(file: string): boolean {
 }
 
 /** Whether an argument is a number written out: `20`, `1e9`, `-1`. */
-const isNumber = (node: ts.Expression): boolean =>
-  ts.isNumericLiteral(node) ||
-  (ts.isPrefixUnaryExpression(node) &&
-    node.operator === ts.SyntaxKind.MinusToken &&
-    ts.isNumericLiteral(node.operand));
+const isNumber = (node: typescript.Expression): boolean =>
+  typescript.isNumericLiteral(node) ||
+  (typescript.isPrefixUnaryExpression(node) &&
+    node.operator === typescript.SyntaxKind.MinusToken &&
+    typescript.isNumericLiteral(node.operand));
 
 /** The bounds written as numbers in the calls of `str` and `int` below a node. */
-function boundsBelow(node: ts.Node): number {
+function boundsBelow(node: typescript.Node): number {
   let total =
-    ts.isCallExpression(node) &&
-    ts.isIdentifier(node.expression) &&
+    typescript.isCallExpression(node) &&
+    typescript.isIdentifier(node.expression) &&
     BOUNDED.has(node.expression.text)
       ? node.arguments.slice(1).filter(isNumber).length
       : 0;
-  ts.forEachChild(node, (child) => {
+  typescript.forEachChild(node, (child) => {
     total += boundsBelow(child);
   });
   return total;
@@ -67,7 +67,13 @@ function boundsBelow(node: ts.Node): number {
 
 /** The bounds written as numbers in the calls of `str` and `int` of a script. */
 export const countCalls = (code: string): number =>
-  boundsBelow(ts.createSourceFile('bounds.ts', code, ts.ScriptTarget.Latest));
+  boundsBelow(
+    typescript.createSourceFile(
+      'bounds.ts',
+      code,
+      typescript.ScriptTarget.Latest,
+    ),
+  );
 
 /** The bounds written as numbers in a Svelte component. */
 export const countSvelte = (text: string): number =>
@@ -79,8 +85,11 @@ export const countFile = (file: string, text: string): number =>
 
 /** The counted files under the roots of the checkout at <root>. */
 export function files(root: string): string[] {
-  return ROOTS.flatMap((dir) =>
-    readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true })
+  return ROOTS.flatMap((folder) =>
+    readdirSync(path.join(root, folder), {
+      recursive: true,
+      withFileTypes: true,
+    })
       .filter((entry) => entry.isFile())
       .map((entry) =>
         path
@@ -97,8 +106,8 @@ export function files(root: string): string[] {
 export function findBounds(root: string): Counts {
   const found = new Map<string, number>();
   for (const file of files(root)) {
-    const n = countFile(file, readFileSync(path.join(root, file), 'utf8'));
-    if (n) found.set(file, n);
+    const total = countFile(file, readFileSync(path.join(root, file), 'utf8'));
+    if (total) found.set(file, total);
   }
   return found;
 }

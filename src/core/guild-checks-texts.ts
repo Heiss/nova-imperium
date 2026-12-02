@@ -14,7 +14,7 @@ import {
  * the guild show the same words (#581).
  */
 export const PROFILE_ERROR: Record<ProfileError, string> = {
-  tag: `Das Kürzel braucht ${MIN_GUILD_TAG} bis ${MAX_GUILD_TAG} Buchstaben oder Ziffern.`,
+  ['tag' satisfies ProfileError]: `Das Kürzel braucht ${MIN_GUILD_TAG} bis ${MAX_GUILD_TAG} Buchstaben oder Ziffern.`,
   name: `Der Gildenname braucht ${MIN_GUILD_NAME} bis ${MAX_GUILD_NAME} Zeichen.`,
   text: `Der Gildentext darf höchstens ${MAX_GUILD_TEXT.toLocaleString('de-DE')} Zeichen haben.`,
   taken: 'Das Kürzel oder der Name ist schon vergeben.',

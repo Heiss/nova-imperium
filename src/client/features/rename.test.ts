@@ -55,13 +55,13 @@ describe('renaming a planet or a moon', () => {
   });
 
   it('names the refusal of the server before sending: empty or too long (#581)', () => {
-    const ctx = fakeCtx();
+    const context = fakeCtx();
     field.value = '   ';
-    clientFeature.acts(ctx).doRename();
+    clientFeature.acts(context).doRename();
     field.value = 'x'.repeat(MAX_PLANET_NAME + 1);
-    clientFeature.acts(ctx).doRename();
-    expect(ctx.act).not.toHaveBeenCalled();
-    expect(ctx.toast).toHaveBeenNthCalledWith(1, PLANET_NAME_ERROR.empty);
-    expect(ctx.toast).toHaveBeenNthCalledWith(2, PLANET_NAME_ERROR.long);
+    clientFeature.acts(context).doRename();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenNthCalledWith(1, PLANET_NAME_ERROR.empty);
+    expect(context.toast).toHaveBeenNthCalledWith(2, PLANET_NAME_ERROR.long);
   });
 });

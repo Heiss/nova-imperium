@@ -120,8 +120,9 @@ export const clientFeature = {
       // The check of the server (#581): the same rule and words before sending.
       const refused = profileError(typedProfile(typed), false);
       if (refused) return toast(PROFILE_ERROR[refused]);
-      const ok = await act(edit ? 'updateGuild' : 'createGuild', typed);
-      if (ok && !edit) go('guilds', true, client.game?.guilds?.own?.id ?? null);
+      const accepted = await act(edit ? 'updateGuild' : 'createGuild', typed);
+      if (accepted && !edit)
+        go('guilds', true, client.game?.guilds?.own?.id ?? null);
     },
     guildtransferform: async () => {
       const ok = await act('manageGuildMember', {

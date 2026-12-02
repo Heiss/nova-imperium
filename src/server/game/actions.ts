@@ -362,12 +362,12 @@ export const pct: Handler<'pct'> = (ctx, u, d) => {
 };
 
 export const rename: Handler<'rename'> = (ctx, u, d) => {
-  const n = clean(d.name);
-  const error = planetNameError(n);
+  const total = clean(d.name);
+  const error = planetNameError(total);
   if (error) fail(PLANET_NAME_ERROR[error]);
-  const p = mine(ctx, u, d.planet);
-  p.name = n;
-  ctx.planets.save(p);
+  const planet = mine(ctx, u, d.planet);
+  planet.name = total;
+  ctx.planets.save(planet);
   return null;
 };
 

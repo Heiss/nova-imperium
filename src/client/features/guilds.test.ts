@@ -303,17 +303,17 @@ describe('the forms of the guilds', () => {
   });
 
   it('refuses a profile the server refuses before sending, with its words (#581)', async () => {
-    const ctx = fakeCtx();
+    const context = fakeCtx();
     profile();
     fields['#guild_tag'] = { value: ' a ' };
-    await forms(ctx).guildform!();
+    await forms(context).guildform!();
     fields['#guild_tag'] = { value: 'ABC' };
     fields['#guild_name'] = { value: 'x'.repeat(MAX_GUILD_NAME + 1) };
-    await forms(ctx).guildform!();
-    expect(ctx.act).not.toHaveBeenCalled();
-    expect(ctx.toast).toHaveBeenNthCalledWith(1, PROFILE_ERROR.tag);
-    expect(ctx.toast).toHaveBeenNthCalledWith(2, PROFILE_ERROR.name);
-    expect(ctx.toast).toHaveBeenCalledTimes(2);
+    await forms(context).guildform!();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenNthCalledWith(1, PROFILE_ERROR.tag);
+    expect(context.toast).toHaveBeenNthCalledWith(2, PROFILE_ERROR.name);
+    expect(context.toast).toHaveBeenCalledTimes(2);
   });
 
   it('saves the profile of an own guild and stays', async () => {

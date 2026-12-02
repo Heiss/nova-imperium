@@ -332,25 +332,25 @@ describe('„Highscore zeigt“ in the state (#422, 175a to 182a)', () => {
   });
 
   it('sends the main planet of a friend with „nichts“ too, for the buddy list (#550)', () => {
-    const ctx = world();
-    shows(ctx, 2);
-    ctx.friends.request('u_Anna', 'u_Bert');
-    expect(state(ctx).players.u_Bert).toEqual({ name: 'Bert' });
-    ctx.friends.accept('u_Anna', 'u_Bert');
-    expect(state(ctx).players.u_Bert).toEqual({
+    const context = world();
+    shows(context, 2);
+    context.friends.request('u_Anna', 'u_Bert');
+    expect(state(context).players.u_Bert).toEqual({ name: 'Bert' });
+    context.friends.accept('u_Anna', 'u_Bert');
+    expect(state(context).players.u_Bert).toEqual({
       name: 'Bert',
-      mainPlanet: ctx.planets.home('u_Bert')!.id,
+      mainPlanet: context.planets.home('u_Bert')!.id,
     });
   });
 
   it('sends it whoever asked for the friendship (#550)', () => {
-    const ctx = world();
-    shows(ctx, 2);
-    ctx.friends.request('u_Bert', 'u_Anna');
-    ctx.friends.accept('u_Bert', 'u_Anna');
-    expect(state(ctx).players.u_Bert).toEqual({
+    const context = world();
+    shows(context, 2);
+    context.friends.request('u_Bert', 'u_Anna');
+    context.friends.accept('u_Bert', 'u_Anna');
+    expect(state(context).players.u_Bert).toEqual({
       name: 'Bert',
-      mainPlanet: ctx.planets.home('u_Bert')!.id,
+      mainPlanet: context.planets.home('u_Bert')!.id,
     });
   });
 

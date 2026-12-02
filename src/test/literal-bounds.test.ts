@@ -18,7 +18,7 @@ import {
 
 const made: string[] = [];
 afterAll(() => {
-  for (const dir of made) rmSync(dir, { recursive: true, force: true });
+  for (const folder of made) rmSync(folder, { recursive: true, force: true });
 });
 
 describe('the limits written as numbers (#581)', () => {
@@ -69,8 +69,8 @@ describe('the limits written as numbers (#581)', () => {
   it('finds the files of a checkout with their counts, sorted', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'bounds-'));
     made.push(root);
-    for (const dir of ROOTS)
-      mkdirSync(path.join(root, dir), { recursive: true });
+    for (const folder of ROOTS)
+      mkdirSync(path.join(root, folder), { recursive: true });
     mkdirSync(path.join(root, 'src/server/game'));
     writeFileSync(path.join(root, 'src/server/game/b.ts'), 'str(v, 20);');
     writeFileSync(path.join(root, 'src/server/a.test.ts'), 'str(v, 20);');

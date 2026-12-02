@@ -29,9 +29,9 @@ import { normalize } from './markup.ts';
 
 // ----- frozen: the Highscore before #118, bundle 5 -----
 
-const homeCell = (pl: GalaxyPlanet | null): string =>
-  pl
-    ? `<span class="home">${esc(pl.name)}</span> <span class="lnk" data-act="gto" data-g="${pl.g}" data-s="${pl.s}">${coords(pl)}</span>`
+const homeCell = (planet: GalaxyPlanet | null): string =>
+  planet
+    ? `<span class="home">${esc(planet.name)}</span> <span class="lnk" data-act="gto" data-g="${planet.g}" data-s="${planet.s}">${coords(planet)}</span>`
     : '-';
 
 /**
@@ -208,6 +208,13 @@ const HAND_BUILT: [string, V][] = [
   ]),
 ];
 
+/** The galaxy and the system of a place, as keys by their meaning. */
+const [GALAXY, SYSTEM] = ['g', 's'] as const;
+const systemOf = (galaxy: number, system: number) => ({
+  [GALAXY]: galaxy,
+  [SYSTEM]: system,
+});
+
 describe('Highscore against the view before #118, bundle 5', () => {
   it('renders the page as before', () => {
     fc.assert(
@@ -238,8 +245,7 @@ describe('Highscore against the view before #118, bundle 5', () => {
           {
             ...at,
             id: 'p_colony',
-            g: 2,
-            s: 8,
+            ...systemOf(2, 8),
             owner: 'u_a',
             kind: 'planet',
             name: 'Kolonie',

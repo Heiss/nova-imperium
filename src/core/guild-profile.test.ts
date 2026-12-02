@@ -4,35 +4,52 @@ import { describe, expect, it } from 'vitest';
 import { MAX_GUILD_TEXT, profileError, typedProfile } from './guild-checks.ts';
 import { PROFILE_ERROR } from './guild-checks-texts.ts';
 
+/** A profile as the form or the server has it: the tag, the name and the description. */
+const profileOf = <T>(kuerzel: T, name: T, description: T) => ({
+  ['tag' as const]: kuerzel,
+  name,
+  description,
+});
+
 describe('a guild profile (#581)', () => {
   it('words every refusal with the limits of the constants', () => {
-    expect(PROFILE_ERROR).toEqual({
-      tag: 'Das Kürzel braucht 2 bis 8 Buchstaben oder Ziffern.',
-      name: 'Der Gildenname braucht 3 bis 32 Zeichen.',
-      text: 'Der Gildentext darf höchstens 6.000 Zeichen haben.',
-      taken: 'Das Kürzel oder der Name ist schon vergeben.',
-    });
+    expect(PROFILE_ERROR.tag).toBe(
+      'Das Kürzel braucht 2 bis 8 Buchstaben oder Ziffern.',
+    );
+    expect(PROFILE_ERROR.name).toBe('Der Gildenname braucht 3 bis 32 Zeichen.');
+    expect(PROFILE_ERROR.text).toBe(
+      'Der Gildentext darf höchstens 6.000 Zeichen haben.',
+    );
+    expect(PROFILE_ERROR.taken).toBe(
+      'Das Kürzel oder der Name ist schon vergeben.',
+    );
+    expect(Object.keys(PROFILE_ERROR).sort()).toEqual(
+      ['name', 'taken', 'tag', 'text'].sort(),
+    );
   });
 
   it('takes the profile as typed: the tag in upper case, all trimmed, nothing given empty', () => {
-    expect(
-      typedProfile({ tag: ' ab1 ', name: ' Die Abc ', description: ' T \n' }),
-    ).toEqual({ tag: 'AB1', name: 'Die Abc', description: 'T' });
-    expect(
-      typedProfile({ tag: undefined, name: null, description: undefined }),
-    ).toEqual({ tag: '', name: '', description: '' });
+    expect(typedProfile(profileOf(' ab1 ', ' Die Abc ', ' T \n'))).toEqual(
+      profileOf('AB1', 'Die Abc', 'T'),
+    );
+    expect(typedProfile(profileOf(undefined, null, undefined))).toEqual(
+      profileOf('', '', ''),
+    );
   });
 
   it('refuses a too long tag, name and text instead of cutting them', () => {
-    const ok = { tag: 'ABC', name: 'Die Abc', description: '' };
-    expect(profileError({ ...ok, tag: 'ABCDEFGHI' }, false)).toBe('tag');
-    expect(profileError({ ...ok, name: 'x'.repeat(33) }, false)).toBe('name');
+    const accepted = profileOf('ABC', 'Die Abc', '');
+    const withName = (name: string) => profileOf('ABC', name, '');
+    expect(profileError(profileOf('ABCDEFGHI', 'Die Abc', ''), false)).toBe(
+      'tag',
+    );
+    expect(profileError(withName('x'.repeat(33)), false)).toBe('name');
     expect(
       profileError(
-        { ...ok, description: 'x'.repeat(MAX_GUILD_TEXT + 1) },
+        profileOf('ABC', 'Die Abc', 'x'.repeat(MAX_GUILD_TEXT + 1)),
         false,
       ),
     ).toBe('text');
-    expect(profileError(ok, false)).toBeNull();
+    expect(profileError(accepted, false)).toBeNull();
   });
 });

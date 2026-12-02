@@ -89,18 +89,18 @@ const atPlanet = (f: Fleet, p: { id: string } | null): boolean =>
  * Every planet and moon (#53) of the universe, for every player, with its
  * public activity marker (#229) while it shows one.
  */
-const galaxyOf: Build<'galaxy'> = (ctx, _u, view) => {
-  const shown = planetActivities(ctx, view.limits);
-  return view.places.map((x) => ({
-    id: x.id,
-    kind: x.kind,
-    name: x.name,
-    g: x.g,
-    s: x.s,
-    p: x.p,
-    temp: x.temp,
-    owner: x.owner,
-    ...(shown[x.id] ? { activity: shown[x.id] } : {}),
+const galaxyOf: Build<'galaxy'> = (context, _u, view) => {
+  const shown = planetActivities(context, view.limits);
+  return view.places.map((found) => ({
+    id: found.id,
+    kind: found.kind,
+    name: found.name,
+    g: found.g,
+    s: found.s,
+    p: found.p,
+    temp: found.temp,
+    owner: found.owner,
+    ...(shown[found.id] ? { activity: shown[found.id] } : {}),
   }));
 };
 
@@ -181,7 +181,7 @@ function oldestPlanets(places: readonly Planet[]): Map<string, Planet> {
 }
 
 /** The player directory, with ranking data according to the round's visibility. */
-const playersOf: Build<'players'> = (ctx, u, view) => {
+const playersOf: Build<'players'> = (context, account, view) => {
   const { limits, places, round, scores: pass } = view;
   const modes = categoryModes(round);
   const shows = highscoreShows(round);
@@ -202,33 +202,35 @@ const playersOf: Build<'players'> = (ctx, u, view) => {
   // in the mode the round sets now (#422).
   const pts = pass.total;
   const scores = pass.categories;
-  const idle = inactivities(ctx, limits);
+  const idle = inactivities(context, limits);
   // The main planet is shown everywhere (#521, #550; owner, 2026-11-30):
   // to everyone while the highscore shows something, and always the own one
   // and those of the friends, for the own row and the buddy list.
   const friends = new Set(
     view.friendLinks
-      .filter((l) => l.status === 'friend')
-      .map((l) => (l.from === u.id ? l.to : l.from)),
+      .filter((line) => line.status === 'friend')
+      .map((line) => (line.from === account.id ? line.to : line.from)),
   );
   const mainShown = (id: string): boolean =>
-    showHighscore || id === u.id || friends.has(id);
+    showHighscore || id === account.id || friends.has(id);
   return Object.fromEntries(
-    ctx.players.all().map((x) => [
-      x.id,
+    context.players.all().map((found) => [
+      found.id,
       {
-        name: x.name,
+        name: found.name,
         // What „Highscore zeigt“ lets through (#422, 175a to 177a, 182a):
         // the own points always, another's only while the highscore shows
         // something, Wirtschaft and Militär only with every category.
-        ...(mainShown(x.id) && { mainPlanet: mainPlanetId(x) }),
-        ...(x.id === u.id || showHighscore ? { points: pts[x.id] ?? 0 } : {}),
+        ...(mainShown(found.id) && { mainPlanet: mainPlanetId(found) }),
+        ...(found.id === account.id || showHighscore
+          ? { points: pts[found.id] ?? 0 }
+          : {}),
         ...(shows === SHOWS.all
-          ? { scores: shownScores(scores[x.id], modes) }
+          ? { scores: shownScores(scores[found.id], modes) }
           : {}),
         // Who is in vacation mode, for the Sternenkarte (#223).
-        ...(x.vacation !== null ? { vacation: true } : {}),
-        ...(idle[x.id] ? { inactive: idle[x.id] } : {}),
+        ...(found.vacation !== null ? { vacation: true } : {}),
+        ...(idle[found.id] ? { inactive: idle[found.id] } : {}),
       },
     ]),
   );
