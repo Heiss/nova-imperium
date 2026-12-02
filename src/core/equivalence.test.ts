@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { seeded, U } from '../test/fixtures.ts';
 import { renamed } from '../test/naming.ts';
+import { inGameOrder } from './catalog.ts';
 import * as N from './index.ts';
 import type { Levels, Planet } from './types.ts';
 
@@ -87,6 +88,10 @@ const cases = Array.from({ length: CASES }, () => {
   };
 });
 
+/** The units in the order of the game. */
+const inOrder = (units: Levels): Levels =>
+  Object.fromEntries(inGameOrder(units));
+
 describe('equivalence with the original rules', () => {
   it('settle and production', () => {
     for (const c of cases) {
@@ -167,9 +172,11 @@ describe('equivalence with the original rules', () => {
           return () => (x = (x * 48271) % 2147483647) / 2147483647;
         };
         Math.random = stream();
+        // The original takes the units in the order of the object; the
+        // battle now takes them in the order of the game (#556, 4).
         const old = O.battle(
-          { units: c.ships, tech: c.tA },
-          { units: c.units, tech: c.tD },
+          { units: inOrder(c.ships), tech: c.tA },
+          { units: inOrder(c.units), tech: c.tD },
         );
         const now = N.battle(
           { units: c.ships, tech: c.tA },

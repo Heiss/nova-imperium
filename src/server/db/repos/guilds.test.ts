@@ -512,3 +512,19 @@ describe('guild chat repository (#169)', () => {
     expect(ctx.guilds.membership('u_Bert')!.chat_seen).toBe(0);
   });
 });
+
+describe('the order of the guild lists (#556, 8)', () => {
+  it('lists the guilds and the members in the order they were written, not by id', () => {
+    const ctx = testCtx();
+    for (const name of ['Zora', 'Anna', 'Bert']) addUser(ctx, name);
+    ctx.guilds.create('gz', 'ZZZ', 'Zeta', '', 'u_Zora');
+    ctx.guilds.create('ga', 'AAA', 'Alpha', '', 'u_Anna');
+    ctx.guilds.apply('u_Bert', 'gz');
+    expect(ctx.guilds.all().map((g) => g.id)).toEqual(['gz', 'ga']);
+    expect(ctx.guilds.players().map((p) => p.id)).toEqual([
+      'u_Zora',
+      'u_Anna',
+      'u_Bert',
+    ]);
+  });
+});

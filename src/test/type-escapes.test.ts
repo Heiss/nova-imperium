@@ -116,12 +116,15 @@ describe('type escapes', () => {
       'src/client/a.svelte.ts',
       'src/server/http/app.ts',
       'src/core/rules.ts',
+      // Generated files are ignored by git and never reach a change; a name
+      // does not make a file generated (#591, review).
+      'src/core/a.gen.ts',
+      'src/core/sub/test-helpers.ts',
     ])
       expect(counted(file), file).toBe(true);
     for (const file of [
       'src/client/a.test.ts',
       'src/client/a.svelte.test.ts',
-      'src/client/sdk.gen.ts',
       'src/server/test-helpers.ts',
       'src/test/http.ts',
       'src/features/x/entry.ts',
@@ -230,6 +233,21 @@ describe('type escapes', () => {
         /^R/,
       );
       expect(grown(dir, base)).toEqual([]);
+    });
+
+    it('counts a committed file renamed to *.gen.ts or test-helpers.ts: only the files the repository ignores are generated', () => {
+      const { dir, put, commit } = repo();
+      put('src/core/a.ts', bangs(0));
+      put('src/core/b.ts', bangs(0));
+      const base = commit();
+      // A rename hides nothing: the new name is a file like any other.
+      put('src/core/a.gen.ts', bangs(3));
+      put('src/core/sub/test-helpers.ts', bangs(2));
+      commit();
+      expect(grown(dir, base)).toEqual([
+        { file: 'src/core/a.gen.ts', count: 3, base: 0 },
+        { file: 'src/core/sub/test-helpers.ts', count: 2, base: 0 },
+      ]);
     });
 
     it('does not count tests, deleted files or other folders', () => {

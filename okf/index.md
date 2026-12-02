@@ -13,6 +13,7 @@ okf_version: "0.2"
 * [System architecture](/architecture/system.md) - components, request flow, the game clock
 * [Design patterns](/architecture/patterns.md) - catalog components, economy events, missions, repositories, Svelte components, feature folders, migration order
 * [Checks of the server actions](/architecture/action-checks.md) - audit of #214, where each action checks, what the browser repeats, where they disagree, the follow-up pull requests
+* [Determinism of the rules](/architecture/determinism.md) - #556: units in the order of the game, affordability with whole stocks, a frozen table of powers, lists with ORDER BY
 * [Typed access to the backend](/architecture/typed-routes.md) - every route defined once with zod schemas, checked on the server, called through the generated SDK; the build check (409) and the one network module of the client; the ratchet of the type escapes (#560)
 * [Data exchange and realtime](/architecture/realtime.md) - polling of the full state today, Server-Sent Events decided, requirements on the proxies, Cobalt27 rejected
 * [Performance and maintainability audit](/architecture/performance-audit.md) - measurements of 2026-11-28 on server, client, tests and image, the issues #479 to #484, what is not measured

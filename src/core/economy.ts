@@ -62,8 +62,15 @@ export const unitTime = (
     ),
   );
 
+/**
+ * Whether the stock pays `n` times the cost: counted in whole units, as the
+ * resource bar shows them (#556, 5; owner, 2026-12-01): a stock of 99.9,
+ * shown as 99, does not pay 100.
+ */
 export const afford = (p: Pick<Planet, 'res'>, c: Cost, n = 1): boolean =>
-  p.res.m >= c[0] * n && p.res.c >= c[1] * n && p.res.d >= c[2] * n;
+  Math.floor(p.res.m) >= c[0] * n &&
+  Math.floor(p.res.c) >= c[1] * n &&
+  Math.floor(p.res.d) >= c[2] * n;
 
 export const pay = (p: Pick<Planet, 'res'>, c: Cost, n = 1): void => {
   p.res.m -= c[0] * n;
@@ -75,7 +82,11 @@ export const refund = (p: Pick<Planet, 'res'>, c: Cost): void => pay(p, c, -1);
 
 export const maxAfford = (p: Pick<Planet, 'res'>, c: Cost): number =>
   Math.floor(
-    Math.min(...KEYS.map((k, i) => (c[i] ? p.res[k] / (c[i] ?? 1) : Infinity))),
+    Math.min(
+      ...KEYS.map((k, i) =>
+        c[i] ? Math.floor(p.res[k]) / (c[i] ?? 1) : Infinity,
+      ),
+    ),
   );
 
 const missing = (need: Levels | undefined, have: Levels): string[] =>

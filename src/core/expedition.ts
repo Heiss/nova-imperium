@@ -321,7 +321,10 @@ export function raidFleet(
   const spec = RAIDS[raider][size];
   const round = raider === 'pirates' ? Math.floor : Math.ceil;
   const out: Levels = {};
-  for (const [key, n] of Object.entries(fleet)) {
+  // One draw per ship type by the name of the type, whatever order the
+  // fleet was read in (#556, 4).
+  for (const key of Object.keys(fleet).sort()) {
+    const n = fleet[key]!;
     if (n <= 0) continue;
     const share = spec.share * (1 - SPREAD + 2 * SPREAD * rng());
     const count = round(n * share);
