@@ -5,11 +5,13 @@ import { createInvitation } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Ctx } from './game/context.ts';
 import { invitationMail, type Mailer } from './mail.ts';
+import { nameFindings } from './name-key.ts';
 
 export const USAGE = `Usage: nova <command>
   admin <name>      make the player <name> admin
   unadmin <name>    take the admin rights of <name>
   admins            list the admins
+  names             list player names with hidden characters or that are one name (#618)
   invite <email>    create an invitation (prints the link, sends a mail if SMTP is set)
   maintenance on|off|status
                     keep players out with „Wartung“ (works without the database)
@@ -113,6 +115,19 @@ export async function runCommand(
         () => ctx.players.all().filter((u) => u.admin),
       );
       o.out(list.length ? list.map((u) => u.name).join('\n') : 'No admin yet.');
+      return 0;
+    }
+    if (cmd === 'names') {
+      const findings = audited(
+        ctx,
+        {
+          category: 'admin.read',
+          action: 'names',
+          detail: { source: 'operator' },
+        },
+        () => nameFindings(ctx.players.all()),
+      );
+      o.out(findings.length ? findings.join('\n') : 'No name needs a look.');
       return 0;
     }
     if (cmd === 'invite') return await invite(ctx, cfg, mailer, arg, o);
