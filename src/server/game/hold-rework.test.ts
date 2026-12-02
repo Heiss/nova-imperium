@@ -595,10 +595,12 @@ describe('the start of the server (#440): it checks every hold, after an update 
     addPlanet(ctx, 'u_Cora', { g: 1, s: 3, p: 7 });
     // On its way, it arrived a minute ago while the server was down; Cora
     // has no bond with Bert.
+    // An hour on its way, so its return is still ahead at the start: a
+    // return due by then would run in the same tick (#556, 2).
     const f = guard(ctx, {
       id: 'late',
       state: 'out',
-      dep: at - 120_000,
+      dep: at - 60_000 - HOUR_MS,
       arr: at - 60_000,
       ret: at + HOUR_MS,
     });

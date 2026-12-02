@@ -64,12 +64,31 @@ export function runAction(
     ? ACTIONS[type]!
     : fail('Unbekannte Aktion.');
   try {
-    return ctx.tx(() => run(ctx, uid, type, fn, d, event));
+    return ctx.tx(() =>
+      atOneTime(ctx, () => run(ctx, uid, type, fn, d, event)),
+    );
   } catch (e) {
     // A refused action rolled back; the journal of the round keeps the refusal (#235).
     if (e instanceof GameError) journalRefusal(ctx, uid, type, d, e.message);
     else dropCause();
     throw e;
+  }
+}
+
+/**
+ * Runs `work` with the clock read once (#556, 1): the due fleets and the
+ * action see the same time. The context is the same object, so what holds it
+ * (the journal, the caches of the scores) keeps working; the clock comes back
+ * afterwards, also after an error.
+ */
+export function atOneTime<T>(ctx: Ctx, work: () => T): T {
+  const clock = ctx.now;
+  const at = clock();
+  ctx.now = () => at;
+  try {
+    return work();
+  } finally {
+    ctx.now = clock;
   }
 }
 
