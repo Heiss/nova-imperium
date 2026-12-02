@@ -23,29 +23,38 @@ function propertyName(node: ts.Expression): string | undefined {
   return undefined;
 }
 
-/** The sink a node of TypeScript is, or undefined. */
-function sinkOf(node: ts.Node): string | undefined {
+/** The sink of an assignment to `innerHTML` or `outerHTML`, or undefined. */
+function assignedSink(node: ts.Node): string | undefined {
   if (
-    ts.isBinaryExpression(node) &&
-    node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-    node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
-  ) {
-    const name = propertyName(node.left);
-    return name && PROPERTIES.has(name) ? name : undefined;
-  }
+    !ts.isBinaryExpression(node) ||
+    node.operatorToken.kind < ts.SyntaxKind.FirstAssignment ||
+    node.operatorToken.kind > ts.SyntaxKind.LastAssignment
+  )
+    return undefined;
+  const name = propertyName(node.left);
+  return name && PROPERTIES.has(name) ? name : undefined;
+}
+
+/** The sink of a call of `insertAdjacentHTML`, `createContextualFragment`, `document.write`, or undefined. */
+function calledSink(node: ts.Node): string | undefined {
   if (!ts.isCallExpression(node)) return undefined;
   const name = propertyName(node.expression);
   if (name && CALLS.has(name)) return name;
   const target = ts.isPropertyAccessExpression(node.expression)
     ? node.expression
     : undefined;
-  return target &&
+  const isDocument =
+    target &&
     ts.isIdentifier(target.expression) &&
-    target.expression.text === 'document' &&
-    /^write(ln)?$/.test(target.name.text)
+    target.expression.text === 'document';
+  return isDocument && /^write(ln)?$/.test(target.name.text)
     ? `document.${target.name.text}`
     : undefined;
 }
+
+/** The sink a node of TypeScript is, or undefined. */
+const sinkOf = (node: ts.Node): string | undefined =>
+  assignedSink(node) ?? calledSink(node);
 
 /** The sinks of TypeScript code, in source order. */
 export function tsSinks(code: string): string[] {

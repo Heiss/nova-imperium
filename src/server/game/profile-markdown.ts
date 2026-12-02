@@ -7,7 +7,7 @@
 import MarkdownIt from 'markdown-it';
 
 /** What a link of a profile says about itself: not endorsed, user content, no opener, no referrer. */
-export const LINK_REL = 'nofollow noopener noreferrer ugc';
+const LINK_REL = 'nofollow noopener noreferrer ugc';
 
 const markdown = new MarkdownIt({ html: false, linkify: false }).disable(
   'image',
