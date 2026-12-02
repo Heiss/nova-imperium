@@ -282,6 +282,7 @@ describe('a switch only a new round sets (`kind: switch`)', () => {
     label: 'Schalter',
     order: 1,
     def: true,
+    refusal: 'Bitte auswählen.',
   } as RoundSetting;
   const count = {
     kind: 'number',

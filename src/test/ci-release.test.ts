@@ -17,7 +17,6 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { formatFloors } from '../../scripts/mutation-floorfile.ts';
 
 const CI = readFileSync('.github/workflows/ci.yml', 'utf8');
 const NIGHTLY = readFileSync('.github/workflows/mutation.yml', 'utf8');
@@ -341,267 +340,34 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
     PR_HEAD_REF: 'refs/heads/gh-readonly-queue/main/pr-553-0123456',
   };
 
-  it('detects the changes of a group of the merge queue as for a pull request into main, against the base of the group (#553)', () => {
-    for (const [changed, expected] of [
-      [['src/core/economy.ts'], 'code=true\nimage=false\nmutation=partial'],
-      [['okf/ops/x.md'], 'code=false\nimage=false\nmutation=false'],
-      [['Dockerfile'], 'code=true\nimage=true\nmutation=false'],
-    ] as const) {
-      const queued = detectIn([...changed], group);
-      const pull = detectIn([...changed]);
-      expect(queued.code, queued.out).toBe(0);
-      expect(queued.written).toContain(expected);
-      expect(queued.written).toBe(pull.written);
-    }
-  });
-
-  it('runs the nightly lookup for a group as for a pull request into main (#553, #370)', () => {
-    rmSync(ghCalls, { force: true });
-    const { written } = detectIn(['src/core/economy.ts'], {
-      ...group,
-      NIGHTLY_RUNS: `[${nightlyRun('failure')}]`,
-    });
-    expect(field(written, 'mutation')).toBe('true');
-    expect(readFileSync(ghCalls, 'utf8')).toContain('mutation.yml');
-  });
-
-  /**
-   * A head that changes the mutation configuration and then only merged a
-   * main that moved on (#167); the commands gh was asked for.
-   */
-  const mergedMain = (env: Record<string, string>) => {
-    const from = base();
-    head('stryker.config.json');
-    vcs('checkout', '-q', '-b', 'moved', from);
-    put('okf/ops/moved.md', 'moved\n');
-    vcs('add', '-A');
-    vcs('commit', '-q', '-m', 'main moved');
-    const moved = vcs('rev-parse', 'HEAD');
-    vcs('checkout', '-q', 'main');
-    vcs('merge', '-q', '--no-edit', 'moved');
-    const to = vcs('rev-parse', 'HEAD');
-    rmSync(output, { force: true });
-    rmSync(ghCalls, { force: true });
-    const result = bash(
-      detect,
-      {
-        EVENT: 'pull_request',
-        PR_BASE: moved,
-        HEAD_SHA: to,
-        PR_HEAD: to,
-        PR_HEAD_REF: 'claude/x',
-        PR_BASE_REF: 'main',
-        GITHUB_REPOSITORY: 'owner/game',
-        GITHUB_OUTPUT: output,
-        PATH: `${ghBin}:${process.env.PATH}`,
-        GH_CALLS: ghCalls,
-        NIGHTLY_RUNS: '[]',
-        ...env,
-      },
-      repo,
-    );
-    return { ...result, written: textOf(output) ?? '', calls: textOf(ghCalls) };
-  };
-
-  it('takes over no mutation result in a group of the merge queue (#553, #167)', () => {
-    // A pull request looks for the result of the head before …
-    const pull = mergedMain({});
-    expect(pull.code, pull.out).toBe(0);
-    expect(pull.calls).toContain('/check-runs');
-    // … a group of the queue never does: it is a tree of its own.
-    const queued = mergedMain(group);
-    expect(queued.code, queued.out).toBe(0);
-    expect(field(queued.written, 'mutation')).toBe('true');
-    expect(queued.calls).toBeNull();
-  });
-
   it('runs the checks of the code for a release pull request in the queue: a group has no release head (#553, [V])', () => {
     const queued = detectIn(['VERSION'], group);
     expect(queued.code, queued.out).toBe(0);
     expect(field(queued.written, 'code')).toBe('true');
   });
 
-  it('mutates one changed source file only', () => {
-    const { code, written } = detectIn(['src/core/economy.ts']);
-    expect(code).toBe(0);
-    expect(field(written, 'mutation')).toBe('partial');
-    expect(field(written, 'mutation-files')).toBe('["src/core/economy.ts"]');
-  });
-
-  it('mutates the source of a changed test file only', () => {
-    const { written } = detectIn(['src/core/economy.test.ts']);
-    expect(field(written, 'mutation')).toBe('partial');
-    expect(field(written, 'mutation-files')).toBe('["src/core/economy.ts"]');
-  });
-
-  it('runs no mutation job for documentation or a test without a source', () => {
-    for (const changed of [['okf/ops/x.md'], ['src/test/okf-log.test.ts']]) {
-      const { written } = detectIn(changed);
-      expect(field(written, 'mutation')).toBe('false');
-      expect(field(written, 'mutation-files')).toBe('');
-    }
-  });
-
-  it('runs everything when the mutation configuration changes', () => {
-    for (const changed of [
-      ['stryker.config.json'],
-      ['src/core/economy.ts', 'vitest.config.ts'],
-      ['scripts/mutation-partial.ts'],
-    ]) {
-      const { written } = detectIn(changed);
-      expect(field(written, 'mutation')).toBe('true');
-      expect(field(written, 'mutation-files')).toBe('');
-    }
-  });
-
-  /** Writes a mutation-floors.txt that differs from the base. */
-  const floors = (changed: Record<string, number>) => (): void =>
-    put('mutation-floors.txt', formatFloors(changed));
-
-  /** Writes a mutation-standard.json that differs from the base. */
-  const standard = (rest: Record<string, unknown>) => (): void =>
-    put(
-      'mutation-standard.json',
-      JSON.stringify({
-        securityTarget: 90,
-        newFile: 80,
-        security: [],
-        ...rest,
-      }),
-    );
-
-  it('mutates a source file and the file whose floor the pull request raises', () => {
-    const { code, written } = detectIn(
-      ['src/core/economy.ts'],
+  it('runs no mutation job in any pull request, of main, a hotfix branch or a group of the queue (#627)', () => {
+    const events: Record<string, string>[] = [
       {},
-      undefined,
-      floors({ 'src/core/economy.ts': 75, 'src/core/fleet.ts': 85 }),
-    );
-    expect(code).toBe(0);
-    expect(field(written, 'mutation')).toBe('partial');
-    expect(field(written, 'mutation-files')).toBe(
-      '["src/core/economy.ts","src/core/fleet.ts"]',
-    );
-  });
-
-  it('mutates a source file with its new floor in mutation-floors.txt', () => {
-    const { written } = detectIn(
-      ['src/core/economy.ts', 'src/core/moon.ts'],
-      {},
-      undefined,
-      floors({
-        'src/core/economy.ts': 70,
-        'src/core/fleet.ts': 80,
-        'src/core/moon.ts': 90,
-      }),
-    );
-    expect(field(written, 'mutation')).toBe('partial');
-    expect(field(written, 'mutation-files')).toBe(
-      '["src/core/economy.ts","src/core/moon.ts"]',
-    );
-  });
-
-  it('runs everything when mutation-standard.json changes (newFile, security), and once for the change that moves the floors out of it', () => {
-    const { written } = detectIn(
-      ['src/core/economy.ts'],
-      {},
-      undefined,
-      standard({ newFile: 70 }),
-    );
-    expect(field(written, 'mutation')).toBe('true');
-    expect(field(written, 'mutation-files')).toBe('');
-    // The file missing on one side (the change that introduces it): everything.
-    const first = detectIn(['src/core/economy.ts'], {}, undefined, () =>
-      rmSync(join(repo, 'mutation-floors.txt')),
-    );
-    expect(field(first.written, 'mutation')).toBe('true');
-  });
-
-  it('keeps mutation-floors.txt a configuration where the complete run decides', () => {
-    // A pull request into a hotfix branch uses scripts/mutation-changes.ts:
-    // a floor runs everything. A release pull request may not change the
-    // floors at all (#387).
-    const floor = floors({
-      'src/core/economy.ts': 75,
-      'src/core/fleet.ts': 80,
-    });
-    const hotfix = detectIn(
-      ['okf/ops/x.md'],
-      { PR_BASE_REF: 'hotfix/x' },
-      undefined,
-      floor,
-    );
-    expect(field(hotfix.written, 'mutation')).toBe('true');
-    const releases: Record<string, string>[] = [
-      { PR_HEAD_REF: 'release/hotfix/x', PR_BASE_REF: 'hotfix/x' },
-      { PR_HEAD_REF: 'release/main' },
+      group,
+      { PR_BASE_REF: 'hotfix/1.2' },
     ];
-    for (const env of releases) {
-      const release = detectIn(['VERSION'], env, undefined, floor);
-      expect(release.code).toBe(1);
-      expect(release.out).toContain('not: mutation-floors.txt');
+    for (const env of events) {
+      for (const changed of [
+        ['src/core/economy.ts'],
+        ['src/core/economy.test.ts'],
+        ['stryker.config.json'],
+        ['mutation-floors.txt'],
+        ['okf/ops/x.md'],
+      ]) {
+        const { code, out, written } = detectIn(changed, env);
+        expect(code, out).toBe(0);
+        expect(field(written, 'mutation'), changed.join()).toBe('false');
+        expect(field(written, 'mutation-files')).toBe('');
+        expect(field(written, 'mutation-parts')).toBe('');
+      }
     }
   });
-
-  it('mutates a set of any size in parts of about 12 files (#370, 189a, 190a)', () => {
-    const many = (n: number): string[] =>
-      Array.from({ length: n }, (_, i) => `src/core/new${i}.ts`);
-    for (const [n, parts] of [
-      [1, 1],
-      [12, 1],
-      [13, 2],
-      [40, 4],
-    ] as const) {
-      const { code, written } = detectIn(many(n));
-      expect(code).toBe(0);
-      expect(field(written, 'mutation')).toBe('partial');
-      const files = JSON.parse(field(written, 'mutation-files')!) as string[];
-      expect(files).toHaveLength(n);
-      const plan = JSON.parse(field(written, 'mutation-plan')!) as string[][];
-      expect(plan).toHaveLength(parts);
-      expect(plan.flat().sort()).toEqual([...files].sort());
-      expect(field(written, 'mutation-parts')).toBe(
-        JSON.stringify(Array.from({ length: parts }, (_, i) => i + 1)),
-      );
-    }
-  });
-
-  it('names the green nightly run it looked at and asks only for it (#370, 194a)', () => {
-    rmSync(ghCalls, { force: true });
-    const { written } = detectIn(['src/core/economy.ts']);
-    expect(field(written, 'mutation')).toBe('partial');
-    expect(field(written, 'mutation-nightly')).toBe(
-      'nightly mutation run 77 on main: success (https://github.com/owner/game/actions/runs/77)',
-    );
-    expect(readFileSync(ghCalls, 'utf8')).toBe(
-      'api --method GET repos/owner/game/actions/workflows/mutation.yml/runs?branch=main&event=schedule&status=completed&per_page=100\n',
-    );
-  });
-
-  it('runs the complete run while the last nightly run is red or missing (#370, 194a)', () => {
-    for (const [env, line] of [
-      [
-        {
-          NIGHTLY_RUNS: `[${nightlyRun('success', 5)},${nightlyRun('failure', 6)}]`,
-        },
-        'nightly mutation run 6 on main: failure (https://github.com/owner/game/actions/runs/6): the complete run',
-      ],
-      [
-        { NIGHTLY_RUNS: '[]' },
-        'no completed nightly mutation run on main: the complete run',
-      ],
-      [{ GH_FAILS: '1' }, 'cannot look up the nightly mutation run'],
-    ] as const) {
-      const { code, written } = detectIn(['src/core/economy.ts'], env);
-      expect(code).toBe(0);
-      expect(field(written, 'mutation')).toBe('true');
-      expect(field(written, 'mutation-files')).toBe('');
-      expect(field(written, 'mutation-plan')).toBe('');
-      expect(field(written, 'mutation-parts')).toBe('');
-      expect(field(written, 'mutation-nightly')).toContain(line);
-    }
-  });
-
   it('looks up no nightly run without a partial run, nor into a hotfix branch', () => {
     for (const [changed, env] of [
       [['okf/ops/x.md'], {}],
@@ -663,19 +429,6 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
           `::error::A release pull request changes only VERSION, CHANGELOG.md and changes/, not: ${other}`,
         );
       }
-  });
-
-  it('keeps the decision of #146 in a pull request into a hotfix branch', () => {
-    const env = { PR_BASE_REF: 'hotfix/x' };
-    for (const [changed, expected] of [
-      [['src/core/economy.ts'], 'true'],
-      [['src/test/okf-log.test.ts'], 'true'],
-      [['okf/ops/x.md'], 'false'],
-    ] as const) {
-      const { written } = detectIn([...changed], env);
-      expect(field(written, 'mutation')).toBe(expected);
-      expect(field(written, 'mutation-files')).toBe('');
-    }
   });
 });
 
@@ -1198,11 +951,13 @@ describe('gitleaks in ci.yml (owner, 2026-11-25, 143a; 2026-11-26, 153a)', () =>
 });
 
 describe('the events of ci.yml', () => {
-  it('start no run when a pull request is marked ready, and know no label of a full run (#387)', () => {
+  it('start the run when a pull request is marked ready (#606), and know no label of a full run (#387)', () => {
+    // A draft runs no CI (#606, owner, 2026-12-01, replacing #387's „no run
+    // when marked ready“): „ready for review“ starts the run of the pull
+    // request that is next to merge.
     expect(CI).toContain(
-      '    types: [opened, synchronize, reopened, labeled, unlabeled]\n',
+      '    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]\n',
     );
-    expect(CI).not.toContain('ready_for_review');
     expect(CI).not.toContain('voller-lauf');
     expect(CI).not.toContain('PR_DRAFT');
   });
