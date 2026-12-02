@@ -5,6 +5,7 @@ import { createInvitation } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Ctx } from './game/context.ts';
 import { invitationMail, type Mailer } from './mail.ts';
+import { accountCommand } from './operator-accounts.ts';
 import { nameFindings } from './name-key.ts';
 
 export const USAGE = `Usage: nova <command>
@@ -14,7 +15,26 @@ export const USAGE = `Usage: nova <command>
   names             list player and guild names with hidden characters or that are one name (#618, #626)
   invite <email>    create an invitation (prints the link, sends a mail if SMTP is set)
   maintenance on|off|status
-                    keep players out with „Wartung“ (works without the database)`;
+                    keep players out with „Wartung“ (works without the database)
+  version           the version of the image
+  whoami            the numeric user id the server runs as
+  config check      the effective settings, secrets only as set or unset
+  health [--cmdline]
+                    ask /healthz of this server (exit 0 = ok); --cmdline: the command line of process 1
+  backup            a verified copy of the database in /data/backups
+  db check          integrity_check and foreign_key_check of the database
+  migrations status the migrations applied and pending (runs none)
+  user show|unsuspend|logout-all <name>
+                    the record of a player; end a suspension; end every session
+  user suspend <name> <hours 0-720> <reason>
+                    suspend a player (0 hours = until lifted)
+  password-link <name>
+                    a link that sets a new password (valid 30 minutes)
+  errors export [--days N]
+                    the ZIP of the error log in /data/exports
+  audit export [--days N]
+                    the audit log as JSON Lines in /data/exports
+  stats             players, planets, fleets, schema and size of the database`;
 
 export interface Output {
   out: (line: string) => void;
@@ -84,6 +104,37 @@ async function invite(
   return 0;
 }
 
+function listAdmins(ctx: Ctx, o: Output): number {
+  const list = audited(
+    ctx,
+    {
+      category: 'admin.read',
+      action: 'admins',
+      detail: { source: 'operator' },
+    },
+    () => ctx.players.all().filter((u) => u.admin),
+  );
+  o.out(list.length ? list.map((u) => u.name).join('\n') : 'No admin yet.');
+  return 0;
+}
+
+function listNames(ctx: Ctx, o: Output): number {
+  const findings = audited(
+    ctx,
+    {
+      category: 'admin.read',
+      action: 'names',
+      detail: { source: 'operator' },
+    },
+    () => [
+      ...nameFindings(ctx.players.all()),
+      ...nameFindings(ctx.guilds.all()).map((line) => `guild ${line}`),
+    ],
+  );
+  o.out(findings.length ? findings.join('\n') : 'No name needs a look.');
+  return 0;
+}
+
 export async function runCommand(
   ctx: Ctx,
   cfg: Config,
@@ -95,36 +146,11 @@ export async function runCommand(
   try {
     if (cmd === 'admin') return setAdmin(ctx, arg, true, o);
     if (cmd === 'unadmin') return setAdmin(ctx, arg, false, o);
-    if (cmd === 'admins') {
-      const list = audited(
-        ctx,
-        {
-          category: 'admin.read',
-          action: 'admins',
-          detail: { source: 'operator' },
-        },
-        () => ctx.players.all().filter((u) => u.admin),
-      );
-      o.out(list.length ? list.map((u) => u.name).join('\n') : 'No admin yet.');
-      return 0;
-    }
-    if (cmd === 'names') {
-      const findings = audited(
-        ctx,
-        {
-          category: 'admin.read',
-          action: 'names',
-          detail: { source: 'operator' },
-        },
-        () => [
-          ...nameFindings(ctx.players.all()),
-          ...nameFindings(ctx.guilds.all()).map((line) => `guild ${line}`),
-        ],
-      );
-      o.out(findings.length ? findings.join('\n') : 'No name needs a look.');
-      return 0;
-    }
+    if (cmd === 'admins') return listAdmins(ctx, o);
+    if (cmd === 'names') return listNames(ctx, o);
     if (cmd === 'invite') return await invite(ctx, cfg, mailer, arg, o);
+    const handled = accountCommand(ctx, cfg, args, o);
+    if (handled !== null) return handled;
   } catch (e) {
     o.err((e as Error).message);
     return 1;

@@ -6,12 +6,16 @@ const noFile: (path: string) => string = () => {
   throw new Error('no file');
 };
 // The tests of other settings run without the mail code, which needs SMTP.
+// The key that seals the secrets (#620): required, so every environment has one.
+const KEY = Buffer.alloc(32, 7).toString('base64');
+const key = { NOVA_DATA_KEY: KEY };
 const base = {
   NOVA_PUBLIC_URL: 'https://game.example.org',
   NOVA_EMAIL_LOGIN_CODES: '0',
+  ...key,
 };
-const url = { NOVA_PUBLIC_URL: 'https://game.example.org' };
-const off = { NOVA_EMAIL_LOGIN_CODES: '0' };
+const url = { NOVA_PUBLIC_URL: 'https://game.example.org', ...key };
+const off = { NOVA_EMAIL_LOGIN_CODES: '0', ...key };
 const mail = {
   SMTP_HOST: 'mail.example.org',
   SMTP_PORT: '465',
@@ -58,6 +62,45 @@ describe('configuration', () => {
         password: '',
         from: 'game@example.org',
       },
+      dataKey: Buffer.alloc(32, 7),
+    });
+  });
+
+  describe('the key of the data (#620)', () => {
+    const KEY_ERROR = (error: string): string[] => [
+      expect.stringContaining(error) as string,
+    ];
+
+    it('is required: without it the server does not start, and the error says how to make it', () => {
+      const [error] = errors({ ...base, NOVA_DATA_KEY: '' });
+      expect(error).toContain('NOVA_DATA_KEY_FILE is required.');
+      expect(error).toContain('openssl rand -base64 32 > secrets/data_key');
+      expect(error).toContain('Back it up apart from the data');
+    });
+
+    it('is 32 bytes as base64, anything else is refused', () => {
+      for (const NOVA_DATA_KEY of [
+        'short',
+        Buffer.alloc(31).toString('base64'),
+        Buffer.alloc(33).toString('base64'),
+      ])
+        expect(errors({ ...base, NOVA_DATA_KEY }), NOVA_DATA_KEY).toEqual(
+          KEY_ERROR('NOVA_DATA_KEY must be 32 random bytes as base64'),
+        );
+    });
+
+    it('comes from a file, as the other secrets do, and a file that cannot be read is named once', () => {
+      const env = {
+        ...url,
+        NOVA_EMAIL_LOGIN_CODES: '0',
+        NOVA_DATA_KEY: undefined,
+        NOVA_DATA_KEY_FILE: '/run/secrets/data_key',
+      } as unknown as Record<string, string>;
+      expect(ok(env, () => `${KEY}\n`).dataKey).toEqual(Buffer.alloc(32, 7));
+      expect(errors(env)).toEqual(
+        KEY_ERROR('NOVA_DATA_KEY_FILE: cannot read /run/secrets/data_key'),
+      );
+      expect(errors(env)).toHaveLength(1);
     });
   });
 

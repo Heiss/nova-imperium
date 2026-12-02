@@ -201,6 +201,55 @@ describe('guild rules (#117: the logic left in guilds.ts)', () => {
     expect(rename('Ｂｅｔａ Ｇｉｌｄｅ')).toBeTruthy();
   });
 
+  const EXTERNAL = 'rel="nofollow noopener noreferrer ugc"';
+
+  it.each([
+    ['an inline link', '[x](https://a.example)'],
+    ['a link with a title', '[x](https://a.example "t")'],
+    ['a reference link', '[x]\n\n[x]: https://a.example'],
+    ['an address in angle brackets', '<https://a.example>'],
+    ['a mail address', '[x](mailto:a@b.example)'],
+    ['a link of the same scheme', '[x](//a.example/p)'],
+    [
+      'a link in emphasis',
+      '*[x](https://a.example)* and **[y](http://b.example)**',
+    ],
+  ])(
+    'marks %s as an external, unendorsed link (#623)',
+    (_what, description) => {
+      const ctx = testCtx();
+      const a = addUser(ctx, 'Anna');
+      found(ctx, a.id, { description });
+      const html = guildState(ctx, a.id, {}).directory[0]!.html;
+      const anchors = html.match(/<a [^>]*>/g) ?? [];
+      expect(anchors.length).toBeGreaterThan(0);
+      for (const anchor of anchors) {
+        expect(anchor).toContain(EXTERNAL);
+        expect(anchor).toContain('target="_blank"');
+        expect(anchor).toContain('class="external"');
+      }
+    },
+  );
+
+  it('gives no link to a scheme markdown refuses (#623)', () => {
+    const ctx = testCtx();
+    const a = addUser(ctx, 'Anna');
+    found(ctx, a.id, {
+      description:
+        '[a](javascript:alert(1)) [b](data:text/html,x) [c](vbscript:x)',
+    });
+    expect(guildState(ctx, a.id, {}).directory[0]!.html).not.toContain('<a');
+  });
+
+  it('keeps the title of a link and its text escaped (#623)', () => {
+    const ctx = testCtx();
+    const a = addUser(ctx, 'Anna');
+    found(ctx, a.id, { description: '[<b>x</b>](https://a.example "a&b")' });
+    const html = guildState(ctx, a.id, {}).directory[0]!.html;
+    expect(html).toContain('title="a&amp;b"');
+    expect(html).toContain('&lt;b&gt;x&lt;/b&gt;</a>');
+  });
+
   it('checks the tag, the name and the text of a profile', () => {
     const ctx = testCtx();
     const a = addUser(ctx, 'Anna');

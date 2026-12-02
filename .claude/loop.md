@@ -236,7 +236,12 @@ interface is German.
      (O24); until then the coordinating session watches it.
 4. **Clarify the next open issue** with the label `ready` (infrastructure first,
    then the lowest number) while it has no comment that starts with
-   `Geklärt`. Do not start while anything is unclear. Red-team your
+   `Geklärt`. Do not start while anything is unclear. For an issue with
+   the label `pilot-fog` (a larger feature: several game rules, or the
+   interface and the server together), map it first as
+   `okf/ops/fog-pilot.md` part A says (Settled, To decide,
+   Interactions and old states; two screenshots for a question of
+   the interface); a clear bug fix keeps the short way. Red-team your
    recommendation first; take it as [V] without asking where it is
    consistent with earlier decisions. Ask the owner with 3 to 5 options when
    unsure: no recommendation is clearly best, it conflicts with an earlier
@@ -252,6 +257,11 @@ interface is German.
    it ends this step for the issue.
 5. **Build the next open issue** with the label `ready` that has a
    `Geklärt` comment, in one pull request from `main` (branch `claude/…`).
+   A `pilot-fog` issue is cut into parts by verifiable behaviour, and
+   before its pull request is marked ready a read-only subagent audits the
+   decisions made while building (`okf/ops/fog-pilot.md` parts B and C);
+   a tipped assumption that changes game behaviour, stored data or
+   acceptance sends that part back to clarification.
    When you start it (also in a subagent), replace `ready` by
    `in progress`; when its pull request is marked ready and waits for CI
    or review, replace `in progress` by `in review`. A red CI or a review
