@@ -3,11 +3,13 @@
 // logout-all`, `password-link`, `errors export` and `audit export`. Each one
 // is audited as `source: operator`; no secret (token, code) is in an entry.
 import {
+  closeSync,
+  fstatSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -58,6 +60,16 @@ function setup() {
       detail: JSON.parse(e.detail) as Record<string, unknown>,
     }));
   return { ctx, out, err, exec, audit };
+}
+
+/** The permission bits and the content of a file, from one open descriptor (no gap between the look and the read). */
+function mine(file: string): { mode: number; bytes: Buffer } {
+  const fd = openSync(file, 'r');
+  try {
+    return { mode: fstatSync(fd).mode & 0o777, bytes: readFileSync(fd) };
+  } finally {
+    closeSync(fd);
+  }
 }
 
 describe('`nova user show <name>`', () => {
@@ -333,8 +345,9 @@ describe('`nova errors export` and `nova audit export`', () => {
     expect(name).toBe('nova-imperium-fehler-2026-11-25-2026-12-02.zip');
     const file = path.join(dir, 'exports', name!);
     expect(s.out).toEqual([`Export written: ${file}`]);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(Object.keys(unzipSync(readFileSync(file))).sort()).toEqual([
+    const written = mine(file);
+    expect(written.mode).toBe(0o600);
+    expect(Object.keys(unzipSync(written.bytes)).sort()).toEqual([
       'audit.jsonl',
       'errors.jsonl',
       'reports.jsonl',
@@ -361,7 +374,8 @@ describe('`nova errors export` and `nova audit export`', () => {
     expect(await s.exec('audit', 'export')).toBe(0);
     const [name] = listed();
     expect(name).toBe('nova-imperium-audit-2026-11-25-2026-12-02.jsonl');
-    const lines = readFileSync(path.join(dir, 'exports', name!), 'utf8')
+    const lines = mine(path.join(dir, 'exports', name!))
+      .bytes.toString('utf8')
       .trim()
       .split('\n')
       .map((l) => JSON.parse(l) as Record<string, unknown>);

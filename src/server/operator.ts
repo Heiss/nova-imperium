@@ -154,14 +154,15 @@ function backup(db: Db, dataDir: string, o: Output, host: Host): number {
   const dir = path.join(dataDir, 'backups');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const target = path.join(dir, `nova-${stamp(host.now())}.sqlite`);
+  // No look at the file first: `VACUUM INTO` refuses an existing target itself,
+  // and a check before it would leave a gap between the look and the write.
   try {
-    statSync(target);
+    db.prepare('VACUUM INTO ?').run(target);
+  } catch (e) {
+    if (!/already exists/i.test((e as Error).message)) throw e;
     o.err(`A backup of this second exists: ${target}.`);
     return 1;
-  } catch {
-    // Not there: the way is free.
   }
-  db.prepare('VACUUM INTO ?').run(target);
   // Private whatever the umask of the process is (#622).
   chmodSync(target, 0o600);
   verifyBackup(
