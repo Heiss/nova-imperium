@@ -10,8 +10,7 @@ import type { RoundSetting } from './round.ts';
 /** The heading of the setting in the admin panel (#357) [V]. */
 export const roundHeading = 'Chatfenster';
 
-/** The switch as an entry of the registry of the round settings (#283, #310). */
-/** The switch of the chat window (#579, switchSetting). */
+/** The switch of the chat window as an entry of the registry of the round settings (#283, #310, #579). */
 const chatWindowSwitch = switchSetting({
   key: 'roundChatWindowOn',
   explain: {
