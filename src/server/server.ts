@@ -1,6 +1,7 @@
 // Starts the game: database, HTTP server and the background clock that lands
 // fleets and removes old sessions while nobody is online.
 import { createVault } from './data-key.ts';
+import { tightenDataFiles } from './private-files.ts';
 import { secretsForStart } from './seal-stored.ts';
 import {
   createServer,
@@ -58,6 +59,8 @@ export interface StartOptions {
 
 export function databaseFile(cfg: Config): string {
   mkdirSync(cfg.dataDir, { recursive: true });
+  // What an earlier version made with the default umask becomes private (#622).
+  tightenDataFiles(cfg.dataDir);
   return path.join(cfg.dataDir, DB_FILE);
 }
 

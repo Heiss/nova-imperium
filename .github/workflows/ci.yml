@@ -900,7 +900,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: No known high or critical holes in the production dependencies
-        run: pnpm audit --prod --audit-level high
+        run: pnpm audit --audit-level high
 
   # A migration on main is never removed or changed and keeps its ID;
   # existing databases would skip it silently. A new migration sorts after

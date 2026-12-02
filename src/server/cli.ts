@@ -1,4 +1,5 @@
 // Entry point of the operator command `nova` (see commands.ts).
+import './private-files.ts';
 import { createVault } from './data-key.ts';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from './config.ts';
