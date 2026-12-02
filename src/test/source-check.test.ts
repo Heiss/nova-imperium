@@ -267,11 +267,35 @@ describe('the clarified issue of a pull request (#554)', () => {
       'the label kein-issue',
     );
     expect(exemption({ ...pr, author: 'renovate[bot]' })).toBe('Renovate');
-    expect(exemption({ ...pr, head: 'renovate/vite-8.x' })).toBe('Renovate');
+    // Only the author counts: a branch named renovate/… of a person is none.
+    expect(exemption({ ...pr, head: 'renovate/vite-8.x' })).toBeNull();
+    expect(
+      exemption({ ...pr, author: 'peter', head: 'renovate/vite-8.x' }),
+    ).toBeNull();
     expect(exemption({ ...pr, head: 'release/main' })).toBe(
       'the release pull request',
     );
     expect(exemption({ ...pr, head: 'claude/release/x' })).toBeNull();
+  });
+
+  it('is not needed for the automatic hotfix and its merge-back, only from a bot [V] (review of #652)', () => {
+    const bot = 'nova-release[bot]';
+    for (const head of ['sec-fix/GHSA-1', 'hotfix-back/hotfix-26.12'])
+      expect(exemption({ ...pr, author: bot, head })).toBe(
+        'the automatic hotfix of the release App',
+      );
+    // The same branch of a person is a pull request like any other.
+    for (const head of ['sec-fix/GHSA-1', 'hotfix-back/hotfix-26.12'])
+      expect(exemption({ ...pr, author: 'peter', head })).toBeNull();
+    // A bot with another branch is none either.
+    expect(exemption({ ...pr, author: bot, head: 'feature/x' })).toBeNull();
+    // With the login of the App known, no other bot is exempt.
+    expect(
+      exemption({ ...pr, author: 'other[bot]', head: 'sec-fix/x' }, bot),
+    ).toBeNull();
+    expect(exemption({ ...pr, author: bot, head: 'sec-fix/x' }, bot)).toBe(
+      'the automatic hotfix of the release App',
+    );
   });
 
   /** A fake GitHub with the comments of each issue, in pages of 100. */
