@@ -111,6 +111,7 @@
     "src/test/mutation-shards.test.ts",
     "src/test/naming.test.ts",
     "src/test/new-migration.test.ts",
+    "src/test/night-culprit.test.ts",
     "src/test/no-script-regex.test.ts",
     "src/test/okf-log.test.ts",
     "src/test/os-coverage.test.ts",
@@ -133,6 +134,7 @@
   "isolated": [
     "src/server/game/scores-restart.test.ts",
     "src/server/operator-accounts.test.ts",
-    "src/server/private-files.test.ts"
+    "src/server/private-files.test.ts",
+    "src/test/night-proof.test.ts"
   ]
 }
