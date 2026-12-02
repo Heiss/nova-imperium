@@ -54,6 +54,8 @@ export default defineConfig(
     plugins: { sonarjs },
     rules: {
       complexity: ['error', 10],
+      // One import per module (#601); `import type` may stand apart.
+      'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
       'max-depth': ['error', 4],
       'sonarjs/cognitive-complexity': ['error', 10],
       'max-lines-per-function': [

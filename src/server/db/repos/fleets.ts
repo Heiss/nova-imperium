@@ -19,6 +19,8 @@ export interface Fleets {
   countMission(owner: string, mission: string): number;
   /** Fleets whose next event (arrival, end of holding or return) is due, the earliest first. */
   due(now: number): Fleet[];
+  /** The first of `due` but the fleets of `skip`, or null when none is due (#556, 2). */
+  nextDue(now: number, skip: readonly string[]): Fleet | null;
   /** The fleets flying to a place or holding there (#55), by departure. */
   at(place: string): Fleet[];
   /**
@@ -75,6 +77,19 @@ const extraColumns = (f: Fleet): Record<string, string | number> => ({
 const jsonOf = (list?: readonly string[]): string | null =>
   list ? JSON.stringify(list) : null;
 
+/**
+ * The due fleets in the order they happen (#556, 3; owner, 2026-12-01): by
+ * the time; at the same time a return before the end of a holding before an
+ * arrival, then the earlier start, then the sequence number: the order the
+ * fleets were written in: a column of its own, set by the trigger
+ * `fleets_seq` on insert and kept by the upsert of `save` (owner,
+ * 2026-12-01: not the rowid, which VACUUM may renumber).
+ */
+const DUE_FROM = `SELECT *, CASE state WHEN 'out' THEN arr WHEN 'hold' THEN arr + hold ELSE ret END AS at
+  FROM fleets WHERE at <= ?`;
+const DUE_ORDER = `ORDER BY at, CASE state WHEN 'back' THEN 0 WHEN 'hold' THEN 1 ELSE 2 END, dep, seq, id`;
+const DUE = `${DUE_FROM} ${DUE_ORDER}`;
+
 class SqliteFleets implements Fleets {
   private readonly db: Db;
   constructor(db: Db) {
@@ -84,7 +99,9 @@ class SqliteFleets implements Fleets {
   private fleetOf(r: Row | undefined): Fleet | null {
     if (!r) return null;
     const ships = this.db
-      .prepare('SELECT key, count FROM fleet_ships WHERE fleet_id = ?')
+      .prepare(
+        'SELECT key, count FROM fleet_ships WHERE fleet_id = ? ORDER BY key',
+      )
       .all(r.id) as Row[];
     return {
       id: r.id as string,
@@ -149,13 +166,17 @@ class SqliteFleets implements Fleets {
   }
 
   due(now: number): Fleet[] {
-    const rows = this.db
-      .prepare(
-        `SELECT *, CASE state WHEN 'out' THEN arr WHEN 'hold' THEN arr + hold ELSE ret END AS at
-         FROM fleets WHERE at <= ? ORDER BY at, id`,
-      )
-      .all(now) as Row[];
+    const rows = this.db.prepare(DUE).all(now) as Row[];
     return rows.map((r) => this.fleetOf(r)!);
+  }
+
+  nextDue(now: number, skip: readonly string[]): Fleet | null {
+    const row = this.db
+      .prepare(
+        `${DUE_FROM} AND id NOT IN (SELECT value FROM json_each(?)) ${DUE_ORDER} LIMIT 1`,
+      )
+      .get(now, JSON.stringify(skip)) as Row | undefined;
+    return row ? this.fleetOf(row) : null;
   }
 
   at(place: string): Fleet[] {

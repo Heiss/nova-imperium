@@ -164,7 +164,9 @@ function holdRow(mission: string): string {
  */
 function stayRow(mission: string, v: Pick<V, 'R' | 's'>): string {
   const most = Math.max(1, maxStay(mission, v.R.research, v.s.cfg));
-  return `<tr id="t_stay_row"><td>Haltezeit</td><td><input class="c3" type="number" id="t_stay" min="1" max="${most}" value="1" aria-label="Haltezeit in Stunden"> Stunden am Ziel <span id="t_real" class="dim"></span></td></tr>`;
+  // Changed on purpose since #118: „höchstens N Stunden“ beside the field
+  // (owner, 2026-12-01, #558).
+  return `<tr id="t_stay_row"><td>Haltezeit</td><td><input class="c3" type="number" id="t_stay" min="1" max="${most}" value="1" aria-label="Haltezeit in Stunden"> Stunden am Ziel <span id="t_stay_most" class="dim">höchstens ${most} ${most === 1 ? 'Stunde' : 'Stunden'}</span> <span id="t_real" class="dim"></span></td></tr>`;
 }
 
 /** The row of the time at the target for the mission: the stay of an expedition or the holding time of a Halten (hidden for the others). */

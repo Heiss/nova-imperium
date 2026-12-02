@@ -187,7 +187,11 @@ export function dailyBeat(ctx: Ctx): void {
   if (roundRules(ctx).daily) ctx.tx(() => fixedMedian(ctx));
 }
 
-function dailyState(ctx: Ctx, uid: string): AchievementState['daily'] {
+function dailyState(live: Ctx, uid: string): AchievementState['daily'] {
+  // One timestamp for the day, the streak and the reward (#556, 7), as in
+  // claimDailyReward: a state at UTC midnight shows one day throughout.
+  const at = live.now();
+  const ctx: Ctx = { ...live, now: () => at };
   const day = dayOf(ctx);
   const daily = recordDay(ctx, uid, day);
   return {
