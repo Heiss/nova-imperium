@@ -99,6 +99,7 @@
     "src/test/image-no-tests.test.ts",
     "src/test/image-pins.test.ts",
     "src/test/jsdoc-blocks.test.ts",
+    "src/test/lint-options.test.ts",
     "src/test/mutation-changes.test.ts",
     "src/test/mutation-floorfile.test.ts",
     "src/test/mutation-floors.test.ts",
@@ -130,7 +131,14 @@
     "src/test/trivy-gate.test.ts",
     "src/test/type-escapes.test.ts"
   ],
-  "reads": {},
+  "reads": {
+    "src/test/security-automerge.test.ts": [
+      "pnpm-lock.yaml",
+      "package.json",
+      "renovate.json",
+      ".github/workflows/security-automerge.yml"
+    ]
+  },
   "isolated": [
     "src/server/game/scores-restart.test.ts",
     "src/server/operator-accounts.test.ts",

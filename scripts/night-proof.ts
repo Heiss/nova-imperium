@@ -13,7 +13,7 @@
 // fails closed: any other shape, a fork, an error of the API prove nothing.
 // The caller checks that the release head differs from that commit only by
 // the release files (VERSION, CHANGELOG.md, changes/): "Detect changes".
-import { execFileSync } from 'node:child_process';
+import { gh } from './already-tested.ts';
 import { runCli } from './cli.ts';
 
 /** The workflows that make the complete night: the unit and E2E suite and the image, the mutation run, the migration tests. */
@@ -78,16 +78,6 @@ export function nightProof(api: Api, sha: string, repo: string): string {
   }
   return `the complete night run of main ${sha}: ${proofs.join(', ')}`;
 }
-
-/** The REST API through gh, which reads GH_TOKEN. */
-const gh: Api = (path) =>
-  JSON.parse(
-    execFileSync('gh', ['api', '--method', 'GET', path], {
-      encoding: 'utf8',
-      maxBuffer: 32 << 20,
-      stdio: ['ignore', 'pipe', 'inherit'],
-    }),
-  ) as unknown;
 
 function main(): number {
   const sha = process.argv[2] ?? '';

@@ -9,7 +9,7 @@
 //   node scripts/ci-timing.ts run <run-id>     the numbers of one run
 //   node scripts/ci-timing.ts check            the median of the last pull
 //        request runs against the budget; exit 1 above it
-import { execFileSync } from 'node:child_process';
+import { gh } from './already-tested.ts';
 import { runCli } from './cli.ts';
 
 /** The budget of a pull request run, in minutes of wall time [V]; the owner raises it, nobody else (#655). */
@@ -89,15 +89,6 @@ export function withinBudget(
 
 const format = (n: RunNumbers): string =>
   `wall ${n.wallMinutes.toFixed(1)} min, longest wait for a runner ${n.waitingMinutes.toFixed(1)} min, ${n.runnerMinutes.toFixed(1)} runner minutes, ${n.jobs} jobs, slowest "${n.slowest}"`;
-
-const gh = (path: string): unknown =>
-  JSON.parse(
-    execFileSync('gh', ['api', '--method', 'GET', path], {
-      encoding: 'utf8',
-      maxBuffer: 64 << 20,
-      stdio: ['ignore', 'pipe', 'inherit'],
-    }),
-  );
 
 function numbersOfRun(repo: string, id: number): RunNumbers | null {
   const answer = gh(
