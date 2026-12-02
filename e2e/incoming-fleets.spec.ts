@@ -45,7 +45,9 @@ const incoming = (page: Page): Locator =>
 /** The foreign fleets as the server sends them. */
 const fleetsSent = (page: Page): Promise<Record<string, unknown>[]> =>
   page.evaluate(async () => {
-    const r = await fetch('/api/state');
+    const r = await fetch('/api/state', {
+      headers: { 'x-nova-build': document.documentElement.dataset.build ?? '' },
+    });
     const s = (await r.json()) as {
       me: { id: string };
       fleets: { owner: string }[];
@@ -212,7 +214,9 @@ async function adminFlow(page: Page): Promise<void> {
     research: { spy: 1 },
   });
   const home = await page.evaluate(async () => {
-    const r = await fetch('/api/state');
+    const r = await fetch('/api/state', {
+      headers: { 'x-nova-build': document.documentElement.dataset.build ?? '' },
+    });
     return ((await r.json()) as { planet: { g: number; s: number; p: number } })
       .planet;
   });
@@ -227,12 +231,21 @@ async function adminFlow(page: Page): Promise<void> {
     res: { m: 0, c: 0, d: 10000 },
   });
   const sent = await pe.evaluate(async (to) => {
-    const s = (await (await fetch('/api/state')).json()) as {
+    const s = (await (
+      await fetch('/api/state', {
+        headers: {
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
+      })
+    ).json()) as {
       planet: { id: string };
     };
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify({
         type: 'send',
         planet: s.planet.id,

@@ -9,8 +9,6 @@ import {
 } from '../../core/error-log.ts';
 import { esc } from './format.ts';
 
-export const ERRORS_URL = '/api/errors';
-
 export interface ClientError {
   kind: ClientErrorKind;
   message: string;
@@ -53,9 +51,20 @@ export function apiFailure(
 /** Whether a failed answer is one for the error log (not a refusal or 401). */
 export const failedCall = (status: number): boolean => status >= 500;
 
+/** What the browser sends about one error (POST /api/errors, #560). */
+interface ClientErrorBody {
+  kind: ClientErrorKind;
+  message: string;
+  detail: string;
+  requestId: string | null;
+  page: string;
+  version: string;
+  browser: string;
+}
+
 export interface ReporterOptions {
   /** Sends the report; its failure is swallowed, never reported again. */
-  send: (body: object) => Promise<unknown>;
+  send: (body: ClientErrorBody) => Promise<unknown>;
   context: () => {
     signedIn: boolean;
     page: string;

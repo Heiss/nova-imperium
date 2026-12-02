@@ -110,3 +110,17 @@ describe('the clock block keeps every other rule of the files it covers (review 
       );
   });
 });
+
+describe('the block of the client network keeps the sink selectors of the files it covers (#560, #623)', () => {
+  it('keeps every sink selector, and adds its own, for the code of the client', async () => {
+    const sinks = await restricted('src/server/game/state.ts');
+    const client = JSON.stringify(
+      await restricted('src/client/logic/format.ts'),
+    );
+    for (const selector of sinks)
+      expect(client, JSON.stringify(selector)).toContain(
+        JSON.stringify(selector).slice(1, -1),
+      );
+    expect(client).toContain('MemberExpression[computed=true]');
+  });
+});

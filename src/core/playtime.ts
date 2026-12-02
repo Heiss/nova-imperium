@@ -24,8 +24,8 @@ export const METHOD_VERSION = 1;
  * focused, but 60 s without an interaction. `background`: hidden or without
  * focus.
  */
-const STATES = ['active', 'inactive', 'background'] as const;
-export type PlaytimeState = (typeof STATES)[number];
+export const PLAYTIME_STATES = ['active', 'inactive', 'background'] as const;
+export type PlaytimeState = (typeof PLAYTIME_STATES)[number];
 
 /** Why an interval was accepted: the start of one, a heartbeat or the end of one. */
 export type Reason = 'start' | 'heartbeat' | 'idle' | 'background';
@@ -89,7 +89,7 @@ export function readReport(body: Record<string, unknown>): Report | null {
   const since = sinceOf(body.since);
   if (typeof instance !== 'string' || !INSTANCE.test(instance)) return null;
   if (!isCount(seq) || since === undefined) return null;
-  if (!STATES.includes(state as PlaytimeState)) return null;
+  if (!PLAYTIME_STATES.includes(state as PlaytimeState)) return null;
   // Only an active page starts an interval.
   if (since === null && state !== 'active') return null;
   return { instance, seq, state: state as PlaytimeState, since };

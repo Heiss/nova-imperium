@@ -313,7 +313,10 @@ test.describe('error log and problem reports (#126)', () => {
     const refused = await page.evaluate(async () => {
       const r = await fetch('/api/admin/errors/download', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
         body: '{}',
       });
       return { status: r.status, type: r.headers.get('content-type') };

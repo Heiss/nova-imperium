@@ -39,7 +39,10 @@ const refusal = (page: Page, main: string): Promise<string | undefined> =>
   page.evaluate(async (id) => {
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify({ type: 'mainPlanet', main: id }),
     });
     return ((await r.json()) as { error?: string }).error;

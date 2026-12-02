@@ -3,7 +3,7 @@
 // logout and a save (form-state.svelte.ts).
 import { formState } from './form-state.svelte.ts';
 
-export const botForm = formState((): Record<string, string> => ({}));
+export const botForm = formState('bot', (): Record<string, string> => ({}));
 
 /** Forgets what was typed, so the fields show the saved values again. */
 export function forgetBotForm(): void {

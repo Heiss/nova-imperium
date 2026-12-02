@@ -8,7 +8,7 @@
 // src/server/http/app.test.ts cover the rules with a fake request; this goes
 // through the real server and a real browser.
 import { expect, test } from '@playwright/test';
-import { register, uniqueName, watch } from './helpers.ts';
+import { buildOf, register, uniqueName, watch } from './helpers.ts';
 
 test.describe('the Origin check (#328)', () => {
   test('a POST without Origin, with a foreign one or without JSON is refused; the page itself is not', async ({
@@ -52,7 +52,7 @@ test.describe('the Origin check (#328)', () => {
     // session and the name make it go through.
     const own = await page.request.post('/api/action', {
       data: { type: 'rename', name: 'Neuname' },
-      headers: { origin },
+      headers: { origin, 'x-nova-build': await buildOf(page) },
     });
     expect(own.status()).toBe(200);
     await page.reload();
@@ -82,7 +82,10 @@ test.describe('the limit of actions per account (#328)', () => {
       const post = () =>
         fetch('/api/action', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'content-type': 'application/json',
+            'x-nova-build': document.documentElement.dataset.build ?? '',
+          },
           body: JSON.stringify({ type: 'read' }),
         });
       for (let sent = 1; sent <= 250; sent++) {
@@ -105,7 +108,10 @@ test.describe('the limit of actions per account (#328)', () => {
     const fine = await other.evaluate(async () => {
       const response = await fetch('/api/action', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
         body: JSON.stringify({ type: 'read' }),
       });
       return response.status;

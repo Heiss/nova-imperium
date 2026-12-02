@@ -56,6 +56,8 @@ export interface StartOptions {
   migrate?: (file: string) => Promise<void>;
   /** CHANGELOG.md and VERSION of the image (news.ts); none in tests. */
   news?: News;
+  /** The build id of the client it serves (http/build.ts); none in tests. */
+  build?: string | null;
 }
 
 export function databaseFile(cfg: Config): string {
@@ -276,6 +278,7 @@ function openGame(
     log,
     news,
     salt: addressSalt(o.cfg.dataDir),
+    build: o.build ?? null,
   });
   const stopPush = o.cfg.webPush
     ? startPushDelivery(
