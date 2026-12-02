@@ -39,9 +39,14 @@ describe('the link of a new salt file (#540, review)', () => {
       vi.mocked(linkSync).mockImplementationOnce(() => {
         throw thrown;
       });
-      expect(() => createSalt(folder, file())).toThrow(
-        thrown instanceof Error ? thrown.message : thrown,
-      );
+      let caught: unknown;
+      try {
+        createSalt(folder, file());
+      } catch (error) {
+        caught = error;
+      }
+      // The very thing that was thrown, not another error that names it.
+      expect(caught).toBe(thrown);
       expect(readdirSync(folder)).toEqual([]);
     }
   });

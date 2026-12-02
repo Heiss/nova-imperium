@@ -409,6 +409,35 @@ describe('multiple accounts', () => {
   });
 });
 
+describe('a case reported again (#574, review)', () => {
+  it('continues a list, replaces another value, and keeps what the later report does not say', () => {
+    const ctx = world();
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {
+      contacts: [{ sender: 'u_Anna', kind: 'attack', at: 1 }],
+      note: 'first',
+      kept: true,
+      list: 'text',
+    });
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {
+      contacts: [{ sender: 'u_Bert', kind: 'attack', at: 2 }],
+      note: 'second',
+      list: ['now', 'a list'],
+    });
+    expect(ctx.accountWatch.cases()[0]).toMatchObject({
+      times: 2,
+      detail: {
+        contacts: [
+          { sender: 'u_Anna', kind: 'attack', at: 1 },
+          { sender: 'u_Bert', kind: 'attack', at: 2 },
+        ],
+        note: 'second',
+        kept: true,
+        list: ['now', 'a list'],
+      },
+    });
+  });
+});
+
 describe('the pairs of byPair', () => {
   it('keep two pairs apart whose ids run into the same text when joined without a separator', () => {
     const contacts = [
@@ -662,6 +691,49 @@ describe('the deletion of an account (#540, owner, 2026-12-02, option 4)', () =>
     expect(ctx.accountWatch.cases()[0]?.detail).toEqual({
       contacts: [mine, { ...his, sender: GONE }, 5],
     });
+  });
+
+  it('turns the target of the audit line of a case into the mark, only when it is the account', () => {
+    const ctx = world();
+    addUser(ctx, 'Cleo');
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {});
+    reportCase(ctx, 'multiple', ['u_Bert', 'u_Cleo'], {});
+    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
+    expect(audit(ctx).map((line) => line.target)).toEqual(['u_Anna', GONE]);
+  });
+
+  it('keeps the members in order and a case of another account open', () => {
+    const ctx = world();
+    addUser(ctx, 'Cleo');
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
+    reportCase(ctx, 'sharing', ['u_Anna'], { minute: 1 });
+    deleteAccount(ctx, ctx.players.get('u_Cleo')!, 'secret1');
+    const byKind = Object.fromEntries(
+      ctx.accountWatch.cases().map((c) => [c.kind, c]),
+    );
+    expect(byKind.multiple).toMatchObject({
+      members: [GONE, 'u_Anna', 'u_Bert'],
+      closed: null,
+    });
+    expect(byKind.sharing).toMatchObject({ members: ['u_Anna'], closed: null });
+  });
+
+  it('keeps the earliest first and the latest last of two cases that become one', () => {
+    const ctx = world();
+    addUser(ctx, 'Cleo');
+    addUser(ctx, 'Dora');
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Cleo'], {});
+    const early = ctx.clock.t;
+    ctx.clock.t += 5_000;
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Dora'], {});
+    ctx.clock.t += 5_000;
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert', 'u_Dora'], {});
+    deleteAccount(ctx, ctx.players.get('u_Cleo')!, 'secret1');
+    deleteAccount(ctx, ctx.players.get('u_Dora')!, 'secret1');
+    const open = ctx.accountWatch.cases().filter((c) => c.closed === null);
+    expect(open).toMatchObject([
+      { first: early, last: early + 10_000, times: 3 },
+    ]);
   });
 
   it('removes the id from an open case of three and leaves it open', () => {
