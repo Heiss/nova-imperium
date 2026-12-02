@@ -1,3 +1,7 @@
+import {
+  deletedNote,
+  type MailState,
+} from '../../core/account-deletion-texts.ts';
 import { audited, auditPage, type AuditEntry } from '../audit.ts';
 import { resetAuthenticator } from '../authenticator.ts';
 import { adminDeleteAccount } from '../delete-account.ts';
@@ -267,23 +271,13 @@ function accountDeletion(d: AppDeps, admin: Admin): Handler {
     return {
       json: {
         ok: true,
-        msg: `Konto von ${user.name} gelöscht; ${MAIL_NOTE[mail]}`,
+        msg: deletedNote(user.name, mail),
         mail,
         state: stateFor(d.ctx, u),
       },
     };
   });
 }
-
-/** What became of the mail of a deletion. */
-type MailState = 'sent' | 'queued' | 'none';
-
-/** The second half of the admin's note [V]. */
-const MAIL_NOTE: Record<MailState, string> = {
-  sent: 'die Mail an den Spieler ist gesendet.',
-  queued: 'die Mail an den Spieler wird später noch einmal versucht.',
-  none: 'das Konto hatte keine Mail-Adresse.',
-};
 
 /** Sends the mail now, or queues it when there is no SMTP or it fails. */
 async function deletionMail(d: AppDeps, mail: Mail): Promise<MailState> {

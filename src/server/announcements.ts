@@ -2,8 +2,9 @@
 // (#578, owner via #590): the admin types free text, so a player's name in it
 // is no id the deletion of an account could find. The deletion rewrites the
 // name instead, in every stored server message and its waiting push.
-import type { Db } from './db/database.ts';
-import { isPlain, readRows } from './db/typed-rows.ts';
+import { DELETED_PLAYER } from '../core/round-report.ts';
+import type { Announcements } from './db/repos/announcements.ts';
+import { isPlain } from './db/typed-rows.ts';
 import { nameKey } from './name-key.ts';
 
 /** The title of every report of a server message. */
@@ -11,9 +12,6 @@ export const ANNOUNCEMENT_TITLE = 'Servernachricht';
 
 /** The topic of the push of a server message. */
 export const ANNOUNCEMENT_TOPIC = 'announcement';
-
-/** What the name of a deleted account becomes in a server message [V]. */
-export const DELETED_PLAYER = 'Gelöschter Spieler';
 
 /** A letter, a digit or `_`: what continues a word. */
 const WORD = /[\p{L}\p{N}_]/u;
@@ -73,40 +71,25 @@ export function withoutName(text: string, name: string): string {
  * Takes `name` out of every stored server message and every push of one
  * still waiting, inside the deletion's transaction (`removeAccount`).
  */
-export function forgetNameInAnnouncements(db: Db, name: string): void {
+export function forgetNameInAnnouncements(
+  rows: Announcements,
+  name: string,
+): void {
   const key = nameKey(name);
   // The name may stand in any case, so the rows are not picked by a text
   // search of the database (which folds ASCII only): every server message is
   // read, and only a text that holds the key of the name is matched closely.
   const mentions = (text: string): boolean => nameKey(text).includes(key);
-  const reports = readRows(
-    db
-      .prepare(
-        "SELECT id, user_id AS user, body FROM reports WHERE type = 'info' AND title = ?",
-      )
-      .all(ANNOUNCEMENT_TITLE),
-    { id: 'string', user: 'string', body: 'string' },
-  );
-  const report = db.prepare(
-    'UPDATE reports SET body = ? WHERE id = ? AND user_id = ?',
-  );
-  for (const row of reports) {
+  for (const row of rows.messages(ANNOUNCEMENT_TITLE)) {
     const body: unknown = JSON.parse(row.body);
     if (!isPlain(body) || typeof body.text !== 'string' || !mentions(body.text))
       continue;
     const text = withoutName(body.text, name);
     if (text !== body.text)
-      report.run(JSON.stringify({ ...body, text }), row.id, row.user);
+      rows.setMessage(row.user, row.id, JSON.stringify({ ...body, text }));
   }
-  const jobs = readRows(
-    db
-      .prepare('SELECT rowid AS row, body FROM push_jobs WHERE topic = ?')
-      .all(ANNOUNCEMENT_TOPIC),
-    { row: 'number', body: 'string' },
-  );
-  const job = db.prepare('UPDATE push_jobs SET body = ? WHERE rowid = ?');
-  for (const row of jobs) {
+  for (const row of rows.pushes(ANNOUNCEMENT_TOPIC)) {
     const body = withoutName(row.body, name);
-    if (body !== row.body) job.run(body, row.row);
+    if (body !== row.body) rows.setPush(row.row, body);
   }
 }

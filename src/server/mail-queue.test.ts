@@ -3,13 +3,8 @@
 // entry without the address.
 import { describe, expect, it } from 'vitest';
 import type { Mail } from './mail.ts';
-import {
-  GIVE_UP_MS,
-  queueMail,
-  RETRY_MS,
-  roundReset,
-  sendQueued,
-} from './mail-queue.ts';
+import { roundReset } from './db/repos/mail-queue.ts';
+import { GIVE_UP_MS, queueMail, RETRY_MS, sendQueued } from './mail-queue.ts';
 import { testCtx } from './test-helpers.ts';
 
 const MAIL: Mail = { to: 'a@example.org', subject: 'S', text: 'T' };

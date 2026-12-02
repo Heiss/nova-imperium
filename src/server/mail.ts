@@ -1,6 +1,10 @@
 // Sending the invitation mails through SMTP (nodemailer). Without SMTP the
 // admin copies the link from the admin panel.
 import nodemailer from 'nodemailer';
+import {
+  ACCOUNT_DELETED_SUBJECT,
+  accountDeletedText,
+} from '../core/account-deletion-texts.ts';
 import type { SmtpConfig } from './config.ts';
 
 export interface Mail {
@@ -77,7 +81,7 @@ export function invitationMail(
 export function accountDeletedMail(to: string, reason: string): Mail {
   return {
     to,
-    subject: 'Dein Konto bei Nova Imperium wurde gelöscht',
-    text: `Dein Konto bei Nova Imperium wurde von der Spielleitung gelöscht. Grund: ${reason}${/[.!?]$/.test(reason) ? '' : '.'}`,
+    subject: ACCOUNT_DELETED_SUBJECT,
+    text: accountDeletedText(reason),
   };
 }

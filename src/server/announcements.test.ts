@@ -4,10 +4,10 @@ import fc from 'fast-check';
 import {
   ANNOUNCEMENT_TITLE,
   ANNOUNCEMENT_TOPIC,
-  DELETED_PLAYER,
   forgetNameInAnnouncements,
   withoutName,
 } from './announcements.ts';
+import { DELETED_PLAYER } from '../core/round-report.ts';
 import { addUser, testCtx } from './test-helpers.ts';
 
 describe('withoutName (#590)', () => {
@@ -132,7 +132,7 @@ describe('forgetNameInAnnouncements (#590)', () => {
     const { ctx, report, job, bodyOf } = setup();
     report('named', '{"text": "Hallo Anna!", "x": 1}');
     job('k1', 'Servernachricht: Hallo Anna!');
-    forgetNameInAnnouncements(ctx.db, 'Anna');
+    forgetNameInAnnouncements(ctx.announcements, 'Anna');
     expect(JSON.parse(bodyOf('named'))).toEqual({
       text: `Hallo ${DELETED_PLAYER}!`,
       x: 1,
@@ -146,7 +146,7 @@ describe('forgetNameInAnnouncements (#590)', () => {
     const { ctx, report, job, bodyOf } = setup();
     report('lower', '{"text": "Hallo anna und ANNA"}');
     job('k3', 'Servernachricht: Hallo ANNA');
-    forgetNameInAnnouncements(ctx.db, 'Anna');
+    forgetNameInAnnouncements(ctx.announcements, 'Anna');
     expect(JSON.parse(bodyOf('lower'))).toEqual({
       text: `Hallo ${DELETED_PLAYER} und ${DELETED_PLAYER}`,
     });
@@ -160,7 +160,7 @@ describe('forgetNameInAnnouncements (#590)', () => {
     report('part', '{"text": "Annabell grüßt"}');
     job('k2', 'Servernachricht: Annabell grüßt');
     const before = changes();
-    forgetNameInAnnouncements(ctx.db, 'Anna');
+    forgetNameInAnnouncements(ctx.announcements, 'Anna');
     expect(changes()).toBe(before);
     expect(bodyOf('part')).toBe('{"text": "Annabell grüßt"}');
   });
@@ -170,7 +170,9 @@ describe('forgetNameInAnnouncements (#590)', () => {
     report('notext', '{"note": "Anna"}');
     report('number', '{"text": 5, "note": "Anna"}');
     const before = changes();
-    expect(() => forgetNameInAnnouncements(ctx.db, 'Anna')).not.toThrow();
+    expect(() =>
+      forgetNameInAnnouncements(ctx.announcements, 'Anna'),
+    ).not.toThrow();
     expect(changes()).toBe(before);
     expect(bodyOf('notext')).toBe('{"note": "Anna"}');
     expect(bodyOf('number')).toBe('{"text": 5, "note": "Anna"}');

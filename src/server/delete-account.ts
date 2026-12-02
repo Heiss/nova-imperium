@@ -1,8 +1,12 @@
+import {
+  ACCOUNT_ONLY_ON_SERVER,
+  NAME_NOT_THE_PLAYER,
+  PLAYER_NOT_FOUND,
+} from '../core/account-deletion-texts.ts';
 import { turnHomeAt } from '../core/holding.ts';
 import { ACCOUNT_DELETIONS } from './account-deletion.gen.ts';
 import { forgetNameInAnnouncements } from './announcements.ts';
 import { passwordMatches } from './auth.ts';
-import { runDeletion } from './db/account-deletion.ts';
 import type { User } from './db/repos/players.ts';
 import { type Ctx, fail, str } from './game/context.ts';
 import { turnBack } from './game/missions.ts';
@@ -42,13 +46,13 @@ function detachIncomingFleets(ctx: Ctx, user: User): void {
 function removeAccount(ctx: Ctx, user: User): void {
   ctx.tx(() => {
     detachIncomingFleets(ctx, user);
-    runDeletion(ctx.db, ACCOUNT_DELETIONS, {
+    ctx.accountDeletions.run(ACCOUNT_DELETIONS, {
       id: user.id,
       name: user.name,
       email: user.email,
     });
     // The admin's free text names a player by the name only (#590).
-    forgetNameInAnnouncements(ctx.db, user.name);
+    forgetNameInAnnouncements(ctx.announcements, user.name);
     ctx.players.delete(user.id);
   });
 }
@@ -71,15 +75,11 @@ export function adminDeleteAccount(
   admin: User,
   body: Record<string, unknown>,
 ): { user: User; reason: string } {
-  const user =
-    ctx.players.get(str(body.player, 40)) ?? fail('Spieler nicht gefunden.');
-  if (user.id === admin.id || user.admin)
-    fail('Dieses Konto kann nur auf dem Server verwaltet werden.');
+  const user = ctx.players.get(str(body.player, 40)) ?? fail(PLAYER_NOT_FOUND);
+  if (user.id === admin.id || user.admin) fail(ACCOUNT_ONLY_ON_SERVER);
   const reason = str(body.reason, 200);
   if (!reason) fail('Bitte einen Grund angeben.');
-  // The wording of this refusal is a proposal [V] (okf/features/admin.md).
-  if (str(body.name, 40) !== user.name)
-    fail('Der eingegebene Name stimmt nicht mit dem Spieler überein.');
+  if (str(body.name, 40) !== user.name) fail(NAME_NOT_THE_PLAYER);
   removeAccount(ctx, user);
   return { user, reason };
 }
@@ -90,10 +90,5 @@ export function adminDeleteAccount(
  * when and why.
  */
 export function forgetDeletedNames(ctx: Ctx): void {
-  ctx.db
-    .prepare(
-      `UPDATE audit_events SET detail = json_remove(detail, '$.name')
-       WHERE action = 'deleteAccount' AND json_extract(detail, '$.name') IS NOT NULL`,
-    )
-    .run();
+  ctx.admin.forgetDeletedNames();
 }

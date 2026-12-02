@@ -72,6 +72,8 @@ export interface Admin {
   setBotCheck(uid: string, check: BotCheckRow | null): void;
   /** The game actions of the audit log of `actor` from `from`, by time (#181). */
   gameActions(actor: string, from: number): { time: number; action: string }[];
+  /** Takes the names of the deleted accounts out of the audit entries of the admin's deletions (#541). */
+  forgetDeletedNames(): void;
 }
 
 const EVENT_WHERE = `
@@ -243,6 +245,15 @@ class SqliteAdmin implements Admin {
          ORDER BY time, id`,
       )
       .all(actor, from) as { time: number; action: string }[];
+  }
+
+  forgetDeletedNames(): void {
+    this.db
+      .prepare(
+        `UPDATE audit_events SET detail = json_remove(detail, '$.name')
+         WHERE action = 'deleteAccount' AND json_extract(detail, '$.name') IS NOT NULL`,
+      )
+      .run();
   }
 }
 

@@ -6,6 +6,10 @@
   // logic/admin-panels.svelte.ts, because the page is mounted anew on every
   // render. The ids and `data-admin`s are those the e2e tests and style.css
   // read.
+  import {
+    DELETE_ACCOUNT_OPTION,
+    NAME_TO_CONFIRM,
+  } from '../../core/account-deletion-texts.ts';
   import { lockedSubmit } from '../logic/act-lock.ts';
   import {
     eventsPage,
@@ -181,7 +185,7 @@
             ><option value="revokeSessions">Sitzungen beenden</option><option
               value="ban">Sperren</option
             ><option value="unban">Freigeben</option><option value="delete"
-              >Konto löschen</option
+              >{DELETE_ACCOUNT_OPTION}</option
             ></select
           ></label
         >
@@ -198,7 +202,8 @@
         <label>Grund <input name="reason" maxlength="200" required /></label>
         {#if action === 'delete'}
           <label
-            >Name zur Bestätigung <input
+            >{NAME_TO_CONFIRM}
+            <input
               name="name"
               maxlength="40"
               autocomplete="off"

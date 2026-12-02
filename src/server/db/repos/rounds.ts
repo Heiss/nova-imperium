@@ -4,7 +4,11 @@
 // src/server/game/round-report.ts.
 import type { AccountDeletion } from '../account-deletion.ts';
 import { ENDZEIT_EVENT, EVENT_KIND } from '../../../core/round-events.ts';
-import type { RoundCoverage, RoundStatus } from '../../../core/round-report.ts';
+import {
+  DELETED_PLAYER,
+  type RoundCoverage,
+  type RoundStatus,
+} from '../../../core/round-report.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { Row } from './rows.ts';
@@ -322,6 +326,6 @@ export const accountDeletion = [
     table: 'round_participants',
     how: 'keepAnonymised',
     holds: { player: 'id', name: 'name' },
-    why: 'the trigger round_participants_deleted_account makes the seat „Gelöschter Spieler“ (round archive D4)',
+    why: `the trigger round_participants_deleted_account makes the seat „${DELETED_PLAYER}“ (round archive D4)`,
   },
 ] satisfies readonly AccountDeletion[];

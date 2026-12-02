@@ -8,7 +8,6 @@
 // still holds the account unless its table keeps it until the end of the
 // round (src/server/delete-account.schema.test.ts).
 import { claim } from '../claim.ts';
-import type { Db } from './database.ts';
 
 /**
  * Columns that hold a player without a foreign key to `users`, and how: the
@@ -49,7 +48,7 @@ interface SetNull extends Common {
  * among all steps (each number once), before the account itself. `where` is
  * SQL with the parameters `@id`, `@name` and `@email` of the account.
  */
-interface DeleteWhere extends Common {
+export interface DeleteWhere extends Common {
   how: 'deleteWhere';
   order: number;
   where: string;
@@ -111,7 +110,7 @@ export function declarationsOf(
 }
 
 /** The columns a step sets to NULL: only a `setNull` step declares any. */
-const columnsOf = (step: AccountDeletion): readonly string[] =>
+export const columnsOf = (step: AccountDeletion): readonly string[] =>
   step.columns ?? [];
 
 /** Throws for a table or column name of `step` that is none. */
@@ -124,23 +123,4 @@ function checkNames(step: AccountDeletion, file: string): void {
   for (const one of names)
     if (!NAME.test(one))
       throw new Error(`${file}: "${one}" is not a table or column name.`);
-}
-
-/** The steps `removeAccount` runs: the deletions by their order, then the columns set to NULL. */
-export function runDeletion(
-  db: Db,
-  modules: ListedDeletions,
-  who: Deleted,
-): void {
-  const steps = declarationsOf(modules);
-  const deletes = steps
-    .filter((step): step is DeleteWhere => step.how === 'deleteWhere')
-    .sort((one, other) => one.order - other.order);
-  for (const step of deletes)
-    db.prepare(`DELETE FROM ${step.table} WHERE ${step.where}`).run(who);
-  for (const step of steps)
-    for (const column of columnsOf(step))
-      db.prepare(
-        `UPDATE ${step.table} SET ${column} = NULL WHERE ${column} = ?`,
-      ).run(who.id);
 }

@@ -11,8 +11,8 @@ import {
   type AccountDeletion,
   declarationsOf,
   type Holds,
-  runDeletion,
 } from './db/account-deletion.ts';
+import { runDeletion } from './db/repos/account-deletions.ts';
 import type { Db } from './db/database.ts';
 import { deleteAccount } from './delete-account.ts';
 import { addPlanet, addUser, testCtx } from './test-helpers.ts';

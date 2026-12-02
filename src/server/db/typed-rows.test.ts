@@ -1,6 +1,13 @@
 // The rows of a query read into their type without a type assertion (#560).
 import { describe, expect, it } from 'vitest';
-import { hasShape, isPlain, readRows } from './typed-rows.ts';
+import {
+  hasShape,
+  isPlain,
+  parsePlain,
+  readOne,
+  readRow,
+  readRows,
+} from './typed-rows.ts';
 
 const SHAPE = { name: 'string', n: 'number' } as const;
 
@@ -61,5 +68,67 @@ describe('readRows', () => {
     expect(() => readRows(['a'], SHAPE)).toThrow(shape);
     expect(() => readRows([null], SHAPE)).toThrow(shape);
     expect(() => readRows([[]], SHAPE)).toThrow(shape);
+  });
+});
+
+describe('the other kinds of a field', () => {
+  const SHAPE_NULL = {
+    text: 'string?',
+    n: 'number?',
+    kind: ['a', 'b'],
+  } as const;
+
+  it('lets a field be NULL where its kind says so, and no other', () => {
+    expect(hasShape({ text: null, n: null, kind: 'a' }, SHAPE_NULL)).toBe(true);
+    expect(hasShape({ text: 'x', n: 1, kind: 'b' }, SHAPE_NULL)).toBe(true);
+    expect(hasShape({ text: 1, n: null, kind: 'a' }, SHAPE_NULL)).toBe(false);
+    expect(hasShape({ text: null, n: 'x', kind: 'a' }, SHAPE_NULL)).toBe(false);
+    expect(hasShape({ text: undefined, n: null, kind: 'a' }, SHAPE_NULL)).toBe(
+      false,
+    );
+    expect(hasShape({ text: null, n: undefined, kind: 'a' }, SHAPE_NULL)).toBe(
+      false,
+    );
+    expect(hasShape({ name: null, n: 1 }, SHAPE)).toBe(false);
+    expect(hasShape({ name: 'a', n: null }, SHAPE)).toBe(false);
+  });
+
+  it('takes a list of words as a text that is one of them', () => {
+    expect(hasShape({ text: null, n: null, kind: 'c' }, SHAPE_NULL)).toBe(
+      false,
+    );
+    expect(hasShape({ text: null, n: null, kind: 1 }, SHAPE_NULL)).toBe(false);
+    expect(hasShape({ text: null, n: null, kind: null }, SHAPE_NULL)).toBe(
+      false,
+    );
+    expect(hasShape({ text: null, n: null }, SHAPE_NULL)).toBe(false);
+  });
+});
+
+describe('readRow', () => {
+  it('gives the row, nothing for no row, and throws for a row of another shape', () => {
+    expect(readRow({ name: 'a', n: 1 }, SHAPE)).toEqual({ name: 'a', n: 1 });
+    expect(readRow(undefined, SHAPE)).toBeUndefined();
+    expect(() => readRow({ name: 'a' }, SHAPE)).toThrow('has not the shape');
+    expect(() => readRow(null, SHAPE)).toThrow('has not the shape');
+    expect(() => readRow('a', SHAPE)).toThrow('has not the shape');
+  });
+});
+
+describe('parsePlain', () => {
+  it('gives the object of a text of JSON, and throws for any other value', () => {
+    expect(parsePlain('{"a":[1,2],"b":null}')).toEqual({ a: [1, 2], b: null });
+    expect(() => parsePlain('[1]')).toThrow('holds no object');
+    expect(() => parsePlain('null')).toThrow('holds no object');
+    expect(() => parsePlain('"a"')).toThrow('holds no object');
+    expect(() => parsePlain('{')).toThrow();
+  });
+});
+
+describe('readOne', () => {
+  it('gives the row of a query that always has one, and throws for none or another shape', () => {
+    expect(readOne({ name: 'a', n: 1 }, SHAPE)).toEqual({ name: 'a', n: 1 });
+    expect(() => readOne(undefined, SHAPE)).toThrow('gave none');
+    expect(() => readOne({ name: 'a' }, SHAPE)).toThrow('has not the shape');
   });
 });
