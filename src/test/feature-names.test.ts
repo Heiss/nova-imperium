@@ -29,7 +29,8 @@ describe('one name per feature (#582)', () => {
     expect(marketPage.page.title).toBe(MARKET_NAME);
     expect(marketHeading).toBe(MARKET_NAME);
     for (const setting of marketSettings)
-      if ('group' in setting) expect(setting.group.legend).toBe(MARKET_NAME);
+      if ('group' in setting && setting.group)
+        expect(setting.group.legend).toBe(MARKET_NAME);
   });
 
   it('names „Wache stellen“ as a mission, a setting and in the Lexicanum', () => {

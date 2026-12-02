@@ -94,13 +94,13 @@ describe('achievements', () => {
     expect(() =>
       runAction(ctx, u.id, {
         type: 'reset',
-        rewards: { achievements: false },
+        rewards: { achievements: 0 },
       }),
     ).toThrow('beide Belohnungseinstellungen');
     expect(ctx.planets.get(p.id)?.b.metal).toBe(1);
     runAction(ctx, u.id, {
       type: 'reset',
-      rewards: { achievements: false, daily: true },
+      rewards: { achievements: 0, daily: 1 },
     });
     // The other settings are not sent and keep their values (here the defaults;
     // the planet limit takes 6 in the first new round, #237).
@@ -108,8 +108,8 @@ describe('achievements', () => {
       ...roundDefaults(),
       colonyBase: 6,
       number: 2,
-      achievements: false,
-      daily: true,
+      achievements: 0,
+      daily: 1,
     });
     recordAchievementAction(ctx, u.id, 'send');
     const current = ctx.players.get(u.id)!;
@@ -127,8 +127,10 @@ describe('achievements', () => {
     runAction(ctx, u.id, { type: 'claimDailyReward' });
     runAction(ctx, u.id, {
       type: 'reset',
-      rewards: { achievements: true, daily: false },
+      rewards: { achievements: 1, daily: 0 },
     });
+    // Switched off, the daily reward counts no day (the new round emptied
+    // it), and its claim is refused (#579).
     expect(achievementState(ctx, ctx.players.get(u.id)!)).toEqual({
       progress: {},
       claimed: [],
@@ -138,6 +140,36 @@ describe('achievements', () => {
     expect(() => runAction(ctx, u.id, { type: 'claimDailyReward' })).toThrow(
       'deaktiviert',
     );
+  });
+
+  it('keeps the progress, the claims and the streak while switched off during the round, and counts on once on again (#579)', () => {
+    const ctx = testCtx();
+    const u = addUser(ctx, 'Anna');
+    addPlanet(ctx, u.id, { b: { metal: 1 } });
+    const id = 'buildings:metal:1';
+    runAction(ctx, u.id, { type: 'claimAchievement', id });
+    runAction(ctx, u.id, { type: 'claimDailyReward' });
+    const on = achievementState(ctx, ctx.players.get(u.id)!);
+    ctx.admin.putSettings([
+      ['roundAchievements', 0],
+      ['roundDaily', 0],
+    ]);
+    recordAchievementAction(ctx, u.id, 'send');
+    const off = achievementState(ctx, ctx.players.get(u.id)!);
+    // Nothing counts while off: no fleet started, the day as it stood.
+    expect(off).toEqual(on);
+    expect(() => runAction(ctx, u.id, { type: 'claimDailyReward' })).toThrow(
+      'deaktiviert',
+    );
+    ctx.admin.putSettings([
+      ['roundAchievements', 1],
+      ['roundDaily', 1],
+    ]);
+    recordAchievementAction(ctx, u.id, 'send');
+    const again = achievementState(ctx, ctx.players.get(u.id)!);
+    expect(again.claimed).toEqual([id]);
+    expect(again.progress['fleet:send']).toBe(1);
+    expect(again.daily).toMatchObject({ claimed: true, streak: 1 });
   });
 
   it('limits claims to once per day of the reward (from 00:05 UTC) and resets a missed streak, not the reward', () => {

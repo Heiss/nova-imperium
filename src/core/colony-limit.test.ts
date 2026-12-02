@@ -92,9 +92,10 @@ describe('the settings of the planet limit in the registry', () => {
     // A new round starts with 6, a round that runs without a stored value stays unlimited (owner, 2026-11-19).
     expect(COLONY_RANGE.base.def).toBe(6);
     expect(COLONY_RANGE.base.unstored).toBe(0);
+    // „An“/„Aus“ since #579 (switchSetting).
     expect(RESEARCH!.kind === 'number' && RESEARCH!.choices).toEqual([
-      { value: 0, label: 'Nein' },
-      { value: 1, label: 'Ja' },
+      { value: 1, label: 'An' },
+      { value: 0, label: 'Aus' },
     ]);
   });
 

@@ -194,10 +194,12 @@ describe('the settings of the round (#283, #310, X1)', () => {
         min: 0,
         max: 1,
         def: 1,
+        // „An“/„Aus“ and marked as a switch since #579 (switchSetting).
         choices: [
-          { value: 1, label: 'Ja' },
-          { value: 0, label: 'Nein' },
+          { value: 1, label: 'An' },
+          { value: 0, label: 'Aus' },
         ],
+        onOff: true,
       },
       {
         ...ratio,
@@ -360,8 +362,8 @@ describe('the settings of the round (#283, #310, X1)', () => {
       max: 1,
       def: 1,
       choices: [
-        { value: 1, label: 'Ja' },
-        { value: 0, label: 'Nein' },
+        { value: 1, label: 'An' },
+        { value: 0, label: 'Aus' },
       ],
     });
   });

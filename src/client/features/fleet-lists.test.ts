@@ -86,6 +86,7 @@ beforeEach(() => {
     fleets: [],
     debris: [],
     players: {},
+    round: {},
   } as unknown as GameState;
   client.view = {
     P: { id: 'p1_1_5', ships: {} },

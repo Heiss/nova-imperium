@@ -149,6 +149,8 @@ function viewOf(x: Shape): V {
   return {
     s: {
       me: { id: 'u_me' },
+      // Changed on purpose since #579: the guild tag follows the live switch.
+      round: { guilds: 1 },
       players: Object.fromEntries(x.players),
       galaxy: (x.places ?? []).map((p, i) => ({ ...p, id: `x${i}`, temp: 0 })),
       guilds: x.guilds && {

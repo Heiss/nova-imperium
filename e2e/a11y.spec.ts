@@ -281,9 +281,12 @@ test.describe('accessibility (axe)', () => {
     await nav(page, 'admin');
     await page.getByRole('tab', { name: 'Universum' }).click();
     await page.getByRole('button', { name: 'Neue Runde starten' }).click();
-    await expect(page.getByLabel('Gilden (mit Chat)')).toBeChecked();
+    // Changed on purpose since #579: a live switch „An“/„Aus“, also in the
+    // tab „Universum“, so the dialog's own select.
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Gilden (mit Chat)')).toHaveValue('1');
     await expect(
-      page.getByText(
+      dialog.getByText(
         'Eine neue Runde leert alle Gilden-Chats. Ohne Gilden werden alle Gilden mit Mitgliedern, Bewerbungen, Rängen und Chat gelöscht.',
       ),
     ).toBeVisible();

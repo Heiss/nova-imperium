@@ -34,7 +34,7 @@ function view(o: Setup = {}): V {
   const s = {
     cfg: U,
     me: { id: 'u1', readAt: o.readAt ?? 0 },
-    round: { achievements: true, daily: true, ...o.round },
+    round: { achievements: 1, daily: 1, ...o.round },
     planet: {},
     galaxy: o.galaxy ?? [],
     idle: o.idle,
