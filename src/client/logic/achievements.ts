@@ -87,10 +87,14 @@ export interface AchievementsPage {
 
 function dailyBox(state: AchievementState['daily']): DailyBox | null {
   if (!state) return null;
-  const { streak, day, reward, next, claimed } = state;
+  const { streak, day, reward, next, claimed, weakest } = state;
+  // Fixed at 00:05 UTC without the weakest players (#479; the words are [V]).
+  const whom = weakest
+    ? `ohne die schwächsten ${fmt(weakest)} % der Spieler`
+    : 'aller Spieler';
   return {
-    streak: `Anmeldeserie: ${fmt(streak)} Tage (Tageswechsel um 00:00 UTC)`,
-    day: `Tag ${fmt(day)} der Runde: ${fmt(rewardMinutes(day))} Minuten der mittleren Stundenproduktion aller Spieler`,
+    streak: `Anmeldeserie: ${fmt(streak)} Tage (Tageswechsel um 00:05 UTC)`,
+    day: `Tag ${fmt(day)} der Runde: ${fmt(rewardMinutes(day))} Minuten der mittleren Stundenproduktion, festgelegt um 00:05 UTC, ${whom}`,
     today: `Heute: ${rewardText(reward)}`,
     claimed,
     tomorrow: `Morgen (${fmt(rewardMinutes(day + 1))} Minuten, bei gleicher Produktion): ${rewardText(next)}`,

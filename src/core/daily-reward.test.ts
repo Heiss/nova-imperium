@@ -3,10 +3,15 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  counted,
   dailyReward,
+  leftOut,
   median,
   medianOutput,
   playerOutputs,
+  REWARD_SHIFT,
+  rewardDayOf,
+  rewardDayStart,
   rewardMinutes,
   roundDay,
 } from './daily-reward.ts';
@@ -16,13 +21,24 @@ const DAY = 86_400_000;
 const START = Date.UTC(2026, 10, 16, 21, 37);
 
 describe('the day of the round', () => {
-  it('is 1 on the day the round starts and changes at 00:00 UTC', () => {
+  it('is 1 on the day the round starts and changes at 00:05 UTC (#479)', () => {
+    expect(REWARD_SHIFT).toBe(5 * 60_000);
     expect(roundDay(START, START)).toBe(1);
-    const midnight = Date.UTC(2026, 10, 17);
-    expect(roundDay(START, midnight - 1)).toBe(1);
-    expect(roundDay(START, midnight)).toBe(2);
-    expect(roundDay(START, midnight + 28 * DAY)).toBe(30);
-    expect(roundDay(START, midnight + 400 * DAY)).toBe(402);
+    const change = Date.UTC(2026, 10, 17, 0, 5);
+    expect(roundDay(START, Date.UTC(2026, 10, 17))).toBe(1);
+    expect(roundDay(START, change - 1)).toBe(1);
+    expect(roundDay(START, change)).toBe(2);
+    expect(roundDay(START, change + 28 * DAY)).toBe(30);
+    expect(roundDay(START, change + 400 * DAY)).toBe(402);
+  });
+
+  it('numbers the days of the reward from 00:05 UTC (#479)', () => {
+    const day = rewardDayOf(Date.UTC(2026, 10, 17, 0, 5));
+    expect(rewardDayOf(Date.UTC(2026, 10, 17, 0, 4, 59, 999))).toBe(day - 1);
+    expect(rewardDayOf(Date.UTC(2026, 10, 17, 23, 59))).toBe(day);
+    expect(rewardDayOf(Date.UTC(2026, 10, 18, 0, 5))).toBe(day + 1);
+    expect(rewardDayStart(day)).toBe(Date.UTC(2026, 10, 17, 0, 5));
+    expect(day).toBe(Math.floor(Date.UTC(2026, 10, 17) / DAY));
   });
 
   it('counts a time before the start as day 1', () => {
@@ -30,18 +46,51 @@ describe('the day of the round', () => {
     expect(roundDay(START, 1_000_000)).toBe(1);
   });
 
-  it('rises by one with every UTC day (property)', () => {
+  it('rises by one with every day of the reward (property)', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 4e12 }),
         fc.integer({ min: 0, max: DAY - 1 }),
         fc.integer({ min: 0, max: 2000 }),
         (start, offset, days) => {
-          const day0 = Math.floor(start / DAY) * DAY;
+          const day0 = rewardDayStart(rewardDayOf(start));
           expect(roundDay(start, day0 + days * DAY + offset)).toBe(days + 1);
         },
       ),
     );
+  });
+});
+
+describe('the weakest players left out of the median (#479)', () => {
+  it('are the share of the players rounded half up: 9 → 1, 4 → 0, 20 → 2, 5 → 1', () => {
+    expect([9, 4, 20, 5, 15, 0, 1].map((n) => leftOut(n, 10))).toEqual([
+      1, 0, 2, 1, 2, 0, 0,
+    ]);
+    expect(leftOut(3, 50)).toBe(2);
+    expect(leftOut(10, 0)).toBe(0);
+    expect(leftOut(7, 50)).toBe(4);
+  });
+
+  it('are the weakest by points, then by id; the rest count in that order', () => {
+    const players = ['u_D', 'u_B', 'u_A', 'u_C'].map((id) => ({ id }));
+    const points = { u_A: 5, u_B: 1, u_C: 5, u_D: 9 };
+    expect(counted(players, points, 50).map((p) => p.id)).toEqual([
+      'u_C',
+      'u_D',
+    ]);
+    // Equal points: the smaller id goes first.
+    expect(counted(players, points, 25).map((p) => p.id)).toEqual([
+      'u_A',
+      'u_C',
+      'u_D',
+    ]);
+    // Without points a player has 0; nobody left out at 0 %.
+    expect(counted(players, {}, 0)).toHaveLength(4);
+    expect(counted(players, { u_A: 1 }, 25).map((p) => p.id)).toEqual([
+      'u_C',
+      'u_D',
+      'u_A',
+    ]);
   });
 });
 

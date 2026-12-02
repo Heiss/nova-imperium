@@ -100,7 +100,7 @@ afterEach(() => {
 });
 
 const acts = (ctx = fakeCtx()): Record<string, Handler> => {
-  clientFeature.listen!(ctx);
+  clientFeature.listen();
   return clientFeature.acts(ctx);
 };
 

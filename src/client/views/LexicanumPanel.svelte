@@ -6,7 +6,7 @@
   // give the focus back to the „?“. Loaded as its own chunk (#242).
   import { tick } from 'svelte';
   import { articleHref } from '../logic/address.ts';
-  import { PANEL_ID } from '../logic/explain.ts';
+  import { PANEL_ID, takesFocus } from '../logic/explain.ts';
   import { articleView } from '../logic/lexicanum.ts';
   import { client } from '../logic/state.svelte.ts';
   import { lex } from './lexicanum-state.svelte.ts';
@@ -17,9 +17,15 @@
   const article = $derived(v && lex.panel ? articleView(lex.panel, v) : null);
   let panel: HTMLElement | undefined = $state();
 
-  // A new article takes the focus, as a page would (keyboard, screen reader).
+  // A new article takes the focus, as a page would (keyboard, screen reader);
+  // a render of the same article does not (#514: the clock renders a list
+  // every second, and the focus taken each time closed the planet choice
+  // and left no field of the list usable).
+  let focusedFor: string | null = null;
   $effect(() => {
-    if (article?.id) void tick().then(() => panel?.focus());
+    const id = article?.id ?? null;
+    if (takesFocus(focusedFor, id)) void tick().then(() => panel?.focus());
+    focusedFor = id;
   });
 
   function onkeydown(e: KeyboardEvent): void {

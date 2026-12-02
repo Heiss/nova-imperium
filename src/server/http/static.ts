@@ -12,7 +12,6 @@ export const MIME: Readonly<Record<string, string>> = {
   '.webmanifest': 'application/manifest+json',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
 };
 
 /** The file below `root` for a URL path, or null if it would leave `root`. */
@@ -31,6 +30,12 @@ export function resolveStatic(root: string, urlPath: string): string | null {
   return file.startsWith(root + path.sep) ? file : null;
 }
 
+const notFound: StaticFile = {
+  status: 404,
+  type: 'text/plain; charset=utf-8',
+  body: 'Nicht gefunden',
+};
+
 export interface StaticFile {
   status: number;
   type: string;
@@ -44,6 +49,8 @@ export async function loadStatic(
   const file = resolveStatic(root, urlPath);
   if (!file)
     return { status: 403, type: 'text/plain; charset=utf-8', body: 'Verboten' };
+  // A source map is never served, also where a build left one (#622).
+  if (path.extname(file) === '.map') return notFound;
   try {
     const body = await readFile(file);
     return {
@@ -52,10 +59,6 @@ export async function loadStatic(
       body,
     };
   } catch {
-    return {
-      status: 404,
-      type: 'text/plain; charset=utf-8',
-      body: 'Nicht gefunden',
-    };
+    return notFound;
   }
 }

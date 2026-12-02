@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { RateLimiter } from './rate-limit.ts';
 import { PassThrough } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
 import { GameError } from '../game/context.ts';
-import { clientIp, cookies, readJson } from './request.ts';
+import { BodyTooLarge, clientIp, cookies, readJson } from './request.ts';
 import { loadStatic, resolveStatic } from './static.ts';
 
 describe('rate limiter', () => {
@@ -53,8 +55,10 @@ describe('request helpers', () => {
     await expect(send(['{"a":', '1}'])).resolves.toEqual({ a: 1 });
     await expect(send([])).resolves.toEqual({});
     await expect(send(['{"a":1}'], 7)).resolves.toEqual({ a: 1 });
-    await expect(send(['{"a":1}'], 6)).rejects.toThrow(
-      new GameError('Anfrage zu groß.'),
+    await expect(send(['{"a":1}'], 6)).rejects.toThrow(new BodyTooLarge());
+    // Once over the limit it rejects once and reads no further (#621).
+    await expect(send(['{"a":', '1,"b":', '2}'], 6)).rejects.toBeInstanceOf(
+      BodyTooLarge,
     );
     for (const text of ['null', '5', '"x"', 'true', '[1]', '{broken'])
       await expect(send([text])).rejects.toThrow(
@@ -107,5 +111,18 @@ describe('static files', () => {
       body: 'Verboten',
     });
     expect(await loadStatic(root, '/nope.html')).toMatchObject({ status: 404 });
+  });
+  it('never serve a source map, also where one lies in the folder (#622)', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'nova-static-'));
+    try {
+      writeFileSync(path.join(dir, 'app.js.map'), '{"version":3}');
+      writeFileSync(path.join(dir, 'app.js'), 'x');
+      expect(await loadStatic(dir, '/app.js')).toMatchObject({ status: 200 });
+      expect(await loadStatic(dir, '/app.js.map')).toMatchObject({
+        status: 404,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
