@@ -3,7 +3,7 @@
 // is no id the deletion of an account could find. The deletion rewrites the
 // name instead, in every stored server message and its waiting push.
 import type { Db } from './db/database.ts';
-import { isPlain, type Plain, readRows } from './db/typed-rows.ts';
+import { isPlain, readRows } from './db/typed-rows.ts';
 import { nameKey } from './name-key.ts';
 
 /** The title of every report of a server message. */
@@ -85,7 +85,7 @@ export function forgetNameInAnnouncements(db: Db, name: string): void {
         "SELECT id, user_id AS user, body FROM reports WHERE type = 'info' AND title = ?",
       )
       .all(ANNOUNCEMENT_TITLE),
-    readReport,
+    { id: 'string', user: 'string', body: 'string' },
   );
   const report = db.prepare(
     'UPDATE reports SET body = ? WHERE id = ? AND user_id = ?',
@@ -102,7 +102,7 @@ export function forgetNameInAnnouncements(db: Db, name: string): void {
     db
       .prepare('SELECT rowid AS row, body FROM push_jobs WHERE topic = ?')
       .all(ANNOUNCEMENT_TOPIC),
-    readJob,
+    { row: 'number', body: 'string' },
   );
   const job = db.prepare('UPDATE push_jobs SET body = ? WHERE rowid = ?');
   for (const row of jobs) {
@@ -110,19 +110,3 @@ export function forgetNameInAnnouncements(db: Db, name: string): void {
     if (body !== row.body) job.run(body, row.row);
   }
 }
-
-/** A stored server message as the sweep reads it. */
-const readReport = (
-  r: Plain,
-): { id: string; user: string; body: string } | null =>
-  typeof r.id === 'string' &&
-  typeof r.user === 'string' &&
-  typeof r.body === 'string'
-    ? { id: r.id, user: r.user, body: r.body }
-    : null;
-
-/** A waiting push of a server message as the sweep reads it. */
-const readJob = (r: Plain): { row: number; body: string } | null =>
-  typeof r.row === 'number' && typeof r.body === 'string'
-    ? { row: r.row, body: r.body }
-    : null;

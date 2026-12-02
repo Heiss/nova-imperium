@@ -1,9 +1,8 @@
 // The rows of a query read into their type without a type assertion (#560).
 import { describe, expect, it } from 'vitest';
-import { isPlain, readRows } from './typed-rows.ts';
+import { hasShape, isPlain, readRows } from './typed-rows.ts';
 
-const readName = (row: Record<string, unknown>): string | null =>
-  typeof row.name === 'string' ? row.name : null;
+const SHAPE = { name: 'string', n: 'number' } as const;
 
 describe('isPlain', () => {
   it('is true of an object only: no null, no list, no number', () => {
@@ -18,28 +17,49 @@ describe('isPlain', () => {
   });
 });
 
+describe('hasShape', () => {
+  it('asks every field for its kind, a missing one included', () => {
+    expect(hasShape({ name: 'a', n: 1 }, SHAPE)).toBe(true);
+    expect(hasShape({ name: 'a', n: 1, extra: true }, SHAPE)).toBe(true);
+    expect(hasShape({ name: 'a' }, SHAPE)).toBe(false);
+    expect(hasShape({ name: 'a', n: '1' }, SHAPE)).toBe(false);
+    expect(hasShape({ name: 1, n: 1 }, SHAPE)).toBe(false);
+    expect(hasShape({ name: null, n: 1 }, SHAPE)).toBe(false);
+  });
+
+  it('is true of every row for a shape without fields', () => {
+    expect(hasShape({ any: 1 }, {})).toBe(true);
+  });
+});
+
 describe('readRows', () => {
-  it('reads each row in order, and none is no problem', () => {
-    expect(readRows([{ name: 'a' }, { name: 'b' }], readName)).toEqual([
-      'a',
-      'b',
+  it('gives each row in order, and none is no problem', () => {
+    expect(
+      readRows(
+        [
+          { name: 'a', n: 1 },
+          { name: 'b', n: 2 },
+        ],
+        SHAPE,
+      ),
+    ).toEqual([
+      { name: 'a', n: 1 },
+      { name: 'b', n: 2 },
     ]);
-    expect(readRows([], readName)).toEqual([]);
+    expect(readRows([], SHAPE)).toEqual([]);
   });
 
-  it('throws for a row that the reader does not know, and for one that is no object', () => {
-    expect(() => readRows([{ name: 'a' }, { name: 1 }], readName)).toThrow(
-      'has not the shape of its query',
-    );
-    expect(() => readRows(['a'], readName)).toThrow(
-      'has not the shape of its query',
-    );
-    expect(() => readRows([null], readName)).toThrow(
-      'has not the shape of its query',
-    );
+  it('keeps an empty text and a zero: they are of their kind', () => {
+    expect(readRows([{ name: '', n: 0 }], SHAPE)).toEqual([{ name: '', n: 0 }]);
   });
 
-  it('keeps a falsy value a reader gives (an empty text is a row)', () => {
-    expect(readRows([{ name: '' }], readName)).toEqual(['']);
+  it('throws for a row of another shape, and for one that is no object', () => {
+    const shape = 'has not the shape of its query';
+    expect(() => readRows([{ name: 'a', n: 1 }, { name: 'b' }], SHAPE)).toThrow(
+      shape,
+    );
+    expect(() => readRows(['a'], SHAPE)).toThrow(shape);
+    expect(() => readRows([null], SHAPE)).toThrow(shape);
+    expect(() => readRows([[]], SHAPE)).toThrow(shape);
   });
 });
