@@ -104,7 +104,9 @@ owner) and [Operations](/docs/operations.md#releases): the release GitHub
 App with „Contents“ and „Pull requests“ read and write and the variable
 `RELEASE_APP_ID`; the environment `release` with the deployment branches
 `main` and `hotfix/**` and the secret `RELEASE_APP_PRIVATE_KEY`; „CI Gate“
-as the required check of `main`; the rulesets „hotfix“ and
+as the required check of `main`; the merge queue of `main` (O33, #553, with
+the settings in [Branching and release](/okf/ops/branching-release.md#merge-queue-of-main-553)); the rulesets „hotfix“ and
+
 „hotfix-anlegen“; the label `kein-changelog`; „Allow auto-merge“;
 Dependabot alerts on and Dependabot security updates off; the Renovate app;
 GitHub Pages with the source „GitHub Actions“ for this site.

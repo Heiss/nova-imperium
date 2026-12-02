@@ -310,3 +310,12 @@ the amounts of the lists).
   derived from the shapes of the parts in `src/core/state/` and no longer
   written by hand; `logic/types.ts` re-exports the names the views use.
 
+* **[E]** Changed for #542, not built yet (owner, 2026-11-30): every feature
+  gets one folder `src/features/<feature>/` with its rules and checks, its
+  action inputs and state shape, its Lexicanum page, its server part
+  (`*.server.ts`) and its client part (`*.client.ts`), and its tests;
+  `src/core` keeps only what two or more features share. This replaces, once
+  #542 is built, the place of the checks in `src/core` (pattern 7), the ban
+  of client code in a feature folder (pattern 11) and the separate places of
+  pattern 13 and 14. Names are readable (#543), and each rule exists once and
+  is checked by the server (#544).

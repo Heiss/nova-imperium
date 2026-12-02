@@ -128,7 +128,7 @@ export function renderGate(
   view.innerHTML = lockHTML(s, ui, client.now());
   showMessages(view, s);
   // A reply being typed keeps the focus over the render.
-  if (focus) document.getElementById(focus)?.focus();
+  if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   if (lockLeft(s, client.now()) > 0)
     timer = setInterval(() => tick(view, s), 1000);
   return true;

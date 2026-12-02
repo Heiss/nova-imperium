@@ -1,5 +1,11 @@
 # syntax=docker/dockerfile:1
 
+# The image that runs is built from scratch (#594, #484, owner, 2026-12-01):
+# no shell, no package manager, no other program than node. Everything is
+# built in the stages below; three layers reach the image: 1) Node with the
+# libraries it needs and the loader, 2) the production node_modules, 3) the
+# application. A release that changes only code pulls layer 3.
+
 # Base: Node 26 (see .node-version); pnpm in the version of package.json.
 FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS base
 WORKDIR /app
@@ -7,8 +13,8 @@ ENV CI=true
 COPY package.json ./
 RUN npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
 
-# All dependencies. better-sqlite3 downloads its prebuilt binary (linux amd64
-# and arm64); there is no compiler in the image, a missing binary fails the build.
+# All dependencies, for the build. better-sqlite3 brings its prebuilt binaries
+# (no compiler in the image; a missing binary fails the build).
 # Behind a TLS-inspecting proxy, pass its CA: --secret id=ca,src=/path/ca.crt
 FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -16,50 +22,104 @@ RUN --mount=type=secret,id=ca,required=false \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     pnpm install --frozen-lockfile
 
-# The client bundle, then only the production dependencies stay. pnpm build
-# first writes the feature indexes src/features/index.gen.ts and
-# index.server.gen.ts (not checked in, scripts/gen-features.ts); the image
-# copies them with src/features.
+# The production dependencies alone (#484 D2): they depend on package.json
+# and the lock files only, so a release that changes code reuses this stage.
+# better-sqlite3 keeps the one prebuild of this platform (linux, glibc, x64)
+# and its loader, without the other seven prebuilds and the SQLite sources
+# (#484 D3).
+FROM base AS prod-deps
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=secret,id=ca,required=false \
+    if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
+    pnpm install --frozen-lockfile --prod --ignore-scripts \
+ && sqlite="$(readlink -f node_modules/better-sqlite3)" \
+ && find "$sqlite/prebuilds" -mindepth 1 -maxdepth 1 ! -name 'linux-x64.node' -exec rm -rf {} + \
+ && rm -rf "$sqlite/deps" "$sqlite/src" "$sqlite/binding.gyp" \
+ && test -f "$sqlite/prebuilds/linux-x64.node"
+
+# The client bundle. pnpm build first writes the feature indexes
+# src/features/index.gen.ts and index.server.gen.ts (not checked in,
+# scripts/gen-features.ts); the image copies them with src/features.
 FROM deps AS build
 COPY . .
 # VERSION exists from the first release on; without it the server runs as
 # a development build and sends no update message (src/server/news.ts).
-RUN pnpm build && pnpm prune --prod --ignore-scripts && touch VERSION
+RUN pnpm build && touch VERSION
 
-# The image that runs: no compilers, no pnpm, not root, no tests.
-FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS app
-# Debian's security updates on top of the base image (owner, 2026-11-12): a
-# fix in Debian reaches the image before the official Node image is rebuilt.
-# Every release build sets OS_UPDATES (release.yml), so the layer cache never
-# keeps old packages; a security hotfix of the base image changes its default
+# The files of layer 3, laid out as they stand in the image: the application
+# without tests, the operator command, and the empty data folder of the user
+# 1000 (a volume that starts empty takes its owner from it), and /tmp for the
+# temporary files of SQLite.
+FROM build AS app-files
+RUN set -e; \
+    mkdir -p /out/app/src /out/data /out/tmp /out/usr/local/bin; \
+    chmod 1777 /out/tmp; \
+    cp package.json CHANGELOG.md VERSION /out/app/; \
+    cp -r dist /out/app/dist; \
+    cp -r src/core src/features src/server /out/app/src/; \
+    find /out/app/src -name '*.test.ts' -delete; \
+    rm -f /out/app/src/server/test-helpers.ts; \
+    cp docker/nova /out/usr/local/bin/nova; \
+    chmod 0755 /out/usr/local/bin/nova; \
+    chown 1000:1000 /out/data
+
+# The files of layer 1: Node, and the libraries and the loader that Node and
+# better-sqlite3 name (`ldd` decides, nothing is written out by hand). Debian's
+# security updates on top of the base image (owner, 2026-11-12): a fix in
+# Debian reaches the image before the official Node image is rebuilt. Every
+# release build sets OS_UPDATES (release.yml), so the layer cache never keeps
+# old packages; a security hotfix of the base image changes its default
 # (scripts/security-hotfix.ts).
+FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS node-files
 ARG OS_UPDATES=sec-6e57d81287
 RUN apt-get update --error-on=any \
  && apt-get full-upgrade -y --no-install-recommends \
  && out="$(apt-get -s full-upgrade)" \
  && if ! printf '%s\n' "$out" | grep -qx '0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.'; then printf '%s\n' "$out" >&2; echo 'Debian updates were held back.' >&2; exit 1; fi \
  && rm -rf /var/lib/apt/lists/*
+COPY --from=prod-deps /app/node_modules /app/node_modules
+RUN --mount=type=bind,source=docker/os-owners.sh,target=/os-owners.sh \
+    set -e; \
+    addon="$(find -L /app/node_modules/better-sqlite3/prebuilds -name 'linux-x64.node')"; \
+    test -n "$addon"; \
+    for file in /usr/local/bin/node "$addon"; do \
+      if ldd "$file" | grep -q 'not found'; then ldd "$file" >&2; echo "A library of $file is missing." >&2; exit 1; fi; \
+    done; \
+    mkdir -p /out/usr/local/bin; \
+    cp /usr/local/bin/node /out/usr/local/bin/node; \
+    for file in /usr/local/bin/node "$addon"; do ldd "$file"; done \
+      | awk '$3 ~ /^\// {print $3} $1 ~ /ld-linux/ {print $1}' | sort -u > /tmp/libs.txt; \
+    while read -r lib; do cp --parents -L "$lib" /out; done < /tmp/libs.txt; \
+    test -f /out/lib64/ld-linux-x86-64.so.2; \
+    sh /os-owners.sh /tmp/libs.txt /sbom
+
+# The packages of layer 1 for Trivy (#594 part 4b2): the image is `scratch`,
+# so it has no package database and Trivy would see none of the libraries
+# above. This stage is no part of the image; it holds the dpkg entries of
+# exactly the packages that own the copied libraries, /etc/os-release and
+# the list of which file belongs to which package. CI builds it as a target,
+# makes the SBOM of it with Trivy, scans the SBOM and checks it against the
+# files of the image (scripts/os-coverage.ts).
+FROM scratch AS sbom
+COPY --from=node-files /sbom/ /
+
+FROM scratch AS app
+# Layer 1: Node, its libraries and the loader.
+COPY --from=node-files /out/ /
+# Layer 2: the production dependencies.
+COPY --from=prod-deps /app/node_modules /app/node_modules
+# Layer 3: the application, `nova` and the data folder.
+COPY --from=app-files /out/ /
 WORKDIR /app
 ENV NODE_ENV=production \
     NOVA_HOST=0.0.0.0 \
     NOVA_PORT=8080 \
-    NOVA_DATA_DIR=/data
-COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/src/core ./src/core
-COPY --from=build /app/src/features ./src/features
-COPY --from=build /app/src/server ./src/server
-# „Neuigkeiten“ for the players and the running version (issue #81).
-COPY --from=build /app/CHANGELOG.md /app/VERSION ./
-COPY docker/nova /usr/local/bin/nova
-RUN find src -name '*.test.ts' -delete \
- && rm -f src/server/test-helpers.ts \
- && npm uninstall --global npm corepack > /dev/null 2>&1 || true
-RUN mkdir -p /data && chown node:node /data && chmod 0755 /usr/local/bin/nova
-USER node
+    NOVA_DATA_DIR=/data \
+    LD_LIBRARY_PATH=/lib/x86_64-linux-gnu
+# Only a number: the image has no /etc/passwd.
+USER 1000:1000
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.NOVA_PORT||8080)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-CMD ["node", "src/server/main.ts"]
+  CMD ["/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:'+(process.env.NOVA_PORT||8080)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+ENTRYPOINT ["/usr/local/bin/node", "src/server/main.ts"]

@@ -30,6 +30,14 @@ their own.
 * **[E]** The „?“: on a desktop it opens the article as a side panel in
   place of the text below the entry; the panel links to the article on the
   page and has no search. On a phone it opens the page itself.
+* **[E]** The panel takes the focus only when a different article opens,
+  not on every render; this covers every input field of the list, not
+  only the planet choice (owner, 2026-11-30, #514). Reason: the clock
+  renders a list every second, and a focus taken each time closed an open
+  planet choice and took the focus from the fields of the list. **[V]** As
+  built: `takesFocus` in `src/client/logic/explain.ts`, the article the
+  focus went to kept in `LexicanumPanel.svelte`, as `AdminExplainPanel.svelte`
+  does; E2E `e2e/lexicon-focus.spec.ts` (desktop).
 * **[E]** Everyday language, first how something scales, then the formula;
   `lt` is the introduction of an article.
 * **[E]** The tables are the same as in the lists, computed from the rules;
@@ -54,6 +62,19 @@ their own.
 * **[E]** Kept up to date by Claude: a pull request that changes a rule or
   adds a catalog entry or a mission updates its article
   ([Release loop](/ops/loop.md)).
+* **[E]** The texts are rewritten for reading (owner, 2026-11-30, #545):
+  every article follows one structure, „Was ist das?“, „So funktioniert
+  es“ (the mechanic in prose, as the code does it), „Zusammenspiel“ (what
+  it affects and what affects it, with links) and „Zahlen“ (computed as
+  today), „Tipps“ only where it helps; the tone is loose, „du“, short
+  active sentences, no officialese, the grimdark names stay as names. The
+  loop rewrites by area in several pull requests; a merged pull request
+  confirms its texts [E]. A pull request that changes a mechanic (a rule, a
+  check, a formula, a connection between systems) changes its article and
+  every article whose „Zusammenspiel“ names it; a CI check reports a pull
+  request that changes a feature's rules or checks without its Lexicanum
+  page, and an exception carries the label `lexicon-unchanged` with a
+  reason. Not built yet.
 
 # Code
 

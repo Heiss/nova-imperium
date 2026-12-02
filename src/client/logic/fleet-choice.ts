@@ -3,6 +3,7 @@
 // the handlers of features/fleet.ts call the same function, so the form never
 // shows one thing and sends another. A field nobody touched shows what the
 // page says (the shortcuts of the Sternenkarte, a union, the shown planet).
+import { stayHint } from '../../core/fleet-checks.ts';
 import { HOLD_HOURS } from '../../core/holding.ts';
 import { missionRules } from '../../core/missions.ts';
 import type { V } from '../views/common.ts';
@@ -56,6 +57,8 @@ export interface FleetChoice {
   holds: boolean;
   /** The most hours of stay the research and the round allow, at least 1 (#93); 0 where the mission does not stay. */
   stayMost: number;
+  /** „höchstens N Stunden“ beside the field (#558); empty where the mission does not stay. */
+  stayHint: string;
   /** The hours of stay shown. */
   stay: string;
   /** The real time of the stay beside it, when the universe speed divides it (#93). */
@@ -94,10 +97,14 @@ function unionOf(v: FleetSeen, draft: FleetDraft, mission: string): string {
 function timeOf(v: FleetSeen, mission: string, draft: FleetDraft) {
   const stays = staysAt(mission);
   const stay = draft.stay ?? '1';
+  const stayMost = stays
+    ? Math.max(1, maxStay(mission, v.R.research, v.s.cfg))
+    : 0;
   return {
     stays,
     holds: !!missionRules(mission)?.holds,
-    stayMost: stays ? Math.max(1, maxStay(mission, v.R.research, v.s.cfg)) : 0,
+    stayMost,
+    stayHint: stays ? stayHint(stayMost) : '',
     stay,
     real: stays ? realStay(Number(stay), v.s.cfg) : '',
     hold: draft.hold ?? String(HOLD_HOURS[0]!),

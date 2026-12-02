@@ -59,8 +59,8 @@ describe('the claim buttons', () => {
   it('claims an achievement by its id and the daily reward', () => {
     const ctx = fakeCtx();
     const acts = clientFeature.acts(ctx);
-    acts.achievementClaim({ id: 'first-flight' });
-    acts.dailyClaim();
+    void acts.achievementClaim({ id: 'first-flight' });
+    void acts.dailyClaim();
     expect(vi.mocked(ctx.act).mock.calls).toEqual([
       ['claimAchievement', { id: 'first-flight' }],
       ['claimDailyReward'],
