@@ -2,6 +2,7 @@
 // tick creates run in the same tick (2), the daily state reads the clock once
 // (7). The tie order (3) is tested in fleets.test.ts and union-start.test.ts.
 import { describe, expect, it } from 'vitest';
+import { REWARD_SHIFT } from '../../core/daily-reward.ts';
 import type { Fleet } from '../../core/types.ts';
 import { addPlanet, addUser, testCtx } from '../test-helpers.ts';
 import { achievementState } from './achievements.ts';
@@ -189,15 +190,17 @@ describe('a tick that does not move on (#556, 2)', () => {
 
 describe('the daily state (#556, 7)', () => {
   it('reads the clock once: the day, the streak and the reward of one moment', () => {
-    const ctx = testCtx(DAY - 1);
-    ctx.admin.putSettings([['roundStart', 0]]);
+    // The reward day changes at 00:05 UTC since #479: the boundary is DAY + REWARD_SHIFT.
+    const boundary = DAY + REWARD_SHIFT;
+    const ctx = testCtx(boundary - 1);
+    ctx.admin.putSettings([['roundStart', REWARD_SHIFT]]);
     const u = addUser(ctx, 'Anna');
     addPlanet(ctx, u.id, { b: { metal: 5, crystal: 3, solar: 8 } });
     const rules = { ...roundRules(ctx), achievements: false, daily: true };
-    // The first reading is a millisecond before midnight, every later one
+    // The first reading is a millisecond before the boundary, every later one
     // after it.
     let reads = 0;
-    ctx.now = () => (reads++ ? DAY : DAY - 1);
+    ctx.now = () => (reads++ ? boundary : boundary - 1);
     const daily = achievementState(ctx, u, rules).daily!;
     expect(daily.day).toBe(1);
     expect(
