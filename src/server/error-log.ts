@@ -255,7 +255,7 @@ export function readCspReport(
 export function recordCspReport(
   ctx: Ctx,
   report: Pick<Row, 'page' | 'message' | 'detail'>,
-  browser: string,
+  browser: string | undefined,
   version: string,
 ): void {
   mergeOrInsert(ctx, {

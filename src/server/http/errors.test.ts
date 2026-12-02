@@ -386,6 +386,84 @@ describe('reports of the content security policy (#623)', () => {
     });
   });
 
+  it('takes the effective directive before the violated one, and either alone', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    const send = (over: Record<string, unknown>) =>
+      call('POST', '/api/csp-report', {
+        'csp-report': { 'blocked-uri': 'eval', ...over },
+      });
+    await send({
+      'effective-directive': 'script-src-elem',
+      'violated-directive': 'script-src',
+    });
+    await send({ 'violated-directive': 'img-src' });
+    await send({ 'effective-directive': 'font-src' });
+    await send({ 'effective-directive': 5, 'violated-directive': 'style-src' });
+    expect(errorRows(ctx).map((r) => r.message)).toEqual([
+      'script-src-elem: eval',
+      'img-src: eval',
+      'font-src: eval',
+      'style-src: eval',
+    ]);
+  });
+
+  it('keeps what is no address as it is and writes an address as origin and path', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    const send = (blocked: unknown, over: Record<string, unknown> = {}) =>
+      call('POST', '/api/csp-report', {
+        'csp-report': {
+          'violated-directive': 'img-src',
+          'blocked-uri': blocked,
+          ...over,
+        },
+      });
+    await send('data:image/png;base64,AAAA');
+    await send('https://cdn.example:8443/a/b.png?x=1#y');
+    await send('not an address');
+    await send(42);
+    await send('inline', { 'document-uri': 'no address' });
+    expect(errorRows(ctx).map((r) => [r.message, r.page])).toEqual([
+      ['img-src: data:image/png;base64,AAAA', ''],
+      ['img-src: https://cdn.example:8443/a/b.png', ''],
+      ['img-src: not an address', ''],
+      ['img-src:', ''],
+      ['img-src: inline', ''],
+    ]);
+  });
+
+  it('writes the place of the source from the numbers it has', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    let n = 0;
+    // A different blocked address each time: the same message would merge.
+    const send = (over: Record<string, unknown>) =>
+      call('POST', '/api/csp-report', {
+        'csp-report': {
+          'violated-directive': 'script-src',
+          'blocked-uri': `https://e.example/${n++}`,
+          'source-file': 'https://nova.example/main.js',
+          ...over,
+        },
+      });
+    await send({ 'line-number': 3 });
+    await send({ 'line-number': '4', 'column-number': 9 });
+    await send({});
+    await send({ 'source-file': 'no address', 'script-sample': 'x' });
+    expect(errorRows(ctx).map((r) => r.detail)).toEqual([
+      'source: /main.js:3',
+      'source: /main.js:9',
+      'source: /main.js',
+      'sample: x',
+    ]);
+  });
+
+  it('stores no player, no request and no problem report with it', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    await call('POST', '/api/csp-report', REPORT);
+    expect(errorRows(ctx)).toMatchObject([
+      { player: null, request_id: null, report: '' },
+    ]);
+  });
+
   it('merges the same violation of a day into one entry with a count', async () => {
     const { ctx, call } = await start({ news: NEWS });
     await call('POST', '/api/csp-report', REPORT, UA);
@@ -435,6 +513,7 @@ describe('reports of the content security policy (#623)', () => {
   it.each([
     ['no report', {}],
     ['a report that is no object', { 'csp-report': 'x' }],
+    ['a report that is null', { 'csp-report': null }],
     ['a report that is a list', { 'csp-report': [REPORT['csp-report']] }],
     [
       'a report without a directive',
@@ -464,6 +543,9 @@ describe('reports of the content security policy (#623)', () => {
       ).status;
     for (let i = 0; i < 10; i++) expect(await send()).toBe(200);
     expect(await send()).toBe(429);
+    expect(await call('POST', '/api/csp-report', REPORT)).toMatchObject({
+      json: { error: 'Zu viele Fehlermeldungen.' },
+    });
     expect(errorRows(ctx)).toHaveLength(10);
     for (let minute = 1; minute < 20; minute++) {
       ctx.clock.t += 60000;

@@ -56,11 +56,10 @@ export function errorRoutes(
       const ip = clientIp(call.req, d.cfg.trustProxy);
       if (cspMinute.limited(ip) || cspDay.limited(ip))
         return { status: 429, json: { error: 'Zu viele Fehlermeldungen.' } };
-      const agent = call.req.headers['user-agent'];
       recordCspReport(
         ctx,
         readCspReport(call.body),
-        typeof agent === 'string' ? agent : '',
+        call.req.headers['user-agent'],
         version,
       );
       return { json: { ok: true } };
