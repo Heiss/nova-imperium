@@ -1385,13 +1385,13 @@ src/test/already-tested.test.ts 33
 src/test/archive-frozen.ts 20
 src/test/auth-reference.test.ts 13
 src/test/boundaries.test.ts 4
-src/test/budgets.test.ts 12
+src/test/budgets.test.ts 11
 src/test/catalog-keys.test.ts 85
 src/test/catalog-list-reference.test.ts 184
 src/test/catalog-reference/states.ts 9
 src/test/changelog.test.ts 4
 src/test/ci-drafts.test.ts 5
-src/test/ci-release.test.ts 117
+src/test/ci-release.test.ts 116
 src/test/clock-lint.test.ts 2
 src/test/comment-paths.test.ts 5
 src/test/comment-paths.ts 19

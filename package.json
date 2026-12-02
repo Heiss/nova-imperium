@@ -20,6 +20,7 @@
     "lint:dupes": "jscpd src scripts .github/scripts",
     "lint:deps": "node scripts/gen-features.ts && depcruise src e2e scripts --config .dependency-cruiser.cjs --output-type err",
     "lint:size": "node scripts/size-ratchet.ts",
+    "ci:scope": "node scripts/ci-scope.ts",
     "lint:names": "node scripts/name-ratchet.ts",
     "lint:core": "node scripts/core-single-use.ts",
     "lint:patterns": "node scripts/pattern-checks.ts",
