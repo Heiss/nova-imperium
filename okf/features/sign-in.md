@@ -118,7 +118,9 @@ gave `0`). Own pull request after #395 (98a).
   private key are sealed with AES-256-GCM under a key from the secret file
   `NOVA_DATA_KEY_FILE` (`secrets/data_key` in Compose, 32 random bytes as
   base64, made by `docker/init-env.sh` with `umask 077`), never stored in
-  `/data`; a server without it does not start and the error says how to make
+  `/data` (the plain variable `NOVA_DATA_KEY` is accepted for throwaway test
+  runs only: the E2E server and the check without AVX; `compose.yaml` passes
+  the file alone); a server without it does not start and the error says how to make
   it. **[V]** Also the auth secret of a push device (`p256dh` is a public key
   and stays plain). **[V]** No migration: the columns are text, a sealed value
   is `enc:v1:` and base64url of nonce, cipher text and tag, the place
@@ -129,3 +131,4 @@ gave `0`). Own pull request after #395 (98a).
   (`docs/operations.md`): without it the secrets are lost and players set up
   the app again. Older automatic backups (`nova.sqlite.vN.bak`) and tarballs
   from before the first start with the key still hold plain secrets.
+* **[V]** A key that does not fit (review of #632): at the start the server opens every sealed value of `totp`, `push_keys` and `push_subscriptions` and refuses to start on the first that does not open, exit 1, with the place named and „restore the old secrets/data_key“; the database stays as it was and nothing plain is sealed before the check passes (`checkStoredSecrets`, `WrongDataKey`). A realistic cause is a restored volume on a new host where `docker/init-env.sh` made a new `secrets/data_key`.

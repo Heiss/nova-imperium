@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createVault } from './data-key.ts';
 import { openDatabase } from './db/database.ts';
 import { MIGRATIONS } from './db/schema.ts';
 
@@ -96,5 +97,46 @@ describe('server start', () => {
     expect(code).toBe(1);
     expect(stderr).toContain('NOVA_DATA_KEY_FILE is required.');
     expect(stderr).toContain('openssl rand -base64 32 > secrets/data_key');
+  });
+
+  it('refuses to start with another key than the one that sealed the secrets, and leaves the database as it was (#620)', async () => {
+    const file = path.join(dir, 'nova.sqlite');
+    const db = openDatabase(file);
+    db.prepare(
+      "INSERT INTO users (id, name, salt, pw_hash, created) VALUES ('u_Anna', 'Anna', 's', 'h', 1)",
+    ).run();
+    db.prepare(
+      'INSERT INTO totp (user_id, secret, confirmed, created) VALUES (?, ?, 1, 0)',
+    ).run(
+      'u_Anna',
+      createVault(Buffer.alloc(32, 7)).seal('JBSWY3DPEHPK3PXP', 'totp:u_Anna'),
+    );
+    db.close();
+    const before = hash(file);
+    const child = spawn(process.execPath, ['src/server/main.ts'], {
+      env: {
+        ...process.env,
+        NOVA_PUBLIC_URL: 'http://localhost:8110',
+        NOVA_PORT: '8110',
+        NOVA_HOST: '127.0.0.1',
+        NOVA_DATA_DIR: dir,
+        NOVA_EMAIL_LOGIN_CODES: '0',
+        // Another key than the one that sealed the secret: a new file made
+        // where the old one was missing.
+        NOVA_DATA_KEY: Buffer.alloc(32, 8).toString('base64'),
+      },
+    });
+    let stderr = '';
+    let stdout = '';
+    child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
+    child.stdout.on('data', (c: Buffer) => (stdout += c.toString()));
+    const code = await new Promise((r) => child.once('exit', r));
+    expect(code).toBe(1);
+    expect(stderr).toContain(
+      'The data key does not open what is stored in the database (totp:u_Anna).',
+    );
+    expect(stderr).toContain('restore the old secrets/data_key');
+    expect(stdout).not.toContain('listens on');
+    expect(hash(file)).toBe(before);
   });
 });

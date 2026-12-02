@@ -1,7 +1,7 @@
 // Starts the game: database, HTTP server and the background clock that lands
 // fleets and removes old sessions while nobody is online.
 import { createVault } from './data-key.ts';
-import { sealStoredSecrets } from './seal-stored.ts';
+import { secretsForStart } from './seal-stored.ts';
 import {
   createServer,
   type IncomingMessage,
@@ -223,7 +223,13 @@ export async function startServer(o: StartOptions): Promise<Running> {
     log(`Nova Imperium stays in maintenance: ${(e as Error).message}`);
     return { server, ctx: null, port, stop: closer(server) };
   }
-  const opened = openGame(o, file, log);
+  let opened: ReturnType<typeof openGame>;
+  try {
+    opened = openGame(o, file, log);
+  } catch (e) {
+    await closer(server)();
+    throw e;
+  }
   game = opened.handle;
   phase = null;
   const close = closer(server);
@@ -244,9 +250,12 @@ function openGame(
 ) {
   const db = openDatabase(file);
   const ctx = createCtx(new Store(db), { vault: createVault(o.cfg.dataKey) });
-  // What an older server stored plain is sealed now (#620).
-  const sealed = sealStoredSecrets(ctx);
-  if (sealed) log(`Sealed ${sealed} stored secrets with the data key.`);
+  try {
+    secretsForStart(ctx, log);
+  } catch (e) {
+    db.close();
+    throw e;
+  }
   const news = o.news ?? { version: null, versions: [] };
   const told = announceUpdate(ctx, news);
   if (told) log(`Told ${told} players about version ${news.version}.`);

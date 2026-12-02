@@ -74,3 +74,6 @@ export const noVault: Vault = {
     throw new Error('The data key is not loaded.');
   },
 };
+
+/** The data key opens nothing of what the database holds: a wrong or a new key file (#620). */
+export class WrongDataKey extends Error {}

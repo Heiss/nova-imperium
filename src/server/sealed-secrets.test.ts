@@ -9,7 +9,8 @@ import {
   hasAuthenticator,
   takeAppCode,
 } from './authenticator.ts';
-import { sealStoredSecrets } from './seal-stored.ts';
+import { checkStoredSecrets, sealStoredSecrets } from './seal-stored.ts';
+import { createVault } from './data-key.ts';
 import { addUser, testCtx } from './test-helpers.ts';
 import { hotp, stepOf, unbase32 } from './totp.ts';
 import { deliverPush, savePushSubscription, vapidKeys } from './web-push.ts';
@@ -117,5 +118,97 @@ describe('what an older server stored plain', () => {
     expect(
       takeAppCode(ctx, user.id, hotp(unbase32(secret)!, stepOf(ctx.now()))),
     ).toBe(true);
+  });
+});
+
+describe('the data key against what is stored (#620, review of #632)', () => {
+  const other = createVault(Buffer.alloc(32, 9));
+  /** A context that reads with the key of the tests, whatever sealed the rows. */
+  const withRows = () => {
+    const ctx = testCtx();
+    const a = addUser(ctx, 'Anna');
+    const b = addUser(ctx, 'Bert');
+    return { ctx, a, b };
+  };
+  const totp = (ctx: ReturnType<typeof testCtx>, uid: string, sealed: string) =>
+    ctx.db
+      .prepare(
+        'INSERT INTO totp (user_id, secret, confirmed, created) VALUES (?, ?, 1, 0)',
+      )
+      .run(uid, sealed);
+
+  it('finds nothing wrong where every sealed value opens, and where nothing is sealed yet', () => {
+    const { ctx, a } = withRows();
+    expect(checkStoredSecrets(ctx)).toBeNull();
+    totp(ctx, a.id, ctx.vault.seal('JBSWY3DPEHPK3PXP', `totp:${a.id}`));
+    ctx.db
+      .prepare('INSERT INTO push_keys VALUES (1, ?, ?)')
+      .run('pub', ctx.vault.seal('k', 'push_keys:1'));
+    expect(checkStoredSecrets(ctx)).toBeNull();
+    // A plain value is not sealed yet and is no failure.
+    totp(ctx, 'u_Bert', 'JBSWY3DPEHPK3PXP');
+    expect(checkStoredSecrets(ctx)).toBeNull();
+  });
+
+  /** One more row, sealed under another key, comes last in its table. */
+  const SPOILERS = {
+    totp: (ctx: ReturnType<typeof testCtx>, uid: string) => {
+      totp(ctx, uid, other.seal('x', `totp:${uid}`));
+      return `totp:${uid}`;
+    },
+    push_keys: (ctx: ReturnType<typeof testCtx>) => {
+      ctx.db
+        .prepare('UPDATE push_keys SET private_key = ?')
+        .run(other.seal('k', 'push_keys:1'));
+      return 'push_keys:1';
+    },
+    push_subscriptions: (ctx: ReturnType<typeof testCtx>, uid: string) => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/zzz';
+      ctx.db
+        .prepare(
+          'INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth) VALUES (?, ?, ?, ?)',
+        )
+        .run(
+          endpoint,
+          uid,
+          p256dh,
+          other.seal(auth, `push_subscriptions:${endpoint}`),
+        );
+      return `push_subscriptions:${endpoint}`;
+    },
+  };
+
+  it.each(Object.keys(SPOILERS) as (keyof typeof SPOILERS)[])(
+    'checks every sealed value of the three places, not only the first row (%s)',
+    (bad) => {
+      const { ctx, a, b } = withRows();
+      totp(ctx, a.id, ctx.vault.seal('x', `totp:${a.id}`));
+      ctx.db
+        .prepare('INSERT INTO push_keys VALUES (1, ?, ?)')
+        .run('pub', ctx.vault.seal('k', 'push_keys:1'));
+      ctx.db
+        .prepare(
+          'INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth) VALUES (?, ?, ?, ?)',
+        )
+        .run(
+          ENDPOINT,
+          a.id,
+          p256dh,
+          ctx.vault.seal(auth, `push_subscriptions:${ENDPOINT}`),
+        );
+      expect(checkStoredSecrets(ctx)).toBeNull();
+      const place = SPOILERS[bad](ctx, b.id);
+      expect(checkStoredSecrets(ctx)).toBe(place);
+    },
+  );
+
+  it('does not seal the plain values of a database whose key does not fit', () => {
+    const { ctx, a, b } = withRows();
+    totp(ctx, a.id, 'JBSWY3DPEHPK3PXP');
+    totp(ctx, b.id, other.seal('x', `totp:${b.id}`));
+    expect(checkStoredSecrets(ctx)).not.toBeNull();
+    expect(
+      stored(ctx, `SELECT secret FROM totp WHERE user_id = '${a.id}'`),
+    ).toBe('JBSWY3DPEHPK3PXP');
   });
 });
