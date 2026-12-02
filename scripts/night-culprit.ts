@@ -21,7 +21,7 @@ import { runCli } from './cli.ts';
 /** The marker of the issue, so a search updates its issue instead of opening another. */
 export const MARKER = '<!-- night-culprit -->';
 
-/** The file of a token such as `src/a.test.ts` or `e2e/b.spec.ts:12:5`, or undefined. */
+/** The file of a token that starts with the folder and holds the suffix (a spec with its line and column), or undefined. */
 function fileOf(
   token: string,
   folder: string,
@@ -45,7 +45,7 @@ function startsFailure(words: readonly string[]): boolean {
 
 /**
  * The files of the failed tests in the log of a job, read word by word: a
- * line „FAIL src/x.test.ts > …“ of Vitest, a line „1) [desktop] › e2e/y.spec.ts:12:5“
+ * line "FAIL <file> > ..." of Vitest, a line "1) [desktop] › <spec>:12:5"
  * of Playwright (no regular expression over the log, which is long).
  */
 export function failedTests(log: string): { unit: string[]; e2e: string[] } {
