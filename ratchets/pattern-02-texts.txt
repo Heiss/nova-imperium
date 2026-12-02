@@ -59,6 +59,7 @@ src/client/logic/round-words.ts 2
 src/client/logic/survey.ts 8
 src/client/logic/union.ts 5
 src/client/logic/vacation.ts 3
+src/client/network.ts 1
 src/client/push.ts 3
 src/client/views/Achievements.svelte 2
 src/client/views/Admin.svelte 8
@@ -203,9 +204,12 @@ src/server/game/union.ts 18
 src/server/game/vacation.ts 7
 src/server/http/admin.ts 4
 src/server/http/app.ts 9
+src/server/http/build.ts 1
+src/server/http/contracts/playtime.ts 1
 src/server/http/errors.ts 1
 src/server/http/login-code.ts 10
 src/server/http/request.ts 2
+src/server/http/route.ts 1
 src/server/mail.ts 3
 src/server/maintenance.ts 3
 src/server/news.ts 7
