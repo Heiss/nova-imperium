@@ -31,6 +31,13 @@ rolls back in its transaction; the server then stays in maintenance with an
 error that names the backup and the manual restore (overwrite the file, delete `-wal` and
 `-shm`). Code: `src/server/db/database.ts`, tests `database.test.ts`.
 
+**[E]** `nova backup` writes a checked copy to `/data/backups` and deletes
+none: manual backups accumulate, the operator removes them (owner,
+2026-12-02, #657). The limit of three applies only to the copies before a
+migration.
+**[V]** After each run, `nova backup` names how many backups lie in
+`/data/backups` and how much space they take (#657).
+
 **[E]** Fail closed (owner, 2026-11-11: „lieber startet es nicht“): the copy
 is checked before the migration runs (`verifyBackup`: `integrity_check`,
 schema version, rows per table). If it cannot be written or fails the check,
