@@ -78,8 +78,8 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'score_pass',
-    how: 'keepUntilRoundEnd',
+    handling: 'keepUntilRoundEnd',
     holds: { pass: 'id' },
-    why: 'the points of the last pass until the next one replaces it',
+    reason: 'the points of the last pass until the next one replaces it',
   },
 ] satisfies readonly AccountDeletion[];

@@ -175,7 +175,7 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'attack_unions',
-    how: 'cascade',
-    why: 'the attack unions the account leads',
+    handling: 'cascade',
+    reason: 'the attack unions the account leads',
   },
 ] satisfies readonly AccountDeletion[];

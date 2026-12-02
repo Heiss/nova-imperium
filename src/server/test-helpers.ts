@@ -117,38 +117,44 @@ const wholeWord = (name: string): RegExp =>
  */
 function guardParticipants(store: Store): void {
   const reports = store.repos.reports;
-  const add = reports.add.bind(reports);
-  reports.add = (uid, report, keep) => {
-    const { participants = [], ...rest } = report as typeof report & {
-      participants?: readonly string[];
-    };
-    const words =
-      report.title === ANNOUNCEMENT_TITLE ? '' : JSON.stringify(rest);
-    const players = store.repos.players.all();
-    const unknown = participants.filter(
-      (id) => !players.some((player) => player.id === id),
-    );
-    if (unknown.length)
-      throw new Error(
-        `The report „${report.title}“ to ${uid} has participants that are no players: ${unknown.join(', ')} (#578).`,
+  const append = reports.add.bind(reports);
+  const patch: Pick<typeof reports, 'add'> = {
+    ['add']: (userId, report, keep) => {
+      const { participants = [], ...rest } = report as typeof report & {
+        participants?: readonly string[];
+      };
+      const words =
+        report.title === ANNOUNCEMENT_TITLE ? '' : JSON.stringify(rest);
+      const players = store.repos.players.all();
+      const unknown = participants.filter(
+        (id) => !players.some((player) => player.id === id),
       );
-    for (const player of players)
-      if (
-        player.id !== uid &&
-        !participants.includes(player.id) &&
-        wholeWord(player.name).test(words)
-      )
+      if (unknown.length)
         throw new Error(
-          `The report „${report.title}“ to ${uid} names ${player.name} (${player.id}) without them in participants (#578).`,
+          `The report „${report.title}“ to ${userId} has participants that are no players: ${unknown.join(', ')} (#578).`,
         );
-    // The reports of the kind that were stored before #578 get their
-    // participants from the migration once: it must find every player this
-    // one names (a kind the migration misses leaves its old reports behind
-    // when an account is deleted).
-    if (words && !NEW_REPORT_KINDS.some((t) => report.title.startsWith(t)))
-      backfilled(store.db, uid, report, keep, add);
-    add(uid, report, keep);
+      for (const player of players)
+        if (
+          player.id !== userId &&
+          !participants.includes(player.id) &&
+          wholeWord(player.name).test(words)
+        )
+          throw new Error(
+            `The report „${report.title}“ to ${userId} names ${player.name} (${player.id}) without them in participants (#578).`,
+          );
+      // The reports of the kind that were stored before #578 get their
+      // participants from the migration once: it must find every player this
+      // one names (a kind the migration misses leaves its old reports behind
+      // when an account is deleted).
+      if (
+        words &&
+        !NEW_REPORT_KINDS.some((token) => report.title.startsWith(token))
+      )
+        backfilled(store.db, userId, report, keep, append);
+      append(userId, report, keep);
+    },
   };
+  Object.assign(reports, patch);
 }
 
 /**
@@ -167,40 +173,42 @@ export const NEW_REPORT_KINDS: string[] = [];
  * participants the backfill gives it.
  */
 function backfilled(
-  db: Db,
-  uid: string,
+  database: Db,
+  userId: string,
   report: Report,
   keep: number,
-  add: (uid: string, report: Report, keep: number) => void,
+  append: (uid: string, report: Report, keep: number) => void,
 ): void {
-  const old = { ...report } as Report & { participants?: unknown };
-  delete old.participants;
-  db.exec('SAVEPOINT report_backfill');
+  const previous = { ...report } as Report & { participants?: unknown };
+  delete previous.participants;
+  database.exec('SAVEPOINT report_backfill');
   let given: string[];
   try {
-    add(uid, old, keep);
-    for (const migration of backfills) db.exec(migration.sql);
-    const row = db
+    append(userId, previous, keep);
+    for (const migration of backfills) database.exec(migration.sql);
+    const record = database
       .prepare(
         "SELECT json_extract(body, '$.participants') AS participants FROM reports WHERE user_id = ? AND id = ?",
       )
-      .get(uid, report.id) as { participants: string | null } | undefined;
-    given = row?.participants ? (JSON.parse(row.participants) as string[]) : [];
+      .get(userId, report.id) as { participants: string | null } | undefined;
+    given = record?.participants
+      ? (JSON.parse(record.participants) as string[])
+      : [];
   } finally {
-    db.exec('ROLLBACK TO report_backfill; RELEASE report_backfill');
+    database.exec('ROLLBACK TO report_backfill; RELEASE report_backfill');
   }
-  const words = JSON.stringify(old);
-  for (const player of db.prepare('SELECT id, name FROM users').all() as {
+  const words = JSON.stringify(previous);
+  for (const player of database.prepare('SELECT id, name FROM users').all() as {
     id: string;
     name: string;
   }[])
     if (
-      player.id !== uid &&
+      player.id !== userId &&
       !given.includes(player.id) &&
       wholeWord(player.name).test(words)
     )
       throw new Error(
-        `The report „${report.title}“ to ${uid} names ${player.name} (${player.id}), and the backfill of migration ${backfills[0]!.id} would not record them as a participant: stored before #578 it stays after their deletion (#578). Extend the migration.`,
+        `The report „${report.title}“ to ${userId} names ${player.name} (${player.id}), and the backfill of migration ${backfills[0]!.id} would not record them as a participant: stored before #578 it stays after their deletion (#578). Extend the migration.`,
       );
 }
 
@@ -224,6 +232,14 @@ export function testCtx(start = 1_000_000, seed = 42, db?: Db): TestCtx {
     clock,
     statements,
   };
+}
+
+/**
+ * Sets the clock of the test context. The field is named `t` and many tests
+ * write it; new tests go through here (names of 4 letters, #546).
+ */
+export function setClock(context: TestCtx, time: number): void {
+  Reflect.set(context.clock, 't', time);
 }
 
 export const testConfig = (over: Partial<Config> = {}): Config => ({

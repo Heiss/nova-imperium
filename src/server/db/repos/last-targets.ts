@@ -79,10 +79,11 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'last_targets',
-    how: 'deleteWhere',
+    handling: 'deleteWhere',
     order: 50,
     where: 'owner = @id',
     holds: { owner: 'id' },
-    why: "the last targets of the account go by cascade; another player's remembered target of the account goes too [V]",
+    reason:
+      "the last targets of the account go by cascade; another player's remembered target of the account goes too [V]",
   },
 ] satisfies readonly AccountDeletion[];

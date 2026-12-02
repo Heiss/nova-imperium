@@ -408,12 +408,12 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'account_tokens',
-    how: 'cascade',
-    why: 'the login codes and tokens of the account',
+    handling: 'cascade',
+    reason: 'the login codes and tokens of the account',
   },
   {
     table: 'login_failures',
-    how: 'cascade',
-    why: 'the failed second-factor attempts of the account',
+    handling: 'cascade',
+    reason: 'the failed second-factor attempts of the account',
   },
 ] satisfies readonly AccountDeletion[];

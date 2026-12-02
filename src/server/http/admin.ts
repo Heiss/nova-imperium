@@ -251,45 +251,45 @@ function revocation(ctx: Ctx, admin: Admin): Handler {
  * address. The player gets a mail after the commit; one that cannot be sent
  * now waits in the queue and is tried again later (owner, 2026-12-01).
  */
-function accountDeletion(d: AppDeps, admin: Admin): Handler {
-  return admin(async (call, u) => {
+function accountDeletion(data: AppDeps, admin: Admin): Handler {
+  return admin(async (call, viewer) => {
     const entry: AuditEntry = {
       category: 'admin.write',
       action: 'deleteAccount',
-      actor: u.id,
+      actor: viewer.id,
       target: str(call.body.player, 40),
       requestId: call.requestId,
     };
-    const { user, reason } = audited(d.ctx, entry, () => {
-      const done = adminDeleteAccount(d.ctx, u, call.body);
+    const { user, reason } = audited(data.ctx, entry, () => {
+      const done = adminDeleteAccount(data.ctx, viewer, call.body);
       entry.detail = { reason: done.reason, name: done.user.name };
       return done;
     });
     const mail = user.email
-      ? await deletionMail(d, accountDeletedMail(user.email, reason))
+      ? await deletionMail(data, accountDeletedMail(user.email, reason))
       : 'none';
     return {
       json: {
-        ok: true,
-        msg: deletedNote(user.name, mail),
+        ['ok']: true,
+        ['msg']: deletedNote(user.name, mail),
         mail,
-        state: stateFor(d.ctx, u),
+        state: stateFor(data.ctx, viewer),
       },
     };
   });
 }
 
 /** Sends the mail now, or queues it when there is no SMTP or it fails. */
-async function deletionMail(d: AppDeps, mail: Mail): Promise<MailState> {
+async function deletionMail(data: AppDeps, mail: Mail): Promise<MailState> {
   try {
-    if (d.mailer) {
-      await d.mailer(mail);
+    if (data.mailer) {
+      await data.mailer(mail);
       return 'sent';
     }
-  } catch (e) {
-    d.log?.('Account deletion mail failed', e);
+  } catch (error) {
+    data.log?.('Account deletion mail failed', error);
   }
-  queueMail(d.ctx, mail, 'deleteAccount');
+  queueMail(data.ctx, mail, 'deleteAccount');
   return 'queued';
 }
 

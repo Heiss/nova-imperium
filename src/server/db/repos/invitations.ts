@@ -101,10 +101,11 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'invitations',
-    how: 'deleteWhere',
+    handling: 'deleteWhere',
     order: 30,
     where: 'email = @email',
     holds: { email: 'email' },
-    why: 'the invitations to the e-mail of the account; one it created loses its creator (SET NULL)',
+    reason:
+      'the invitations to the e-mail of the account; one it created loses its creator (SET NULL)',
   },
 ] satisfies readonly AccountDeletion[];

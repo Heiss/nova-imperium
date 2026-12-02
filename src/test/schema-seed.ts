@@ -20,9 +20,9 @@ export interface Link {
 }
 
 /** The tables of the schema the app owns (not the engine's own, not the migration history). */
-export const tablesOf = (db: Db): string[] =>
+export const tablesOf = (database: Db): string[] =>
   (
-    db
+    database
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'schema_migrations' ORDER BY name",
       )
@@ -32,22 +32,22 @@ export const tablesOf = (db: Db): string[] =>
 
 type Seeded = Map<string, Map<string, unknown>>;
 
-export const linksOf = (db: Db, table: string): Link[] =>
-  db.pragma(`foreign_key_list(${table})`) as Link[];
-const columnsOf = (db: Db, table: string): Column[] =>
-  (db.pragma(`table_xinfo(${table})`) as Column[]).filter(
-    (c) => c.hidden === 0,
+export const linksOf = (database: Db, table: string): Link[] =>
+  database.pragma(`foreign_key_list(${table})`) as Link[];
+const columnsOf = (database: Db, table: string): Column[] =>
+  (database.pragma(`table_xinfo(${table})`) as Column[]).filter(
+    (entry) => entry.hidden === 0,
   );
 
 /** Whether every parent of a required link is a player, the table itself or seeded. */
-const parentsReady = (db: Db, table: string, seeded: Seeded): boolean => {
-  const columns = columnsOf(db, table);
-  return linksOf(db, table).every(
-    (l) =>
-      l.table === 'users' ||
-      l.table === table ||
-      !columns.find((c) => c.name === l.from)!.notnull ||
-      seeded.has(l.table),
+const parentsReady = (database: Db, table: string, seeded: Seeded): boolean => {
+  const columns = columnsOf(database, table);
+  return linksOf(database, table).every(
+    (line) =>
+      line.table === 'users' ||
+      line.table === table ||
+      !columns.find((entry) => entry.name === line.from)!.notnull ||
+      seeded.has(line.table),
   );
 };
 
@@ -84,21 +84,21 @@ function byType(table: string, column: Column): unknown {
 
 /** Writes the marked row of a table and returns its values by column. */
 function seedTable(
-  db: Db,
+  database: Db,
   table: string,
   seeded: Seeded,
   player: string,
   holder: Holder,
 ): Map<string, unknown> {
-  const columns = columnsOf(db, table);
-  const links = linksOf(db, table);
-  const row = new Map(
-    columns.map((c) => [
-      c.name,
+  const columns = columnsOf(database, table);
+  const links = linksOf(database, table);
+  const record = new Map(
+    columns.map((entry) => [
+      entry.name,
       valueOf(
         table,
-        c,
-        links.find((l) => l.from === c.name),
+        entry,
+        links.find((line) => line.from === entry.name),
         seeded,
         player,
         holder,
@@ -106,14 +106,16 @@ function seedTable(
     ]),
   );
   // A single INTEGER key is the rowid itself; any other table gets its rowid set.
-  const keys = columns.filter((c) => c.pk > 0);
+  const keys = columns.filter((entry) => entry.pk > 0);
   const alias = keys.length === 1 && keys[0]?.type.toUpperCase() === 'INTEGER';
-  const names = [...(alias ? [] : ['rowid']), ...row.keys()];
-  const values = [...(alias ? [] : [MARK]), ...row.values()];
-  db.prepare(
-    `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
-  ).run(...values);
-  return row;
+  const names = [...(alias ? [] : ['rowid']), ...record.keys()];
+  const values = [...(alias ? [] : [MARK]), ...record.values()];
+  database
+    .prepare(
+      `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
+    )
+    .run(...values);
+  return record;
 }
 
 /**
@@ -123,29 +125,31 @@ function seedTable(
  * player. Checks are off while the rows are written.
  */
 export function seedMarkers(
-  db: Db,
+  database: Db,
   player: string,
   holder: Holder = () => undefined,
 ): void {
-  db.pragma('foreign_keys = OFF');
-  db.pragma('ignore_check_constraints = ON');
+  database.pragma('foreign_keys = OFF');
+  database.pragma('ignore_check_constraints = ON');
   const seeded: Seeded = new Map();
-  const pending = new Set(tablesOf(db));
+  const pending = new Set(tablesOf(database));
   while (pending.size) {
-    const table = [...pending].find((t) => parentsReady(db, t, seeded));
+    const table = [...pending].find((token) =>
+      parentsReady(database, token, seeded),
+    );
     if (!table)
       throw new Error(`Foreign keys of ${[...pending]} run in a ring.`);
     pending.delete(table);
-    seeded.set(table, seedTable(db, table, seeded, player, holder));
+    seeded.set(table, seedTable(database, table, seeded, player, holder));
   }
-  db.pragma('ignore_check_constraints = OFF');
-  db.pragma('foreign_keys = ON');
+  database.pragma('ignore_check_constraints = OFF');
+  database.pragma('foreign_keys = ON');
 }
 
 /** The tables whose marked row is still there. */
-export const survivors = (db: Db): string[] =>
-  tablesOf(db).filter(
+export const survivors = (database: Db): string[] =>
+  tablesOf(database).filter(
     (table) =>
-      db.prepare(`SELECT 1 FROM ${table} WHERE rowid = ?`).get(MARK) !==
+      database.prepare(`SELECT 1 FROM ${table} WHERE rowid = ?`).get(MARK) !==
       undefined,
   );

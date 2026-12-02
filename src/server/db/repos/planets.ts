@@ -298,25 +298,37 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'planets',
-    how: 'cascade',
-    why: 'the planets and moons of the account',
+    handling: 'cascade',
+    reason: 'the planets and moons of the account',
   },
   {
     table: 'position_locks',
-    how: 'keepAnonymised',
-    why: 'positions locked for a while, no account in them',
+    handling: 'keepAnonymised',
+    reason: 'positions locked for a while, no account in them',
   },
   {
     table: 'planet_buildings',
-    how: 'cascade',
-    why: 'the buildings of those planets',
+    handling: 'cascade',
+    reason: 'the buildings of those planets',
   },
   {
     table: 'planet_production',
-    how: 'cascade',
-    why: 'their production settings',
+    handling: 'cascade',
+    reason: 'their production settings',
   },
-  { table: 'planet_units', how: 'cascade', why: 'their ships and defense' },
-  { table: 'jump_gates', how: 'cascade', why: 'the jump gates of their moons' },
-  { table: 'shipyard_queue', how: 'cascade', why: 'their shipyard queues' },
+  {
+    table: 'planet_units',
+    handling: 'cascade',
+    reason: 'their ships and defense',
+  },
+  {
+    table: 'jump_gates',
+    handling: 'cascade',
+    reason: 'the jump gates of their moons',
+  },
+  {
+    table: 'shipyard_queue',
+    handling: 'cascade',
+    reason: 'their shipyard queues',
+  },
 ] satisfies readonly AccountDeletion[];

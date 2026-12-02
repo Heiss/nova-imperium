@@ -22,7 +22,7 @@ interface Common {
   /** The table; one declaration for each table of the schema. */
   table: string;
   /** Why, in a few words: read by people, not by the code. */
-  why: string;
+  reason: string;
   /** The columns that hold a player without a foreign key. */
   holds?: Holds;
   /** The columns set to NULL: only a `setNull` step declares any. */
@@ -31,7 +31,7 @@ interface Common {
 
 /** The foreign key to `users` (or to a parent row) deletes the rows. */
 interface Cascade extends Common {
-  how: 'cascade';
+  handling: 'cascade';
 }
 
 /**
@@ -40,7 +40,7 @@ interface Cascade extends Common {
  * a foreign key to NULL too.
  */
 interface SetNull extends Common {
-  how: 'setNull';
+  handling: 'setNull';
 }
 
 /**
@@ -49,19 +49,19 @@ interface SetNull extends Common {
  * SQL with the parameters `@id`, `@name` and `@email` of the account.
  */
 export interface DeleteWhere extends Common {
-  how: 'deleteWhere';
+  handling: 'deleteWhere';
   order: number;
   where: string;
 }
 
 /** The rows stay, with the account in them, until the next round empties the table. */
 interface KeepUntilRoundEnd extends Common {
-  how: 'keepUntilRoundEnd';
+  handling: 'keepUntilRoundEnd';
 }
 
 /** The rows stay and hold nothing of the account (or the database makes them anonymous). */
 interface KeepAnonymised extends Common {
-  how: 'keepAnonymised';
+  handling: 'keepAnonymised';
 }
 
 /** One declaration of what a module exports as `accountDeletion`. */
@@ -96,17 +96,17 @@ export function declarationsOf(
 ): readonly AccountDeletion[] {
   const tables = new Map<string, string>();
   const orders = new Map<string, string>();
-  const all: AccountDeletion[] = [];
+  const rows: AccountDeletion[] = [];
   for (const [name, list] of modules)
     for (const step of list) {
       const file = fileOf(name);
       checkNames(step, file);
       claim('account deletion table', tables, step.table, file);
-      if (step.how === 'deleteWhere')
+      if (step.handling === 'deleteWhere')
         claim('account deletion order', orders, String(step.order), file);
-      all.push(step);
+      rows.push(step);
     }
-  return all;
+  return rows;
 }
 
 /** The columns a step sets to NULL: only a `setNull` step declares any. */
@@ -120,7 +120,7 @@ function checkNames(step: AccountDeletion, file: string): void {
     ...Object.keys(step.holds ?? {}),
     ...columnsOf(step),
   ];
-  for (const one of names)
-    if (!NAME.test(one))
-      throw new Error(`${file}: "${one}" is not a table or column name.`);
+  for (const first of names)
+    if (!NAME.test(first))
+      throw new Error(`${file}: "${first}" is not a table or column name.`);
 }

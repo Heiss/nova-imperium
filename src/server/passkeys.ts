@@ -207,13 +207,17 @@ export const roundReset = [
 
 /** What the deletion of an account does to the tables of this module (#578). */
 export const accountDeletion = [
-  { table: 'passkeys', how: 'cascade', why: 'the passkeys of the account' },
+  {
+    table: 'passkeys',
+    handling: 'cascade',
+    reason: 'the passkeys of the account',
+  },
   {
     table: 'passkey_challenges',
-    how: 'deleteWhere',
+    handling: 'deleteWhere',
     order: 70,
     where:
       'session_hash IN (SELECT token_hash FROM sessions WHERE user_id = @id)',
-    why: 'the open challenges of its sessions, before the sessions go',
+    reason: 'the open challenges of its sessions, before the sessions go',
   },
 ] satisfies readonly AccountDeletion[];

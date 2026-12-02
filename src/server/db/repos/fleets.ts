@@ -319,13 +319,18 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'fleets',
-    how: 'cascade',
-    why: 'the fleets of the account; fleets of others to its planets turn home first (delete-account.ts)',
+    handling: 'cascade',
+    reason:
+      'the fleets of the account; fleets of others to its planets turn home first (delete-account.ts)',
   },
-  { table: 'fleet_ships', how: 'cascade', why: 'the ships of those fleets' },
+  {
+    table: 'fleet_ships',
+    handling: 'cascade',
+    reason: 'the ships of those fleets',
+  },
   {
     table: 'attack_union_invites',
-    how: 'cascade',
-    why: 'the invitations of the account to attack unions',
+    handling: 'cascade',
+    reason: 'the invitations of the account to attack unions',
   },
 ] satisfies readonly AccountDeletion[];

@@ -52,7 +52,7 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'hold_refusals',
-    how: 'cascade',
-    why: 'the refusal of holds of the account',
+    handling: 'cascade',
+    reason: 'the refusal of holds of the account',
   },
 ] satisfies readonly AccountDeletion[];

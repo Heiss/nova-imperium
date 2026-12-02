@@ -337,7 +337,7 @@ describe('„Wegschicken“ of the host (#440, 230b, 231a)', () => {
     ] as const)
       expect(() => away(ctx, uid, id), `${uid} ${id}`).toThrow('Ungültig.');
     // A hold whose place is gone has no host to send it away.
-    guard(ctx, { id: 'h4', to: 'p9_9_9' });
+    guard(ctx, { id: 'h4', ['to']: 'p9_9_9' });
     expect(() => away(ctx, 'u_Bert', 'h4')).toThrow('Ungültig.');
     expect(ctx.reports.ofPlayer('u_Cora')).toEqual([]);
   });
@@ -371,14 +371,14 @@ describe('„Keine Wachen annehmen“ (#440, 230b, 282a)', () => {
   });
 
   it('off checks no hold again: one that is no longer allowed for another reason stays until the next check', () => {
-    const ctx = world();
-    const held = guard(ctx);
+    const context = world();
+    const held = guard(context);
     // The bond of Cora and Bert ends without a check of the holds.
-    ctx.db.prepare('DELETE FROM friendships').run();
-    option(ctx, false);
-    expect(ctx.fleets.get(held.id)?.state).toBe('hold');
-    option(ctx, true);
-    expect(ctx.fleets.get(held.id)?.state).toBe('back');
+    context.db.prepare('DELETE FROM friendships').run();
+    option(context, false);
+    expect(context.fleets.get(held.id)?.state).toBe('hold');
+    option(context, true);
+    expect(context.fleets.get(held.id)?.state).toBe('back');
   });
 
   it('is kept across a new round', () => {

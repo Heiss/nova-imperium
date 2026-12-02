@@ -223,7 +223,7 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'playtime_events',
-    how: 'cascade',
-    why: 'the play time of the account',
+    handling: 'cascade',
+    reason: 'the play time of the account',
   },
 ] satisfies readonly AccountDeletion[];

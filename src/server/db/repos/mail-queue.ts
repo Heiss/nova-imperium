@@ -19,7 +19,7 @@ export interface QueuedMail {
 
 export interface MailQueueRows {
   /** Puts a mail into the queue, due at `now`. */
-  add(
+  append(
     mail: { to: string; subject: string; text: string },
     purpose: string,
     now: number,
@@ -38,33 +38,33 @@ export interface MailQueueRows {
 }
 
 class SqliteMailQueue implements MailQueueRows {
-  private readonly db: Db;
-  constructor(db: Db) {
-    this.db = db;
+  private readonly database: Db;
+  constructor(database: Db) {
+    this.database = database;
   }
 
-  add(
+  append(
     mail: { to: string; subject: string; text: string },
     purpose: string,
-    now: number,
+    current: number,
   ): void {
-    this.db
+    this.database
       .prepare(
         `INSERT INTO mail_queue (recipient, subject, text, purpose, created, due)
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .run(mail.to, mail.subject, mail.text, purpose, now, now);
+      .run(mail.to, mail.subject, mail.text, purpose, current, current);
   }
 
-  claim(now: number, later: number): QueuedMail[] {
-    return this.db
+  claim(current: number, later: number): QueuedMail[] {
+    return this.database
       .transaction(() => {
         const rows = readRows(
-          this.db
+          this.database
             .prepare(
               'SELECT id, recipient, subject, text, purpose, created FROM mail_queue WHERE due <= ? ORDER BY due, id',
             )
-            .all(now),
+            .all(current),
           {
             id: 'number',
             recipient: 'string',
@@ -74,32 +74,32 @@ class SqliteMailQueue implements MailQueueRows {
             created: 'number',
           },
         );
-        const push = this.db.prepare(
+        const push = this.database.prepare(
           'UPDATE mail_queue SET due = ? WHERE id = ?',
         );
-        for (const r of rows) push.run(later, r.id);
+        for (const result of rows) push.run(later, result.id);
         return rows;
       })
       .immediate();
   }
 
   remove(id: number): void {
-    this.db.prepare('DELETE FROM mail_queue WHERE id = ?').run(id);
+    this.database.prepare('DELETE FROM mail_queue WHERE id = ?').run(id);
   }
 
-  retry(id: number, due: number): void {
-    this.db
+  retry(id: number, deadline: number): void {
+    this.database
       .prepare(
         'UPDATE mail_queue SET due = ?, attempts = attempts + 1 WHERE id = ?',
       )
-      .run(due, id);
+      .run(deadline, id);
   }
 }
 
 /** The mail queue on `Ctx`. */
 export const repository = {
-  key: 'mailQueue',
-  make: (db: Db): MailQueueRows => new SqliteMailQueue(db),
+  ['key']: 'mailQueue',
+  make: (database: Db): MailQueueRows => new SqliteMailQueue(database),
 } as const satisfies RepositoryModule;
 
 /** The queue outlives a round: a mail of the round before is still owed. */
@@ -109,10 +109,11 @@ export const roundReset: readonly RoundReset[] = [{ keeps: ['mail_queue'] }];
 export const accountDeletion = [
   {
     table: 'mail_queue',
-    how: 'deleteWhere',
+    handling: 'deleteWhere',
     order: 60,
     where: 'recipient = @email',
     holds: { recipient: 'email' },
-    why: "mails not yet sent to the account; the mail of an admin's deletion is queued after it (#541)",
+    reason:
+      "mails not yet sent to the account; the mail of an admin's deletion is queued after it (#541)",
   },
 ] satisfies readonly AccountDeletion[];

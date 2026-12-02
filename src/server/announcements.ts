@@ -31,40 +31,40 @@ const CLUSTER = /\P{M}\p{M}*/gu;
  * match maps back to the letters of the text.
  */
 export function withoutName(text: string, name: string): string {
-  const key = nameKey(name);
-  if (!key) return text;
-  const clusters = [...text.matchAll(CLUSTER)].map((m) => ({
-    from: m.index,
-    to: m.index + m[0].length,
-    key: nameKey(m[0]),
+  const label = nameKey(name);
+  if (!label) return text;
+  const clusters = [...text.matchAll(CLUSTER)].map((member) => ({
+    from: member.index,
+    ['to']: member.index + member[0].length,
+    ['key']: nameKey(member[0]),
   }));
   const startsAt = new Map<number, (typeof clusters)[number]>();
   const endsAt = new Map<number, (typeof clusters)[number]>();
   let length = 0;
-  for (const c of clusters) {
+  for (const entry of clusters) {
     // A cluster that folds to nothing (a hidden character) starts where the
     // next one does, which takes the place in the map.
-    startsAt.set(length, c);
-    length += c.key.length;
-    if (c.key) endsAt.set(length, c);
+    startsAt.set(length, entry);
+    length += entry.key.length;
+    if (entry.key) endsAt.set(length, entry);
   }
-  const folded = clusters.map((c) => c.key).join('');
-  let out = '';
+  const folded = clusters.map((entry) => entry.key).join('');
+  let result = '';
   let from = 0;
   for (
-    let at = folded.indexOf(key);
-    at >= 0;
-    at = folded.indexOf(key, at + 1)
+    let moment = folded.indexOf(label);
+    moment >= 0;
+    moment = folded.indexOf(label, moment + 1)
   ) {
-    const first = startsAt.get(at);
-    const last = endsAt.get(at + key.length);
+    const first = startsAt.get(moment);
+    const last = endsAt.get(moment + label.length);
     if (first === undefined || last === undefined) continue;
-    const [start, end] = [first.from, last.to];
-    if (start < from || joins(text[start - 1]) || joins(text[end])) continue;
-    out += text.slice(from, start) + DELETED_PLAYER;
-    from = end;
+    const [start, finish] = [first.from, last.to];
+    if (start < from || joins(text[start - 1]) || joins(text[finish])) continue;
+    result += text.slice(from, start) + DELETED_PLAYER;
+    from = finish;
   }
-  return out + text.slice(from);
+  return result + text.slice(from);
 }
 
 /**
@@ -75,21 +75,25 @@ export function forgetNameInAnnouncements(
   rows: Announcements,
   name: string,
 ): void {
-  const key = nameKey(name);
+  const label = nameKey(name);
   // The name may stand in any case, so the rows are not picked by a text
   // search of the database (which folds ASCII only): every server message is
   // read, and only a text that holds the key of the name is matched closely.
-  const mentions = (text: string): boolean => nameKey(text).includes(key);
-  for (const row of rows.messages(ANNOUNCEMENT_TITLE)) {
-    const body: unknown = JSON.parse(row.body);
+  const mentions = (text: string): boolean => nameKey(text).includes(label);
+  for (const record of rows.messages(ANNOUNCEMENT_TITLE)) {
+    const body: unknown = JSON.parse(record.body);
     if (!isPlain(body) || typeof body.text !== 'string' || !mentions(body.text))
       continue;
     const text = withoutName(body.text, name);
     if (text !== body.text)
-      rows.setMessage(row.user, row.id, JSON.stringify({ ...body, text }));
+      rows.setMessage(
+        record.user,
+        record.id,
+        JSON.stringify({ ...body, text }),
+      );
   }
-  for (const row of rows.pushes(ANNOUNCEMENT_TOPIC)) {
-    const body = withoutName(row.body, name);
-    if (body !== row.body) rows.setPush(row.row, body);
+  for (const record of rows.pushes(ANNOUNCEMENT_TOPIC)) {
+    const body = withoutName(record.body, name);
+    if (body !== record.body) rows.setPush(record.entry, body);
   }
 }

@@ -88,8 +88,12 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'market_prices',
-    how: 'keepAnonymised',
-    why: 'the prices of the market, no account in them',
+    handling: 'keepAnonymised',
+    reason: 'the prices of the market, no account in them',
   },
-  { table: 'market_usage', how: 'cascade', why: 'the trades of the account' },
+  {
+    table: 'market_usage',
+    handling: 'cascade',
+    reason: 'the trades of the account',
+  },
 ] satisfies readonly AccountDeletion[];

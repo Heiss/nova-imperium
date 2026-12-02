@@ -7,13 +7,13 @@ import { databaseAt, migrationsThrough } from '../../../test/migrations.ts';
 import { migrate, type Db } from '../database.ts';
 import migrations from '../migrations/578/migrations.ts';
 
-const ID = '20261201T0800-report-participants';
-const through = migrationsThrough(ID);
+const UPGRADE_ID = '20261201T0800-report-participants';
+const through = migrationsThrough(UPGRADE_ID);
 
 /** A running round: Anna, Bert and Cora, Bert's planet at [1:1:4]; reports to Anna. */
 function runningRound(): Db {
-  const db = databaseAt(through.length - 1);
-  db.exec(`
+  const database = databaseAt(through.length - 1);
+  database.exec(`
     INSERT INTO users (id, name, salt, pw_hash, created) VALUES
       ('u_Anna', 'Anna', 's', 'h', 1), ('u_Bert', 'Bert', 's', 'h', 1),
       ('u_Cora', 'Cora', 's', 'h', 1);
@@ -21,7 +21,7 @@ function runningRound(): Db {
       ('p1_1_4', 'u_Bert', 'Heim', 1, 1, 4, 40, 0, 0, 0, 1, 1, 'planet'),
       ('m1_1_4', 'u_Cora', 'Mond', 1, 1, 4, 40, 0, 0, 0, 1, 1, 'moon');
   `);
-  const add = db.prepare(
+  const append = database.prepare(
     "INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES (?, 'u_Anna', 1, ?, ?, ?, ?)",
   );
   const rows: [string, string, string, object][] = [
@@ -121,31 +121,32 @@ function runningRound(): Db {
       { text: 'Niemand schickt eine Wache zu Heim [1:1:4].' },
     ],
   ];
-  rows.forEach(([id, type, title, body], seq) =>
-    add.run(id, seq, type, title, JSON.stringify(body)),
+  rows.forEach(([id, type, title, body], sequence) =>
+    append.run(id, sequence, type, title, JSON.stringify(body)),
   );
-  return db;
+  return database;
 }
 
-const participants = (db: Db): Record<string, unknown> =>
+const participants = (database: Db): Record<string, unknown> =>
   Object.fromEntries(
     (
-      db.prepare('SELECT id, body FROM reports ORDER BY seq').all() as {
+      database.prepare('SELECT id, body FROM reports ORDER BY seq').all() as {
         id: string;
         body: string;
       }[]
-    ).map((r) => [
-      r.id,
-      (JSON.parse(r.body) as { participants?: unknown }).participants ?? null,
+    ).map((result) => [
+      result.id,
+      (JSON.parse(result.body) as { participants?: unknown }).participants ??
+        null,
     ]),
   );
 
-describe(`upgrade to migration ${ID}`, () => {
+describe(`upgrade to migration ${UPGRADE_ID}`, () => {
   it('gives the known reports the recipient and the players they name, and leaves the rest', () => {
-    expect(migrations.map((m) => m.id)).toContain(ID);
-    const db = runningRound();
-    expect(migrate(db, through)).toBe(1);
-    const found = participants(db);
+    expect(migrations.map((member) => member.id)).toContain(UPGRADE_ID);
+    const database = runningRound();
+    expect(migrate(database, through)).toBe(1);
+    const found = participants(database);
     expect(found).toEqual({
       battle: expect.arrayContaining(['u_Anna', 'u_Bert']),
       delivery: ['u_Anna', 'u_Bert'],
@@ -170,15 +171,17 @@ describe(`upgrade to migration ${ID}`, () => {
     for (const id of ['union-battle', 'held-battle', 'spy-held'])
       expect(found[id], id).toHaveLength(3);
     expect(found.battle).toHaveLength(2);
-    db.close();
+    database.close();
   });
 
   it('keeps the other fields of a report', () => {
-    const db = runningRound();
-    migrate(db, through);
+    const database = runningRound();
+    migrate(database, through);
     const body = JSON.parse(
       (
-        db.prepare("SELECT body FROM reports WHERE id = 'spy-new'").get() as {
+        database
+          .prepare("SELECT body FROM reports WHERE id = 'spy-new'")
+          .get() as {
           body: string;
         }
       ).body,
@@ -186,6 +189,6 @@ describe(`upgrade to migration ${ID}`, () => {
     expect(body.text).toBe(
       'Eine fremde Flotte von Cora [1:1:9] wurde gesichtet.',
     );
-    db.close();
+    database.close();
   });
 });

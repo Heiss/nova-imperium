@@ -18,20 +18,21 @@ import { turnBack } from './game/missions.ts';
  * one on its way like a recall. The target is gone, so they fly to where
  * they came from.
  */
-function detachIncomingFleets(ctx: Ctx, user: User): void {
-  const now = ctx.now();
+function detachIncomingFleets(context: Ctx, user: User): void {
+  const current = context.now();
   const owned = new Set(
-    ctx.planets
+    context.planets
       .all()
-      .filter((p) => p.owner === user.id)
-      .map((p) => p.id),
+      .filter((position) => position.owner === user.id)
+      .map((position) => position.id),
   );
-  for (const f of ctx.fleets.all()) {
+  for (const file of context.fleets.all()) {
     // The account's own fleets go with it (cascade), whatever is done here.
-    if (!owned.has(f.to)) continue;
+    if (!owned.has(file.to)) continue;
     // One already on its way home keeps its return; it only points home.
-    if (f.state !== 'back') turnBack(ctx, f, turnHomeAt(f, now));
-    ctx.fleets.pointHome(f.id);
+    if (file.state !== 'back')
+      turnBack(context, file, turnHomeAt(file, current));
+    context.fleets.pointHome(file.id);
   }
 }
 
@@ -43,17 +44,17 @@ function detachIncomingFleets(ctx: Ctx, user: User): void {
  * table. The name in the admin's server messages becomes „Gelöschter
  * Spieler“ (announcements.ts, #590).
  */
-function removeAccount(ctx: Ctx, user: User): void {
-  ctx.tx(() => {
-    detachIncomingFleets(ctx, user);
-    ctx.accountDeletions.run(ACCOUNT_DELETIONS, {
+function removeAccount(context: Ctx, user: User): void {
+  context.tx(() => {
+    detachIncomingFleets(context, user);
+    context.accountDeletions.execute(ACCOUNT_DELETIONS, {
       id: user.id,
       name: user.name,
       email: user.email,
     });
     // The admin's free text names a player by the name only (#590).
-    forgetNameInAnnouncements(ctx.announcements, user.name);
-    ctx.players.delete(user.id);
+    forgetNameInAnnouncements(context.announcements, user.name);
+    context.players.delete(user.id);
   });
 }
 
@@ -71,16 +72,17 @@ export function deleteAccount(ctx: Ctx, user: User, password: unknown): void {
  * admin's [V]. Answers the deleted account and the reason, for the mail.
  */
 export function adminDeleteAccount(
-  ctx: Ctx,
+  context: Ctx,
   admin: User,
   body: Record<string, unknown>,
 ): { user: User; reason: string } {
-  const user = ctx.players.get(str(body.player, 40)) ?? fail(PLAYER_NOT_FOUND);
+  const user =
+    context.players.get(str(body.player, 40)) ?? fail(PLAYER_NOT_FOUND);
   if (user.id === admin.id || user.admin) fail(ACCOUNT_ONLY_ON_SERVER);
   const reason = str(body.reason, 200);
   if (!reason) fail('Bitte einen Grund angeben.');
   if (str(body.name, 40) !== user.name) fail(NAME_NOT_THE_PLAYER);
-  removeAccount(ctx, user);
+  removeAccount(context, user);
   return { user, reason };
 }
 
@@ -89,6 +91,6 @@ export function adminDeleteAccount(
  * of the audit log (owner, 2026-12-01): the entry keeps who, whom (the id),
  * when and why.
  */
-export function forgetDeletedNames(ctx: Ctx): void {
-  ctx.admin.forgetDeletedNames();
+export function forgetDeletedNames(context: Ctx): void {
+  context.admin.forgetDeletedNames();
 }

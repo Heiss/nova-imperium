@@ -78,9 +78,9 @@ export function invitationMail(
 }
 
 /** The mail to a player whose account the admin deleted (#541) [V]. */
-export function accountDeletedMail(to: string, reason: string): Mail {
+export function accountDeletedMail(target: string, reason: string): Mail {
   return {
-    to,
+    ['to']: target,
     subject: ACCOUNT_DELETED_SUBJECT,
     text: accountDeletedText(reason),
   };

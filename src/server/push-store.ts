@@ -72,10 +72,11 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'push_jobs',
-    how: 'deleteWhere',
+    handling: 'deleteWhere',
     order: 5,
     where: `kind = 'messages' AND event_key IN (SELECT id FROM reports WHERE EXISTS
   (SELECT 1 FROM json_each(CASE WHEN json_valid(body) THEN body END, '$.participants') WHERE value = @id))`,
-    why: 'the pushes of the account go with its subscriptions; the push of a report that names it, before the report',
+    reason:
+      'the pushes of the account go with its subscriptions; the push of a report that names it, before the report',
   },
 ] satisfies readonly AccountDeletion[];

@@ -48,24 +48,24 @@ const isOfKind = (value: unknown, kind: Kind): boolean =>
 
 /** Whether `row` has every field of `shape`, of its kind. */
 export const hasShape = <S extends Shape>(
-  row: Plain,
+  record: Plain,
   shape: S,
-): row is Plain & Typed<S> =>
-  Object.entries(shape).every(([name, kind]) => isOfKind(row[name], kind));
+): record is Plain & Typed<S> =>
+  Object.entries(shape).every(([name, kind]) => isOfKind(record[name], kind));
 
 /** One row of `shape`, or undefined when there is none (what `get` gives); a row of another shape throws. */
 export function readRow<S extends Shape>(
-  row: unknown,
+  record: unknown,
   shape: S,
 ): Typed<S> | undefined {
-  if (row === undefined) return undefined;
-  if (isPlain(row) && hasShape(row, shape)) return row;
+  if (record === undefined) return undefined;
+  if (isPlain(record) && hasShape(record, shape)) return record;
   throw new Error('A row of the database has not the shape of its query.');
 }
 
 /** The one row of a query that always gives one (a count); no row or another shape throws. */
-export function readOne<S extends Shape>(row: unknown, shape: S): Typed<S> {
-  const read = readRow(row, shape);
+export function readOne<S extends Shape>(record: unknown, shape: S): Typed<S> {
+  const read = readRow(record, shape);
   if (read === undefined)
     throw new Error('A query that gives a row gave none.');
   return read;
@@ -76,8 +76,8 @@ export function readRows<S extends Shape>(
   rows: readonly unknown[],
   shape: S,
 ): Typed<S>[] {
-  return rows.map((row) => {
-    if (isPlain(row) && hasShape(row, shape)) return row;
+  return rows.map((record) => {
+    if (isPlain(record) && hasShape(record, shape)) return record;
     throw new Error('A row of the database has not the shape of its query.');
   });
 }

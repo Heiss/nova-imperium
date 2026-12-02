@@ -26,12 +26,12 @@ function setup() {
   return { ctx, gone, stay, home, other };
 }
 
-const transport = (id: string, at: string, participants: string[]) => ({
+const transport = (id: string, moment: string, participants: string[]) => ({
   id,
   time: 1,
   type: 'info' as const,
-  title: `Transport erreicht ${at}`,
-  text: `Deine Flotte erreicht ${at} und liefert 10 Metall.`,
+  title: `Transport erreicht ${moment}`,
+  text: `Deine Flotte erreicht ${moment} und liefert 10 Metall.`,
   participants,
 });
 
@@ -149,26 +149,30 @@ describe('deleteAccount', () => {
   });
 
   it('writes „Gelöschter Spieler“ for its name in the server messages and their waiting pushes (#590)', () => {
-    const { ctx, gone, stay } = setup();
-    const third = addUser(ctx, 'Goner');
-    const db = ctx.db;
-    db.prepare("INSERT INTO push_subscriptions VALUES ('e', ?, 'k', 'a')").run(
-      stay.id,
-    );
-    announce(ctx, 'Glückwunsch an Gone und Gonerich, nicht an gone.');
-    announce(ctx, 'Gonerich gewinnt.');
+    const { ctx: context, gone, stay } = setup();
+    const third = addUser(context, 'Goner');
+    const database = context.db;
+    database
+      .prepare("INSERT INTO push_subscriptions VALUES ('e', ?, 'k', 'a')")
+      .run(stay.id);
+    announce(context, 'Glückwunsch an Gone und Gonerich, nicht an gone.');
+    announce(context, 'Gonerich gewinnt.');
     // Another report of the same words that is no server message stays;
     // written past the guard of the tests, which refuses it.
-    db.prepare(
-      "INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES ('own', ?, 1, 97, 'info', 'Notiz', '{\"text\":\"Gone\"}')",
-    ).run(stay.id);
+    database
+      .prepare(
+        "INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES ('own', ?, 1, 97, 'info', 'Notiz', '{\"text\":\"Gone\"}')",
+      )
+      .run(stay.id);
     const texts = (id: string) =>
-      ctx.reports
+      context.reports
         .ofPlayer(id)
-        .map((r) => `${r.title}: ${(r as { text?: string }).text}`)
+        .map(
+          (result) => `${result.title}: ${(result as { text?: string }).text}`,
+        )
         .sort();
 
-    deleteAccount(ctx, gone, 'secret1');
+    deleteAccount(context, gone, 'secret1');
 
     const after = [
       'Notiz: Gone',
@@ -178,17 +182,20 @@ describe('deleteAccount', () => {
     expect(texts(stay.id)).toEqual(after);
     expect(texts(third.id)).toEqual(after.slice(1));
     expect(
-      db.prepare('SELECT body FROM push_jobs ORDER BY body').pluck().all(),
+      database
+        .prepare('SELECT body FROM push_jobs ORDER BY body')
+        .pluck()
+        .all(),
     ).toEqual([after[1], after[2]]);
   });
 
   it('finds a name with a quote or a backslash in a server message too (#590)', () => {
-    const ctx = testCtx();
-    const gone = addUser(ctx, 'Ö"\\x');
-    const stay = addUser(ctx, 'Stay');
-    announce(ctx, 'Tschüss Ö"\\x.');
-    deleteAccount(ctx, gone, 'secret1');
-    expect(ctx.reports.ofPlayer(stay.id)).toMatchObject([
+    const context = testCtx();
+    const gone = addUser(context, 'Ö"\\x');
+    const stay = addUser(context, 'Stay');
+    announce(context, 'Tschüss Ö"\\x.');
+    deleteAccount(context, gone, 'secret1');
+    expect(context.reports.ofPlayer(stay.id)).toMatchObject([
       { text: 'Tschüss Gelöschter Spieler.' },
     ]);
   });
@@ -241,7 +248,7 @@ describe('deleteAccount', () => {
     // (#578, the core's homeAt).
     expect(ctx.fleets.get('late')).toMatchObject({
       state: 'back',
-      ret: now + 700,
+      ['ret']: now + 700,
     });
     expect(ctx.fleets.get('back')).toMatchObject({
       state: 'back',
@@ -296,57 +303,66 @@ describe('deleteAccount', () => {
 
 /** A world with something of the account in many tables, and an admin. */
 function richWorld() {
-  const w = setup();
-  const boss = addUser(w.ctx, 'Boss', { admin: true });
-  const db = w.ctx.db;
-  w.ctx.reports.add(
-    w.stay.id,
-    transport('to-gone', '[1:1:4]', [w.stay.id, w.gone.id]),
+  const width = setup();
+  const boss = addUser(width.ctx, 'Boss', { admin: true });
+  const database = width.ctx.db;
+  width.ctx.reports.add(
+    width.stay.id,
+    transport('to-gone', '[1:1:4]', [width.stay.id, width.gone.id]),
     10,
   );
-  w.ctx.fleets.save(fleet({}));
-  db.prepare(
-    "INSERT INTO guilds (id, tag, name, description, founder) VALUES ('g1', 'GG', 'Gilde', '', ?)",
-  ).run(w.gone.id);
-  db.prepare("INSERT INTO friendships VALUES (?, ?, 'friend')").run(
-    w.gone.id,
-    w.stay.id,
-  );
-  db.prepare(
-    "INSERT INTO private_messages (sender, recipient, time, text) VALUES (?, ?, 1, 'Hallo')",
-  ).run(w.gone.id, w.stay.id);
-  db.prepare(
-    'INSERT INTO invitations (id, email, token_hash, created_by, created, expires) VALUES (?, ?, ?, NULL, 0, 9)',
-  ).run('i1', w.gone.email, 'h1');
-  db.prepare(
-    "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (0, ?, 'c', 'a', 'ok', ?, '{}')",
-  ).run(boss.id, w.gone.id);
-  db.prepare("INSERT INTO sessions VALUES ('s-gone', ?, 9e9)").run(w.gone.id);
-  return { ...w, boss };
+  width.ctx.fleets.save(fleet({}));
+  database
+    .prepare(
+      "INSERT INTO guilds (id, tag, name, description, founder) VALUES ('g1', 'GG', 'Gilde', '', ?)",
+    )
+    .run(width.gone.id);
+  database
+    .prepare("INSERT INTO friendships VALUES (?, ?, 'friend')")
+    .run(width.gone.id, width.stay.id);
+  database
+    .prepare(
+      "INSERT INTO private_messages (sender, recipient, time, text) VALUES (?, ?, 1, 'Hallo')",
+    )
+    .run(width.gone.id, width.stay.id);
+  database
+    .prepare(
+      'INSERT INTO invitations (id, email, token_hash, created_by, created, expires) VALUES (?, ?, ?, NULL, 0, 9)',
+    )
+    .run('i1', width.gone.email, 'h1');
+  database
+    .prepare(
+      "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (0, ?, 'c', 'a', 'ok', ?, '{}')",
+    )
+    .run(boss.id, width.gone.id);
+  database
+    .prepare("INSERT INTO sessions VALUES ('s-gone', ?, 9e9)")
+    .run(width.gone.id);
+  return { ...width, boss };
 }
 
 /** Every row of every table, in a fixed order. */
-function dump(ctx: ReturnType<typeof testCtx>): Record<string, unknown[]> {
-  const tables = ctx.db
+function dump(context: ReturnType<typeof testCtx>): Record<string, unknown[]> {
+  const tables = context.db
     .prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     )
     .pluck()
     .all() as string[];
   return Object.fromEntries(
-    tables.map((t) => [
-      t,
-      ctx.db
-        .prepare(`SELECT * FROM "${t}"`)
+    tables.map((token) => [
+      token,
+      context.db
+        .prepare(`SELECT * FROM "${token}"`)
         .all()
-        .map((r) => JSON.stringify(r))
+        .map((result) => JSON.stringify(result))
         .sort(),
     ]),
   );
 }
 
 describe('the deletion by the admin (#541)', () => {
-  const ask = (over: Record<string, unknown> = {}) => ({
+  const asked = (over: Record<string, unknown> = {}) => ({
     player: 'u_Gone',
     reason: 'Zweitkonto',
     name: 'Gone',
@@ -354,13 +370,13 @@ describe('the deletion by the admin (#541)', () => {
   });
 
   it('leaves the same database as the own deletion of the same account', () => {
-    const own = richWorld();
+    const mine = richWorld();
     const byAdmin = richWorld();
-    deleteAccount(own.ctx, own.gone, 'secret1');
-    const done = adminDeleteAccount(byAdmin.ctx, byAdmin.boss, ask());
+    deleteAccount(mine.ctx, mine.gone, 'secret1');
+    const done = adminDeleteAccount(byAdmin.ctx, byAdmin.boss, asked());
     expect(done.user.id).toBe('u_Gone');
     expect(done.reason).toBe('Zweitkonto');
-    expect(dump(byAdmin.ctx)).toEqual(dump(own.ctx));
+    expect(dump(byAdmin.ctx)).toEqual(dump(mine.ctx));
     expect(byAdmin.ctx.players.get('u_Gone')).toBeNull();
     expect(
       byAdmin.ctx.db.prepare('SELECT COUNT(*) FROM guilds').pluck().get(),
@@ -368,67 +384,67 @@ describe('the deletion by the admin (#541)', () => {
   });
 
   it('takes the reason and the typed name cleaned of spaces, the reason cut at 200', () => {
-    const { ctx, boss } = richWorld();
+    const { ctx: context, boss } = richWorld();
     const done = adminDeleteAccount(
-      ctx,
+      context,
       boss,
-      ask({ name: '  Gone ', reason: ` ${'x'.repeat(250)} ` }),
+      asked({ name: '  Gone ', reason: ` ${'x'.repeat(250)} ` }),
     );
     expect(done.reason).toBe('x'.repeat(200));
-    expect(ctx.players.get('u_Gone')).toBeNull();
+    expect(context.players.get('u_Gone')).toBeNull();
   });
 
   it('refuses an unknown player, the own and an admin account, no reason and a wrong name', () => {
-    const { ctx, boss } = richWorld();
-    const other = addUser(ctx, 'Chef', { admin: true });
+    const { ctx: context, boss } = richWorld();
+    const other = addUser(context, 'Chef', { admin: true });
     const cases: [Record<string, unknown>, string][] = [
-      [ask({ player: 'u_Nobody' }), 'Spieler nicht gefunden.'],
-      [ask({ player: undefined }), 'Spieler nicht gefunden.'],
+      [asked({ player: 'u_Nobody' }), 'Spieler nicht gefunden.'],
+      [asked({ player: undefined }), 'Spieler nicht gefunden.'],
       [
-        ask({ player: boss.id, name: 'Boss' }),
+        asked({ player: boss.id, name: 'Boss' }),
         'Dieses Konto kann nur auf dem Server verwaltet werden.',
       ],
       [
-        ask({ player: other.id, name: 'Chef' }),
+        asked({ player: other.id, name: 'Chef' }),
         'Dieses Konto kann nur auf dem Server verwaltet werden.',
       ],
-      [ask({ reason: '   ' }), 'Bitte einen Grund angeben.'],
-      [ask({ reason: undefined }), 'Bitte einen Grund angeben.'],
+      [asked({ reason: '   ' }), 'Bitte einen Grund angeben.'],
+      [asked({ reason: undefined }), 'Bitte einen Grund angeben.'],
       [
-        ask({ name: 'gone' }),
+        asked({ name: 'gone' }),
         'Der eingegebene Name stimmt nicht mit dem Spieler überein.',
       ],
       [
-        ask({ name: undefined }),
+        asked({ name: undefined }),
         'Der eingegebene Name stimmt nicht mit dem Spieler überein.',
       ],
     ];
-    const before = dump(ctx);
+    const before = dump(context);
     // The own account, even with a record that lost the admin flag.
-    const self = ctx.players.get('u_Gone')!;
-    expect(() => adminDeleteAccount(ctx, self, ask())).toThrow(
+    const self = context.players.get('u_Gone')!;
+    expect(() => adminDeleteAccount(context, self, asked())).toThrow(
       new GameError('Dieses Konto kann nur auf dem Server verwaltet werden.'),
     );
     for (const [body, message] of cases)
-      expect(() => adminDeleteAccount(ctx, boss, body)).toThrow(
+      expect(() => adminDeleteAccount(context, boss, body)).toThrow(
         new GameError(message),
       );
-    expect(dump(ctx)).toEqual(before);
+    expect(dump(context)).toEqual(before);
   });
 });
 
 describe('the names of deleted accounts in the audit log (#541)', () => {
   it('leave it at the end of the round; the rest of the entry stays', () => {
-    const ctx = testCtx();
-    const add = ctx.db.prepare(
+    const context = testCtx();
+    const append = context.db.prepare(
       "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (1, 'u_Boss', 'admin.write', ?, 'ok', 'u_Gone', ?)",
     );
-    add.run('deleteAccount', JSON.stringify({ reason: 'R', name: 'Gone' }));
-    add.run('deleteAccount', JSON.stringify({ reason: 'R2' }));
-    add.run('ban', JSON.stringify({ reason: 'R3', name: 'Kept' }));
-    forgetDeletedNames(ctx);
+    append.run('deleteAccount', JSON.stringify({ reason: 'R', name: 'Gone' }));
+    append.run('deleteAccount', JSON.stringify({ reason: 'R2' }));
+    append.run('ban', JSON.stringify({ reason: 'R3', name: 'Kept' }));
+    forgetDeletedNames(context);
     expect(
-      ctx.db
+      context.db
         .prepare('SELECT action, detail FROM audit_events ORDER BY id')
         .all(),
     ).toEqual([

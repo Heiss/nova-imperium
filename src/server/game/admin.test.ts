@@ -98,16 +98,16 @@ describe('admin', () => {
   });
 
   it('a new round takes the names of deleted accounts out of the audit log (#541)', () => {
-    const ctx = testCtx();
-    const a = addUser(ctx, 'Anna', { admin: true });
-    ctx.db
+    const context = testCtx();
+    const first = addUser(context, 'Anna', { admin: true });
+    context.db
       .prepare(
         "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (1, ?, 'admin.write', 'deleteAccount', 'ok', 'u_Gone', ?)",
       )
-      .run(a.id, JSON.stringify({ reason: 'R', name: 'Gone' }));
-    reset(ctx, a, {});
+      .run(first.id, JSON.stringify({ reason: 'R', name: 'Gone' }));
+    reset(context, first, {});
     expect(
-      ctx.db
+      context.db
         .prepare(
           "SELECT detail FROM audit_events WHERE action = 'deleteAccount'",
         )

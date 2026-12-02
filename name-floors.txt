@@ -1159,8 +1159,8 @@ src/server/db/upgrades/migration-19.test.ts 24
 src/server/db/upgrades/migration-20.test.ts 49
 src/server/db/upgrades/migration-7.test.ts 2
 src/server/db/upgrades/migration-9.test.ts 17
-src/server/delete-account.test.ts 58
-src/server/delete-account.ts 7
+src/server/delete-account.test.ts 55
+src/server/delete-account.ts 1
 src/server/docs.test.ts 10
 src/server/error-export.test.ts 8
 src/server/error-export.ts 12
@@ -1281,7 +1281,7 @@ src/server/game/round-events.ts 14
 src/server/game/round-playtime.test.ts 80
 src/server/game/round-report.test.ts 158
 src/server/game/round-report.ts 83
-src/server/game/round-reset.test.ts 36
+src/server/game/round-reset.test.ts 21
 src/server/game/round-rewind-consumption.test.ts 82
 src/server/game/round-rewind-events.test.ts 35
 src/server/game/round-rewind-seat-filter.test.ts 51

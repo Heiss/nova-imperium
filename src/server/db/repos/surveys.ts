@@ -91,7 +91,7 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'surveys',
-    how: 'keepAnonymised',
-    why: 'measured positions, no account in them',
+    handling: 'keepAnonymised',
+    reason: 'measured positions, no account in them',
   },
 ] satisfies readonly AccountDeletion[];

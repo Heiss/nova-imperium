@@ -388,11 +388,11 @@ describe('the record of a player', () => {
 
   it('deletes the account, shows the note and reads the list without the record (#541)', async () => {
     expect(panels.record).not.toBeNull();
-    answers['delete-account'] = () => ({ msg: 'Konto von Anna gelöscht.' });
+    answers['delete-account'] = () => ({ ['msg']: 'Konto von Anna gelöscht.' });
     const values = { player: 'u1', reason: 'x', name: 'Anna' };
     await deleteAccountOf(values);
     expect(calls[0]).toEqual({
-      url: '/api/admin/delete-account',
+      ['url']: '/api/admin/delete-account',
       body: values,
     });
     expect(toast).toHaveBeenCalledWith('Konto von Anna gelöscht.');

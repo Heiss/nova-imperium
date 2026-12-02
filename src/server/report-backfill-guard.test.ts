@@ -18,11 +18,11 @@ const report = (title: string, text: string, participants: string[]) => ({
 
 describe('the backfill of the report participants, asked by the test guard (#578)', () => {
   it('lets a report of a kind the backfill knows pass', () => {
-    const ctx = testCtx();
-    const anna = addUser(ctx, 'Anna');
-    const bert = addUser(ctx, 'Bert');
+    const context = testCtx();
+    const anna = addUser(context, 'Anna');
+    const bert = addUser(context, 'Bert');
     expect(() =>
-      ctx.reports.add(
+      context.reports.add(
         anna.id,
         report(
           'Einladung zum Verbandsangriff [1:1:4]',
@@ -35,11 +35,11 @@ describe('the backfill of the report participants, asked by the test guard (#578
   });
 
   it('refuses a report that names a player in a kind the backfill does not know', () => {
-    const ctx = testCtx();
-    const anna = addUser(ctx, 'Anna');
-    const bert = addUser(ctx, 'Bert');
+    const context = testCtx();
+    const anna = addUser(context, 'Anna');
+    const bert = addUser(context, 'Bert');
     expect(() =>
-      ctx.reports.add(
+      context.reports.add(
         anna.id,
         report('Ein neuer Bericht', 'Bert grüßt dich.', [bert.id]),
         10,
@@ -48,13 +48,13 @@ describe('the backfill of the report participants, asked by the test guard (#578
   });
 
   it('lets a kind that is listed as new pass, whatever the backfill knows', () => {
-    const ctx = testCtx();
-    const anna = addUser(ctx, 'Anna');
-    const bert = addUser(ctx, 'Bert');
+    const context = testCtx();
+    const anna = addUser(context, 'Anna');
+    const bert = addUser(context, 'Bert');
     NEW_REPORT_KINDS.push('Ein neuer Bericht');
     try {
       expect(() =>
-        ctx.reports.add(
+        context.reports.add(
           anna.id,
           report('Ein neuer Bericht', 'Bert grüßt dich.', [bert.id]),
           10,
@@ -66,10 +66,10 @@ describe('the backfill of the report participants, asked by the test guard (#578
   });
 
   it('leaves the reports of the test as they were: nothing of the check stays stored', () => {
-    const ctx = testCtx();
-    const anna = addUser(ctx, 'Anna');
-    const bert = addUser(ctx, 'Bert');
-    ctx.reports.add(
+    const context = testCtx();
+    const anna = addUser(context, 'Anna');
+    const bert = addUser(context, 'Bert');
+    context.reports.add(
       anna.id,
       report(
         'Wache unterwegs [1:1:4]',
@@ -78,6 +78,6 @@ describe('the backfill of the report participants, asked by the test guard (#578
       ),
       10,
     );
-    expect(ctx.reports.ofPlayer(anna.id)).toHaveLength(1);
+    expect(context.reports.ofPlayer(anna.id)).toHaveLength(1);
   });
 });

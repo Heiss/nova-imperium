@@ -81,9 +81,9 @@ describe('the mail of a deleted account (#541)', () => {
     ['Beleidigung!', 'Grund: Beleidigung!'],
     ['Warum fragst du?', 'Grund: Warum fragst du?'],
     ['z. B. ein Zweitkonto', 'Grund: z. B. ein Zweitkonto.'],
-  ])('ends the reason %j with one mark (#570)', (reason, end) => {
+  ])('ends the reason %j with one mark (#570)', (reason, finish) => {
     expect(accountDeletedMail('a@example.org', reason).text).toBe(
-      `Dein Konto bei Nova Imperium wurde von der Spielleitung gelöscht. ${end}`,
+      `Dein Konto bei Nova Imperium wurde von der Spielleitung gelöscht. ${finish}`,
     );
   });
 });

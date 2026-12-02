@@ -94,8 +94,8 @@ export const repository = {
 export const accountDeletion = [
   {
     table: 'daily_reward_days',
-    how: 'keepAnonymised',
-    why: 'the daily medians of all players hold no player',
+    handling: 'keepAnonymised',
+    reason: 'the daily medians of all players hold no player',
   },
 ] satisfies readonly AccountDeletion[];
 

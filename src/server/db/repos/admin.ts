@@ -280,26 +280,31 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'settings',
-    how: 'keepAnonymised',
-    why: 'server-wide values, no account in them',
+    handling: 'keepAnonymised',
+    reason: 'server-wide values, no account in them',
   },
   {
     table: 'audit_events',
-    how: 'deleteWhere',
+    handling: 'deleteWhere',
     order: 40,
     where: 'actor = @id OR target = @id',
     holds: { actor: 'id', target: 'id' },
-    why: "what the account did and what was done to it (#191); the entry of an admin's deletion is written after, with the name until the round ends (#541)",
+    reason:
+      "what the account did and what was done to it (#191); the entry of an admin's deletion is written after, with the name until the round ends (#541)",
   },
   {
     table: 'suspensions',
-    how: 'cascade',
-    why: 'the suspension of the account',
+    handling: 'cascade',
+    reason: 'the suspension of the account',
   },
   {
     table: 'player_activity',
-    how: 'cascade',
-    why: 'the activity of the account',
+    handling: 'cascade',
+    reason: 'the activity of the account',
   },
-  { table: 'bot_checks', how: 'cascade', why: 'the bot check of the account' },
+  {
+    table: 'bot_checks',
+    handling: 'cascade',
+    reason: 'the bot check of the account',
+  },
 ] satisfies readonly AccountDeletion[];

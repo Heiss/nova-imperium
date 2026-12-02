@@ -92,7 +92,7 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'debris',
-    how: 'keepAnonymised',
-    why: 'fields of wreckage at a position, no account in them',
+    handling: 'keepAnonymised',
+    reason: 'fields of wreckage at a position, no account in them',
   },
 ] satisfies readonly AccountDeletion[];

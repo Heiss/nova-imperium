@@ -15,7 +15,7 @@ interface StoredMessage {
 
 /** The push of a server message that still waits. */
 interface WaitingPush {
-  row: number;
+  entry: number;
   body: string;
 }
 
@@ -31,14 +31,14 @@ export interface Announcements {
 }
 
 class SqliteAnnouncements implements Announcements {
-  private readonly db: Db;
-  constructor(db: Db) {
-    this.db = db;
+  private readonly database: Db;
+  constructor(database: Db) {
+    this.database = database;
   }
 
   messages(title: string): StoredMessage[] {
     return readRows(
-      this.db
+      this.database
         .prepare(
           "SELECT id, user_id AS user, body FROM reports WHERE type = 'info' AND title = ?",
         )
@@ -48,29 +48,29 @@ class SqliteAnnouncements implements Announcements {
   }
 
   setMessage(user: string, id: string, body: string): void {
-    this.db
+    this.database
       .prepare('UPDATE reports SET body = ? WHERE id = ? AND user_id = ?')
       .run(body, id, user);
   }
 
   pushes(topic: string): WaitingPush[] {
     return readRows(
-      this.db
-        .prepare('SELECT rowid AS row, body FROM push_jobs WHERE topic = ?')
+      this.database
+        .prepare('SELECT rowid AS entry, body FROM push_jobs WHERE topic = ?')
         .all(topic),
-      { row: 'number', body: 'string' },
+      { entry: 'number', body: 'string' },
     );
   }
 
-  setPush(row: number, body: string): void {
-    this.db
+  setPush(record: number, body: string): void {
+    this.database
       .prepare('UPDATE push_jobs SET body = ? WHERE rowid = ?')
-      .run(body, row);
+      .run(body, record);
   }
 }
 
 /** The server messages as the deletion reads them, on `Ctx`. */
 export const repository = {
-  key: 'announcements',
-  make: (db: Db): Announcements => new SqliteAnnouncements(db),
+  ['key']: 'announcements',
+  make: (database: Db): Announcements => new SqliteAnnouncements(database),
 } as const satisfies RepositoryModule;

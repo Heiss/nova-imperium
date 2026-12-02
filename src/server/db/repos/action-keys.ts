@@ -93,7 +93,8 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'action_keys',
-    how: 'cascade',
-    why: 'the stored outcomes of the keys of the account; those of others age out after ten minutes',
+    handling: 'cascade',
+    reason:
+      'the stored outcomes of the keys of the account; those of others age out after ten minutes',
   },
 ] satisfies readonly AccountDeletion[];

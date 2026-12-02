@@ -6,43 +6,43 @@ import { addPlanet, addUser } from '../test-helpers.ts';
 import { asAdmin, start } from '../../test/http.ts';
 
 const ROUTE = '/api/admin/delete-account';
-const ask = { player: 'u_Gone', reason: 'Zweitkonto', name: 'Gone' };
+const asked = { player: 'u_Gone', reason: 'Zweitkonto', name: 'Gone' };
 
 async function admin(mailer?: (m: Mail) => Promise<void>) {
   const logs: string[] = [];
-  const s = await asAdmin({ mailer: mailer ?? null, logs });
-  addUser(s.ctx, 'Gone');
-  addPlanet(s.ctx, 'u_Gone', { p: 7 });
+  const system = await asAdmin({ mailer: mailer ?? null, logs });
+  addUser(system.ctx, 'Gone');
+  addPlanet(system.ctx, 'u_Gone', { ['p']: 7 });
   const audit = () =>
-    s.ctx.db
+    system.ctx.db
       .prepare(
         "SELECT category, action, actor, target, outcome, detail FROM audit_events WHERE action = 'deleteAccount' ORDER BY id",
       )
       .all();
-  return { ...s, logs, audit };
+  return { ...system, logs, audit };
 }
 
 describe('the deletion of an account by the admin (#541)', () => {
   it('deletes, writes the entry with the reason and the name, without the address, and mails the player', async () => {
     const mails: Mail[] = [];
-    const s = await admin(async (m) => void mails.push(m));
-    const res = await s.call('POST', ROUTE, ask);
-    expect(res.status).toBe(200);
-    expect(res.json).toMatchObject({
-      ok: true,
+    const system = await admin(async (member) => void mails.push(member));
+    const response = await system.call('POST', ROUTE, asked);
+    expect(response.status).toBe(200);
+    expect(response.json).toMatchObject({
+      ['ok']: true,
       mail: 'sent',
-      msg: 'Konto von Gone gelöscht; die Mail an den Spieler ist gesendet.',
+      ['msg']: 'Konto von Gone gelöscht; die Mail an den Spieler ist gesendet.',
     });
-    expect((res.json as { state: object }).state).toBeTypeOf('object');
-    expect(s.ctx.players.get('u_Gone')).toBeNull();
+    expect((response.json as { state: object }).state).toBeTypeOf('object');
+    expect(system.ctx.players.get('u_Gone')).toBeNull();
     expect(mails).toEqual([
       {
-        to: 'gone@example.org',
+        ['to']: 'gone@example.org',
         subject: 'Dein Konto bei Nova Imperium wurde gelöscht',
         text: 'Dein Konto bei Nova Imperium wurde von der Spielleitung gelöscht. Grund: Zweitkonto.',
       },
     ]);
-    expect(s.audit()).toEqual([
+    expect(system.audit()).toEqual([
       {
         category: 'admin.write',
         action: 'deleteAccount',
@@ -55,13 +55,16 @@ describe('the deletion of an account by the admin (#541)', () => {
   });
 
   it('records a refusal and keeps the account', async () => {
-    const s = await admin();
-    const res = await s.call('POST', ROUTE, { ...ask, name: 'Falsch' });
-    expect(res.json).toEqual({
+    const system = await admin();
+    const response = await system.call('POST', ROUTE, {
+      ...asked,
+      name: 'Falsch',
+    });
+    expect(response.json).toEqual({
       error: 'Der eingegebene Name stimmt nicht mit dem Spieler überein.',
     });
-    expect(s.ctx.players.get('u_Gone')).not.toBeNull();
-    expect(s.audit()).toEqual([
+    expect(system.ctx.players.get('u_Gone')).not.toBeNull();
+    expect(system.audit()).toEqual([
       expect.objectContaining({ target: 'u_Gone', outcome: 'rejected' }),
     ]);
   });
@@ -72,10 +75,11 @@ describe('the deletion of an account by the admin (#541)', () => {
         .prepare('SELECT recipient, subject, purpose FROM mail_queue')
         .all();
     const quiet = await admin();
-    expect((await quiet.call('POST', ROUTE, ask)).json).toMatchObject({
-      ok: true,
+    expect((await quiet.call('POST', ROUTE, asked)).json).toMatchObject({
+      ['ok']: true,
       mail: 'queued',
-      msg: 'Konto von Gone gelöscht; die Mail an den Spieler wird später noch einmal versucht.',
+      ['msg']:
+        'Konto von Gone gelöscht; die Mail an den Spieler wird später noch einmal versucht.',
     });
     expect(quiet.ctx.players.get('u_Gone')).toBeNull();
     expect(queued()).toEqual([
@@ -87,8 +91,8 @@ describe('the deletion of an account by the admin (#541)', () => {
     ]);
 
     const down = await admin(() => Promise.reject(new Error('smtp down')));
-    expect((await down.call('POST', ROUTE, ask)).json).toMatchObject({
-      ok: true,
+    expect((await down.call('POST', ROUTE, asked)).json).toMatchObject({
+      ['ok']: true,
       mail: 'queued',
     });
     expect(down.ctx.players.get('u_Gone')).toBeNull();
@@ -98,13 +102,13 @@ describe('the deletion of an account by the admin (#541)', () => {
     ).toBe(1);
 
     const mails: Mail[] = [];
-    const none = await admin(async (m) => void mails.push(m));
+    const none = await admin(async (member) => void mails.push(member));
     none.ctx.db
       .prepare("UPDATE users SET email = NULL WHERE id = 'u_Gone'")
       .run();
-    expect((await none.call('POST', ROUTE, ask)).json).toMatchObject({
+    expect((await none.call('POST', ROUTE, asked)).json).toMatchObject({
       mail: 'none',
-      msg: 'Konto von Gone gelöscht; das Konto hatte keine Mail-Adresse.',
+      ['msg']: 'Konto von Gone gelöscht; das Konto hatte keine Mail-Adresse.',
     });
     expect(mails).toEqual([]);
     expect(
@@ -113,20 +117,20 @@ describe('the deletion of an account by the admin (#541)', () => {
   });
 
   it('sends a queued mail with the sweep once the mail works again', async () => {
-    let up = false;
+    let upgrade = false;
     const mails: Mail[] = [];
-    const s = await admin(async (m) => {
-      if (!up) throw new Error('down');
-      mails.push(m);
+    const system = await admin(async (member) => {
+      if (!upgrade) throw new Error('down');
+      mails.push(member);
     });
-    await s.call('POST', ROUTE, ask);
-    up = true;
-    s.app.sweep();
+    await system.call('POST', ROUTE, asked);
+    upgrade = true;
+    system.app.sweep();
     await vi.waitFor(() => expect(mails).toHaveLength(1));
     expect(mails[0]!.to).toBe('gone@example.org');
     await vi.waitFor(() =>
       expect(
-        s.ctx.db
+        system.ctx.db
           .prepare(
             "SELECT category, outcome FROM audit_events WHERE action = 'deleteAccountMail'",
           )
@@ -136,12 +140,12 @@ describe('the deletion of an account by the admin (#541)', () => {
   });
 
   it('writes a failure of the mail queue into the error log', async () => {
-    const s = await admin(async () => undefined);
-    s.ctx.db.exec('DROP TABLE mail_queue');
-    s.app.sweep();
+    const system = await admin(async () => undefined);
+    system.ctx.db.exec('DROP TABLE mail_queue');
+    system.app.sweep();
     await vi.waitFor(() =>
       expect(
-        s.ctx.db
+        system.ctx.db
           .prepare(
             "SELECT kind, action FROM error_events WHERE action = 'mailQueue'",
           )
@@ -151,14 +155,17 @@ describe('the deletion of an account by the admin (#541)', () => {
   });
 
   it('is for admins only', async () => {
-    const s = await start();
-    addUser(s.ctx, 'Anna');
-    addPlanet(s.ctx, 'u_Anna');
-    addUser(s.ctx, 'Gone');
-    await s.call('POST', '/api/login', { name: 'Anna', password: 'secret1' });
-    const res = await s.call('POST', ROUTE, ask);
-    expect(res.status).toBe(400);
-    expect(res.json).toEqual({ error: 'Nur der Admin darf das.' });
-    expect(s.ctx.players.get('u_Gone')).not.toBeNull();
+    const system = await start();
+    addUser(system.ctx, 'Anna');
+    addPlanet(system.ctx, 'u_Anna');
+    addUser(system.ctx, 'Gone');
+    await system.call('POST', '/api/login', {
+      name: 'Anna',
+      password: 'secret1',
+    });
+    const response = await system.call('POST', ROUTE, asked);
+    expect(response.status).toBe(400);
+    expect(response.json).toEqual({ error: 'Nur der Admin darf das.' });
+    expect(system.ctx.players.get('u_Gone')).not.toBeNull();
   });
 });

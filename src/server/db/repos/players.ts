@@ -194,8 +194,8 @@ class SqlitePlayers implements Players {
       .changes;
   }
 
-  delete(uid: string): void {
-    this.db.prepare('DELETE FROM users WHERE id = ?').run(uid);
+  delete(userId: string): void {
+    this.db.prepare('DELETE FROM users WHERE id = ?').run(userId);
   }
 
   markActive(uid: string, at: number): void {
@@ -223,10 +223,14 @@ export const roundReset = [
 
 /** What the deletion of an account does to the tables of this module (#578). */
 export const accountDeletion = [
-  { table: 'sessions', how: 'cascade', why: 'the sessions of the account' },
+  {
+    table: 'sessions',
+    handling: 'cascade',
+    reason: 'the sessions of the account',
+  },
   {
     table: 'user_research',
-    how: 'cascade',
-    why: 'the research of the account',
+    handling: 'cascade',
+    reason: 'the research of the account',
   },
 ] satisfies readonly AccountDeletion[];

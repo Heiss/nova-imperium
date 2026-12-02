@@ -483,21 +483,21 @@ describe('no fuel back for unused holding hours (#55, owner, 2026-11-19)', () =>
   }
 
   it('names the guest and the host in its reports, the guest alone when the place is gone (#578)', () => {
-    const { ctx, f } = launched();
-    expect(partiesOf(ctx, f)).toEqual(['u_Anna', 'u_Bert']);
+    const { ctx: context, f: file } = launched();
+    expect(partiesOf(context, file)).toEqual(['u_Anna', 'u_Bert']);
     const report = () =>
-      ctx.reports.ofPlayer('u_Anna')[0] as unknown as {
+      context.reports.ofPlayer('u_Anna')[0] as unknown as {
         participants: string[];
       };
-    sendHome(ctx, { ...f });
+    sendHome(context, { ...file });
     expect(report().participants).toEqual(['u_Anna', 'u_Bert']);
-    endNotAllowed(ctx, { ...f }, 'bond');
+    endNotAllowed(context, { ...file }, 'bond');
     expect(report().participants).toEqual(['u_Anna', 'u_Bert']);
-    const gone = { ...f, to: 'p9_9_9', id: 'gone' };
-    expect(partiesOf(ctx, gone)).toEqual(['u_Anna']);
-    sendHome(ctx, gone);
+    const gone = { ...file, ['to']: 'p9_9_9', id: 'gone' };
+    expect(partiesOf(context, gone)).toEqual(['u_Anna']);
+    sendHome(context, gone);
     expect(report().participants).toEqual(['u_Anna']);
-    endNotAllowed(ctx, { ...gone }, 'bond');
+    endNotAllowed(context, { ...gone }, 'bond');
     expect(report().participants).toEqual(['u_Anna']);
   });
 

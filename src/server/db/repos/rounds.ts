@@ -314,18 +314,18 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'rounds',
-    how: 'keepAnonymised',
-    why: 'the archive of the rounds, no account in it',
+    handling: 'keepAnonymised',
+    reason: 'the archive of the rounds, no account in it',
   },
   {
     table: 'round_events',
-    how: 'keepAnonymised',
-    why: 'the events of the rounds name seats, not accounts',
+    handling: 'keepAnonymised',
+    reason: 'the events of the rounds name seats, not accounts',
   },
   {
     table: 'round_participants',
-    how: 'keepAnonymised',
+    handling: 'keepAnonymised',
     holds: { player: 'id', name: 'name' },
-    why: `the trigger round_participants_deleted_account makes the seat „${DELETED_PLAYER}“ (round archive D4)`,
+    reason: `the trigger round_participants_deleted_account makes the seat „${DELETED_PLAYER}“ (round archive D4)`,
   },
 ] satisfies readonly AccountDeletion[];

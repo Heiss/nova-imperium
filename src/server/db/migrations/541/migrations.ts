@@ -13,7 +13,7 @@ import type { Migration } from '../../migration-files.ts';
 const migrations: Migration[] = [
   {
     id: '20261201T0700-mail-queue',
-    sql: `
+    ['sql']: `
     CREATE TABLE mail_queue (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       recipient TEXT NOT NULL,

@@ -133,5 +133,9 @@ export const roundReset = [{ keeps: ['totp'] }] satisfies readonly RoundReset[];
 
 /** What the deletion of an account does to the tables of this module (#578). */
 export const accountDeletion = [
-  { table: 'totp', how: 'cascade', why: 'the authenticator of the account' },
+  {
+    table: 'totp',
+    handling: 'cascade',
+    reason: 'the authenticator of the account',
+  },
 ] satisfies readonly AccountDeletion[];

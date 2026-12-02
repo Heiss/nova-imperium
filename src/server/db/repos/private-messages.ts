@@ -415,22 +415,22 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'private_messages',
-    how: 'setNull',
-    why: 'a conversation stays for the other player; the account leaves it',
+    handling: 'setNull',
+    reason: 'a conversation stays for the other player; the account leaves it',
   },
   {
     table: 'message_reports',
-    how: 'setNull',
-    why: 'a reported message stays for the admin; the account leaves it',
+    handling: 'setNull',
+    reason: 'a reported message stays for the admin; the account leaves it',
   },
   {
     table: 'message_blocks',
-    how: 'cascade',
-    why: 'the blocks of and against the account',
+    handling: 'cascade',
+    reason: 'the blocks of and against the account',
   },
   {
     table: 'message_options',
-    how: 'cascade',
-    why: 'the message options of the account',
+    handling: 'cascade',
+    reason: 'the message options of the account',
   },
 ] satisfies readonly AccountDeletion[];

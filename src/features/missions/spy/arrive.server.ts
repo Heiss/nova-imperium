@@ -104,9 +104,17 @@ function warn(
  * The players a spy report names (#578): the spy, the owner and the owners
  * of the fleets it shows apart, taken before a battle can destroy them.
  */
-function namedBy(ctx: Ctx, f: Fleet, t: Planet, shown: object): string[] {
-  const held = 'held' in shown ? heldAt(ctx, t.id).map((h) => h.owner) : [];
-  return [...new Set([f.owner, t.owner, ...held])];
+function namedBy(
+  context: Ctx,
+  file: Fleet,
+  token: Planet,
+  shown: object,
+): string[] {
+  const held =
+    'held' in shown
+      ? heldAt(context, token.id).map((header) => header.owner)
+      : [];
+  return [...new Set([file.owner, token.owner, ...held])];
 }
 
 export function onArrive(ctx: Ctx, f: Fleet, at: Arrival): void {

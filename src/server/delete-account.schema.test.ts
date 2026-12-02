@@ -27,7 +27,7 @@ vi.mock('node:crypto', async (original) =>
 const GONE = { id: 'u_Gone', name: 'Gone', email: 'gone@example.org' };
 
 const declared = (): Map<string, AccountDeletion> =>
-  new Map(declarationsOf(ACCOUNT_DELETIONS).map((d) => [d.table, d]));
+  new Map(declarationsOf(ACCOUNT_DELETIONS).map((data) => [data.table, data]));
 
 /** The value a column that holds the player gets in the marked row. */
 function holder(table: string, column: string): unknown {
@@ -38,8 +38,8 @@ function holder(table: string, column: string): unknown {
 }
 
 /** A condition that a row of `table` holds the deleted account. */
-function holdsAccount(db: Db, table: string, holds: Holds): string {
-  const terms = linksOf(db, table)
+function holdsAccount(database: Db, table: string, holds: Holds): string {
+  const terms = linksOf(database, table)
     .filter((link) => link.table === 'users')
     .map((link) => `${link.from} = @id`);
   for (const [column, kind] of Object.entries(holds))
@@ -57,34 +57,35 @@ function holdsAccount(db: Db, table: string, holds: Holds): string {
  * so only the columns that hold a player without a link name it.
  */
 function world(others = false) {
-  const ctx = testCtx();
-  const gone = addUser(ctx, 'Gone');
-  ctx.db
+  const context = testCtx();
+  const gone = addUser(context, 'Gone');
+  context.db
     .prepare('UPDATE users SET email = ? WHERE id = ?')
     .run(GONE.email, gone.id);
-  const stay = addUser(ctx, 'Stay');
-  addPlanet(ctx, gone.id, { p: 4 });
-  addPlanet(ctx, stay.id, { p: 9 });
-  seedMarkers(ctx.db, others ? stay.id : gone.id, holder);
-  return { ctx, gone: ctx.players.get(gone.id)!, stay };
+  const stay = addUser(context, 'Stay');
+  addPlanet(context, gone.id, { ['p']: 4 });
+  addPlanet(context, stay.id, { ['p']: 9 });
+  seedMarkers(context.db, others ? stay.id : gone.id, holder);
+  return { context: context, gone: context.players.get(gone.id)!, stay };
 }
 
 /** The tables, besides the accounts themselves, that still hold the deleted account. */
-function holding(db: Db): string[] {
-  const all = declared();
-  return tablesOf(db).filter((table) => {
-    const where = holdsAccount(db, table, all.get(table)?.holds ?? {});
+function holding(database: Db): string[] {
+  const rows = declared();
+  return tablesOf(database).filter((table) => {
+    const where = holdsAccount(database, table, rows.get(table)?.holds ?? {});
     return (
-      db.prepare(`SELECT 1 FROM ${table} WHERE ${where} LIMIT 1`).get(GONE) !==
-      undefined
+      database
+        .prepare(`SELECT 1 FROM ${table} WHERE ${where} LIMIT 1`)
+        .get(GONE) !== undefined
     );
   });
 }
 
 describe('the deletion of an account over the whole schema (#578)', () => {
   it('has one declaration for every table of the schema', () => {
-    const { ctx } = world();
-    const tables = tablesOf(ctx.db);
+    const { context: context } = world();
+    const tables = tablesOf(context.db);
     const missing = tables.filter((table) => !declared().has(table));
     expect(
       missing.map(
@@ -100,22 +101,22 @@ describe('the deletion of an account over the whole schema (#578)', () => {
     ['the columns that hold it without a link', true],
   ])(
     'leaves no row of the account, named by %s, but in a table that keeps it until the round ends',
-    (_, others) => {
-      const { ctx, gone } = world(others);
+    (_unused, others) => {
+      const { context: context, gone } = world(others);
       // Many tables hold the account before.
-      expect(holding(ctx.db).length).toBeGreaterThan(others ? 5 : 20);
-      deleteAccount(ctx, gone, 'secret1');
+      expect(holding(context.db).length).toBeGreaterThan(others ? 5 : 20);
+      deleteAccount(context, gone, 'secret1');
       const kept = (table: string) =>
-        declared().get(table)?.how === 'keepUntilRoundEnd';
+        declared().get(table)?.handling === 'keepUntilRoundEnd';
       expect(
-        holding(ctx.db)
+        holding(context.db)
           .filter((table) => !kept(table))
           .map(
             (table) =>
               `table ${table} still holds a row of the deleted account; declare accountDeletion in its module`,
           ),
       ).toEqual([]);
-      expect(ctx.players.get(gone.id)).toBeNull();
+      expect(context.players.get(gone.id)).toBeNull();
     },
   );
 
@@ -134,8 +135,8 @@ describe('the deletion of an account over the whole schema (#578)', () => {
     };
     const found = Object.fromEntries(
       [...declared().values()]
-        .filter((d) => d.holds !== undefined)
-        .map((d) => [d.table, d.holds]),
+        .filter((data) => data.holds !== undefined)
+        .map((data) => [data.table, data.holds]),
     );
     expect(found).toEqual(HOLDS);
   });
@@ -152,8 +153,8 @@ describe('the deletion of an account over the whole schema (#578)', () => {
       'keepAnonymised',
     ];
     const unknown = [...declared().values()]
-      .filter((d) => !ways.includes(d.how))
-      .map((d) => `${d.table}: ${d.how}`);
+      .filter((data) => !ways.includes(data.handling))
+      .map((data) => `${data.table}: ${data.handling}`);
     expect(unknown).toEqual([]);
   });
 
@@ -161,21 +162,21 @@ describe('the deletion of an account over the whole schema (#578)', () => {
     // The text is what a reader of the module learns of the deletion: a
     // declaration with an empty one, or only a word, tells nothing.
     const thin = [...declared().values()]
-      .filter((d) => d.why.trim().split(/\s+/).length < 2)
-      .map((d) => d.table);
+      .filter((data) => data.reason.trim().split(/\s+/).length < 2)
+      .map((data) => data.table);
     expect(thin).toEqual([]);
   });
 
   it('keeps the rows of the other player', () => {
-    const { ctx, gone, stay } = world();
-    deleteAccount(ctx, gone, 'secret1');
-    expect(ctx.players.get(stay.id)).not.toBeNull();
-    expect(ctx.planets.home(stay.id)).not.toBeNull();
+    const { context: context, gone, stay } = world();
+    deleteAccount(context, gone, 'secret1');
+    expect(context.players.get(stay.id)).not.toBeNull();
+    expect(context.planets.home(stay.id)).not.toBeNull();
   });
 });
 
 describe('the declarations (#578)', () => {
-  const one = (
+  const first = (
     name: string,
     ...list: AccountDeletion[]
   ): (typeof ACCOUNT_DELETIONS)[number] =>
@@ -184,8 +185,8 @@ describe('the declarations (#578)', () => {
   it('throw for a table declared twice, naming both files', () => {
     expect(() =>
       declarationsOf([
-        one('a', { table: 't', how: 'cascade', why: '' }),
-        one('b', { table: 't', how: 'keepAnonymised', why: '' }),
+        first('a', { table: 't', handling: 'cascade', reason: '' }),
+        first('b', { table: 't', handling: 'keepAnonymised', reason: '' }),
       ]),
     ).toThrow(
       'account deletion table "t" is defined in src/server/a.ts and in src/server/b.ts.',
@@ -195,19 +196,19 @@ describe('the declarations (#578)', () => {
   it('throw for an order used twice and for a name that is no table or column', () => {
     expect(() =>
       declarationsOf([
-        one('a', {
+        first('a', {
           table: 't',
-          how: 'deleteWhere',
+          handling: 'deleteWhere',
           order: 1,
           where: '1',
-          why: '',
+          reason: '',
         }),
-        one('b', {
+        first('b', {
           table: 'u',
-          how: 'deleteWhere',
+          handling: 'deleteWhere',
           order: 1,
           where: '1',
-          why: '',
+          reason: '',
         }),
       ]),
     ).toThrow(
@@ -215,73 +216,87 @@ describe('the declarations (#578)', () => {
     );
     expect(() =>
       declarationsOf([
-        one('a', { table: 't; DROP TABLE x', how: 'cascade', why: '' }),
+        first('a', {
+          table: 't; DROP TABLE x',
+          handling: 'cascade',
+          reason: '',
+        }),
       ]),
     ).toThrow(
       'src/server/a.ts: "t; DROP TABLE x" is not a table or column name.',
     );
     expect(() =>
       declarationsOf([
-        one('a', { table: 't', how: 'setNull', columns: ['a b'], why: '' }),
+        first('a', {
+          table: 't',
+          handling: 'setNull',
+          columns: ['a b'],
+          reason: '',
+        }),
       ]),
     ).toThrow('src/server/a.ts: "a b" is not a table or column name.');
     expect(() =>
       declarationsOf([
-        one('a', {
+        first('a', {
           table: 't',
-          how: 'cascade',
+          handling: 'cascade',
           holds: { 'x-y': 'id' },
-          why: '',
+          reason: '',
         }),
       ]),
     ).toThrow('src/server/a.ts: "x-y" is not a table or column name.');
   });
 
   it('run the deletions by their order, then the columns set to NULL', () => {
-    const ctx = testCtx();
-    const db = ctx.db;
-    db.exec(`
+    const context = testCtx();
+    const database = context.db;
+    database.exec(`
       CREATE TABLE da (who TEXT); CREATE TABLE db2 (who TEXT); CREATE TABLE dc (who TEXT, mail TEXT);
       INSERT INTO da VALUES ('u_X'), ('u_Y');
       INSERT INTO db2 VALUES ('u_X');
       INSERT INTO dc VALUES ('u_X', 'x@example.org'), ('u_Y', 'x@example.org');
     `);
     const seen: string[] = [];
-    const prepare = db.prepare.bind(db);
-    db.prepare = ((sql: string) => (seen.push(sql), prepare(sql))) as never;
+    const prepare = database.prepare.bind(database);
+    database.prepare = ((query: string) => (
+      seen.push(query),
+      prepare(query)
+    )) as never;
     runDeletion(
-      db,
+      database,
       [
-        one(
+        first(
           'late',
           {
             table: 'db2',
-            how: 'deleteWhere',
+            handling: 'deleteWhere',
             order: 20,
             where: 'who = @id',
-            why: '',
+            reason: '',
           },
-          { table: 'dc', how: 'setNull', columns: ['who'], why: '' },
+          { table: 'dc', handling: 'setNull', columns: ['who'], reason: '' },
         ),
-        one('early', {
+        first('early', {
           table: 'da',
-          how: 'deleteWhere',
+          handling: 'deleteWhere',
           order: 10,
           where: 'who = @id',
-          why: '',
+          reason: '',
         }),
       ],
       { id: 'u_X', name: 'X', email: 'x@example.org' },
     );
-    delete (db as Partial<Db>).prepare;
+    delete (database as Partial<Db>).prepare;
     expect(seen).toEqual([
       'DELETE FROM da WHERE who = @id',
       'DELETE FROM db2 WHERE who = @id',
       'UPDATE dc SET who = NULL WHERE who = ?',
     ]);
-    expect(db.prepare('SELECT who FROM da').pluck().all()).toEqual(['u_Y']);
-    expect(db.prepare('SELECT who FROM dc ORDER BY who').pluck().all()).toEqual(
-      [null, 'u_Y'],
-    );
+    expect(database.prepare('SELECT who FROM da').pluck().all()).toEqual([
+      'u_Y',
+    ]);
+    expect(
+      database.prepare('SELECT who FROM dc ORDER BY who').pluck().all(),
+    ).toEqual([null, 'u_Y']);
   });
 });

@@ -110,16 +110,16 @@ function turnHome(ctx: Ctx, f: Fleet, at: number = ctx.now()): void {
  * The players a report about the hold `f` concerns (#578): its guest and,
  * while the place is there, its host, whoever of them the report names.
  */
-export function partiesOf(ctx: Ctx, f: Fleet): string[] {
-  const host = ctx.planets.get(f.to)?.owner;
-  return host === undefined ? [f.owner] : [f.owner, host];
+export function partiesOf(context: Ctx, file: Fleet): string[] {
+  const host = context.planets.get(file.to)?.owner;
+  return host === undefined ? [file.owner] : [file.owner, host];
 }
 
 /** An info report about a hold to `uid`, pushed under „Wachen“ (#440, 243b and 283a). */
 function holdReport(
   ctx: Ctx,
   uid: string,
-  f: Fleet,
+  file: Fleet,
   at: number,
   title: string,
   text: string,
@@ -127,7 +127,7 @@ function holdReport(
   addReport(
     ctx,
     uid,
-    { time: at, type: 'info', title, text, participants: partiesOf(ctx, f) },
+    { time: at, type: 'info', title, text, participants: partiesOf(ctx, file) },
     { topic: 'holds' },
   );
 }

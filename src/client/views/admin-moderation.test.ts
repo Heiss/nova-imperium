@@ -14,16 +14,17 @@ const html = () =>
   );
 
 const show = (admin: number) => {
-  panels.tab = 'players';
-  panels.record = {
-    person: { id: 'u_Anna', name: 'Anna', admin } as PlayerStats,
-    detail: { days: [], suspension: null, planets: [] },
-  };
+  Object.assign(panels, {
+    ['tab']: 'players',
+    record: {
+      person: { id: 'u_Anna', name: 'Anna', admin } as PlayerStats,
+      detail: { days: [], suspension: null, planets: [] },
+    },
+  });
 };
 
 afterEach(() => {
-  panels.record = null;
-  panels.tab = 'events';
+  Object.assign(panels, { record: null, ['tab']: 'events' });
 });
 
 describe('the form „Eingriff“ (#541)', () => {

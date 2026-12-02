@@ -42,5 +42,9 @@ export const roundReset = [
 
 /** What the deletion of an account does to the tables of this module (#578). */
 export const accountDeletion = [
-  { table: 'push_off', how: 'cascade', why: 'the push options of the account' },
+  {
+    table: 'push_off',
+    handling: 'cascade',
+    reason: 'the push options of the account',
+  },
 ] satisfies readonly AccountDeletion[];

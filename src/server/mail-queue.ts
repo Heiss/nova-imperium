@@ -15,8 +15,8 @@ export const RETRY_MS = 60 * 60_000;
 export const GIVE_UP_MS = 7 * DAY;
 
 /** Puts a mail into the queue, to be tried at the next sweep. */
-export function queueMail(ctx: Ctx, mail: Mail, purpose: string): void {
-  ctx.mailQueue.add(mail, purpose, ctx.now());
+export function queueMail(context: Ctx, mail: Mail, purpose: string): void {
+  context.mailQueue.append(mail, purpose, context.now());
 }
 
 /** What one sweep of the queue did. */
@@ -33,48 +33,48 @@ const entry = (purpose: string) => ({
 
 /** Tries every due mail once; without a mailer each waits on. */
 export async function sendQueued(
-  ctx: Ctx,
+  context: Ctx,
   mailer: Mailer | null,
 ): Promise<QueueResult> {
-  const now = ctx.now();
-  const rows = ctx.mailQueue.claim(now, now + RETRY_MS);
+  const current = context.now();
+  const rows = context.mailQueue.claim(current, current + RETRY_MS);
   const result: QueueResult = { sent: 0, waiting: 0, given: 0 };
-  for (const r of rows) {
+  for (const queued of rows) {
     if (mailer) {
       // Called outside the try: only a refusal of the SMTP server counts as
       // not sent, never a fault of this code.
       const pending = mailer({
-        to: r.recipient,
-        subject: r.subject,
-        text: r.text,
+        ['to']: queued.recipient,
+        subject: queued.subject,
+        text: queued.text,
       });
       try {
         await pending;
       } catch {
-        notSent(ctx, r, now, result);
+        notSent(context, queued, current, result);
         continue;
       }
-      ctx.mailQueue.remove(r.id);
-      record(ctx, entry(r.purpose));
+      context.mailQueue.remove(queued.id);
+      record(context, entry(queued.purpose));
       result.sent++;
-    } else notSent(ctx, r, now, result);
+    } else notSent(context, queued, current, result);
   }
   return result;
 }
 
 /** A mail that did not go out: given up after a week, else it waits an hour. */
 function notSent(
-  ctx: Ctx,
-  r: QueuedMail,
-  now: number,
+  context: Ctx,
+  queued: QueuedMail,
+  current: number,
   result: QueueResult,
 ): void {
-  if (now - r.created >= GIVE_UP_MS) {
-    ctx.mailQueue.remove(r.id);
-    record(ctx, entry(r.purpose), 'error');
+  if (current - queued.created >= GIVE_UP_MS) {
+    context.mailQueue.remove(queued.id);
+    record(context, entry(queued.purpose), 'error');
     result.given++;
   } else {
-    ctx.mailQueue.retry(r.id, now + RETRY_MS);
+    context.mailQueue.retry(queued.id, current + RETRY_MS);
     result.waiting++;
   }
 }

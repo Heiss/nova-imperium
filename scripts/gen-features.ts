@@ -597,18 +597,18 @@ export function generateRoundResets(dir: string): boolean {
 }
 
 /** The files of the server folder that export `accountDeletion` (#578). */
-export const scanAccountDeletions = (dir: string): string[] =>
-  scanExporting(dir, ACCOUNT_DELETION_EXPORT);
+export const scanAccountDeletions = (directory: string): string[] =>
+  scanExporting(directory, ACCOUNT_DELETION_EXPORT);
 
 /** The source of the list of the account deletions (#578). */
 export const renderAccountDeletions = (files: string[]): string =>
   renderFeatureList(files, 'accountDeletion', 'ACCOUNT_DELETIONS');
 
 /** Writes the list of the account deletions when it changed; true if it did. */
-export function generateAccountDeletions(dir: string): boolean {
+export function generateAccountDeletions(directory: string): boolean {
   return write(
-    join(dir, ACCOUNT_DELETION_FILE),
-    renderAccountDeletions(scanAccountDeletions(dir)),
+    join(directory, ACCOUNT_DELETION_FILE),
+    renderAccountDeletions(scanAccountDeletions(directory)),
   );
 }
 

@@ -357,13 +357,13 @@ export const roundReset = [
 export const accountDeletion = [
   {
     table: 'achievement_progress',
-    how: 'cascade',
-    why: 'the progress of the account',
+    handling: 'cascade',
+    reason: 'the progress of the account',
   },
   {
     table: 'achievement_claims',
-    how: 'cascade',
-    why: 'its claimed achievements',
+    handling: 'cascade',
+    reason: 'its claimed achievements',
   },
-  { table: 'daily_rewards', how: 'cascade', why: 'its daily rewards' },
+  { table: 'daily_rewards', handling: 'cascade', reason: 'its daily rewards' },
 ] satisfies readonly AccountDeletion[];

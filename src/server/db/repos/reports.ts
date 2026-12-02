@@ -91,11 +91,12 @@ export const repository = {
 export const accountDeletion = [
   {
     table: 'reports',
-    how: 'deleteWhere',
+    handling: 'deleteWhere',
     order: 10,
     where: `EXISTS
   (SELECT 1 FROM json_each(CASE WHEN json_valid(body) THEN body END, '$.participants') WHERE value = @id)`,
     holds: { body: 'participants' },
-    why: 'the reports of the account go by cascade; a report of another player that names it, by its participants only (owner, 2026-12-01)',
+    reason:
+      'the reports of the account go by cascade; a report of another player that names it, by its participants only (owner, 2026-12-01)',
   },
 ] satisfies readonly AccountDeletion[];

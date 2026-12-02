@@ -1,6 +1,6 @@
 // The name of a deleted account in the admin's server messages (#590).
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import fastCheck from 'fast-check';
 import {
   ANNOUNCEMENT_TITLE,
   ANNOUNCEMENT_TOPIC,
@@ -30,8 +30,8 @@ describe('withoutName (#590)', () => {
       ['AnnaAnna Anna', `AnnaAnna ${DELETED_PLAYER}`],
       ['', ''],
     ];
-    for (const [text, out] of cases)
-      expect(withoutName(text, 'Anna')).toBe(out);
+    for (const [text, result] of cases)
+      expect(withoutName(text, 'Anna')).toBe(result);
   });
 
   it('takes a name with signs of a pattern literally', () => {
@@ -85,8 +85,8 @@ describe('withoutName (#590)', () => {
   });
 
   it('leaves a text without the name alone, and an empty name changes nothing', () => {
-    fc.assert(
-      fc.property(fc.string(), (text) => {
+    fastCheck.assert(
+      fastCheck.property(fastCheck.string(), (text) => {
         expect(withoutName(text, '')).toBe(text);
         const without = text.replaceAll(/q/gi, '');
         expect(withoutName(without, 'Q')).toBe(without);
@@ -97,81 +97,82 @@ describe('withoutName (#590)', () => {
 
 describe('forgetNameInAnnouncements (#590)', () => {
   const setup = () => {
-    const ctx = testCtx();
-    const anna = addUser(ctx, 'Anna');
-    ctx.db
+    const context = testCtx();
+    const anna = addUser(context, 'Anna');
+    context.db
       .prepare("INSERT INTO push_subscriptions VALUES ('e', ?, 'k', 'a')")
       .run(anna.id);
-    let seq = 0;
+    let sequence = 0;
     const report = (id: string, body: string): void => {
-      ctx.db
+      context.db
         .prepare(
           "INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES (?, ?, 1, ?, 'info', ?, ?)",
         )
-        .run(id, anna.id, ++seq, ANNOUNCEMENT_TITLE, body);
+        .run(id, anna.id, ++sequence, ANNOUNCEMENT_TITLE, body);
     };
-    const job = (key: string, body: string): void => {
-      ctx.db
+    const task = (name: string, body: string): void => {
+      context.db
         .prepare(
           "INSERT INTO push_jobs (endpoint, kind, event_key, due, retry_at, body, topic) VALUES ('e', 'announcement', ?, 0, 0, ?, ?)",
         )
-        .run(key, body, ANNOUNCEMENT_TOPIC);
+        .run(name, body, ANNOUNCEMENT_TOPIC);
     };
     const bodyOf = (id: string): string =>
       (
-        ctx.db.prepare('SELECT body FROM reports WHERE id = ?').get(id) as {
+        context.db.prepare('SELECT body FROM reports WHERE id = ?').get(id) as {
           body: string;
         }
       ).body;
     const changes = (): number =>
-      (ctx.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n;
-    return { ctx, report, job, bodyOf, changes };
+      (context.db.prepare('SELECT total_changes() AS n').get() as { n: number })
+        .n;
+    return { context: context, report, task: task, bodyOf, changes };
   };
 
   it('rewrites the text of a report and the body of a waiting push that name the account', () => {
-    const { ctx, report, job, bodyOf } = setup();
+    const { context: context, report, task: task, bodyOf } = setup();
     report('named', '{"text": "Hallo Anna!", "x": 1}');
-    job('k1', 'Servernachricht: Hallo Anna!');
-    forgetNameInAnnouncements(ctx.announcements, 'Anna');
+    task('k1', 'Servernachricht: Hallo Anna!');
+    forgetNameInAnnouncements(context.announcements, 'Anna');
     expect(JSON.parse(bodyOf('named'))).toEqual({
       text: `Hallo ${DELETED_PLAYER}!`,
-      x: 1,
+      ['x']: 1,
     });
-    expect(ctx.db.prepare('SELECT body FROM push_jobs').get()).toEqual({
+    expect(context.db.prepare('SELECT body FROM push_jobs').get()).toEqual({
       body: `Servernachricht: Hallo ${DELETED_PLAYER}!`,
     });
   });
 
   it('finds the name in any case in a report and in a waiting push (#618)', () => {
-    const { ctx, report, job, bodyOf } = setup();
+    const { context: context, report, task: task, bodyOf } = setup();
     report('lower', '{"text": "Hallo anna und ANNA"}');
-    job('k3', 'Servernachricht: Hallo ANNA');
-    forgetNameInAnnouncements(ctx.announcements, 'Anna');
+    task('k3', 'Servernachricht: Hallo ANNA');
+    forgetNameInAnnouncements(context.announcements, 'Anna');
     expect(JSON.parse(bodyOf('lower'))).toEqual({
       text: `Hallo ${DELETED_PLAYER} und ${DELETED_PLAYER}`,
     });
-    expect(ctx.db.prepare('SELECT body FROM push_jobs').get()).toEqual({
+    expect(context.db.prepare('SELECT body FROM push_jobs').get()).toEqual({
       body: `Servernachricht: Hallo ${DELETED_PLAYER}`,
     });
   });
 
   it('does not write a report or a push in which the name is only part of a word', () => {
-    const { ctx, report, job, bodyOf, changes } = setup();
+    const { context: context, report, task: task, bodyOf, changes } = setup();
     report('part', '{"text": "Annabell grüßt"}');
-    job('k2', 'Servernachricht: Annabell grüßt');
+    task('k2', 'Servernachricht: Annabell grüßt');
     const before = changes();
-    forgetNameInAnnouncements(ctx.announcements, 'Anna');
+    forgetNameInAnnouncements(context.announcements, 'Anna');
     expect(changes()).toBe(before);
     expect(bodyOf('part')).toBe('{"text": "Annabell grüßt"}');
   });
 
   it('skips a report without a text, even when the name stands elsewhere in it', () => {
-    const { ctx, report, bodyOf, changes } = setup();
+    const { context: context, report, bodyOf, changes } = setup();
     report('notext', '{"note": "Anna"}');
     report('number', '{"text": 5, "note": "Anna"}');
     const before = changes();
     expect(() =>
-      forgetNameInAnnouncements(ctx.announcements, 'Anna'),
+      forgetNameInAnnouncements(context.announcements, 'Anna'),
     ).not.toThrow();
     expect(changes()).toBe(before);
     expect(bodyOf('notext')).toBe('{"note": "Anna"}');
