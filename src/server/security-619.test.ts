@@ -12,6 +12,7 @@ import {
   issueAppLogin,
   issueLoginCode,
   purgeAccountTokens,
+  resendLoginCode,
 } from './account-security.ts';
 import { GameError } from './game/context.ts';
 import { addUser, testCtx } from './test-helpers.ts';
@@ -76,6 +77,31 @@ describe('#619 1: the second factor is no brute force target', () => {
     wrongCodes(ctx, id, 5);
     wrongCodes(ctx, id, 4);
     expect(() => issueLoginCode(ctx, id)).not.toThrow();
+  });
+
+  it('keeps failures that are less than a day old', () => {
+    const ctx = testCtx();
+    const { id } = addUser(ctx, 'Pilot');
+    wrongCodes(ctx, id, 5);
+    wrongCodes(ctx, id, 4);
+    ctx.clock.t += 24 * 60 * MINUTE - 1;
+    const challenge = issueLoginCode(ctx, id).challenge;
+    expect(() => completeLogin(ctx, challenge, WRONG)).toThrow(CodeLocked);
+  });
+
+  it('sends no new code to a locked account', () => {
+    const ctx = testCtx();
+    const { id } = addUser(ctx, 'Pilot');
+    const { challenge } = issueLoginCode(ctx, id);
+    ctx.clock.t += 60_000;
+    ctx.db
+      .prepare(
+        'INSERT INTO login_failures (user_id, failures, at, locked_until) VALUES (?, 0, ?, ?)',
+      )
+      .run(id, ctx.clock.t, ctx.clock.t + MINUTE);
+    expect(() => resendLoginCode(ctx, challenge)).toThrow(
+      new GameError(CODE_LOCKED),
+    );
   });
 
   it('forgets failures older than a day, and purges what is over', () => {
