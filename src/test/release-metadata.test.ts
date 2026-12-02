@@ -27,6 +27,8 @@ const READERS: Record<string, string> = {
     '„Neuigkeiten“ against CHANGELOG.md (runs every night)',
   'scripts/already-tested.ts': 'the list of the metadata files itself',
   'scripts/changelog.ts': 'writes the section and VERSION, checks fragments',
+  'scripts/night-proof.ts':
+    'a comment: the release files that the complete night run is reused for (#655)',
   'scripts/release-pr.sh': 'builds the release pull request',
   'scripts/release.sh': 'tags the version in VERSION',
   'scripts/security-hotfix.ts': 'writes the fragment of a security hotfix',

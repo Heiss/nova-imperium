@@ -33,6 +33,7 @@ const budgets = (over: Partial<Budgets> = {}): Budgets => ({
     heavyMs: 80,
   },
   bundle: { 'app.js': 1000, 'assets/A.js': 100 },
+  ciTime: { prMinutes: 6 },
   ...over,
 });
 
@@ -148,11 +149,11 @@ describe('the ratchet of the budgets (#555)', () => {
     ).toEqual([]);
     // A base from before the heavier universe has no budget for it: no raise.
     const before = budgets();
-    const old = {
+    const earlier = {
       ...before,
       state: { plain: before.state.plain, shown: before.state.shown, ms: 40 },
     } as unknown as Budgets;
-    expect(raises(budgets(), old)).toEqual([]);
+    expect(raises(budgets(), earlier)).toEqual([]);
   });
 
   it('takes a new file while the bundle as a whole does not grow', () => {
@@ -193,5 +194,19 @@ describe('the ratchet of the budgets (#555)', () => {
     expect(real.state.ms).toBeGreaterThan(0);
     expect(real.state.heavyMs).toBeGreaterThan(0);
     expect(real.bundle['app.js']).toBeGreaterThan(0);
+    expect(real.ciTime.prMinutes).toBe(6);
+  });
+
+  it('lets the time budget of the CI only fall (#655)', () => {
+    expect(raises(budgets({ ciTime: { prMinutes: 7 } }), budgets())).toEqual([
+      'ciTime.prMinutes rises from 6 to 7.',
+    ]);
+    expect(raises(budgets({ ciTime: { prMinutes: 5 } }), budgets())).toEqual(
+      [],
+    );
+    // A base without the budget (before #655) is no base to compare with.
+    const before = budgets() as Partial<Budgets>;
+    delete before.ciTime;
+    expect(raises(budgets(), before as Budgets)).toEqual([]);
   });
 });

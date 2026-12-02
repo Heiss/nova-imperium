@@ -1,0 +1,66 @@
+name: Night culprit
+
+# When a night run on main is red, this workflow finds the pull request that
+# broke it (#655; owner, 2026-12-02): the merges since the last green night
+# run are halved, only the tests that failed run at each step
+# (scripts/night-culprit.ts), and one issue names the pull request. It only
+# reads and reports: it opens or updates one issue and never pushes, reverts
+# or quarantines anything. The release loop fixes a red night first.
+on:
+  # Safe here: runs only after a red scheduled run on main of this
+  # repository, checks out that commit of main, never pull request code, and
+  # may only write an issue.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI, Migration upgrade tests (nightly)]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: night-culprit
+  cancel-in-progress: false
+
+jobs:
+  search:
+    name: Find the pull request that broke the night
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # The scripts of the red commit itself run every step, in a copy: the
+      # checkout moves to older commits while the search goes on.
+      - name: Read the red run
+        run: |
+          cp -r scripts "$RUNNER_TEMP/search-scripts"
+          node "$RUNNER_TEMP/search-scripts/night-culprit.ts" plan "$RUN_ID" > "$RUNNER_TEMP/plan.json"
+          cat "$RUNNER_TEMP/plan.json"
+      - name: Halve the merges of the day
+        run: node "$RUNNER_TEMP/search-scripts/night-culprit.ts" bisect "$RUNNER_TEMP/plan.json" > "$RUNNER_TEMP/result.json"
+      - name: Open or update the issue
+        run: node "$RUNNER_TEMP/search-scripts/night-culprit.ts" issue "$RUNNER_TEMP/result.json"

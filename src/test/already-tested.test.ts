@@ -194,6 +194,10 @@ describe('a push that merged one pull request (#342)', () => {
       'mutation',
       'compose',
       'site',
+      'security',
+      'migrations',
+      'workflows',
+      'redos',
     ]);
     expect(proofs.e2e).toBe(
       `CI run 100, job "E2E tests (browser)" (https://github.com/${REPO}/actions/runs/100/job/19), head ${HEAD}, tree ${TREE}`,
@@ -220,6 +224,10 @@ describe('a push that merged one pull request (#342)', () => {
       'mutation',
       'compose',
       'site',
+      'security',
+      'migrations',
+      'workflows',
+      'redos',
     ]);
   });
 
@@ -250,6 +258,10 @@ describe('a push that merged one pull request (#342)', () => {
         'e2e',
         'compose',
         'site',
+        'security',
+        'migrations',
+        'workflows',
+        'redos',
       ]);
     // The note of a failed „Detect changes“ counts for nothing.
     const failedDetect = none.map((j) =>
@@ -280,6 +292,10 @@ describe('a push that merged one pull request (#342)', () => {
       'check',
       'e2e',
       'mutation',
+      'security',
+      'migrations',
+      'workflows',
+      'redos',
     ]);
     // A job still running is no proof either.
     const running = FULL.map((j) =>
@@ -576,7 +592,16 @@ describe('a push that changes only the metadata files (#387, owner, 2026-11-24)'
       Object.entries(proofs)
         .filter(([, p]) => p)
         .map(([k]) => k),
-    ).toEqual(['check', 'e2e', 'compose', 'site']);
+    ).toEqual([
+      'check',
+      'e2e',
+      'compose',
+      'site',
+      'security',
+      'migrations',
+      'workflows',
+      'redos',
+    ]);
     expect(reasons.at(-1)).toBe('cannot look up the parent: HTTP 500');
   });
 
@@ -678,7 +703,17 @@ describe('a push that proves nothing runs everything', () => {
       throw new Error('HTTP 502');
     };
     expect(decide(PUSHED, 'main', REPO, failing)).toEqual({
-      proofs: { check: '', e2e: '', mutation: '', compose: '', site: '' },
+      proofs: {
+        check: '',
+        e2e: '',
+        mutation: '',
+        compose: '',
+        site: '',
+        security: '',
+        migrations: '',
+        workflows: '',
+        redos: '',
+      },
       reasons: ['cannot look up an earlier run: HTTP 502'],
     });
     expect(nothing({ jobs: {} })).toEqual([
@@ -750,6 +785,10 @@ describe('the parts', () => {
         mutation: 'c\r\nd',
         compose: '',
         site: 'e',
+        security: '',
+        migrations: '',
+        workflows: '',
+        redos: '',
       }),
     ).toEqual([
       'proof-check=a b',
@@ -757,6 +796,10 @@ describe('the parts', () => {
       'proof-mutation=c  d',
       'proof-compose=',
       'proof-site=e',
+      'proof-security=',
+      'proof-migrations=',
+      'proof-workflows=',
+      'proof-redos=',
     ]);
   });
 });
@@ -780,6 +823,10 @@ describe('the command', () => {
       'proof-mutation',
       'proof-compose',
       'proof-site',
+      'proof-security',
+      'proof-migrations',
+      'proof-workflows',
+      'proof-redos',
     ]);
     expect(lines[2]).toBe('proof-mutation=');
     expect(lines[0]).toMatch(/^proof-check=CI run 100, job "Lint/);
@@ -788,7 +835,7 @@ describe('the command', () => {
       'Runs on this push: "Mutation tests" or "Mutation tests (changed files)" succeeded in no green run of the identical tree',
     );
     expect(said.filter((s) => s.startsWith('Proven, skipped: '))).toHaveLength(
-      4,
+      8,
     );
     expect(said).toContain(
       `Proven, skipped: E2E tests (browser): CI run 100, job "E2E tests (browser)" (https://github.com/${REPO}/actions/runs/100/job/19), head ${HEAD}, tree ${TREE}`,
