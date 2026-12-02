@@ -1,0 +1,93 @@
+---
+type: Architecture
+title: Typed access to the backend
+description: How a route of the API is defined once (method, path, zod 4 schemas of input and answer), checked at run time on the server, and called by the client through the generated SDK; the ratchet of the type escapes (#560, part 1).
+tags: [architecture, api, types, zod, sdk, ratchet]
+status: draft
+---
+
+# Why
+
+The owner asked on 2026-12-01 (#560) that the client reaches the backend
+only through functions derived from the backend's code and types, without
+hand-written `fetch`, without casts that switch the check off, and without
+the server's security depending on the client.
+
+* **[E]** Every route is defined once on the server: method, path, input
+  schema, output schema (zod 4), handler. The HTTP layer and its middleware
+  stay; no Hono.
+* **[E]** The client's SDK is generated from the server's routes
+  (`src/client/sdk.gen.ts`), typed by `import type` of them.
+* **[E]** The answer is checked against its schema on every route, extra
+  fields stripped; an answer that does not survive JSON is a compile error.
+* **[E]** Assertions and escapes are forbidden in `src/client` (with
+  `.svelte`), `src/server` and `src/core`.
+
+# What part 1 builds
+
+* **[E]** A contract (`src/server/http/contracts/contract.ts`) holds method,
+  path, input and output schema and an optional refusal text. The output
+  schema's type is a JSON value: `Map`, `Date`, `bigint` and `undefined` are
+  compile errors; an optional field arrives missing, as its type says.
+* **[E]** `route(contract, sessionUser, handler)` (`src/server/http/route.ts`)
+  gives the entry of the API table. The session is checked first: a request
+  without one is a 401 before its input is read (owner, 2026-12-01). Only a
+  public contract (`publicContract`: sign-in, registration, password reset,
+  the check of an invitation) goes through `publicRoute`, without a session;
+  the compiler keeps the two apart. Then the input is checked strictly: an
+  unknown, wrong or missing field is a 400 with „Ungültige Anfrage.“ (owner,
+  2026-12-01) or the contract's own refusal. The answer is parsed with the
+  output schema, which drops every field it does not name (against leaks like
+  #513); an answer that does not fit is a 500 in the error log.
+* **[E]** The contracts of one area live in one file of
+  `src/server/http/contracts/` that exports `contracts`; the file is the
+  group of the SDK, the key the function. They import zod, the core and each
+  other only (`.dependency-cruiser.cjs`, `contracts-stand-alone`).
+* **[E]** `scripts/gen-sdk.ts`, run by `scripts/gen-features.ts`, imports the
+  contracts, reads method and path, and writes `src/client/sdk.gen.ts`:
+  `sdk(endpoints(api)).<group>.<route>(input)`. The client imports the
+  contracts as types only (`client-contracts-types-only`), so zod never
+  reaches the browser.
+* **[E]** An SDK function answers `{ ok: true, data }` or
+  `{ ok: false, status, reason }` for a refusal of the server; a 401, the
+  maintenance and a busy database keep the rules of the transport
+  (`src/client/logic/transport.ts`). The type of `data` is the contract's
+  output: the one place where the client relies on the server's check is the
+  signature of `endpoints` (`src/client/logic/sdk.ts`).
+* **[E]** The first route on it is `GET /api/own-activity`; its client
+  caller lost its cast. The report of the play time (`POST /api/playtime`)
+  follows in part 2 with the client's raw `fetch` of it: its strict schema
+  would refuse the forged `player` field one of its tests sends today.
+* **[E]** A test (`contracts.test.ts`) checks that every contract is a
+  route the server answers, once, and that `sdk.gen.ts` is current.
+* **[E]** Stryker no longer puts `// @ts-nocheck` atop the generated
+  `*.gen.ts` files (`disableTypeChecks` of `stryker.config.json`): they are
+  not mutated, and the tests that compare them with their source fail with
+  the line. Mutating `scripts/gen-sdk.ts` runs those tests, because
+  `scripts/gen-features.ts` imports it. No checker runs in the mutation
+  run, so the other files keep the line as before.
+
+# The ratchet of the type escapes
+
+* **[E]** `scripts/type-escapes.ts` (`pnpm lint:escapes`, the CI with the
+  base `HEAD^1`) counts per file of `src/client`, `src/server` and
+  `src/core`: `as` but `as const`, `<T>x`, `!`, `any`, and the words of a
+  switched-off check (`@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`,
+  `eslint-disable`). A changed file may not have more than on the base; a new
+  file starts at none; a renamed file keeps its count. Tests and generated
+  files are not counted.
+* **[E]** A `.svelte` file is counted whole, its scripts and the
+  expressions of its markup (owner, 2026-12-01), through the parser of
+  Svelte; the `as` of an `{#each}` block is no assertion.
+* **[M]** On 2026-12-01: 1398 escapes in 687 files (client 342, core 511,
+  server 517; the components 28 in their scripts, 38 with their markup).
+* **[V]** A ratchet, not a ban at once: the coordinator asked for the bans
+  as ratchets where the issue allows; #580 and #587 unify the ratchets later.
+
+# Parts
+
+* **[V]** 1: kit, SDK generator, the ratchet, the first route. 2: the
+  version header and the 409, no raw network access outside the SDK. 3 and
+  4: the account, game and admin routes. 5: the actions on the same schemas,
+  the state's answer within its budget. 6: the escapes to zero and the
+  type-aware lint.

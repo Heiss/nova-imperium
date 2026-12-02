@@ -19,9 +19,16 @@ export class AuthError extends Error {}
  */
 export class ApiError extends Error {
   readonly requestId: string | null;
-  constructor(message: string, requestId: string | null) {
+  /** The HTTP status of the refusal, null when it is none of an answer. */
+  readonly status: number | null;
+  constructor(
+    message: string,
+    requestId: string | null,
+    status: number | null = null,
+  ) {
     super(message);
     this.requestId = requestId;
+    this.status = status;
   }
 }
 
@@ -61,7 +68,7 @@ const isRetryableAction = (
 function apiError(response: Response, error: unknown): ApiError {
   const id = response.headers.get('x-request-id');
   const shown = response.status >= 500 && id ? ` Vorgang: ${id}` : '';
-  return new ApiError(String(error ?? 'Fehler') + shown, id);
+  return new ApiError(String(error ?? 'Fehler') + shown, id, response.status);
 }
 
 /** One request: a GET, or a POST with its body and its key (#450). */

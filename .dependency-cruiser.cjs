@@ -113,9 +113,32 @@ module.exports = {
     {
       name: 'client-not-server',
       severity: 'error',
-      comment: 'The browser reaches the server only through the HTTP API.',
+      comment:
+        'The browser reaches the server only through the HTTP API; of the server it knows only the types of the contracts of the routes (#560).',
       from: { path: '^src/client/' },
-      to: { path: '^src/server/' },
+      to: { path: '^src/server/', pathNot: '^src/server/http/contracts/' },
+    },
+    {
+      name: 'client-contracts-types-only',
+      severity: 'error',
+      comment:
+        'The client imports the contracts of the routes as types only, so zod and the server never reach the browser (#560); a test may build contracts.',
+      from: { path: '^src/client/', pathNot: '\\.test\\.ts$' },
+      to: {
+        path: '^src/server/http/contracts/',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
+      name: 'contracts-stand-alone',
+      severity: 'error',
+      comment:
+        'The contracts of the routes import zod, the core and each other only: the client type-checks against them (#560).',
+      from: { path: '^src/server/http/contracts/', pathNot: '\\.test\\.ts$' },
+      to: {
+        path: '^src/',
+        pathNot: '^src/server/http/contracts/|^src/core/',
+      },
     },
     {
       name: 'server-not-client',

@@ -8,7 +8,9 @@ import type { OwnActivity, Report } from '../../core/playtime.ts';
 import { $ } from '../dom.ts';
 import { OWN_ACTIVITY_FAILED, ownActivityHTML } from '../logic/own-activity.ts';
 import { createTracker, type Env, type Tracker } from '../logic/playtime.ts';
+import { endpoints, type Result } from '../logic/sdk.ts';
 import { client } from '../logic/state.svelte.ts';
+import { sdk } from '../sdk.gen.ts';
 import type { ClientFeature } from './contract.ts';
 
 /** The numbers of the box are asked for again after this long [V]. */
@@ -101,15 +103,20 @@ function paint(html: string): void {
 /** Whether the last answer is recent enough for the box not to ask again. */
 const fresh = (): boolean => !!shown && Date.now() - shown.at < STALE_MS;
 
-type Ask = (url: string) => Promise<Record<string, unknown>>;
+type Ask = () => Promise<Result<OwnActivity>>;
+
+/** The question for the numbers, over the feature's transport (#560). */
+const askOver = (api: Parameters<typeof endpoints>[0]): Ask =>
+  sdk(endpoints(api)).playtime.ownActivity;
 
 /** Asks for the numbers and shows them, or says that they are not reachable. */
 async function loadOwnActivity(api: Ask): Promise<void> {
   loading = true;
   try {
-    const data = (await api('/api/own-activity')) as unknown as OwnActivity;
-    shown = { at: Date.now(), data };
-    paint(ownActivityHTML(data));
+    const answer = await api();
+    if (!answer.ok) throw new Error(answer.reason);
+    shown = { at: Date.now(), data: answer.data };
+    paint(ownActivityHTML(answer.data));
   } catch {
     // The numbers of the last answer stay; without one the box says so.
     const box = $('#own-activity');
@@ -131,7 +138,7 @@ let ask: Ask | null = null;
 
 export const clientFeature = {
   listen: (ctx) => {
-    ask = (url) => ctx.api(url);
+    ask = askOver(ctx.api);
     attach(
       document,
       window,
@@ -143,7 +150,7 @@ export const clientFeature = {
     );
   },
   acts: ({ api }) => ({
-    reloadOwnActivity: () => showOwnActivity((url) => api(url), true),
+    reloadOwnActivity: () => showOwnActivity(askOver(api), true),
   }),
   afterRender: () => {
     if (client.ui.view === 'help' && ask) void showOwnActivity(ask);
