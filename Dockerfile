@@ -26,7 +26,9 @@ RUN --mount=type=secret,id=ca,required=false \
 # and the lock files only, so a release that changes code reuses this stage.
 # better-sqlite3 keeps the one prebuild of this platform (linux, glibc, x64)
 # and its loader, without the other seven prebuilds and the SQLite sources
-# (#484 D3).
+# (#484 D3). The tests that a package ships with its sources (zod keeps its own
+# under src/) are no part of the image either: `*.test.*` and `*.spec.*` of the
+# dependencies are deleted, with the folders they leave empty [V].
 FROM base AS prod-deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=secret,id=ca,required=false \
@@ -35,7 +37,9 @@ RUN --mount=type=secret,id=ca,required=false \
  && sqlite="$(readlink -f node_modules/better-sqlite3)" \
  && find "$sqlite/prebuilds" -mindepth 1 -maxdepth 1 ! -name 'linux-x64.node' -exec rm -rf {} + \
  && rm -rf "$sqlite/deps" "$sqlite/src" "$sqlite/binding.gyp" \
- && test -f "$sqlite/prebuilds/linux-x64.node"
+ && test -f "$sqlite/prebuilds/linux-x64.node" \
+ && find node_modules/.pnpm -type f \( -name '*.test.*' -o -name '*.spec.*' \) -delete \
+ && find node_modules/.pnpm -type d -empty -delete
 
 # The client bundle. pnpm build first writes the feature indexes
 # src/features/index.gen.ts and index.server.gen.ts (not checked in,

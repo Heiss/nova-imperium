@@ -3,6 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import {
+  buildOf,
   emailOf,
   lastToast,
   loginByCode,
@@ -217,7 +218,7 @@ test.describe('accounts by mail (#68)', () => {
     await expect(box.getByRole('button', { name: 'Entfernen' })).toBeVisible();
     const out = await page.request.post(`${E2E_MAIL_URL}/api/logout`, {
       data: {},
-      headers: { origin: E2E_MAIL_URL },
+      headers: { origin: E2E_MAIL_URL, 'x-nova-build': await buildOf(page) },
     });
     expect(out.status()).toBe(200);
 
@@ -238,7 +239,7 @@ test.describe('accounts by mail (#68)', () => {
     // „Passwort vergessen“: the page of the link asks for the code too (104).
     const outAgain = await page.request.post(`${E2E_MAIL_URL}/api/logout`, {
       data: {},
-      headers: { origin: E2E_MAIL_URL },
+      headers: { origin: E2E_MAIL_URL, 'x-nova-build': await buildOf(page) },
     });
     expect(outAgain.status()).toBe(200);
     await page.goto(E2E_MAIL_URL);

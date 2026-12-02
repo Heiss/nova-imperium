@@ -10,6 +10,8 @@
     "src/client/logic/**/*.ts",
     "scripts/size-ratchet.ts",
     "scripts/source-check.ts",
+    "scripts/type-escapes.ts",
+    "scripts/gen-sdk.ts",
     "!**/*.test.ts",
     "!src/server/main.ts",
     "!src/server/cli.ts",
@@ -36,6 +38,7 @@
     "!src/features/**/lexicon.de.ts",
     "!src/test/**"
   ],
+  "disableTypeChecks": "**/!(*.gen).{js,ts,jsx,tsx,html,vue,mjs,mts,cts,cjs}",
   "coverageAnalysis": "perTest",
   "incremental": true,
   "incrementalFile": "reports/stryker-incremental.json",

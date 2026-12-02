@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
+  BUILD_HEADER,
   createApi,
+  createQuiet,
+  createRaw,
   requestIdOf,
+  STALE_BUILD,
   RETRY_AFTER_MS,
   type TransportDeps,
 } from './transport.ts';
@@ -36,12 +40,14 @@ function setup(...answers: (Response | Error)[]) {
     wait: vi.fn(async () => undefined),
     // The keys of #450 in turn: k1, k2, …
     key: vi.fn(() => `k${++keys}`),
+    build: 'b1',
+    reload: vi.fn(),
   } satisfies TransportDeps;
   return { api: createApi(deps), fetch, deps };
 }
 
 describe('a call', () => {
-  it('gets without a body and posts with one, with the cookie', async () => {
+  it('gets without a body and posts with one, with the cookie and the build (#560)', async () => {
     const { api, fetch } = setup(
       answer(200, { ok: 1 }),
       answer(200, { ok: 2 }),
@@ -53,7 +59,7 @@ describe('a call', () => {
         '/api/state',
         {
           method: 'GET',
-          headers: {},
+          headers: { 'x-nova-build': 'b1' },
           body: undefined,
           credentials: 'same-origin',
         },
@@ -65,6 +71,7 @@ describe('a call', () => {
           headers: {
             'content-type': 'application/json',
             'idempotency-key': 'k1',
+            'x-nova-build': 'b1',
           },
           body: '{"a":1}',
           credentials: 'same-origin',
@@ -293,5 +300,148 @@ describe('the retry of an action', () => {
     const { api, deps } = setup(busy(), answer(401, { error: 'Weg.' }));
     await expect(api('/api/act', {})).rejects.toThrow('signed out: Weg.');
     expect(deps.signedOut).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the build (#560)', () => {
+  const stale = () =>
+    answer(409, { error: 'Neue Version.', code: STALE_BUILD });
+
+  it('loads the page again on the 409 of an older build, and fails the call', async () => {
+    const { api, deps } = setup(stale());
+    await expect(api('/api/state')).rejects.toMatchObject({
+      message: 'Neue Version.',
+      status: 409,
+    });
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+    // An older build is no error of the page: nothing in the error log.
+    expect(deps.report).not.toHaveBeenCalled();
+  });
+
+  it('does not load again on another 409', async () => {
+    const { api, deps } = setup(answer(409, { error: 'Schon vergeben.' }));
+    await expect(api('/api/x', { a: 1 })).rejects.toThrow('Schon vergeben.');
+    expect(deps.reload).not.toHaveBeenCalled();
+  });
+
+  it('sends the header and code it shares with the server', () => {
+    expect(BUILD_HEADER).toBe('x-nova-build');
+    expect(STALE_BUILD).toBe('STALE_BUILD');
+  });
+});
+
+describe('the quiet call (#560)', () => {
+  const network = (...answers: (Response | Error)[]) => {
+    const { fetch, deps } = setup(...answers);
+    return {
+      fetch,
+      deps,
+      quiet: createQuiet(deps),
+      lasting: createQuiet(deps, true),
+    };
+  };
+
+  it('posts its body with the build, without a key, and answers the JSON', async () => {
+    const { quiet, fetch } = network(answer(200, { ok: true }));
+    expect(await quiet('/api/activity', { a: 1 })).toEqual({ ok: true });
+    expect(fetch).toHaveBeenCalledWith('/api/activity', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-nova-build': 'b1' },
+      body: '{"a":1}',
+      credentials: 'same-origin',
+      keepalive: false,
+    });
+  });
+
+  it('posts the empty object without a body, and outlives the page when asked', async () => {
+    const { lasting, fetch } = network(answer(200, {}));
+    await lasting('/api/playtime');
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/playtime',
+      expect.objectContaining({ body: '{}', keepalive: true }),
+    );
+  });
+
+  it('reads the answer to its end, also one that is no JSON object', async () => {
+    const { quiet } = network(
+      answer(200, 'kaputt'),
+      answer(200, [1]),
+      answer(200, 'null'),
+    );
+    expect(await quiet('/api/a')).toEqual({});
+    expect(await quiet('/api/a')).toEqual({});
+    expect(await quiet('/api/a')).toEqual({});
+  });
+
+  it('fails a refusal with its status, and shows, reports and ends nothing', async () => {
+    const { quiet, deps } = network(
+      answer(401, { error: 'Bitte einloggen.' }),
+      answer(500, ''),
+    );
+    await expect(quiet('/api/errors', {})).rejects.toMatchObject({
+      message: 'Bitte einloggen.',
+      status: 401,
+    });
+    await expect(quiet('/api/errors', {})).rejects.toMatchObject({
+      message: 'Fehler',
+      status: 500,
+    });
+    expect(deps.signedOut).not.toHaveBeenCalled();
+    expect(deps.report).not.toHaveBeenCalled();
+    expect(deps.maintenance).not.toHaveBeenCalled();
+    expect(deps.reload).not.toHaveBeenCalled();
+  });
+
+  it('loads the page again on the 409 of an older build', async () => {
+    const { quiet, deps } = network(
+      answer(409, { error: 'Neue Version.', code: STALE_BUILD }),
+    );
+    await expect(quiet('/api/activity')).rejects.toThrow('Neue Version.');
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the raw call (#560)', () => {
+  it('gets with the build and answers the response itself', async () => {
+    const { fetch, deps } = setup(answer(200, { status: 'ok' }));
+    const response = await createRaw(deps)('/healthz', { cache: 'no-store' });
+    expect(await response.json()).toEqual({ status: 'ok' });
+    expect(fetch).toHaveBeenCalledWith('/healthz', {
+      method: 'GET',
+      headers: { 'x-nova-build': 'b1' },
+      body: undefined,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  });
+
+  it('posts a body as JSON, without a cache setting', async () => {
+    const { fetch, deps } = setup(answer(200, {}));
+    await createRaw(deps)('/api/admin/errors/download', { body: { a: 1 } });
+    expect(fetch).toHaveBeenCalledWith('/api/admin/errors/download', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-nova-build': 'b1' },
+      body: '{"a":1}',
+      credentials: 'same-origin',
+    });
+    await expect(
+      createRaw(setup(answer(200, {})).deps)('/x'),
+    ).resolves.toBeDefined();
+  });
+
+  it('loads the page again on the 409 of an older build, and leaves the body readable', async () => {
+    const { deps } = setup(
+      answer(409, { error: 'Neue Version.', code: STALE_BUILD }),
+      answer(409, { error: 'Anders.' }),
+      answer(500, 'kaputt'),
+    );
+    const raw = createRaw(deps);
+    const r = await raw('/api/admin/errors/download', { body: {} });
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ code: STALE_BUILD });
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+    await raw('/api/x', { body: {} });
+    await raw('/api/x', { body: {} });
+    expect(deps.reload).toHaveBeenCalledTimes(1);
   });
 });

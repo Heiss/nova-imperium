@@ -18,4 +18,4 @@ export interface OptionsDraft {
   report?: string;
 }
 
-export const optionsForm = formState((): OptionsDraft => ({}));
+export const optionsForm = formState('options', (): OptionsDraft => ({}));
