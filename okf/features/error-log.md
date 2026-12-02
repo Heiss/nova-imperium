@@ -53,6 +53,13 @@ them to Claude for analysis.
   the day, an empty report does not count (owner, 2026-11-12).
 * **[E]** Field limits: message 500, stack 4,000, page 40, version 20,
   browser 200, action 80 characters; report text 1,000 (owner, 2026-11-12).
+* **[V]** The characters a text never keeps (bidirectional controls and
+  marks, zero-width and invisible characters, the soft hyphen, the C1
+  controls and the line and paragraph separators) are dropped first, from the
+  whole input, with the one definition of `src/server/game/context.ts`
+  (`UNSEEN`, #626): else a zero-width character inside `password=` or inside a
+  token kept the scrubber from recognising it, and padding with them pushed a
+  secret out of the margin.
 * **[E]** Scrubbing (`scrub` in `src/server/error-log.ts`) before storing,
   on every text including the report: the value after a name that hints at
   a secret (`password`, `passwort`, `passwd`, `pw`, `kennwort`, `token`,

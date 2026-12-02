@@ -100,6 +100,21 @@ test.describe('accounts', () => {
     await page
       .getByRole('button', { name: 'Gespeicherte Passkeys anzeigen' })
       .click();
+    // Removing asks for the password (#619): the field of the form above the
+    // list is empty after the passkey login, so nothing is sent and the key
+    // stays.
+    await page.getByRole('button', { name: 'Entfernen', exact: true }).click();
+    await expect(
+      page.getByText(
+        'Zum Entfernen bitte zuerst das Passwort in das Feld „Passwort für neuen Passkey“ eingeben.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Entfernen', exact: true }),
+    ).toBeVisible();
+    await page
+      .getByLabel('Passwort für neuen Passkey')
+      .fill('ein-sicheres-testpasswort');
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Entfernen', exact: true }).click();
     await expect(page.getByText('Keine Passkeys gespeichert.')).toBeVisible();
