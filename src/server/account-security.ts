@@ -411,4 +411,9 @@ export const accountDeletion = [
     how: 'cascade',
     why: 'the login codes and tokens of the account',
   },
+  {
+    table: 'login_failures',
+    how: 'cascade',
+    why: 'the failed second-factor attempts of the account',
+  },
 ] satisfies readonly AccountDeletion[];
