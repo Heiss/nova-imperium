@@ -6,7 +6,7 @@ import { optionBox } from './contract.ts';
 
 export const optionBoxes = [
   optionBox({
-    ['key']: 'sharedConnections',
+    key: 'sharedConnections',
     order: 125,
     section: 'account',
     component: SharedConnectionBox,

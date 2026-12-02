@@ -552,7 +552,7 @@ class SqliteAccountWatch implements AccountWatch {
 
 /** The account watch (#540). */
 export const repository = {
-  ['key']: 'accountWatch',
+  key: 'accountWatch',
   make: (database: Db): AccountWatch => new SqliteAccountWatch(database),
 } as const satisfies RepositoryModule;
 

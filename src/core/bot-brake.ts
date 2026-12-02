@@ -106,7 +106,7 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
       'An: Der Spieler erhält einen Bericht, wenn eine Bremse eingeschaltet wird, und eine abgelehnte Aktion nennt die Bremse. Aus: Eine abgelehnte Aktion zeigt nur den allgemeinen Hinweis auf zu viele Aktionen; nichts verrät die Bremse.',
   },
   {
-    ['key']: ACCOUNT_DETECT,
+    key: ACCOUNT_DETECT,
     label: ACCOUNT_DETECT_LABEL,
     ['min']: 0,
     ['max']: 1,

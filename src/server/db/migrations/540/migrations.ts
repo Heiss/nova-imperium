@@ -23,7 +23,7 @@ import type { Migration } from '../../migration-files.ts';
 const migrations: Migration[] = [
   {
     id: '20261201T0300-account-watch',
-    ['sql']: `
+    sql: `
     CREATE TABLE access_marks (
       player TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       minute INTEGER NOT NULL,
