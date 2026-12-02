@@ -32,8 +32,13 @@ description: 'gitleaks, pnpm audit and the other security gates, and what to do 
   and is deleted at the end of the step. Test: `src/test/ci-release.test.ts`
   (a fake docker).
 
-* **[E]** Security gates: gitleaks over the whole history, `pnpm audit --prod`
-  (high blocks), CodeQL `security-extended` (severity ≥ 7.0 and every result of level
+* **[E]** Security gates: gitleaks over the whole history, `pnpm audit`
+  over the dev dependencies as well (high blocks, #622, owner, 2026-12-01; the
+  versions with a high or critical advisory are lifted by `overrides` in
+  `pnpm-workspace.yaml`; documented exception, 2026-12-02: the two moderate
+  minimatch advisories of `minimatch@10` under `@stryker-mutator/core` 10.1.1,
+  a dev tool, whose fix is minimatch 11 (a major version Stryker does not ask
+  for yet), until Stryker moves), CodeQL `security-extended` (severity ≥ 7.0 and every result of level
   „error“ block, `.github/scripts/codeql-gate.mjs`), Trivy on
   the image (holes with a fix: in a pull request into
   and a push to `hotfix/**` high and critical block, in a release pull

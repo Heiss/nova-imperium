@@ -15,9 +15,20 @@ if [ ! -e secrets/smtp_password ]; then
   if [ "$(id -u)" = 0 ]; then chown 1000:1000 secrets/smtp_password; fi
   echo "secrets/smtp_password created (empty: no SMTP login)"
 fi
+# The key that seals the secrets of the database (#620): 32 random bytes, made
+# once, never overwritten (a new key could not open what the old one sealed).
+if [ ! -e secrets/data_key ]; then
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -base64 32 > secrets/data_key
+  else
+    head -c 32 /dev/urandom | base64 > secrets/data_key
+  fi
+  if [ "$(id -u)" = 0 ]; then chown 1000:1000 secrets/data_key; fi
+  echo "secrets/data_key created: back it up apart from the data (docs/operations.md)"
+fi
 if [ "$(id -u)" != 0 ] && [ "$(id -u)" != 1000 ]; then
-  echo "Note: the game runs as uid 1000 and must read secrets/smtp_password:"
-  echo "  sudo chown 1000 secrets/smtp_password"
+  echo "Note: the game runs as uid 1000 and must read secrets/smtp_password and secrets/data_key:"
+  echo "  sudo chown 1000 secrets/smtp_password secrets/data_key"
 fi
 
 if [ -e .env ]; then

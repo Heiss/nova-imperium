@@ -29,10 +29,10 @@ describe('the buttons of the queues', () => {
   it('orders and cancels a building and a research by their key', () => {
     const ctx = fakeCtx();
     const acts = clientFeature.acts(ctx);
-    acts.build({ k: 'mine' });
-    acts.cancelBuild();
-    acts.research({ k: 'laser' });
-    acts.cancelResearch();
+    void acts.build({ k: 'mine' });
+    void acts.cancelBuild();
+    void acts.research({ k: 'laser' });
+    void acts.cancelResearch();
     expect(vi.mocked(ctx.act).mock.calls).toEqual([
       ['build', { key: 'mine' }],
       ['cancelBuild'],
@@ -44,8 +44,8 @@ describe('the buttons of the queues', () => {
   it('cancels an order of the shipyard by its position and unit (#258)', () => {
     const ctx = fakeCtx();
     const acts = clientFeature.acts(ctx);
-    acts.cancelOrder({ pos: '2', k: 'fighter' });
-    acts.cancelOrder({ pos: '0', k: 'rl' });
+    void acts.cancelOrder({ pos: '2', k: 'fighter' });
+    void acts.cancelOrder({ pos: '0', k: 'rl' });
     expect(vi.mocked(ctx.act).mock.calls).toEqual([
       ['cancelOrder', { pos: 2, key: 'fighter' }],
       ['cancelOrder', { pos: 0, key: 'rl' }],
