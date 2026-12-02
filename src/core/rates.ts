@@ -5,9 +5,10 @@
 // buildings useAt() of economy.ts (#114, last pull request).
 import type { RateCtx } from './components/produces.ts';
 import type { Universe } from './types.ts';
+import { power } from './power.ts';
 
 /** Growth of a mine, the solar plant and the Fusionskraftwerk: l · 1.1^l. */
-export const growth = (l: number): number => l * Math.pow(1.1, l);
+export const growth = (l: number): number => l * power(1.1, l);
 
 /** The rate k · l · 1.1^l at the production share, in the order of the original formulas. */
 export const grows =

@@ -172,14 +172,18 @@ class SqliteGuilds implements Guilds {
       Guild | undefined;
   }
 
+  // The lists in the order the rows were written, which has no time column
+  // here: the rowid (#556, 8) [V].
   all(): Guild[] {
-    return this.db.prepare('SELECT * FROM guilds').all() as Guild[];
+    return this.db
+      .prepare('SELECT * FROM guilds ORDER BY rowid')
+      .all() as Guild[];
   }
 
   players(): GuildPlayer[] {
     return this.db
       .prepare(
-        'SELECT u.id, u.name, m.guild_id, m.status, m.rank_id FROM guild_members m JOIN users u ON u.id = m.user_id',
+        'SELECT u.id, u.name, m.guild_id, m.status, m.rank_id FROM guild_members m JOIN users u ON u.id = m.user_id ORDER BY m.rowid',
       )
       .all() as GuildPlayer[];
   }
