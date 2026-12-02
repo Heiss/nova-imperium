@@ -369,6 +369,15 @@ jobs:
       - run: pnpm typecheck
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
       - run: pnpm test:coverage
+      # The unit suite once more in a time zone far from UTC and at the end of
+      # a year (owner, 2026-12-01, #552): src/test/fixed-clock.ts fixes the
+      # date of every test to NOVA_TEST_NOW, so a test that reads the real
+      # clock or the time zone fails here and not on the first day of a
+      # month (#539). In Berlin it is already 1 January then.
+      - run: pnpm test
+        env:
+          TZ: Pacific/Kiritimati
+          NOVA_TEST_NOW: '2026-12-31T23:59:00Z'
       - run: pnpm build
 
   # The E2E suite in several jobs (#372; owner, 2026-11-23, #387): each

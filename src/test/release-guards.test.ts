@@ -19,7 +19,15 @@ const ROOT = resolve('.');
 const root = mkdtempSync(join(tmpdir(), 'release-guards-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
+/**
+ * The time of the release for next-version (scripts/changelog.ts,
+ * RELEASE_NOW): a fixed one, so the versions do not follow the month of the
+ * clock (#539, #552).
+ */
+const RELEASE_NOW = '2026-11-15T12:00:00Z';
+
 const ENV = {
+  RELEASE_NOW,
   PATH: process.env.PATH,
   HOME: root,
   GIT_AUTHOR_NAME: 'Test',
@@ -242,12 +250,12 @@ describe('a release is never published after a newer one (owner, 2026-11-25, 108
 });
 
 describe('a hotfix takes the next version, the release pull request of main moves up (owner, 2026-11-25, 108a)', () => {
-  // The versions of this month, as next-version computes them (Berlin).
+  // The versions of the month of RELEASE_NOW, as next-version computes them (Berlin).
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Berlin',
     year: '2-digit',
     month: 'numeric',
-  }).formatToParts(new Date());
+  }).formatToParts(new Date(RELEASE_NOW));
   const ym = `${parts.find((p) => p.type === 'year')!.value}.${Number(parts.find((p) => p.type === 'month')!.value)}`;
   const v = (micro: number) => `${ym}.${micro}`;
 
