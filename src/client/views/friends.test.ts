@@ -13,6 +13,7 @@ const at = { g: 1, s: 2, p: 4, temp: 20, kind: 'planet' };
 function view(friendState: GameState['friends']): string {
   const s = {
     me: { id: 'u_Anna' },
+    round: { guilds: 1 },
     players: {
       u_Anna: { name: 'Anna', points: 1 },
       // The main planet the state gives (#550).

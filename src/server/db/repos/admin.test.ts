@@ -54,7 +54,12 @@ describe('admin repository: settings', () => {
     expect(ctx.admin.setting('round')).toBe(3);
     expect(ctx.admin.setting('roundDaily')).toBe(0);
     expect(ctx.admin.setting('other')).toBe(5);
-    expect(ctx.admin.universe()).toEqual(DEFAULT_UNIVERSE);
+    // Changed on purpose since #579: the daily reward is a live switch, a
+    // row of the universe settings.
+    expect(ctx.admin.universe()).toEqual({
+      ...DEFAULT_UNIVERSE,
+      roundDaily: 0,
+    });
   });
 
   it('reads one stored setting, undefined when it is missing (#161)', () => {

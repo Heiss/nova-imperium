@@ -14,6 +14,8 @@ okf_version: "0.2"
 * [Design patterns](/architecture/patterns.md) - catalog components, economy events, missions, repositories, Svelte components, feature folders, migration order
 * [Checks of the server actions](/architecture/action-checks.md) - audit of #214, where each action checks, what the browser repeats, where they disagree, the follow-up pull requests
 * [Limits and shared checks](/architecture/limits.md) - every limit one constant in src/core, the same check and words on server and client, the ratchet of the bounds written as numbers (#581)
+* [Determinism of the rules](/architecture/determinism.md) - #556: units in the order of the game, affordability with whole stocks, a frozen table of powers, lists with ORDER BY
+* [Typed access to the backend](/architecture/typed-routes.md) - every route defined once with zod schemas, checked on the server, called through the generated SDK; the build check (409) and the one network module of the client; the ratchet of the type escapes (#560)
 * [Data exchange and realtime](/architecture/realtime.md) - polling of the full state today, Server-Sent Events decided, requirements on the proxies, Cobalt27 rejected
 * [Performance and maintainability audit](/architecture/performance-audit.md) - measurements of 2026-11-28 on server, client, tests and image, the issues #479 to #484, what is not measured
 * [Stack evaluation](/architecture/stack-evaluation.md) - Rust with rust-anything, WebAssembly and Bun checked on 2026-11-28, none recommended [V]
@@ -88,6 +90,7 @@ okf_version: "0.2"
 * [Briefs for subagents](/ops/subagent-briefs.md) - what a task for a building subagent contains, the rules to state every time, and what went wrong before
 * [Languages](/ops/language.md) - development in English, game interface in German
 * [Defaults stay inside](/ops/defaults.md) - a fresh instance is closed and talks to nobody
+* [Code checks as ratchets](/ops/code-checks.md) - short names, single-feature code in src/core, client parts, the hint on wide changes and the older patterns as checks that may only shrink (#546)
 * [A switch for every feature](/ops/feature-switches.md) - every feature outside the core gets an on/off switch per round, classic and comfort features included
 * [Documentation website](/ops/website.md) - Starlight site on GitHub Pages from okf/ and docs/, with agents.md
 

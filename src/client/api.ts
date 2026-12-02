@@ -1,14 +1,15 @@
 // The call to the server of the whole client: the transport rules
 // (logic/transport.ts) wired to the page, the banner, the error log and the
-// session.
+// session, over the network of network.ts.
 import { reportError } from './error-log.ts';
 import { createApi } from './logic/transport.ts';
 import { client } from './logic/state.svelte.ts';
 import { showMaintenance } from './maintenance.ts';
+import { network } from './network.ts';
 import { signedOut } from './session.ts';
 
 export const api = createApi({
-  fetch: (...args) => fetch(...args),
+  ...network,
   report: reportError,
   maintenance: showMaintenance,
   signedOut,

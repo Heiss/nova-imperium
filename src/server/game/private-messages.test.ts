@@ -211,7 +211,7 @@ describe('sending', () => {
 
   it('works while guilds are off and in vacation mode (owner, 2026-11-21)', () => {
     const s = setup();
-    s.run('Admin', { type: 'reset', guilds: false });
+    s.run('Admin', { type: 'reset', guilds: 0 });
     s.ctx.db
       .prepare('UPDATE users SET vacation = ? WHERE id = ?')
       .run(1, 'u_Anna');
@@ -1175,7 +1175,7 @@ describe('a new round', () => {
     });
     s.run('Bert', { type: 'blockPlayer', name: 'Cora' });
     s.run('Bert', { type: 'privateMessageOptions', friendsOnly: true });
-    s.run('Admin', { type: 'reset', guilds: true });
+    s.run('Admin', { type: 'reset', guilds: 1 });
     expect(s.view('Bert').conversations).toEqual([]);
     expect(s.view('Anna').conversations).toEqual([]);
     expect(adminMessageReports(s.ctx)).toEqual([]);
@@ -1194,7 +1194,7 @@ describe('a new round', () => {
       s.run(who, { type: 'reportPrivateMessage', id });
     deleteAccount(s.ctx, s.ctx.players.get('u_Cora')!, 'secret1');
     expect(rows(s.ctx, 'message_reports')).toHaveLength(2);
-    s.run('Admin', { type: 'reset', guilds: true });
+    s.run('Admin', { type: 'reset', guilds: 1 });
     expect(rows(s.ctx, 'message_reports')).toEqual([]);
     expect(rows(s.ctx, 'private_messages')).toEqual([]);
     const tables = s.ctx.db

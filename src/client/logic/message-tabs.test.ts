@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { counted, guildUnread, keptTab, messageTabs } from './message-tabs.ts';
 import type { GameState } from './types.ts';
 
-const state = (unread: number, chat: number | null) =>
+const state = (unread: number, chat: number | null, guilds = 1) =>
   ({
+    round: { guilds },
     privateMessages: {
       friendsOnly: false,
       blocked: [],
@@ -49,12 +50,27 @@ describe('the tabs of „Nachrichten“', () => {
       'inbox',
       'sent',
     ]);
-    const off = { privateMessages: undefined, guilds: undefined };
+    const off = {
+      privateMessages: undefined,
+      guilds: undefined,
+      round: { guilds: 1 },
+    } as unknown as GameState;
     expect(messageTabs(off, false).map((t) => t.key)).toEqual([
       'reports',
       'inbox',
       'sent',
     ]);
+  });
+
+  it('has no „Gilde“ and counts nothing while guilds are off: the state keeps the chat (#579)', () => {
+    const off = state(0, 3, 0);
+    expect(messageTabs(off, false).map((t) => t.key)).toEqual([
+      'reports',
+      'inbox',
+      'sent',
+    ]);
+    expect(guildUnread(off)).toBe(0);
+    expect(guildUnread(state(0, 3))).toBe(3);
   });
 
   it('has neither „Berichte“ nor „Gilde“ on the lock screen of the vacation mode (PR #500)', () => {

@@ -5,6 +5,7 @@
 // against it, the browser every `act(...)` call. Types do not replace the
 // validation of the server: the input arrives as JSON and every handler still
 // checks what it reads.
+import type { ActionKind, JournalRule } from './action-input.ts';
 import { ACTION_INPUTS } from './actions.gen.ts';
 
 type Merge<U> = (U extends unknown ? (x: U) => void : never) extends (
@@ -34,3 +35,17 @@ interface Envelope {
 
 /** What a handler of the server gets for the action `K`. */
 export type Wire<K extends ActionName> = ActionInput<K> & Envelope;
+
+/** What every action declares in its feature (#582): its class and its journal rule. */
+export interface DeclaredAction {
+  readonly kind: ActionKind;
+  readonly journal: JournalRule<Record<string, unknown>>;
+}
+
+/** Every action of all files of `src/core/actions/` by name, with what it declares. */
+export const DECLARED_ACTIONS: Readonly<Record<ActionName, DeclaredAction>> =
+  Object.fromEntries(
+    ACTION_INPUTS.flatMap(([, inputs]) =>
+      Object.entries(inputs as Record<string, DeclaredAction>),
+    ),
+  ) as Record<ActionName, DeclaredAction>;

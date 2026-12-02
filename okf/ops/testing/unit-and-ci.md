@@ -59,3 +59,78 @@ description: 'The rules of muffelblog this project follows, which pushes run the
 * **[E]** Property-based upgrade tests of every migration on generated data
   (fast-check), and an own upgrade test for every migration that changes
   existing tables or data; see [SQLite storage](/data/sqlite.md).
+
+## Tests without the real clock (#552)
+
+* **[E]** Tests do not depend on the real clock or the time zone of the
+  machine (owner, 2026-12-01, #552, after `main` was red from the first of
+  December in Berlin, #539): a lint rule refuses `Date.now()` and `new
+  Date()` without an argument in test files (the time comes through the
+  injected clock or a fixed value), and the CI runs the unit suite once more
+  in another time zone with a fixed date at a month and year boundary.
+* **[V]** As built:
+  * `no-restricted-syntax` in `eslint.config.js` for `**/*.test.ts` and the
+    files at the top of `e2e/`. The E2E server and the browser run on the
+    real clock: the specs read it through `wallClock()` and `browserClock()`
+    of `e2e/helpers.ts`, the one place allowed to. `e2e/seed/` is no test,
+    it writes the database of the running server on its clock, and is left
+    out.
+  * `src/test/fixed-clock.ts`, a setup file of `vitest.config.ts`: with
+    `NOVA_TEST_NOW` (an ISO time) every test starts at that time
+    (`vi.setSystemTime`); without it nothing changes. The job „Lint, types,
+    unit tests with coverage, build“ runs `pnpm test` once more with
+    `TZ=Pacific/Kiritimati` (UTC+14) and `NOVA_TEST_NOW=2026-12-31T23:59:00Z`,
+    which is already 1 January in Berlin.
+  * The date is faked only in the test process: a script a test starts
+    reads the real clock, so such a test passes the time on (`RELEASE_NOW` of
+    `scripts/changelog.ts`, #539; `release-guards.test.ts` too). A migration
+    that dates a row with `strftime('%s', 'now')` is checked against the
+    clock of SQLite (`sqliteNow` of `src/test/migrations.ts`).
+  * A view that shows the browser's local date is tested with a time of the
+    local day (`new Date(2026, 10, 1, 12).getTime()`), so the test holds in
+    every time zone.
+
+# The pull request in about five minutes (#655, #610)
+
+* **[E]** Owner, 2026-12-02, #655 (replaces #387 on these points): a pull
+  request runs lint, types and build; the unit tests its changes reach; an E2E
+  smoke test and the specs of the touched areas; secrets and the fast
+  security checks; CodeQL beside them. Everything runs at night (the whole
+  unit suite with coverage, the whole E2E suite, the image with the upgrade
+  test, mutation, the migration tests) and in the release pull request when
+  no complete night run exists for it. The target is about 5 minutes.
+* **[V]** Unit tests: `node scripts/ci-scope.ts unit <base>` (the tables in
+  `ci-scope.json`). A test runs when the import graph of
+  dependency-cruiser (static, dynamic imports and type imports included, so
+  more than `vitest related`) leads from a changed file to it. Four tables:
+  `everything` (a change of `src/core`, the database, the configuration, the
+  test setup, the tool chain, the generators runs all tests), `always` (tests
+  that read the tree by fs, git or a dynamic import: the meta tests, the
+  workflow tests, run on every pull request), `reads` (tests that run for the
+  globs they read) and `isolated` (fs only on a temporary folder of their own).
+  `src/test/ci-scope.test.ts` fails when a test that uses fs, a process or
+  a dynamic import (it or a helper in `src/test`, `scripts`, `e2e`) is in none
+  of them, when a test is reached by no source file, and when an entry names
+  nothing. The base is the base of the pull request; a missing or shallow
+  base, an error or a path of `everything` runs everything, never nothing.
+  The coverage thresholds (90 / 85) are measured on the whole suite, at night,
+  in a push without a proof and into a hotfix branch (owner, 2026-12-02,
+  #655: „the whole unit suite with coverage“ is the night's).
+* **[V]** The second unit run in another time zone (#552) runs the same
+  selection.
+* **[V]** Where the time goes (measured, #610, 2026-12-01): the E2E parts
+  (8 to 10 minutes each), then lint, types, tests and build (3 to 4 minutes),
+  and the waiting for a runner. The selection takes the parts away from the
+  pull request; `scripts/ci-timing.ts` measures the wall time, the longest
+  wait for a runner and the runner minutes of a run, and the workflow
+  `ci-time.yml` compares the median of the last ten green pull request
+  runs with the budget of six minutes [V] in `budgets.json` (`ciTime.prMinutes`, a ratchet: only the owner raises it) every day.
+* **[V]** The night: `ci.yml` 01:07, `mutation.yml` 02:23 and
+  `migrations-nightly.yml` 03:41 UTC, one after the other (#610). A red night
+  run of `ci.yml` or the migration tests starts `night-culprit.yml`
+  (`scripts/night-culprit.ts`): it halves the merges since the last green night
+  run, runs only the tests that failed at each step, and opens or updates one
+  issue naming the pull request. It only reports; it pushes, reverts and
+  quarantines nothing.
+* **[U]** Not yet done of #610: the small jobs (secrets, workflow lint, ReDoS
+  lint, website) as one job, and the weekly script for flaky tests.

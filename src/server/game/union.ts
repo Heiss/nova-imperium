@@ -92,7 +92,11 @@ const factsOf = (ctx: Ctx, union: LiveUnion): UnionFacts => ({
   invited: ctx.fleets.invited(union.row.id),
 });
 
-/** Refuses while the switch of the round is off (#466, 4). */
+/**
+ * Refuses a plan or a joining in a send while the switch of the round is off
+ * (#466, 4): parts of the core action `send`; the invitation, an action of
+ * its own, is refused by the switch of the feature (#579).
+ */
 const switchedOn = (ctx: Ctx): void => {
   if (!unionOpen(roundRules(ctx))) fail(UNION_OFF_REFUSAL);
 };
@@ -130,7 +134,6 @@ function notAlly(ctx: Ctx, what: 'invite' | 'join'): string {
 
 /** The leader invites the player `d.name` to the union `d.id`. */
 const inviteUnion: Handler<'inviteUnion'> = (ctx, u, d) => {
-  switchedOn(ctx);
   const union = unionOf(ctx, d.id);
   if (!union) return fail(GONE);
   const { row } = union;
@@ -505,6 +508,8 @@ export function unionsFor(ctx: Ctx, uid: string): UnionView[] {
 
 export const serverFeature = {
   actions: { inviteUnion },
+  // The invitation only: the state keeps listing the unions in flight (#466).
+  switch: { name: 'unionOn', off: UNION_OFF_REFUSAL, actions: ['inviteUnion'] },
   state: {
     order: 210,
     keys: ['unions'],

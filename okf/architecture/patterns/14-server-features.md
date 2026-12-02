@@ -140,3 +140,7 @@ description: 'A server module exports its actions and its part of the state as s
   of client code in a feature folder (pattern 11) and the separate places of
   pattern 13 and 14. Names are readable (#543), and each rule exists once and
   is checked by the server (#544).
+
+## Checked by
+
+* `src/server/game/registry.test.ts` and `src/server/game/action-contract.test.ts`: the server features and their actions.

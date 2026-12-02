@@ -49,9 +49,10 @@ const report = (over: Partial<RoundReport['round']> = {}): RoundReport => ({
   round: {
     number: 3,
     provisional: false,
-    asOf: Date.UTC(2026, 10, 20, 12),
-    started: Date.UTC(2026, 10, 1, 12),
-    closed: Date.UTC(2026, 10, 20, 12),
+    // Times of the local day: the report shows the browser's dates (#552).
+    asOf: new Date(2026, 10, 20, 12).getTime(),
+    started: new Date(2026, 10, 1, 12).getTime(),
+    closed: new Date(2026, 10, 20, 12).getTime(),
     days: 19,
     coverage: 'complete',
     rules: {},
@@ -70,8 +71,8 @@ const report = (over: Partial<RoundReport['round']> = {}): RoundReport => ({
 const entry = (over: Partial<RoundEntry>): RoundEntry => ({
   number: 1,
   status: 'closed',
-  started: Date.UTC(2026, 9, 1),
-  closed: Date.UTC(2026, 9, 31),
+  started: new Date(2026, 9, 1, 12).getTime(),
+  closed: new Date(2026, 9, 31, 12).getTime(),
   coverage: 'complete',
   locked: false,
   participants: 3,
@@ -265,13 +266,17 @@ describe('the report of a round', () => {
   });
 
   it('lists the settings that differed', () => {
-    const sw = ROUND_SETTINGS.find((s) => s.kind === 'switch')!;
-    const page = reportPage(
-      report({ rules: { [sw.name]: sw.kind === 'switch' ? !sw.def : 0 } }),
-      'total',
-    );
-    expect(page.rules).toEqual([expect.stringContaining(`${sw.label}:`)]);
+    const sw = ROUND_SETTINGS.find((s) => s.name === 'guilds')!;
+    const page = reportPage(report({ rules: { [sw.name]: 0 } }), 'total');
+    expect(page.rules).toEqual([`${sw.label}: aus`]);
     expect(reportPage(report(), 'total').rules).toEqual([]);
+    // An archive from before #579 stored the switch as yes or no.
+    expect(
+      reportPage(report({ rules: { [sw.name]: false } }), 'total').rules,
+    ).toEqual([`${sw.label}: aus`]);
+    expect(
+      reportPage(report({ rules: { [sw.name]: true } }), 'total').rules,
+    ).toEqual([]);
   });
 });
 
@@ -599,10 +604,8 @@ describe('the history across rounds', () => {
   });
 
   it('names a setting that differed', () => {
-    const sw = ROUND_SETTINGS.find((s) => s.kind === 'switch')!;
-    const [first] = rows(
-      h({ rules: { [sw.name]: sw.kind === 'switch' ? !sw.def : 0 } }),
-    );
+    const sw = ROUND_SETTINGS.find((s) => s.name === 'guilds')!;
+    const [first] = rows(h({ rules: { [sw.name]: 0 } }));
     expect(first!.settings).toContain(sw.label);
     expect(first!.settings).not.toContain('Voreinstellung');
   });

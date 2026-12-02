@@ -11,7 +11,10 @@ import { noteServerError } from '../error-log.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import type { User } from '../db/repos/players.ts';
 import { requireAdmin } from '../game/admin.ts';
-import { clean, type Ctx, GameError } from '../game/context.ts';
+import { STALE_BUILD, STALE_TEXT, staleBuild } from './build.ts';
+import { contracts as activity } from './contracts/activity.ts';
+import { route } from './route.ts';
+import { clean, type Ctx, GameError, str } from '../game/context.ts';
 import { answerOf } from '../game/actions.ts';
 import { ACTIONS, ADMIN_ACTIONS, runAction } from '../game/dispatch.ts';
 import { recordActivity } from '../game/activity.ts';
@@ -28,7 +31,9 @@ import {
   type ActionKeys,
   actionKeys,
   freshState,
+  KEEPS_DATA,
   keyOf,
+  type Seal,
 } from './action-keys.ts';
 import { actionLimit, type ActionLimit } from './action-limit.ts';
 import { RateLimiter } from './rate-limit.ts';
@@ -51,6 +56,8 @@ export interface AppDeps {
   log?: (msg: string, e?: unknown) => void;
   /** „Neuigkeiten“ from CHANGELOG.md (news.ts). */
   news?: News;
+  /** The build id of the client; a call of another build is a 409 (build.ts). */
+  build?: string | null;
 }
 
 export const COOKIE = 'nova_session';
@@ -70,6 +77,8 @@ export type Reply = {
   cookie?: string | string[];
   /** A download instead of JSON (the ZIP of the admin tab „Fehler“). */
   file?: { type: string; name: string; body: Uint8Array };
+  /** The action changed the game and its `data` is part of its outcome: the table of action keys keeps it too (#551, KEEPS_DATA). */
+  keepData?: boolean;
 };
 /** Refuses a request that exceeds the rate limit. */
 export type Guard = (req: IncomingMessage) => void;
@@ -412,11 +421,29 @@ function pushRoutes(d: AppDeps, actions: ActionLimit): Record<string, Handler> {
 const DATABASE_BUSY =
   'Die Datenbank ist gerade beschäftigt. Bitte versuche es gleich noch einmal.';
 
-function actionReply(ctx: Ctx, u: User, call: Call): Reply {
+/** The body of the answer to an action, with the state given. */
+const answerBody = (answer: ReturnType<typeof answerOf>, state: unknown) => ({
+  ok: true,
+  msg: answer.msg,
+  ...(answer.data ? { data: answer.data } : {}),
+  state,
+});
+
+function actionReply(ctx: Ctx, u: User, call: Call, seal: Seal): Reply {
+  const keepData = KEEPS_DATA.includes(String(call.body.type));
   let answer: ReturnType<typeof answerOf>;
   try {
     recordActivity(ctx, u, 'action');
-    answer = answerOf(playerAction(ctx, u, call));
+    // The key of the action is written inside its transaction (#551): the
+    // answer without its state, which a repeat builds anew.
+    answer = answerOf(
+      playerAction(ctx, u, call, (result) =>
+        seal({
+          json: answerBody(answerOf(result), undefined),
+          keepData,
+        }),
+      ),
+    );
     // The end of a vacation records the activity from this action on (#223).
     if (u.vacation !== null)
       recordActivity(ctx, ctx.players.get(u.id)!, 'action');
@@ -428,14 +455,7 @@ function actionReply(ctx: Ctx, u: User, call: Call): Reply {
       json: { error: DATABASE_BUSY, code: 'ACTION_DB_BUSY' },
     };
   }
-  return {
-    json: {
-      ok: true,
-      msg: answer.msg,
-      ...(answer.data ? { data: answer.data } : {}),
-      state: actionState(ctx, u, call),
-    },
-  };
+  return { json: answerBody(answer, actionState(ctx, u, call)), keepData };
 }
 
 /** The state an action answers with, for the place the request shows. */
@@ -470,17 +490,39 @@ function actionRoute(
     return keys.once(
       user.id,
       keyOf(call.req),
-      () => {
+      (seal) => {
         // Per account; every action counts, refused ones too (#328); a
         // braked account is braked on top (#468), but never in an action of
         // the admin (review of #501).
         actions.check(user, call.requestId);
         const type = String(call.body.type);
         if (!ADMIN_ACTIONS.has(type)) actions.brake(user, call.requestId, type);
-        return actionReply(ctx, user, call);
+        return actionReply(ctx, user, call, seal);
       },
       (reply) => freshState(reply, () => actionState(ctx, user, call)),
     );
+  };
+}
+
+/** The state of the signed-in account, with the open parts of the views in the query. */
+function stateRoute(ctx: Ctx, read: (call: Call) => User): Handler {
+  return (call) => {
+    const query = new URL(call.req.url ?? '/', 'http://localhost').searchParams;
+    const user = read(call);
+    return {
+      json: stateFor(
+        ctx,
+        user,
+        query.get('planet'),
+        // The open conversation of the private messages (Q32).
+        pmOpenOf({
+          pm: query.get('pm') ?? undefined,
+          pmAfter: query.get('pmAfter') ?? undefined,
+        }),
+        // The system of the open Sternenkarte (151a).
+        query.get('galaxy'),
+      ),
+    };
   };
 }
 
@@ -499,35 +541,19 @@ function gameRoutes(
     return user;
   };
   return {
-    'GET /api/state': (call) => {
-      const query = new URL(call.req.url ?? '/', 'http://localhost')
-        .searchParams;
-      const user = read(call);
-      return {
-        json: stateFor(
-          ctx,
-          user,
-          query.get('planet'),
-          // The open conversation of the private messages (Q32).
-          pmOpenOf({
-            pm: query.get('pm') ?? undefined,
-            pmAfter: query.get('pmAfter') ?? undefined,
-          }),
-          // The system of the open Sternenkarte (151a).
-          query.get('galaxy'),
-        ),
-      };
-    },
+    'GET /api/state': stateRoute(ctx, read),
     'GET /api/news': (call) => {
       read(call);
       return { json: d.news ?? { version: null, versions: [] } };
     },
     // An interaction and an action are manual actions in the account (#229).
     // The play time of #232 has its own route (http/playtime.ts).
-    'POST /api/activity': (call) => {
-      recordActivity(ctx, read(call), 'action');
-      return { json: { ok: true } };
-    },
+    ...Object.fromEntries([
+      route(activity.sample, read, (_call, _input, user) => {
+        recordActivity(ctx, user, 'action');
+        return { ok: true };
+      }),
+    ]),
     'POST /api/action': actionRoute(ctx, guard, actions, keys),
     ...adminRoutes(
       d,
@@ -542,6 +568,7 @@ function playerAction(
   ctx: Ctx,
   u: User,
   call: Call,
+  beforeCommit: (result: ReturnType<typeof runAction>) => void = () => {},
 ): ReturnType<typeof runAction> {
   const name = String(call.body.type);
   const action = Object.hasOwn(ACTIONS, name) ? name : 'unknown';
@@ -564,6 +591,7 @@ function playerAction(
       action === 'settings' && u.admin ? ctx.admin.universe() : null;
     const msg = runAction(ctx, u.id, call.body, entry);
     if (before) entry.detail = { before, after: ctx.admin.universe() };
+    beforeCommit(msg);
     return msg;
   });
 }
@@ -608,6 +636,20 @@ async function invite(
   return { json: { ok: true, msg, link, mailed, state: stateFor(d.ctx, u) } };
 }
 
+/** The refusal of a request before its handler runs: from another site, or from a build gone stale (#560). */
+function refusedBeforeHandler(
+  d: AppDeps,
+  req: IncomingMessage,
+  route: string,
+  path: string,
+): { status: number; json: object } | null {
+  if (route !== CSP_REPORT_ROUTE && crossSite(req, d.cfg))
+    return { status: 403, json: { error: 'Anfrage abgelehnt.' } };
+  if (path.startsWith('/api/') && staleBuild(d.build ?? null, req))
+    return { status: 409, json: { error: STALE_TEXT, code: STALE_BUILD } };
+  return null;
+}
+
 async function handleApi(
   table: readonly [string, Handler][],
   d: AppDeps,
@@ -619,8 +661,8 @@ async function handleApi(
   const route = `${req.method} ${path}`;
   const handler = table.find(([registered]) => registered === route)?.[1];
   if (!handler) return json(res, 404, { error: 'Nicht gefunden.' });
-  if (route !== CSP_REPORT_ROUTE && crossSite(req, d.cfg))
-    return json(res, 403, { error: 'Anfrage abgelehnt.' });
+  const no = refusedBeforeHandler(d, req, route, path);
+  if (no) return json(res, no.status, no.json);
   const body = req.method === 'POST' ? await readJson(req) : {};
   const reply = await handler({
     requestId,
@@ -756,7 +798,8 @@ export function createApp(d: AppDeps): {
   );
   const guard = limitGuard(limiter, d.cfg);
   const actions = actionLimit(d.ctx);
-  const keys = actionKeys(d.ctx.now);
+  // The keys are stored, so a restart keeps them (#551).
+  const keys = actionKeys(d.ctx.now, d.ctx.actionKeys, d.log);
   const errors = errorRoutes(d, (call) => sessionUserOf(d.ctx, call));
   const table = Object.entries({
     ...accountRoutes(d, guard, actions),
@@ -771,6 +814,7 @@ export function createApp(d: AppDeps): {
     sweep: () => {
       limiter.sweep();
       actions.sweep();
+      keys.sweep();
       errors.sweep();
       security.purgeAccountTokens(d.ctx);
       passkeys.purgePasskeyChallenges(d.ctx);

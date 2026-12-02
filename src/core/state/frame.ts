@@ -39,6 +39,8 @@ interface Me {
   vacation: number | null;
   /** Whether an authenticator app is set up (#401); never its secret. */
   totp: boolean;
+  /** Whether the account founded a guild: the deletion of the account dissolves it, also with guilds off (#597). */
+  leadsGuild: boolean;
 }
 
 export type ClientFleet = Pick<

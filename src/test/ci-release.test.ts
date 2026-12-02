@@ -92,7 +92,9 @@ describe('Detect changes', () => {
       PR_BASE_REF: '',
     });
     expect(code).toBe(0);
-    expect(written).toBe('code=true\nimage=true\nmutation=false\nsite=true\n');
+    expect(written).toBe(
+      'code=true\nimage=true\nmutation=false\nsite=true\nscope=full\n',
+    );
   });
 
   it('runs everything on a push', () => {
@@ -102,7 +104,9 @@ describe('Detect changes', () => {
       PR_HEAD_REF: '',
       PR_BASE_REF: '',
     });
-    expect(written).toBe('code=true\nimage=true\nmutation=true\nsite=true\n');
+    expect(written).toBe(
+      'code=true\nimage=true\nmutation=true\nsite=true\nscope=full\n',
+    );
   });
 
   it('leaves the mutation run of a push to main to the nightly run, not of a hotfix branch (#370, 200a)', () => {
@@ -115,11 +119,11 @@ describe('Detect changes', () => {
         BRANCH,
       }).written;
     expect(push('main')).toBe(
-      'code=true\nimage=true\nmutation=nightly\nsite=true\n',
+      'code=true\nimage=true\nmutation=nightly\nsite=true\nscope=selected\n',
     );
     for (const branch of ['hotfix/26.11.28', 'mainline'])
       expect(push(branch)).toBe(
-        'code=true\nimage=true\nmutation=true\nsite=true\n',
+        'code=true\nimage=true\nmutation=true\nsite=true\nscope=full\n',
       );
   });
 });
@@ -208,7 +212,7 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
       '#!/bin/sh',
       'printf \'%s\\n\' "$*" >> "$GH_CALLS"',
       '[ "$GH_FAILS" != 1 ] || exit 1',
-      'printf \'{"workflow_runs":%s}\\n\' "$NIGHTLY_RUNS"',
+      'printf \'{"workflow_runs":%s}\\n\' "$NIGHTLY_RUNS" | sed "s/@BASE@/$PR_BASE/g"',
       '',
     ].join('\n'),
   );
@@ -223,6 +227,18 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
       head_branch: 'main',
       html_url: `https://github.com/owner/game/actions/runs/${id}`,
       repository: { full_name: 'owner/game' },
+    });
+  /** A night run on exactly the base of the pull request (the fake gh fills in @BASE@). */
+  const nightOfBase = (): string =>
+    JSON.stringify({
+      id: 88,
+      event: 'schedule',
+      status: 'completed',
+      conclusion: 'success',
+      head_sha: '@BASE@',
+      head_branch: 'main',
+      html_url: 'https://github.com/owner/game/actions/runs/88',
+      head_repository: { full_name: 'owner/game' },
     });
   const detectIn = (
     changed: string[],
@@ -333,6 +349,30 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
     }
   });
 
+  it('selects the tests of a pull request into main and a group of the queue, runs the whole suite into a hotfix branch (#655, owner, 2026-12-02)', () => {
+    expect(field(detectIn(['src/core/economy.ts']).written, 'scope')).toBe(
+      'selected',
+    );
+    expect(
+      field(
+        detectIn(['src/core/economy.ts'], {
+          EVENT: 'merge_group',
+          PR_BASE_REF: 'refs/heads/main',
+          PR_HEAD_REF: 'refs/heads/gh-readonly-queue/main/pr-553-0123456',
+        }).written,
+        'scope',
+      ),
+    ).toBe('selected');
+    const hotfix = { PR_BASE_REF: 'hotfix/x' };
+    expect(
+      field(
+        detectIn(['src/core/economy.ts'], hotfix, undefined, mainMoved(hotfix))
+          .written,
+        'scope',
+      ),
+    ).toBe('full');
+  });
+
   /** The inputs of a group of the merge queue of main, refs in full (#553). */
   const group = {
     EVENT: 'merge_group',
@@ -381,20 +421,50 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
     }
   });
 
-  it('runs no expensive job in a release pull request that changes only the metadata files (#387)', () => {
+  it('runs no expensive job in a release pull request that changes only the metadata files when the night ran the commit it is built on (#387, #655)', () => {
     for (const env of [
       { PR_HEAD_REF: 'release/main', PR_BASE_REF: 'main' },
       { PR_HEAD_REF: 'release/hotfix/x', PR_BASE_REF: 'hotfix/x' },
     ]) {
       const { code, out, written } = detectIn(
         ['VERSION', 'CHANGELOG.md', 'changes/neu.md'],
-        env,
+        { ...env, NIGHTLY_RUNS: `[${nightOfBase()}]` },
       );
       expect(code).toBe(0);
       expect(written).toBe(
-        'code=false\nimage=false\nmutation=false\nsite=false\n',
+        'code=false\nimage=false\nmutation=false\nsite=false\nscope=reuse\n',
       );
-      expect(out).toContain('Release pull request: metadata only');
+      expect(out).toContain('relies on the complete night run of main');
+    }
+  });
+
+  it('runs the complete set in a release pull request when no complete night run exists for the commit it is built on (#655, owner, 2026-12-02)', () => {
+    const release = { PR_HEAD_REF: 'release/main', PR_BASE_REF: 'main' };
+    const nights: Record<string, string>[] = [
+      // No run, a run of another commit, a failed run, an error of the lookup.
+      { NIGHTLY_RUNS: '[]' },
+      {
+        NIGHTLY_RUNS: `[${nightOfBase().replace('@BASE@', 'f'.repeat(40))}]`,
+      },
+      {
+        NIGHTLY_RUNS: `[${nightOfBase().replace('"success"', '"failure"')}]`,
+      },
+      { GH_FAILS: '1' },
+    ];
+    for (const night of nights) {
+      const {
+        code,
+        out: output,
+        written,
+      } = detectIn(['VERSION', 'CHANGELOG.md', 'changes/neu.md'], {
+        ...release,
+        ...night,
+      });
+      expect(code, output).toBe(0);
+      expect(written).toBe(
+        'code=true\nimage=true\nmutation=true\nsite=true\nscope=full\n',
+      );
+      expect(output).toContain('the complete set runs here');
     }
   });
 
@@ -442,6 +512,7 @@ describe('CI Gate', () => {
     REDOS: 'success',
     CODEQL: 'success',
     FRAGMENTS: 'success',
+    SOURCES: 'success',
     CHECK: 'success',
     E2E: 'success',
     MUTATION_PLAN: 'success',
@@ -468,6 +539,7 @@ describe('CI Gate', () => {
     MUTATION: 'skipped',
     COMPOSE: 'skipped',
     SITE: 'skipped',
+    SCOPE: 'reuse',
     CODE: 'false',
     IMAGE: 'false',
     MUTATED: 'false',
@@ -490,7 +562,9 @@ describe('CI Gate', () => {
     for (const env of [releaseMain, hotfix]) {
       const { code, out } = evaluate({ ...skipped, ...env });
       expect(code).toBe(0);
-      expect(out).toContain('Release pull request: metadata only (#387).');
+      expect(out).toContain(
+        'Release pull request: metadata only, it relies on the complete night run of its base (#655).',
+      );
     }
   });
 
@@ -499,6 +573,7 @@ describe('CI Gate', () => {
       ['CHANGES', 'Detect changes'],
       ['CODEQL', 'CodeQL'],
       ['FRAGMENTS', 'Changelog fragments'],
+      ['SOURCES', 'Sources of decisions'],
       ['WORKFLOWS', 'Workflow lint'],
       ['REDOS', 'ReDoS lint'],
     ] as const) {
@@ -510,6 +585,35 @@ describe('CI Gate', () => {
       expect(code).toBe(1);
       expect(out).toContain(`::error::${name} must succeed (result: failure)`);
     }
+  });
+
+  it('wants the complete set in a release pull request without a complete night run, and nothing less (#655)', () => {
+    const full = {
+      ...releaseMain,
+      SCOPE: 'full',
+      CODE: 'true',
+      IMAGE: 'true',
+      MUTATED: 'true',
+      SITE_SOURCES: 'true',
+    };
+    const accepted = evaluate(full);
+    expect(accepted.code, accepted.out).toBe(0);
+    expect(accepted.out).toContain('the complete set ran here');
+    for (const change of [
+      { CODE: 'false' },
+      { IMAGE: 'false' },
+      { MUTATED: 'false' },
+      { SITE_SOURCES: 'false' },
+      { SCOPE: 'selected' },
+    ]) {
+      const { code, out: output } = evaluate({ ...full, ...change });
+      expect(code).toBe(1);
+      expect(output).toContain(
+        '::error::A release pull request without a complete night run',
+      );
+    }
+    // A job of the complete set that fails fails the gate.
+    expect(evaluate({ ...full, CHECK: 'failure' }).code).toBe(1);
   });
 
   it('refuses an expensive job in a release pull request (#387)', () => {
@@ -524,11 +628,9 @@ describe('CI Gate', () => {
       { ...skipped, ...hotfix, CODE: 'true' },
       { ...skipped, HEAD_REF: 'release/other', MUTATED: 'true' },
     ]) {
-      const { code, out } = evaluate(env);
+      const { code, out: output } = evaluate({ SCOPE: 'reuse', ...env });
       expect(code).toBe(1);
-      expect(out).toContain(
-        '::error::A release pull request runs no expensive job',
-      );
+      expect(output).toContain('runs no expensive job');
     }
   });
 
@@ -691,6 +793,50 @@ describe('CI Gate', () => {
     };
     expect(evaluate(push).code).toBe(0);
     expect(evaluate({ ...skipped, ...push }).code).toBe(1);
+  });
+
+  it('lets a push skip the cheap jobs with the proof of the pull request, and nothing else (#655, owner, 2026-12-02)', () => {
+    const push = {
+      EVENT: 'push',
+      BRANCH: 'main',
+      HEAD_REF: '',
+      BASE_REF: '',
+      FRAGMENTS: 'skipped',
+      MUTATED: 'nightly',
+      MUTATION_PLAN: 'skipped',
+      MUTATION_SHARDS: 'skipped',
+      MUTATION: 'skipped',
+    };
+    const cheap = [
+      ['SECURITY', 'PROOF_SECURITY', 'Secrets and dependencies'],
+      ['MIGRATIONS', 'PROOF_MIGRATIONS', 'Migrations append-only'],
+      ['WORKFLOWS', 'PROOF_WORKFLOWS', 'Workflow lint'],
+      ['REDOS', 'PROOF_REDOS', 'ReDoS lint'],
+    ] as const;
+    for (const [jobKey, proof, name] of cheap) {
+      // Proven and skipped: green.
+      const proven = evaluate({
+        ...push,
+        [jobKey]: 'skipped',
+        [proof]: 'run 9',
+      });
+      expect(proven.code, proven.out).toBe(0);
+      expect(proven.out).toContain(
+        `${name}: skipped, it succeeded on the identical tree: run 9`,
+      );
+      // Skipped without a proof, and a proof on a jobKey that ran: red.
+      expect(evaluate({ ...push, [jobKey]: 'skipped' }).code).toBe(1);
+      expect(evaluate({ ...push, [proof]: 'run 9' }).code).toBe(1);
+      // A proof counts only on a push.
+      expect(
+        evaluate({
+          ...push,
+          EVENT: 'pull_request',
+          [jobKey]: 'skipped',
+          [proof]: 'x',
+        }).code,
+      ).toBe(1);
+    }
   });
 
   describe('a push to main runs no mutation job (#370, 195a, 200a)', () => {

@@ -8,7 +8,13 @@ export const actionInputs = {
     n: number;
     /** The main target, none for no main target. */
     aim: string | null;
-  }>(),
+  }>({
+    kind: 'change',
+    journal: { planet: 'keep', to: 'keep', n: 'keep', aim: 'keep' },
+  }),
   /** Tears down `n` stored missiles of `key` on the selected planet (#54, 2026-11-21). */
-  tearDownMissiles: input<{ key: Attr; n: number }>(),
+  tearDownMissiles: input<{ key: Attr; n: number }>({
+    kind: 'change',
+    journal: { planet: 'keep', key: 'keep', n: 'keep' },
+  }),
 };

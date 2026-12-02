@@ -4,6 +4,7 @@
 // built again when main moves; a conflict stops with the files named; the
 // hotfix branch itself never changes.
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
   copyFileSync,
@@ -119,7 +120,10 @@ function run(
   env: Record<string, string> = {},
   bare = false,
 ) {
-  const calls = join(root, `${repo.dir.split('/').pop()}-${Date.now()}.calls`);
+  const calls = join(
+    root,
+    `${repo.dir.split('/').pop()}-${randomUUID()}.calls`,
+  );
   let code = 0;
   let out: string;
   let err = '';

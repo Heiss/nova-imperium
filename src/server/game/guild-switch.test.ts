@@ -1,6 +1,7 @@
-// Guilds (with the chat of #169) on or off per round (#191): one switch,
-// set only when the admin starts a new round; while it is off the server
-// refuses every guild action and sends no guild data.
+// Guilds (with the chat of #169) on or off per round (#191): one switch, live
+// since #579; while it is off the server refuses every guild action, the
+// views are hidden and no guild event or push is written (#597). The guild
+// data stay.
 import { describe, expect, it } from 'vitest';
 import type { AuditEntry } from '../audit.ts';
 import { roundDefaults } from '../../test/fixtures.ts';
@@ -118,7 +119,7 @@ describe('the guild switch (#191)', () => {
     expect(roundRules(ctx)).toEqual({
       ...roundDefaults(),
       number: 1,
-      guilds: true,
+      guilds: 1,
     });
     expect(guildsOn(ctx)).toBe(true);
     expect(() => requireGuilds(ctx)).not.toThrow();
@@ -141,9 +142,7 @@ describe('the guild switch (#191)', () => {
     const w = world();
     const { ctx, admin } = w;
     const event = {} as AuditEntry;
-    expect(
-      runAction(ctx, admin.id, { type: 'reset', guilds: false }, event),
-    ).toBe(
+    expect(runAction(ctx, admin.id, { type: 'reset', guilds: 0 }, event)).toBe(
       'Neue Runde gestartet – alle Spieler haben einen frischen Planeten.',
     );
     // The first new round takes the default of the planet limit, 6 (#237).
@@ -151,7 +150,7 @@ describe('the guild switch (#191)', () => {
       ...roundDefaults(),
       colonyBase: 6,
       number: 2,
-      guilds: false,
+      guilds: 0,
     });
     for (const t of GUILD_TABLES)
       expect(ctx.db.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get(), t).toBe(
@@ -164,8 +163,8 @@ describe('the guild switch (#191)', () => {
       expect(ctx.planets.home(u.id)).toBeDefined();
     // The round-reset audit entry holds the choice, like the reward boxes.
     expect(event.detail).toEqual({
-      before: { ...roundDefaults(), number: 1, guilds: true },
-      after: { ...roundDefaults(), colonyBase: 6, number: 2, guilds: false },
+      before: { ...roundDefaults(), number: 1, guilds: 1 },
+      after: { ...roundDefaults(), colonyBase: 6, number: 2, guilds: 0 },
     });
   });
 
@@ -174,8 +173,8 @@ describe('the guild switch (#191)', () => {
     const before = rows(w.ctx);
     // The event of Bert joining and his message (#169).
     expect(before.guild_chat).toHaveLength(2);
-    runAction(w.ctx, w.admin.id, { type: 'reset', guilds: true });
-    expect(roundRules(w.ctx).guilds).toBe(true);
+    runAction(w.ctx, w.admin.id, { type: 'reset', guilds: 1 });
+    expect(roundRules(w.ctx).guilds).toBe(1);
     expect(w.ctx.admin.setting('roundGuilds')).toBe(1);
     expect(rows(w.ctx)).toEqual({ ...before, guild_chat: [] });
     runAction(w.ctx, w.lead.id, payload('updateGuild', w));
@@ -184,25 +183,25 @@ describe('the guild switch (#191)', () => {
 
   it('a new round without a choice keeps the current one', () => {
     const w = world();
-    runAction(w.ctx, w.admin.id, { type: 'reset', guilds: false });
+    runAction(w.ctx, w.admin.id, { type: 'reset', guilds: 0 });
     runAction(w.ctx, w.admin.id, {
       type: 'reset',
-      rewards: { achievements: true, daily: true },
+      rewards: { achievements: 1, daily: 1 },
     });
-    expect(roundRules(w.ctx)).toMatchObject({ number: 3, guilds: false });
-    runAction(w.ctx, w.admin.id, { type: 'reset', guilds: true });
+    expect(roundRules(w.ctx)).toMatchObject({ number: 3, guilds: 0 });
+    runAction(w.ctx, w.admin.id, { type: 'reset', guilds: 1 });
     runAction(w.ctx, w.admin.id, { type: 'reset' });
-    expect(roundRules(w.ctx)).toMatchObject({ number: 5, guilds: true });
+    expect(roundRules(w.ctx)).toMatchObject({ number: 5, guilds: 1 });
   });
 
-  it('refuses a choice that is not yes or no, and changes nothing', () => {
+  it('refuses a choice that is not 1 or 0, and changes nothing', () => {
     const w = world();
     const before = rows(w.ctx);
-    for (const guilds of ['false', 0, null, {}])
+    for (const guilds of ['0', false, 2, null, {}])
       expect(() =>
         runAction(w.ctx, w.admin.id, { type: 'reset', guilds }),
-      ).toThrow('Bitte auswählen, ob Gilden in der neuen Runde an sind.');
-    expect(roundRules(w.ctx)).toMatchObject({ number: 1, guilds: true });
+      ).toThrow('Bitte auswählen, ob Gilden an sind.');
+    expect(roundRules(w.ctx)).toMatchObject({ number: 1, guilds: 1 });
     expect(w.ctx.admin.setting('roundGuilds')).toBeUndefined();
     expect(rows(w.ctx)).toEqual(before);
   });
@@ -211,21 +210,27 @@ describe('the guild switch (#191)', () => {
     const w = world();
     const before = rows(w.ctx);
     expect(() =>
-      runAction(w.ctx, w.lead.id, { type: 'reset', guilds: false }),
+      runAction(w.ctx, w.lead.id, { type: 'reset', guilds: 0 }),
     ).toThrow('Nur der Admin darf das.');
     expect(guildsOn(w.ctx)).toBe(true);
     expect(rows(w.ctx)).toEqual(before);
   });
 
-  it('cannot be switched in the universe settings, only at a new round', () => {
-    const ctx = testCtx();
-    const admin = addUser(ctx, 'Admin', { admin: true });
-    runAction(ctx, admin.id, { type: 'reset', guilds: false });
-    runAction(ctx, admin.id, {
+  it('is switched in the universe settings during the round, and keeps every guild (#579)', () => {
+    const w = world();
+    const before = rows(w.ctx);
+    runAction(w.ctx, w.admin.id, {
       type: 'settings',
-      settings: { ...universe(ctx), roundGuilds: 1, guilds: true },
+      settings: { ...universe(w.ctx), roundGuilds: 0 },
     });
-    expect(guildsOn(ctx)).toBe(false);
+    expect(guildsOn(w.ctx)).toBe(false);
+    expect(rows(w.ctx)).toEqual(before);
+    runAction(w.ctx, w.admin.id, {
+      type: 'settings',
+      settings: { ...universe(w.ctx), roundGuilds: 1 },
+    });
+    expect(guildsOn(w.ctx)).toBe(true);
+    expect(rows(w.ctx)).toEqual(before);
   });
 
   it('refuses every guild action while off, on the server, and changes nothing', () => {
@@ -258,7 +263,7 @@ describe('the guild switch (#191)', () => {
 
   it('a round with guilds off: guild actions refused, others work', () => {
     const w = world();
-    runAction(w.ctx, w.admin.id, { type: 'reset', guilds: false });
+    runAction(w.ctx, w.admin.id, { type: 'reset', guilds: 0 });
     for (const type of ALL_GUILD_ACTIONS)
       expect(() => runAction(w.ctx, w.lead.id, payload(type, w)), type).toThrow(
         GUILDS_OFF,
@@ -277,13 +282,14 @@ describe('the guild switch (#191)', () => {
     ).toThrow('Bitte einloggen.');
   });
 
-  it('sends no guild data and the round rules while off', () => {
+  it('keeps the guild data in the state while off, with the round rules that hide it (#579)', () => {
     const w = world();
-    expect(stateFor(w.ctx, w.lead).guilds).not.toBeNull();
-    expect(stateFor(w.ctx, w.lead).round).toMatchObject({ guilds: true });
+    const on = stateFor(w.ctx, w.lead);
+    expect(on.guilds).not.toBeNull();
+    expect(on.round).toMatchObject({ guilds: 1 });
     w.ctx.admin.putSettings([['roundGuilds', 0]]);
-    const state = stateFor(w.ctx, w.lead);
-    expect(state.guilds).toBeNull();
-    expect(state.round).toMatchObject({ guilds: false });
+    const off = stateFor(w.ctx, w.lead);
+    expect(off.guilds).toEqual(on.guilds);
+    expect(off.round).toMatchObject({ guilds: 0 });
   });
 });

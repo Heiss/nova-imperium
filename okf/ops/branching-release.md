@@ -84,6 +84,22 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
 
 ![Release flow](release-flow.svg)
 
+### The complete run of a release (#655, owner, 2026-12-02)
+
+* **[E]** The release pull request runs everything, completely, but only when
+  `main` changed since the last complete night run: if the three night
+  workflows (`ci.yml`, `mutation.yml`, `migrations-nightly.yml`) succeeded
+  on exactly the commit of `main` it is built on, their result counts and
+  nothing runs twice. This replaces „a release pull request runs no
+  expensive job“ of #387 for the case without a night run.
+* **[V]** `scripts/night-proof.ts <main-sha>` reads the runs through the API
+  (fails closed: only a completed successful `schedule` run of `main` of this
+  repository on that commit counts). „Detect changes“ prints `scope=reuse` (no
+  job runs, the notice names the runs) or `scope=full` (the complete set,
+  mutation included, runs in the pull request). The allow-list of the release
+  files is the rule that already refuses any file but `VERSION`,
+  `CHANGELOG.md` and `changes/`.
+
 ### Metadata only, created on the owner's word (#387, owner, 2026-11-23 and 2026-11-24)
 
 These rules replace the draft, the cheap and the full run, „Ready for
@@ -206,6 +222,35 @@ bullets they replace below are marked.
   `src/server/http` (the admin routes; owner, 2026-11-17), unless it
   carries the label `kein-changelog`, and checks the form of every
   fragment.
+* **[E]** Every new or changed [E] in `okf/` names its source, and every
+  pull request into `main` links an issue with a „Geklärt“ comment (#554,
+  owner, 2026-12-01), after two pull requests recorded the owner's decisions
+  without either (#505, #512).
+* **[E]** The answers to the questions of the build (#554, owner,
+  2026-12-01): no new run when only the description of a pull request is
+  edited; a hotfix merge-back gets no exception, it links the issue of the
+  hotfix; „owner“ with a date counts as a source; the exceptions Renovate,
+  the release pull request (`release/…`) and the label `kein-issue` (CI and
+  docs only) stay; `scripts/source-check.ts` is mutated with a floor of
+  80 %, with tests of its command line.
+* **[V]** Built (#554): the CI check „Sources of decisions“
+  (`scripts/source-check.ts`, part of the CI Gate for pull requests). Its
+  step `okf <base>` reads the diff of `okf/` and checks every list item,
+  paragraph or table row with an [E] that the diff touched: it names an
+  issue (`#N` or its address) or the owner with a date (`owner` and
+  `YYYY-MM-DD`), in the item itself or in a list item it stands in; it
+  fails with the file and line. Its step `pr` reads the description of the
+  pull request and asks GitHub for the comments of every issue it names
+  (at most 20, every page); one comment that starts with „Geklärt“ is
+  enough. A change of the description takes effect at the next push or
+  label: an edit starts no run, because it would repeat every job.
+  `node scripts/source-check.ts count` lists the [E] without a source today
+  (336 on 2026-12-01); they are not checked until they change.
+  The script is in the mutation scope of `stryker.config.json` (its tests
+  `src/test/source-check.test.ts`, the command line against a temporary
+  git repository and a fake GitHub); an issue address counts only for this
+  repository (`https://github.com/<GITHUB_REPOSITORY>/issues|pull/N`), and
+  the repository is escaped as a whole in the expression (CodeQL).
 * **[E]** New admin settings and admin actions are new features: the
   fragment of their feature names them briefly, saying what the admin can
   now do (owner, 2026-11-17, after the fragments of 26.11.23 lacked „Mond anlegen“, the
@@ -408,7 +453,58 @@ and one CI run (26.11.24; #347 for 26.11.25).
   (#147). Since #387 a release pull request, of `main` or of a hotfix
   branch, changes only the metadata files and runs no mutation job.
 
-* **[E]** Renovate opens pull requests for dependencies and images, waits
+* **[E]** Renovate merges nothing by itself (#572, owner, 2026-12-01):
+  `automerge` is off for every update and in `vulnerabilityAlerts`. A
+  workflow decides for a Renovate security pull request: it reads the
+  severity of the Dependabot alert(s) the pull request fixes and turns on
+  GitHub's auto-merge (squash) only for `high` or `critical`. Every other
+  Renovate pull request, patch updates included, is merged by the release
+  loop like the minor ones ([Release loop](/ops/loop.md)). „Require
+  branches to be up to date before merging“ stays on; the merge queue of
+  #553 is switched on by the owner right after #565 merges. Reason: in the
+  night of 2026-12-01 Renovate merged #516 (02:03 UTC) and #511 (02:59
+  UTC), two patch updates of the documentation site, and every open pull
+  request had to be updated and run again (1–2 h each with saturated
+  runners). This replaces the decisions of 2026-11-18 (patch updates merge
+  themselves at night) and of 2026-11-13 (#148: security patch, minor and
+  digest updates merge themselves whatever their severity) below.
+* **[V]** Built (#572): `renovate.json` sets `automerge: false` at the top
+  and in `vulnerabilityAlerts`, which gives its pull requests the label
+  `security` and keeps `rebaseWhen: behind-base-branch` for them; the
+  ordinary patch rule and `automergeSchedule` are gone. The workflow
+  „Security auto-merge“ (`.github/workflows/security-automerge.yml`, script
+  `scripts/security-automerge.ts`) runs for a pull request of
+  `renovate[bot]` from this repository with that label (`opened`,
+  `reopened`, `labeled`). It reads the packages and new versions from
+  Renovate's table in the description, the open alerts per package
+  (`GET /repos/{owner}/{repo}/dependabot/alerts?state=open&package=…`),
+  and counts an alert as fixed when the new version is at or above its
+  first patched version. High or critical among them: auto-merge on
+  (GraphQL `enablePullRequestAutoMerge`, squash), with the release App's
+  token, so the merge starts the workflows of `main`. Otherwise one comment
+  with the reason (marker `<!-- security-automerge -->`), and the pull
+  request stays for the loop; when the package has open high or critical
+  alerts that the versions do not match, the comment says that this goes
+  to the owner and the pull request gets the label `frage-owner`.
+* **[E]** The answers on PR #573 (#572, owner, 2026-12-01): Renovate's
+  security pull requests carry the label `security` (not „sicherheit“);
+  an unmatched security pull request with open high or critical alerts
+  gets the comment and the label `frage-owner`; `pull_request_target`
+  stays restricted to pull requests of `renovate[bot]` from this
+  repository. The workflow runs as `pull_request_target`: the App key is
+  a secret of the environment `release`, which hands it only to runs on
+  `main` and `hotfix/**`; it checks out `main` only and never the code of
+  the pull request.
+* **[U → R]** Whether the `GITHUB_TOKEN` of a workflow may read Dependabot
+  alerts: GitHub's documentation could not be read from the build session
+  (docs.github.com blocked). The API itself answered a request of 2026-12-01
+  with `403 Resource not accessible by integration` and the header
+  `X-Accepted-GitHub-Permissions: vulnerability_alerts=read`: the endpoint
+  wants the GitHub App permission „Dependabot alerts: Read“. The
+  `permissions:` of a workflow have no such key [U, from memory], so the
+  workflow uses the release App, which needs that permission (owner's task
+  below).
+* **[E, replaced by #572 on 2026-12-01]** Renovate opens pull requests for dependencies and images, waits
   3 days after a release (`minimumReleaseAge`) and merges patch updates
   automatically once the CI is green.
   Its security pull requests (from GitHub's Dependabot alerts) wait for
@@ -417,7 +513,7 @@ and one CI run (26.11.24; #347 for 26.11.25).
   2026-11-12: „so lassen, alle sofort“). Renovate has no matcher for the
   severity; Dependabot's own security updates are off, so no hole gets two
   pull requests.
-* **[E]** Renovate merges its ordinary patch updates only at night, from
+* **[E, replaced by #572 on 2026-12-01]** Renovate merges its ordinary patch updates only at night, from
   02:00 to 04:59 UTC (`automergeSchedule`), and does so itself instead of
   through GitHub's auto-merge (`platformAutomerge: false`), which knows no
   time window. Security updates still merge at any time. Reason: every
@@ -438,7 +534,9 @@ and one CI run (26.11.24; #347 for 26.11.25).
 * **[E]** Renovate rebases a pull request only when it conflicts with
   `main` (`rebaseWhen: conflicted`); only the updates that merge
   themselves follow `main` (`behind-base-branch`: ordinary patch updates
-  and the security updates above) (owner, 2026-11-18). Reason: with the
+  and the security updates above) (owner, 2026-11-18; since #572 only the
+  security pull requests follow `main` [V], until the merge queue of #553
+  takes over). Reason: with the
   default `auto` and a ruleset that wants an up-to-date head, Renovate
   rebased every open pull request after every push to `main`: 50 of the
   100 CI runs from 2026-11-17 10:15 to 2026-11-18 03:45 UTC ran on
@@ -478,7 +576,7 @@ and one CI run (26.11.24; #347 for 26.11.25).
   automerge; the patch update got `rebaseWhen: behind-base-branch` and
   `automerge: true`. Not seen: a minor update below 1.0 (none was due)
   and a security pull request (the run has no alerts).
-* **[E]** Security pull requests merge themselves up to minor updates
+* **[E, replaced by #572 on 2026-12-01]** Security pull requests merge themselves up to minor updates
   (owner, 2026-11-13, #148): `vulnerabilityAlerts.packageRules` in
   `renovate.json` sets `automerge` for patch updates, for minor updates
   of a current version from 1.0 on, and for pin and digest updates
@@ -719,7 +817,12 @@ and one CI run (26.11.24; #347 for 26.11.25).
   Renovate's auto-merge waits for it.
 * Switch the merge queue of `main` on (O33, #553), with the settings of
   [Merge queue of main](#merge-queue-of-main-553).
-
+* Release App (#572): grant the repository permission „Dependabot alerts:
+  Read“ in addition to „Contents“ and „Pull requests: Read and write“, and
+  accept the new permission on the installation of the repository; until
+  then the workflow „Security auto-merge“ fails at its token and no
+  security pull request merges by itself. Without the variable
+  `RELEASE_APP_ID` the workflow is skipped.
 * Release App: grant „Pull requests: Read and write“ in addition to
   „Contents“, so it can open the release pull request (open point O10).
 * Create the label `kein-changelog`. Branches `release/*` must allow force

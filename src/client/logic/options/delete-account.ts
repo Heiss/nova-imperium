@@ -7,7 +7,7 @@ export interface DeleteAccountPart {
   deleteAccount: string;
 }
 
-/** The sentence of the box, which names a guild only in a round with guilds. */
+/** The sentence of the box, which names a guild in a round with guilds and for the founder of one (#597). */
 export const deleteAccountPart = ({ s }: OptionsState): DeleteAccountPart => ({
-  deleteAccount: deleteAccountText(s.round),
+  deleteAccount: deleteAccountText(s.round, s.me.leadsGuild),
 });

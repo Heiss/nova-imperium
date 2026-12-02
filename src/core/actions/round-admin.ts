@@ -2,6 +2,9 @@
 import { input, type None } from '../action-input.ts';
 
 export const actionInputs = {
-  closeRound: input<None>(),
-  deleteRound: input<{ round: number }>(),
+  closeRound: input<None>({ kind: 'change', journal: {} }),
+  deleteRound: input<{ round: number }>({
+    kind: 'change',
+    journal: { round: 'keep' },
+  }),
 };

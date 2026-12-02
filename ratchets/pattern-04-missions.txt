@@ -1,0 +1,5 @@
+# Pattern 4 (okf/architecture/patterns/): the branches on the mission outside the mission folders per file (#546).
+# The list may only shrink; only the owner raises a line. Lower it with: node scripts/pattern-checks.ts --write
+src/client/logic/fleet-choice.ts 1
+src/core/round-rewind-facts.ts 2
+src/server/game/union.ts 2

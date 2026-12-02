@@ -12,6 +12,7 @@ import {
   register,
   seed,
   uniqueName,
+  wallClock,
   watch,
 } from './helpers.ts';
 
@@ -74,11 +75,11 @@ test('the admin sets how often the highscore is computed; the highscore names th
     expect(table).not.toBeNull();
     expect(line!.x).toBeGreaterThanOrEqual(table!.x + table!.width);
     expect(line!.y).toBeLessThan(table!.y + table!.height);
-    const clock = new Date().toLocaleTimeString('de-DE', {
+    const clock = new Date(wallClock()).toLocaleTimeString('de-DE', {
       hour: '2-digit',
       minute: '2-digit',
     });
-    const before = new Date(Date.now() - 60_000).toLocaleTimeString('de-DE', {
+    const before = new Date(wallClock() - 60_000).toLocaleTimeString('de-DE', {
       hour: '2-digit',
       minute: '2-digit',
     });

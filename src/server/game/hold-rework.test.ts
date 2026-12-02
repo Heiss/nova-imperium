@@ -6,7 +6,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOUR_MS, homeAt } from '../../core/holding.ts';
 import {
   HOLD_OFF_REFUSAL,
@@ -554,13 +554,21 @@ describe('the noob protection where a foreign fleet holds (#440, 238c, 281b)', (
 
 describe('the start of the server (#440): it checks every hold, after an update too', () => {
   let dir = '';
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  // The server reads the clock of the process: a fixed date for it (#552).
+  const NOW = Date.UTC(2026, 10, 25, 12);
+  beforeEach(() => {
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   it('turns home the holds that are no longer allowed, and keeps the others', async () => {
     dir = mkdtempSync(path.join(tmpdir(), 'nova-hold-'));
     const file = path.join(dir, 'game.sqlite');
     const db = openDatabase(file);
-    const ctx = testCtx(Date.now(), 42, db);
+    const ctx = testCtx(NOW, 42, db);
     addUser(ctx, 'Bert');
     addUser(ctx, 'Cora');
     addUser(ctx, 'Dora');
@@ -568,7 +576,7 @@ describe('the start of the server (#440): it checks every hold, after an update 
     addPlanet(ctx, 'u_Cora', { g: 1, s: 3, p: 7 });
     addPlanet(ctx, 'u_Dora', { g: 1, s: 4, p: 7 });
     befriend(ctx, 'u_Dora', 'u_Bert');
-    const at = Date.now();
+    const at = NOW;
     const base = {
       ...guard(ctx),
       dep: at - 1000,
@@ -598,7 +606,7 @@ describe('the start of the server (#440): it checks every hold, after an update 
     dir = mkdtempSync(path.join(tmpdir(), 'nova-hold-'));
     const file = path.join(dir, 'game.sqlite');
     const db = openDatabase(file);
-    const at = Date.now();
+    const at = NOW;
     const ctx = testCtx(at, 42, db);
     addUser(ctx, 'Bert');
     addUser(ctx, 'Cora');

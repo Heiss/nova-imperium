@@ -42,7 +42,7 @@ export interface FleetDraft {
   jump: string | null;
 }
 
-export const fleetForm = formState((): FleetDraft => ({
+export const fleetForm = formState('fleet', (): FleetDraft => ({
   ships: {},
   to: { g: null, s: null, p: null },
   speed: null,

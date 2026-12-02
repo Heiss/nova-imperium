@@ -319,3 +319,7 @@ the amounts of the lists).
   of client code in a feature folder (pattern 11) and the separate places of
   pattern 13 and 14. Names are readable (#543), and each rule exists once and
   is checked by the server (#544).
+
+## Checked by
+
+* `src/client/features/registry.test.ts`: the client features register themselves.

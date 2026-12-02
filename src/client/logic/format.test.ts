@@ -46,9 +46,10 @@ describe('format', () => {
       '1T 2h 03m 04s',
     );
   });
-  it('writes a short date and time', () => {
-    expect(dt(Date.UTC(2026, 10, 6, 12, 5, 9))).toMatch(
-      /^06\.11\., \d\d:05:09$/,
+  it('writes a short date and time, in the time zone of the browser', () => {
+    // A time of the local day, so the test holds in every time zone (#552).
+    expect(dt(new Date(2026, 10, 6, 12, 5, 9).getTime())).toBe(
+      '06.11., 12:05:09',
     );
   });
   it('writes resources and technology', () => {

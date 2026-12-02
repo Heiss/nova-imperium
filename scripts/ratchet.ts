@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runCli } from './cli.ts';
-import { baseOf } from './size-ratchet.ts';
+import { baseOf, git } from './size-ratchet.ts';
 
 /** The findings per key. */
 export type Counts = ReadonlyMap<string, number>;
@@ -132,18 +132,9 @@ export function lowered(
   return result;
 }
 
-/** Runs git in <root>: its exit code and its output. */
-export function runGit(
-  root: string,
-  args: readonly string[],
-): { status: number; out: string } {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  return { status: result.status ?? 1, out: result.stdout ?? '' };
-}
-
 /** The files moved since <base> (git's rename detection): new path to old. */
 export function movedSince(root: string, base: string): Map<string, string> {
-  const diff = runGit(root, ['diff', '-M', '--name-status', base]);
+  const diff = git(root, ['diff', '-M', '--name-status', base]);
   if (diff.status) throw new Error(`git diff against ${base} failed`);
   const moved = new Map<string, string>();
   for (const line of diff.out.split('\n')) {
@@ -160,7 +151,7 @@ export function textAt(
   base: string,
   file: string,
 ): string | undefined {
-  const shown = runGit(root, ['cat-file', 'blob', `${base}:${file}`]);
+  const shown = git(root, ['cat-file', 'blob', `${base}:${file}`]);
   return shown.status === 0 ? shown.out : undefined;
 }
 
@@ -193,6 +184,33 @@ export interface Options {
 
 /** The label of a pull request with which the owner allows a raise. */
 export const OWNER_REVIEW = 'owner-review';
+
+/**
+ * The labels that count in a run: those of the pull request (`PR_LABELS`,
+ * the plain list, empty without a label), and for a push or a merge group,
+ * which carry none, the label itself: the raise passed the pull request
+ * already [V]. The workflow passes no fallback of its own: an empty list of a
+ * pull request must stay empty (review of #652).
+ */
+/** The files git tracks at <root>; none when it is no checkout. A generated file is ignored only while it is not among them (review of #652, 6). */
+export function trackedFiles(root: string): Set<string> {
+  const listed = spawnSync('git', ['ls-files', '-z'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return new Set(
+    listed.status === 0 ? listed.stdout.split('\0').filter(Boolean) : [],
+  );
+}
+
+export const labelsOf = (env: {
+  GITHUB_EVENT_NAME?: string;
+  PR_LABELS?: string;
+}): string | undefined =>
+  env.GITHUB_EVENT_NAME === 'push' || env.GITHUB_EVENT_NAME === 'merge_group'
+    ? OWNER_REVIEW
+    : env.PR_LABELS;
 
 /** Whether the labels (comma-separated, as the CI passes them) allow a raise. */
 export const ownerAllows = (labels: string | undefined): boolean =>
@@ -254,7 +272,7 @@ export async function runRatchet(
       ...allowed,
       count
         ? `${ratchet.file}: ${count} ${ratchet.what}, as the ratchet allows${base === undefined ? ' (no base to compare with)' : ''}.`
-        : `${ratchet.file}: no ${ratchet.what} left; make the rule a hard error (#546).`,
+        : `${ratchet.file}: no ${ratchet.what} left: every new one fails (#546).`,
     ],
   };
 }
@@ -290,17 +308,33 @@ export async function ratchetCommand(
   return code;
 }
 
-/** Runs the command of <ratchet> from the command line. */
-export async function ratchetCli(ratchet: Ratchet): Promise<void> {
-  const done = await ratchetCommand(
-    ratchet,
+/**
+ * Runs a ratchet command from the command line: the checkout, its arguments,
+ * whether it runs on CI and the labels of the pull request (#546); an error
+ * is printed and exits 1.
+ */
+export async function runRatchetCli(
+  command: (
+    root: string,
+    args: readonly string[],
+    onCi: boolean,
+    labels: string | undefined,
+  ) => Promise<number>,
+): Promise<void> {
+  const done = await command(
     process.cwd(),
     process.argv.slice(2),
     process.env.CI === 'true',
-    process.env.PR_LABELS,
+    labelsOf(process.env),
   ).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     return 1;
   });
   runCli(() => done);
 }
+
+/** Runs the command of <ratchet> from the command line. */
+export const ratchetCli = (ratchet: Ratchet): Promise<void> =>
+  runRatchetCli((root, args, onCi, labels) =>
+    ratchetCommand(ratchet, root, args, onCi, labels),
+  );

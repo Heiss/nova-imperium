@@ -5,6 +5,7 @@
 // settings and the state; the words are a draft of Claude for the owner to
 // check ([V], #288).
 import { expeditionPosition } from '../../expedition.ts';
+import { OLD_YES_NO_KEYS } from '../../live-switch.ts';
 import { ROUND_SETTINGS, type RoundSetting } from '../../round.ts';
 import { UNIVERSE_SPECS, type UniverseSpec } from '../../universe.ts';
 import { number, say, section, table } from '../say.ts';
@@ -20,10 +21,16 @@ const shown = (
   return choices?.find((c) => c.value === value)?.label ?? number(value);
 };
 
+/** The three switches that were yes or no before #579 keep „ja“ and „nein“ here [V]. */
+const yesNo = (spec: UniverseSpec, value: number | undefined) =>
+  OLD_YES_NO_KEYS.includes(spec.key) && value !== undefined
+    ? Boolean(value)
+    : value;
+
 const specRow = (spec: UniverseSpec, s: LexState): string[] => [
   spec.label,
-  shown(spec.choices, s.u[spec.key]),
-  shown(spec.choices, spec.def),
+  shown(spec.choices, yesNo(spec, s.u[spec.key])),
+  shown(spec.choices, yesNo(spec, spec.def)),
 ];
 
 const roundRow = (setting: RoundSetting, s: LexState): string[] => {
@@ -54,24 +61,35 @@ const sizeSection = (s: LexState): PageSection =>
     ),
   );
 
-const settingsSection = (s: LexState): PageSection =>
-  section(
+/**
+ * Every setting of the admin. The table of those only a new round sets
+ * stands below while there are any: since #579 every switch is live, so
+ * none is left today; a later one brings the table back.
+ */
+const settingsSection = (s: LexState): PageSection => {
+  const only = roundOnly();
+  return section(
     'settings',
     'Alle Einstellungen',
     say(
-      'Diese Tabelle nennt jede Einstellung des Admins mit dem Wert, der in dieser Runde gilt, und dem Wert, mit dem eine neue Runde beginnt. Einstellungen, die der Admin nur beim Start einer Runde setzt, stehen darunter.',
+      `Diese Tabelle nennt jede Einstellung des Admins mit dem Wert, der in dieser Runde gilt, und dem Wert, mit dem eine neue Runde beginnt.${only.length ? ' Einstellungen, die der Admin nur beim Start einer Runde setzt, stehen darunter.' : ''}`,
     ),
     table(
       'Einstellungen des Universums',
       ['Einstellung', 'Wert in dieser Runde', 'Standard'],
       UNIVERSE_SPECS.map((spec) => specRow(spec, s)),
     ),
-    table(
-      'Einstellungen, die nur eine neue Runde setzt',
-      ['Einstellung', 'Wert in dieser Runde', 'Standard'],
-      roundOnly().map((setting) => roundRow(setting, s)),
-    ),
+    ...(only.length
+      ? [
+          table(
+            'Einstellungen, die nur eine neue Runde setzt',
+            ['Einstellung', 'Wert in dieser Runde', 'Standard'],
+            only.map((setting) => roundRow(setting, s)),
+          ),
+        ]
+      : []),
   );
+};
 
 const page: PageDef = {
   id: 'rule-universe',

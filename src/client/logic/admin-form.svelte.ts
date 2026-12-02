@@ -11,4 +11,4 @@ export interface AdminDraft {
   announce?: string;
 }
 
-export const adminForm = formState((): AdminDraft => ({}));
+export const adminForm = formState('admin', (): AdminDraft => ({}));

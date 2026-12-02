@@ -1,4 +1,4 @@
-import { LIVE_SWITCH } from './live-switch.ts';
+import { switchSetting } from './live-switch.ts';
 import { missionRules } from './missions.ts';
 import type { RoundSetting } from './round.ts';
 
@@ -17,19 +17,26 @@ const hours = Array.from({ length: 24 }, (_, value) => ({
   label: timeLabel(value),
 }));
 
-export const roundSettings = [
-  {
-    kind: 'number',
-    key: 'roundNightProtectionOn',
-    name: 'nightProtectionOn',
-    label: 'Nachtruhe aktiviert',
-    order: 540,
-    ...LIVE_SWITCH,
-    def: 0,
-    explain: {
-      text: 'Sperrt neue Sturmangriffe, Verbandsangriffe, Mondbrüche, Auspex-Erkundungen und Orbitalraketen mit Ankunft in der Nachtruhe. Friedliche Flüge und bereits gestartete Angriffe laufen weiter.',
+/** The switch of the night protection (#579, switchSetting). */
+const nightSwitch = switchSetting({
+  key: 'roundNightProtectionOn',
+  name: 'nightProtectionOn',
+  label: 'Nachtruhe aktiviert',
+  order: 540,
+  def: 0,
+  blocks: [
+    {
+      in: 'action:send',
+      part: 'the refusal of a hostile order that arrives in the night',
     },
+  ],
+  explain: {
+    text: 'Sperrt neue Sturmangriffe, Verbandsangriffe, Mondbrüche, Auspex-Erkundungen und Orbitalraketen mit Ankunft in der Nachtruhe. Friedliche Flüge und bereits gestartete Angriffe laufen weiter.',
   },
+});
+
+export const roundSettings = [
+  nightSwitch.setting,
   {
     kind: 'number',
     key: 'roundNightProtectionStart',
@@ -78,7 +85,7 @@ export function nightAttackRefusal(
   mission: string,
   arrival: number,
 ): string | null {
-  if (!round.nightProtectionOn) return null;
+  if (!nightSwitch.isOn(round)) return null;
   const target = missionRules(mission)?.target;
   if (target !== 'foreign' && target !== 'foreignMoon') return null;
   const date = new Date(arrival);

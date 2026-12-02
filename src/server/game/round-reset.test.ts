@@ -172,7 +172,7 @@ function deletes(db: Db, run: () => void): string[] {
   return seen;
 }
 
-const rulesOf = (guilds: boolean) => ({ guilds }) as RoundRules;
+const rulesOf = (guilds: boolean) => ({ guilds: guilds ? 1 : 0 }) as RoundRules;
 
 /** The tables the declarations of the modules keep in a round; the players are the parents of the seed and not seeded. */
 const declaredKept = (guilds: boolean): string[] =>
@@ -214,7 +214,7 @@ describe('what a new round clears (#317)', () => {
 
   it('clears the guilds too when the round starts with guilds off (#191)', () => {
     const { ctx, admin } = world();
-    reset(ctx, admin, { guilds: false });
+    reset(ctx, admin, { guilds: 0 });
     expect(survivors(ctx.db)).toEqual(declaredKept(false));
     expect(survivors(ctx.db)).not.toContain('guilds');
   });
@@ -226,13 +226,13 @@ describe('what a new round clears (#317)', () => {
     );
     const off = world();
     expect(
-      deletes(off.ctx.db, () => reset(off.ctx, off.admin, { guilds: false })),
+      deletes(off.ctx.db, () => reset(off.ctx, off.admin, { guilds: 0 })),
     ).toEqual(declaredCleared(false));
   });
 
   it('empties the guilds before their chats when the guilds are off', () => {
     const { ctx, admin } = world();
-    const order = deletes(ctx.db, () => reset(ctx, admin, { guilds: false }));
+    const order = deletes(ctx.db, () => reset(ctx, admin, { guilds: 0 }));
     expect(order.indexOf('guilds')).toBeGreaterThan(-1);
     expect(order.indexOf('guilds')).toBeLessThan(order.indexOf('guild_chat'));
   });

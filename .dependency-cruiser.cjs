@@ -111,11 +111,50 @@ module.exports = {
       to: { path: '^src/features/index\\.server\\.gen\\.ts$' },
     },
     {
+      name: 'client-parts-browser-only',
+      severity: 'error',
+      comment:
+        'A *.client.ts part holds browser code only: no server and no *.server.ts part (#546).',
+      from: { path: '\\.client\\.ts$' },
+      to: { path: '^src/server/|\\.server\\.ts$' },
+    },
+    {
+      name: 'client-parts-in-browser',
+      severity: 'error',
+      comment:
+        'A *.client.ts part is imported only by the browser (src/client), by other *.client.ts parts and by tests (#546).',
+      from: { pathNot: '^src/client/|\\.client\\.ts$|\\.test\\.ts$' },
+      to: { path: '\\.client\\.ts$' },
+    },
+    {
       name: 'client-not-server',
       severity: 'error',
-      comment: 'The browser reaches the server only through the HTTP API.',
+      comment:
+        'The browser reaches the server only through the HTTP API; of the server it knows only the types of the contracts of the routes (#560).',
       from: { path: '^src/client/' },
-      to: { path: '^src/server/' },
+      to: { path: '^src/server/', pathNot: '^src/server/http/contracts/' },
+    },
+    {
+      name: 'client-contracts-types-only',
+      severity: 'error',
+      comment:
+        'The client imports the contracts of the routes as types only, so zod and the server never reach the browser (#560); a test may build contracts.',
+      from: { path: '^src/client/', pathNot: '\\.test\\.ts$' },
+      to: {
+        path: '^src/server/http/contracts/',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
+      name: 'contracts-stand-alone',
+      severity: 'error',
+      comment:
+        'The contracts of the routes import zod, the core and each other only: the client type-checks against them (#560).',
+      from: { path: '^src/server/http/contracts/', pathNot: '\\.test\\.ts$' },
+      to: {
+        path: '^src/',
+        pathNot: '^src/server/http/contracts/|^src/core/',
+      },
     },
     {
       name: 'server-not-client',

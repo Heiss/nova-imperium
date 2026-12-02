@@ -21,7 +21,7 @@ export interface GuildDraft {
   rights: Record<string, boolean>;
 }
 
-export const guildForm = formState((): GuildDraft => ({
+export const guildForm = formState('guild', (): GuildDraft => ({
   rankNames: {},
   rankOf: {},
   rights: {},
