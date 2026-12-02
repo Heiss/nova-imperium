@@ -72,34 +72,44 @@ function dataActions(): string[] {
   return found.sort();
 }
 
+/** The fields of the `json` of every `sealed(seal, { json: { … } })` in a file. */
+function sealedKeys(source: ts.SourceFile): string[] {
+  const keys: string[] = [];
+  const fieldsOf = (answer: ts.ObjectLiteralExpression): string[] =>
+    answer.properties
+      .filter(
+        (p): p is ts.PropertyAssignment =>
+          ts.isPropertyAssignment(p) &&
+          p.name.getText() === 'json' &&
+          ts.isObjectLiteralExpression(p.initializer),
+      )
+      .flatMap((p) =>
+        (p.initializer as ts.ObjectLiteralExpression).properties.map(
+          (f) => f.name?.getText() ?? '',
+        ),
+      );
+  const visit = (node: ts.Node): void => {
+    const answer = ts.isCallExpression(node) ? node.arguments[1] : undefined;
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.getText() === 'sealed' &&
+      answer &&
+      ts.isObjectLiteralExpression(answer)
+    )
+      keys.push(...fieldsOf(answer));
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return keys;
+}
+
 describe('the answers of the actions and the table of action keys (#551)', () => {
   it('knows for every action that answers data whether the table keeps it', () => {
     expect(dataActions()).toEqual([...KEEPS_DATA, ...READS_WITH_DATA].sort());
   });
 
   it('keeps the answer of every admin write', () => {
-    const source = parse('src/server/http/admin.ts');
-    const keys: string[] = [];
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isCallExpression(node) &&
-        node.expression.getText() === 'sealed' &&
-        node.arguments[1] &&
-        ts.isObjectLiteralExpression(node.arguments[1])
-      ) {
-        for (const prop of node.arguments[1].properties) {
-          if (
-            ts.isPropertyAssignment(prop) &&
-            prop.name.getText() === 'json' &&
-            ts.isObjectLiteralExpression(prop.initializer)
-          )
-            for (const field of prop.initializer.properties)
-              if (field.name) keys.push(field.name.getText());
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+    const keys = sealedKeys(parse('src/server/http/admin.ts'));
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.filter((k) => !STORED_FIELDS.has(k))).toEqual([]);
   });

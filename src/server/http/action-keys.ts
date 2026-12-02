@@ -204,7 +204,8 @@ function encode(o: Outcome): string | null {
   });
   const whole = sized(JSON.stringify({ reply: stored(body) }));
   if (whole !== null || !keepData || !body) return whole;
-  const { data: _data, ...without } = body;
+  const without = { ...body };
+  delete without.data;
   return sized(JSON.stringify({ reply: stored(without) }));
 }
 
