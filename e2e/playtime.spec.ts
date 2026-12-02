@@ -112,10 +112,17 @@ test.describe('the play time (#231, #232)', () => {
     // The account is the session's: a request names no other player, and what
     // the admin reads of a player is refused to a player.
     const answers = await other.evaluate(async () => {
-      const own = await fetch('/api/own-activity?user=other&player=other');
+      const own = await fetch('/api/own-activity?user=other&player=other', {
+        headers: {
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
+      });
       const admin = await fetch('/api/admin/stats', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
         body: '{}',
       });
       return {

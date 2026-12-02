@@ -49,9 +49,10 @@ const report = (over: Partial<RoundReport['round']> = {}): RoundReport => ({
   round: {
     number: 3,
     provisional: false,
-    asOf: Date.UTC(2026, 10, 20, 12),
-    started: Date.UTC(2026, 10, 1, 12),
-    closed: Date.UTC(2026, 10, 20, 12),
+    // Times of the local day: the report shows the browser's dates (#552).
+    asOf: new Date(2026, 10, 20, 12).getTime(),
+    started: new Date(2026, 10, 1, 12).getTime(),
+    closed: new Date(2026, 10, 20, 12).getTime(),
     days: 19,
     coverage: 'complete',
     rules: {},
@@ -70,8 +71,8 @@ const report = (over: Partial<RoundReport['round']> = {}): RoundReport => ({
 const entry = (over: Partial<RoundEntry>): RoundEntry => ({
   number: 1,
   status: 'closed',
-  started: Date.UTC(2026, 9, 1),
-  closed: Date.UTC(2026, 9, 31),
+  started: new Date(2026, 9, 1, 12).getTime(),
+  closed: new Date(2026, 9, 31, 12).getTime(),
   coverage: 'complete',
   locked: false,
   participants: 3,

@@ -282,7 +282,10 @@ test.describe('the chat window (#496)', () => {
     const applied = await member.evaluate(async (guildId) => {
       const r = await fetch('/api/action', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
         body: JSON.stringify({ type: 'applyToGuild', id: guildId }),
       });
       return ((await r.json()) as { error?: string }).error;

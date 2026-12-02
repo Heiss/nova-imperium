@@ -35,6 +35,8 @@ export async function start(
     logs?: string[];
     ctx?: TestCtx;
     news?: News;
+    /** The build id the server checks (#560); none by default. */
+    build?: string;
   } = {},
 ) {
   const ctx = over.ctx ?? testCtx();
@@ -46,6 +48,7 @@ export async function start(
     publicDir: PUBLIC,
     log: (m) => over.logs?.push(m),
     news: over.news,
+    build: over.build ?? null,
   });
   const server = createServer((req, res) => void app.handle(req, res));
   servers.push(server);

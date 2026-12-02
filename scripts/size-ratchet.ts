@@ -40,7 +40,11 @@ export function verdict(
   return `${file} has ${lines} lines, ${lines - base} more than on its base (${base}). It must not grow: move the code into a module or component (#118).`;
 }
 
-function git(root: string, args: string[]): { status: number; out: string } {
+/** A git command in root: its exit status and its output. */
+export function git(
+  root: string,
+  args: string[],
+): { status: number; out: string } {
   const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   return { status: result.status ?? 1, out: result.stdout };
 }
@@ -108,8 +112,15 @@ export function run(
   };
 }
 
-function main(): number {
-  const { code, text } = run(
+/** The command of a ratchet: its check of the working directory, printed. */
+export function ratchetMain(
+  check: (
+    root: string,
+    ci: boolean,
+    arg?: string,
+  ) => { code: number; text: string },
+): number {
+  const { code, text } = check(
     process.cwd(),
     process.env.CI === 'true',
     process.argv[2],
@@ -118,4 +129,4 @@ function main(): number {
   return code;
 }
 
-if (import.meta.main) runCli(main);
+if (import.meta.main) runCli(() => ratchetMain(run));

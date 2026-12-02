@@ -18,7 +18,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
-import { nav, register, uniqueName, watch } from './helpers.ts';
+import { nav, register, uniqueName, wallClock, watch } from './helpers.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const GAP_MS = 2100;
@@ -33,7 +33,10 @@ const act = (page: Page, body: object): Promise<string | undefined> =>
   page.evaluate(async (data) => {
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify(data),
     });
     return ((await r.json()) as { error?: string }).error;
@@ -42,7 +45,9 @@ const act = (page: Page, body: object): Promise<string | undefined> =>
 /** The id of the player `name`, from the state of the page. */
 const idOf = (page: Page, name: string): Promise<string> =>
   page.evaluate(async (who) => {
-    const r = await fetch('/api/state');
+    const r = await fetch('/api/state', {
+      headers: { 'x-nova-build': document.documentElement.dataset.build ?? '' },
+    });
     const s = (await r.json()) as {
       players: Record<string, { name: string }>;
     };
@@ -86,7 +91,7 @@ async function dialogFlow(page: Page, browser: Browser): Promise<void> {
   const cora = await player(page, browser, 'Freundin');
 
   // Bert has written to Anna; Cora is Anna's friend.
-  const bertWrote = Date.now();
+  const bertWrote = wallClock();
   expect(
     await act(bert.page, {
       type: 'sendPrivateMessage',
@@ -166,7 +171,7 @@ async function dialogFlow(page: Page, browser: Browser): Promise<void> {
   await expect(text).toHaveValue('Zeile eins\nZeile zwei');
 
   // The poll brings a new message while the dialog is open: the draft stays.
-  await expect.poll(() => Date.now() - bertWrote).toBeGreaterThan(GAP_MS);
+  await expect.poll(() => wallClock() - bertWrote).toBeGreaterThan(GAP_MS);
   expect(
     await act(bert.page, {
       type: 'sendPrivateMessage',
@@ -216,7 +221,7 @@ async function dialogFlow(page: Page, browser: Browser): Promise<void> {
 
   // Ctrl+Enter sends; the conversation opens and the draft is gone.
   await text.press('Control+Enter');
-  const sentAt = Date.now();
+  const sentAt = wallClock();
   await expect(compose).toBeHidden();
   const thread = page.locator('#pm-thread');
   // The message keeps its line break (option 1a) and shows it.
@@ -261,7 +266,7 @@ async function dialogFlow(page: Page, browser: Browser): Promise<void> {
   await expect(replyText).toHaveValue('Ja, ich bin da.');
 
   // Cmd+Enter sends the reply (one message every 2 s per sender).
-  await expect.poll(() => Date.now() - sentAt).toBeGreaterThan(GAP_MS);
+  await expect.poll(() => wallClock() - sentAt).toBeGreaterThan(GAP_MS);
   await replyText.press('Meta+Enter');
   await expect(replyDialog).toBeHidden();
   await expect(thread.getByRole('log')).toContainText('Ja, ich bin da.');

@@ -18,7 +18,9 @@ import {
 } from '../error-log.ts';
 import { fail } from '../game/context.ts';
 import type { AppDeps, Call, Handler } from './app.ts';
+import { contracts } from './contracts/errors.ts';
 import { RateLimiter } from './rate-limit.ts';
+import { Refusal, route } from './route.ts';
 import { clientIp } from './request.ts';
 
 const REPORT_THANKS = 'Danke, die Meldung ist angekommen.';
@@ -43,14 +45,15 @@ export function errorRoutes(
   const cspDay = new RateLimiter(CSP_REPORTS_PER_DAY, DAY, ctx.now);
   const version = d.news?.version ?? '';
   const routes: Record<string, Handler> = {
-    'POST /api/errors': (call) => {
-      const u = sessionUser(call);
-      // A day is only counted while the minute has room.
-      if (minute.limited(u.id) || day.limited(u.id))
-        return { status: 429, json: { error: 'Zu viele Fehlermeldungen.' } };
-      recordClientError(ctx, u, call.body, version);
-      return { json: { ok: true } };
-    },
+    ...Object.fromEntries([
+      route(contracts.record, sessionUser, (_call, body, u) => {
+        // A day is only counted while the minute has room.
+        if (minute.limited(u.id) || day.limited(u.id))
+          return new Refusal(429, 'Zu viele Fehlermeldungen.');
+        recordClientError(ctx, u, body, version);
+        return { ok: true };
+      }),
+    ]),
     // The browser sends it, with no session: from the login page too (#623).
     [CSP_REPORT_ROUTE]: (call) => {
       const ip = clientIp(call.req, d.cfg.trustProxy);

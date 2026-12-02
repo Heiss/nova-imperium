@@ -15,12 +15,7 @@ import {
   fuelFor,
   holdFuel,
 } from '../../core/flight.ts';
-import {
-  ALLIES,
-  HOLD_LIMITS,
-  HOUR_MS,
-  LAPSES_AT_HOLD,
-} from '../../core/holding.ts';
+import { ALLIES, HOLD_LIMITS, HOUR_MS } from '../../core/holding.ts';
 import {
   cargoError,
   type CargoError,
@@ -298,7 +293,7 @@ export function checkDestination(
       // lifts nothing.
       protects: (owner) =>
         !(
-          LAPSES_AT_HOLD.includes(mission) &&
+          rules.lapsesAtHold === true &&
           heldByOthers(ctx, occupied!.id, owner, u.id)
         ) && isProtected(u.id, owner, exactPoints(ctx, [u.id, owner])),
       vacation: inVacation(ctx),
@@ -388,7 +383,6 @@ function chosenStay(
   return stayDuration(chosen, world);
 }
 
-/** The fuel of the launch: the flight, and the holding time of a Halten (#55, D2). */
 /**
  * The cargo of the launch with the intent of the „alles“ buttons (#407): the
  * rule of the browser (core/cargo-fill.ts) on what the planet can load now,
@@ -402,6 +396,7 @@ function withIntent(p: Planet, x: Plan, fuel: number, raw: unknown): Resources {
   return resolveCargo(stock, capacity(x.ships), x.cargo, intent);
 }
 
+/** The fuel of the launch: the flight, and the holding time of a Halten (#55, D2). */
 const launchFuel = (x: Plan, holds: boolean, dist: number): number =>
   fuelFor(x.ships, dist, x.pct) + (holds ? holdFuel(x.ships, x.hours) : 0);
 

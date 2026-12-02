@@ -10,13 +10,13 @@ import type { RepositoryModule } from './contract.ts';
 import { levels, type Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
-/** The filter of the audit list (built by `auditFilter` in audit.ts). */
 /** A check of #181 that is on: since when, and its stage (#468: 1 to 3). */
 export interface BotCheckRow {
   since: number;
   stage: 1 | 2 | 3;
 }
 
+/** The filter of the audit list (built by `auditFilter` in audit.ts). */
 export interface AuditFilter {
   player: string;
   action: string;

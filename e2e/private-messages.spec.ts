@@ -12,7 +12,15 @@
 // on the clock (`rested`) before a sender writes again.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { cli, lastToast, nav, register, uniqueName, watch } from './helpers.ts';
+import {
+  cli,
+  lastToast,
+  nav,
+  register,
+  uniqueName,
+  wallClock,
+  watch,
+} from './helpers.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const REFUSED = 'Dieser Spieler nimmt keine Nachrichten von dir an.';
@@ -29,7 +37,7 @@ const sentAt = new WeakMap<Page, number>();
 /** Waits on the clock until the sender may write again; no wait for a state of the page. */
 async function rested(page: Page): Promise<void> {
   const last = sentAt.get(page) ?? 0;
-  await expect.poll(() => Date.now() - last).toBeGreaterThan(GAP_MS);
+  await expect.poll(() => wallClock() - last).toBeGreaterThan(GAP_MS);
 }
 
 /** Opens „Nachrichten“ and one of its tabs. */
@@ -52,7 +60,7 @@ async function compose(page: Page, to: string, text: string): Promise<void> {
   await page.locator('#pm-to').fill(to);
   await page.locator('#pm-text').fill(text);
   await form.getByRole('button', { name: 'Senden', exact: true }).click();
-  sentAt.set(page, Date.now());
+  sentAt.set(page, wallClock());
 }
 
 /** A refusal of a message: inside the dialog „Neue Nachricht“, with the server's words (#349). */
@@ -74,7 +82,7 @@ async function reply(page: Page, text: string): Promise<void> {
     .locator('#pm-reply')
     .getByRole('button', { name: 'Antworten', exact: true })
     .click();
-  sentAt.set(page, Date.now());
+  sentAt.set(page, wallClock());
 }
 
 /** An action as from a page that still shows an old list; the answer is the error, if any. */
@@ -82,7 +90,10 @@ const refusal = (page: Page, body: object): Promise<string | undefined> =>
   page.evaluate(async (data) => {
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify(data),
     });
     return ((await r.json()) as { error?: string }).error;
@@ -277,7 +288,7 @@ test('the refusals: oneself, an unknown name, the length and the rate limit', as
       text: 'eins',
     }),
   ).toBeUndefined();
-  sentAt.set(page, Date.now());
+  sentAt.set(page, wallClock());
   expect(
     await refusal(page, {
       type: 'sendPrivateMessage',

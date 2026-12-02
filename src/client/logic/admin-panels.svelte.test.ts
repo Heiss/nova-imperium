@@ -79,9 +79,12 @@ beforeEach(() => {
 });
 afterEach(() => forgetAdminPanel());
 
+/** 14 November 2023 in the time zone of the browser, as the range reads it (#552). */
+const NOV_14 = new Date(2023, 10, 14, 22, 13).getTime();
+
 describe('a new admin', () => {
   it('starts on the event log and reads its first page', async () => {
-    enterAdminPanels('u_a', 1.7e12);
+    enterAdminPanels('u_a', NOV_14);
     await settle();
     expect(panels.tab).toBe('events');
     expect(calls).toEqual([
@@ -95,7 +98,7 @@ describe('a new admin', () => {
   });
 
   it('keeps what the panels loaded and the tab while the same admin renders again', async () => {
-    enterAdminPanels('u_a', 1.7e12);
+    enterAdminPanels('u_a', NOV_14);
     await settle();
     openAdminTab('orders');
     panels.fields = { ...panels.fields, action: 'build' };

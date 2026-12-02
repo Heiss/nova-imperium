@@ -24,6 +24,7 @@ import {
   nav,
   register,
   seed,
+  browserClock,
   uniqueName,
   watch,
 } from './helpers.ts';
@@ -94,11 +95,13 @@ const arm = (name: string, lf: number): void => {
  * 100 % and 100 at 10 % in the universe of the specs, tempo 5).
  */
 const arrivalIn30Minutes = (page: Page): Promise<string> =>
-  page.evaluate(() => {
-    const t = new Date(Date.now() + 30 * 60_000);
-    const two = (n: number) => String(n).padStart(2, '0');
-    return `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}T${two(t.getHours())}:${two(t.getMinutes())}`;
-  });
+  browserClock(page).then((now) =>
+    page.evaluate((now) => {
+      const t = new Date(now + 30 * 60_000);
+      const two = (n: number) => String(n).padStart(2, '0');
+      return `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}T${two(t.getHours())}:${two(t.getMinutes())}`;
+    }, now),
+  );
 
 /**
  * The leader plans a union on the home planet of `target` with a Sturmangriff
@@ -140,11 +143,13 @@ async function plan(p: Player, target: Player, ships: number): Promise<void> {
  * leader's fleet starts later by itself (#478).
  */
 const arrivalIn6Hours = (page: Page): Promise<string> =>
-  page.evaluate(() => {
-    const t = new Date(Date.now() + 6 * 3_600_000);
-    const two = (n: number) => String(n).padStart(2, '0');
-    return `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}T${two(t.getHours())}:${two(t.getMinutes())}`;
-  });
+  browserClock(page).then((now) =>
+    page.evaluate((now) => {
+      const t = new Date(now + 6 * 3_600_000);
+      const two = (n: number) => String(n).padStart(2, '0');
+      return `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}T${two(t.getHours())}:${two(t.getMinutes())}`;
+    }, now),
+  );
 
 /**
  * The leader plans a union six hours ahead (#478): the form names the later
@@ -263,7 +268,10 @@ test.describe('the attack union (#225)', () => {
         Number((document.getElementById(i) as HTMLInputElement).value);
       const r = await fetch('/api/action', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
         body: JSON.stringify({
           type: 'send',
           ships: { lf: 1 },

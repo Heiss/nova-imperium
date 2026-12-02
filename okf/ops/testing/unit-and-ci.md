@@ -59,3 +59,33 @@ description: 'The rules of muffelblog this project follows, which pushes run the
 * **[E]** Property-based upgrade tests of every migration on generated data
   (fast-check), and an own upgrade test for every migration that changes
   existing tables or data; see [SQLite storage](/data/sqlite.md).
+
+## Tests without the real clock (#552)
+
+* **[E]** Tests do not depend on the real clock or the time zone of the
+  machine (owner, 2026-12-01, #552, after `main` was red from the first of
+  December in Berlin, #539): a lint rule refuses `Date.now()` and `new
+  Date()` without an argument in test files (the time comes through the
+  injected clock or a fixed value), and the CI runs the unit suite once more
+  in another time zone with a fixed date at a month and year boundary.
+* **[V]** As built:
+  * `no-restricted-syntax` in `eslint.config.js` for `**/*.test.ts` and the
+    files at the top of `e2e/`. The E2E server and the browser run on the
+    real clock: the specs read it through `wallClock()` and `browserClock()`
+    of `e2e/helpers.ts`, the one place allowed to. `e2e/seed/` is no test,
+    it writes the database of the running server on its clock, and is left
+    out.
+  * `src/test/fixed-clock.ts`, a setup file of `vitest.config.ts`: with
+    `NOVA_TEST_NOW` (an ISO time) every test starts at that time
+    (`vi.setSystemTime`); without it nothing changes. The job „Lint, types,
+    unit tests with coverage, build“ runs `pnpm test` once more with
+    `TZ=Pacific/Kiritimati` (UTC+14) and `NOVA_TEST_NOW=2026-12-31T23:59:00Z`,
+    which is already 1 January in Berlin.
+  * The date is faked only in the test process: a script a test starts
+    reads the real clock, so such a test passes the time on (`RELEASE_NOW` of
+    `scripts/changelog.ts`, #539; `release-guards.test.ts` too). A migration
+    that dates a row with `strftime('%s', 'now')` is checked against the
+    clock of SQLite (`sqliteNow` of `src/test/migrations.ts`).
+  * A view that shows the browser's local date is tested with a time of the
+    local day (`new Date(2026, 10, 1, 12).getTime()`), so the test holds in
+    every time zone.
