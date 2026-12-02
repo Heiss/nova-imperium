@@ -35,7 +35,7 @@ import { RateLimiter } from './rate-limit.ts';
 import { BodyTooLarge, clientIp, cookies, readJson } from './request.ts';
 import { SECURITY_HEADERS } from './security.ts';
 import { adminRoutes } from './admin.ts';
-import { errorRoutes } from './errors.ts';
+import { CSP_REPORT_ROUTE, errorRoutes } from './errors.ts';
 import { playtimeRoutes } from './playtime.ts';
 import { loadStatic } from './static.ts';
 import { hasAuthenticator } from '../authenticator.ts';
@@ -617,7 +617,7 @@ async function handleApi(
   const route = `${req.method} ${path}`;
   const handler = table.find(([registered]) => registered === route)?.[1];
   if (!handler) return json(res, 404, { error: 'Nicht gefunden.' });
-  if (crossSite(req, d.cfg))
+  if (route !== CSP_REPORT_ROUTE && crossSite(req, d.cfg))
     return json(res, 403, { error: 'Anfrage abgelehnt.' });
   const body = req.method === 'POST' ? await readJson(req) : {};
   const reply = await handler({

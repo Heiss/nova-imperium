@@ -1,9 +1,20 @@
+import { readFileSync } from 'node:fs';
 import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import prettier from 'eslint-config-prettier';
 import sonarjs from 'eslint-plugin-sonarjs';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+
+/**
+ * The files that may write HTML into the page (#623), with their reasons:
+ * html-sinks.json, which src/test/html-sinks.test.ts keeps exact.
+ */
+const htmlSinks = Object.keys(
+  JSON.parse(
+    readFileSync(new URL('./html-sinks.json', import.meta.url), 'utf8'),
+  ),
+);
 
 /** The files `eslint .` skips; eslint.redos.config.js skips the same (#367). */
 export const ignores = [
@@ -48,6 +59,27 @@ export default defineConfig(
       'max-lines-per-function': [
         'error',
         { max: 50, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  // No HTML into the page outside the files of html-sinks.json (#623): a
+  // component escapes by itself, a string does not.
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.test.ts', 'src/test/**', ...htmlSinks],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          "AssignmentExpression[left.type='MemberExpression'][left.property.name=/^(innerHTML|outerHTML)$/]",
+          "AssignmentExpression[left.type='MemberExpression'][left.property.value=/^(innerHTML|outerHTML)$/]",
+          'CallExpression[callee.property.name=/^(insertAdjacentHTML|createContextualFragment)$/]',
+          "CallExpression[callee.object.name='document'][callee.property.name=/^write(ln)?$/]",
+        ].map((selector) => ({
+          selector,
+          message:
+            'Writes HTML into the page: use a component (it escapes by itself), or list the file with its reason in html-sinks.json (#623).',
+        })),
       ],
     },
   },

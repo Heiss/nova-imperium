@@ -21,7 +21,8 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
 | Brute force | rate limit per client address on login, registration, invitation check | [E] kept from version 1, configurable |
 | Client address | only Caddy's `X-Real-IP` with `NOVA_TRUST_PROXY=1`; Caddy reads `X-Forwarded-For` only from trusted proxies | [V] |
 | Browser | CSP `default-src 'none'`, scripts and styles only from the own host, no inline code; `X-Frame-Options DENY`, `nosniff`, `no-referrer`, COOP, CORP, permissions policy | [E] Caddy like muffelblog, [V] values |
-| Output | every text of players goes through HTML escaping in the client | [E] kept |
+| Output | every text of players goes through HTML escaping in the client; the places that write HTML into the page are an exact list (`html-sinks.json`, tested and linted); a link of a guild profile has `rel="nofollow noopener noreferrer ugc"` and opens in a new tab (#623) | [E] kept, [E] links (owner, 2026-12-01), [V] list |
+| Policy reports | the CSP has `report-uri /api/csp-report`: the browser's violation reports go to the error log as entries without a player (action `csp`, address without query and fragment, scrubbed, merged per day), no session needed, 10 a minute and 200 a day per address, exempt from the check of the origin (the browser sends `application/csp-report`); `report-to` is not used [V] | [V] (#623) |
 | Input | body limit 64 KB, JSON objects only, numbers clamped, names cleaned of control characters | [E] kept |
 | Files | static files only below the client folder | [E] kept |
 | Database | prepared statements only; foreign keys; transactions | [V] |
