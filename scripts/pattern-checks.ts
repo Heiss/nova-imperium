@@ -57,7 +57,7 @@ export interface Pattern {
    * under coverage, where it timed out in CI). It may let a file through
    * that has no finding, never keep one back.
    */
-  prefilter: RegExp;
+  prefilter: (text: string) => boolean;
 }
 
 /** The files that may write a stock (pattern 3, until #575). */
@@ -221,6 +221,20 @@ const usesDatabase = (node: typescript.Node): boolean =>
 const isTextFile = (file: string): boolean =>
   /\.de\.ts$|-texts\.ts$/.test(file) || file.startsWith('src/core/lexicon/');
 
+/**
+ * A split at "_", a template with two "_" between its parts, or a line with
+ * a regular expression that holds \d and "_": plain string tests per line,
+ * no scan inside a regular expression (the lint of ReDoS refuses one).
+ */
+function mayHandlePlaceId(text: string): boolean {
+  return (
+    /split\s*\(\s*['"`]_/.test(text) ||
+    text.includes('}_${') ||
+    text.includes('}_`') ||
+    text.split('\n').some((line) => line.includes('\\d') && line.includes('_'))
+  );
+}
+
 /** The checked patterns, by the number of their page. */
 export const PATTERNS: readonly Pattern[] = [
   {
@@ -228,7 +242,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-02-texts.txt',
     what: 'German strings outside the text files',
     reads: (file) => !isTextFile(file),
-    prefilter: MAY_BE_GERMAN,
+    prefilter: (text) => MAY_BE_GERMAN.test(text),
     finds: (node) => {
       const text = textOf(node);
       return text !== undefined && GERMAN.test(text);
@@ -239,7 +253,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-03-economy.txt',
     what: 'writes to a stock outside the economy and settle',
     reads: (file) => !STOCK_FILES.has(file),
-    prefilter: /\bres\b/,
+    prefilter: (text) => /\bres\b/.test(text),
     finds: writesStock,
   },
   {
@@ -247,7 +261,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-04-missions.txt',
     what: 'branches on the mission outside the mission folders',
     reads: (file) => !file.startsWith('src/features/missions/'),
-    prefilter: /mission/,
+    prefilter: (text) => text.includes('mission'),
     finds: branchesOnMission,
   },
   {
@@ -255,7 +269,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-05-battle.txt',
     what: 'uses of Math.random in the core and the features',
     reads: (file) => /^src\/(core|features)\//.test(file),
-    prefilter: /random/,
+    prefilter: (text) => text.includes('random'),
     finds: usesRandom,
   },
   {
@@ -263,9 +277,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-06-places.txt',
     what: 'place ids built or read by hand',
     reads: (file) => file !== 'src/core/place.ts',
-    // A split at "_", a template with two "_" between its parts, a regular
-    // expression with \d and "_" on one line.
-    prefilter: /split\s*\(\s*['"`]_|\}_(?:\$\{|`)|\\d[^\n]*_|_[^\n]*\\d/,
+    prefilter: mayHandlePlaceId,
     finds: handlesPlaceId,
   },
   {
@@ -273,7 +285,7 @@ export const PATTERNS: readonly Pattern[] = [
     file: 'ratchets/pattern-08-store.txt',
     what: 'database accesses outside the repositories and the migrations',
     reads: (file) => !STORE_FOLDERS.some((folder) => file.startsWith(folder)),
-    prefilter: /\bdb\b|prepare/,
+    prefilter: (text) => /\bdb\b/.test(text) || text.includes('prepare'),
     finds: usesDatabase,
   },
 ];
@@ -354,7 +366,7 @@ export function findIn(
   patterns: readonly Pattern[] = PATTERNS,
 ): Map<number, number> {
   const active = patterns.filter(
-    (pattern) => pattern.reads(file) && pattern.prefilter.test(text),
+    (pattern) => pattern.reads(file) && pattern.prefilter(text),
   );
   const counts = new Map<number, number>();
   if (!active.length) return counts;
