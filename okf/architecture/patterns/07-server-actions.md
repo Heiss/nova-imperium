@@ -153,3 +153,9 @@ description: 'Server actions as commands, their checks in pure functions of the 
   of client code in a feature folder (pattern 11) and the separate places of
   pattern 13 and 14. Names are readable (#543), and each rule exists once and
   is checked by the server (#544).
+
+## Checked by
+
+* `src/core/economy-checks.test.ts`: the checks of the actions as pure functions.
+* `src/server/game/action-contract.test.ts`: the answers of the actions.
+* The guard of #544 (not built yet).
