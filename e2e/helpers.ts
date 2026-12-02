@@ -464,3 +464,11 @@ export async function holdActions(page: Page, type: string) {
     },
   };
 }
+
+/**
+ * The build id the page loaded (#560): a call the test sends by hand
+ * carries it like the page's own (`x-nova-build`); without it the server
+ * answers 409.
+ */
+export const buildOf = (page: Page): Promise<string> =>
+  page.evaluate(() => document.documentElement.dataset.build ?? '');

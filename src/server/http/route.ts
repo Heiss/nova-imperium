@@ -15,32 +15,49 @@ import type { ApiPath, Contract, Json, Method } from './contracts/contract.ts';
 /** The answer to an input that does not fit its contract (owner, 2026-12-01). */
 export const REFUSAL = 'Ungültige Anfrage.';
 
+/** A refusal of a handler with its status, such as the 429 of a limit. */
+export class Refusal {
+  readonly status: number;
+  readonly error: string;
+  constructor(status: number, error: string) {
+    this.status = status;
+    this.error = error;
+  }
+}
+
 /** The player of the session of a call; throws the 401 without one. */
 export type SessionUser = (call: Call) => User;
+
+/** What a handler gives: the answer, or a refusal with its status. */
+type Answer<O extends z.ZodType<Json>> =
+  z.input<O> | Refusal | Promise<z.input<O> | Refusal>;
 
 /** The handler of a route with a session: the player, the checked input in, the answer out. */
 export type RouteHandler<I extends z.ZodType, O extends z.ZodType<Json>> = (
   call: Call,
   input: z.output<I>,
   user: User,
-) => z.input<O> | Promise<z.input<O>>;
+) => Answer<O>;
 
 /** The handler of a public route: the checked input in, the answer out. */
 export type PublicHandler<I extends z.ZodType, O extends z.ZodType<Json>> = (
   call: Call,
   input: z.output<I>,
-) => z.input<O> | Promise<z.input<O>>;
+) => Answer<O>;
 
 /** The input checked, the handler run and its answer checked. */
 async function answer<I extends z.ZodType, O extends z.ZodType<Json>>(
   c: Contract<Method, ApiPath, I, O>,
   call: Call,
-  run: (input: z.output<I>) => z.input<O> | Promise<z.input<O>>,
+  run: (input: z.output<I>) => Answer<O>,
 ): Promise<Reply> {
   const input = c.input.safeParse(call.body);
   if (!input.success)
     return { status: 400, json: { error: c.refusal ?? REFUSAL } };
-  return { json: c.output.parse(await run(input.data)) };
+  const answer = await run(input.data);
+  if (answer instanceof Refusal)
+    return { status: answer.status, json: { error: answer.error } };
+  return { json: c.output.parse(answer) };
 }
 
 /** The entry of the API table (`'GET /api/…'`) of a route with a session. */

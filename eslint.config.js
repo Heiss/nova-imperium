@@ -34,6 +34,14 @@ export const ignores = [
   '.claude/worktrees/**',
 ];
 
+/** The raw network access the client may use only in network.ts (#560). */
+const RAW_NETWORK = ['fetch', 'XMLHttpRequest', 'EventSource', 'WebSocket'].map(
+  (name) => ({
+    name,
+    message: `The client reaches the server through its SDK and network.ts, not with ${name} (#560).`,
+  }),
+);
+
 export default defineConfig(
   { ignores },
   js.configs.recommended,
@@ -88,6 +96,40 @@ export default defineConfig(
   {
     files: ['**/*.test.ts', 'e2e/**'],
     rules: { 'max-lines-per-function': 'off' },
+  },
+  // The client reaches the server only through its transport (#560):
+  // src/client/network.ts is the one module that calls `fetch`; the game's
+  // calls go through the SDK (sdk.gen.ts) or api.ts. The tests pass fakes.
+  {
+    files: ['src/client/**/*.ts'],
+    ignores: ['src/client/network.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-globals': ['error', ...RAW_NETWORK],
+      'no-restricted-properties': [
+        'error',
+        ...['window', 'globalThis', 'self'].flatMap((object) =>
+          RAW_NETWORK.map(({ name, message }) => ({
+            object,
+            property: name,
+            message,
+          })),
+        ),
+        {
+          object: 'navigator',
+          property: 'sendBeacon',
+          message: 'A beacon sends no header: use `lasting` of network.ts.',
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MemberExpression[computed=true][object.name=/^(window|globalThis|self)$/]',
+          message:
+            'No computed access to the global object: it would hide a raw network call (#560).',
+        },
+      ],
+    },
   },
   // Type-aware rules (#580, owner, 2026-12-01): the rules with few findings,
   // each fixed. `pnpm lint` generates the .gen.ts files first, so the types

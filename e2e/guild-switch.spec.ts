@@ -54,7 +54,10 @@ const refusal = (page: Page, data: object): Promise<string | undefined> =>
   page.evaluate(async (body) => {
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify(body),
     });
     return ((await r.json()) as { error?: string }).error;
@@ -63,7 +66,9 @@ const refusal = (page: Page, data: object): Promise<string | undefined> =>
 /** What the server sends a player about guilds. */
 const guildData = (page: Page): Promise<unknown> =>
   page.evaluate(async () => {
-    const r = await fetch('/api/state');
+    const r = await fetch('/api/state', {
+      headers: { 'x-nova-build': document.documentElement.dataset.build ?? '' },
+    });
     return ((await r.json()) as { guilds?: unknown }).guilds;
   });
 

@@ -1,5 +1,7 @@
 // The download of the errors of the admin (issue #126; #118, after bundle 7;
-// formerly in views/admin-errors.ts).
+// formerly in views/admin-errors.ts). The admin routes come on contracts
+// with part 4 of #560; until then the path is written here.
+import { raw } from './network.ts';
 
 /**
  * Saves the ZIP the server answers with, under the name it gives. A lost
@@ -9,12 +11,7 @@ export async function downloadErrors(
   body: object,
   signedOut: (error: unknown) => never,
 ): Promise<void> {
-  const r = await fetch('/api/admin/errors/download', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    credentials: 'same-origin',
-  });
+  const r = await raw('/api/admin/errors/download', { body });
   if (!r.ok) {
     const j = (await r.json().catch(() => ({}))) as { error?: string };
     if (r.status === 401) signedOut(j.error);

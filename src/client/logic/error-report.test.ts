@@ -65,7 +65,7 @@ function reporter(over: Partial<ReporterOptions> = {}) {
   };
   const report = createReporter({
     send: (body) => {
-      sent.push(body as Record<string, unknown>);
+      sent.push({ ...body });
       return Promise.resolve();
     },
     context: () => context,

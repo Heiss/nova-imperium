@@ -16,11 +16,11 @@ export function playtimeRoutes(
   return {
     // A report of a page. It is no manual action: it sets no public
     // activity (#229), the heartbeat of an idle page never does.
-    'POST /api/playtime': (call) => {
-      recordPlaytime(ctx, sessionUser(call), call.body);
-      return { json: { ok: true } };
-    },
     ...Object.fromEntries([
+      route(contracts.report, sessionUser, (_call, report, user) => {
+        recordPlaytime(ctx, user, report);
+        return { ok: true };
+      }),
       route(contracts.ownActivity, sessionUser, (_call, _input, user) =>
         ownActivity(ctx, user),
       ),

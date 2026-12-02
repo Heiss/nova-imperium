@@ -6,7 +6,7 @@ import * as z from 'zod';
 import type { Call } from './app.ts';
 import { contract, publicContract } from './contracts/contract.ts';
 import type { User } from '../db/repos/players.ts';
-import { publicRoute, REFUSAL, route } from './route.ts';
+import { publicRoute, REFUSAL, Refusal, route } from './route.ts';
 
 /** A call with a body; the rest of the request is not read. */
 const call = (body: Record<string, unknown>): Call => ({
@@ -95,6 +95,14 @@ describe('a route of a contract (#560)', () => {
     expect(await handle(call({}))).toEqual({
       status: 400,
       json: { error: 'Ungültige Meldung.' },
+    });
+  });
+
+  it('answers a refusal of the handler with its status and words', async () => {
+    const [, handle] = route(echo, session, () => new Refusal(429, 'Zu viel.'));
+    expect(await handle(call({ n: 1 }))).toEqual({
+      status: 429,
+      json: { error: 'Zu viel.' },
     });
   });
 
