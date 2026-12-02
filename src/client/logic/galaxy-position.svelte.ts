@@ -13,10 +13,13 @@ export interface GalaxyPosition {
   sys: string | null;
 }
 
-export const galaxyPosition = formState((): GalaxyPosition => ({
-  gal: null,
-  sys: null,
-}));
+export const galaxyPosition = formState(
+  'galaxyPosition',
+  (): GalaxyPosition => ({
+    gal: null,
+    sys: null,
+  }),
+);
 
 /** What a field shows: what was typed, else the position of the page. */
 export const shown = (typed: string | null, page: number): string =>
