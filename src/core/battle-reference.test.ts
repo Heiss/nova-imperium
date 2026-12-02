@@ -7,7 +7,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../test/fixtures.ts';
 import * as N from './battle.ts';
-import { MISSILE, SHIPS, UNIT } from './catalog.ts';
+import { inGameOrder, MISSILE, SHIPS, UNIT } from './catalog.ts';
 import type { Levels } from './types.ts';
 
 // ---- reference: src/core/battle.ts before the combat components ----
@@ -176,11 +176,19 @@ function counted(seed: number): { rng: Rng; calls: () => number } {
   };
 }
 
+/** A side with its units in the order of the game. */
+const ordered = (side: Side): Side => ({
+  ...side,
+  units: Object.fromEntries(inGameOrder(side.units)),
+});
+
 describe('battle from the components equals battle before (#114)', () => {
   it('builds every side bit for bit as before', () => {
     fc.assert(
       fc.property(sideOf(3), (side) => {
-        expect(N.buildSide(side)).toStrictEqual(buildSide(side));
+        // The reference takes the units in the order of the object; the
+        // battle now in the order of the game (#556, 4).
+        expect(N.buildSide(side)).toStrictEqual(buildSide(ordered(side)));
       }),
     );
   });
@@ -209,7 +217,7 @@ describe('battle from the components equals battle before (#114)', () => {
           const before = counted(seed);
           const now = counted(seed);
           expect(N.battle(att, def, now.rng)).toStrictEqual(
-            battle(att, def, before.rng),
+            battle(ordered(att), ordered(def), before.rng),
           );
           expect(now.calls()).toBe(before.calls());
         },

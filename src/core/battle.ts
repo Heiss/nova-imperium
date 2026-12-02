@@ -2,7 +2,7 @@
 // explosions of badly damaged units. `rng` is injectable for tests. The
 // values of a unit come from its components `unit` and `combat`, read only
 // through their rule module (#114).
-import { FIGHTERS } from './catalog.ts';
+import { FIGHTERS, inGameOrder } from './catalog.ts';
 import { rapidFire, strength } from './components/combat.ts';
 import type { Levels } from './types.ts';
 
@@ -51,7 +51,8 @@ export const EXPLODES_BELOW = 0.7;
 
 export function buildSide(side: Side): Unit[] {
   const out: Unit[] = [];
-  for (const [key, n] of Object.entries(side.units)) {
+  // In the order of the game, whatever order the object was built in (#556, 4).
+  for (const [key, n] of inGameOrder(side.units)) {
     const f = FIGHTERS[key];
     if (!f) continue;
     const s = strength(f);
