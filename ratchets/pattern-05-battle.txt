@@ -1,0 +1,3 @@
+# Pattern 5 (okf/architecture/patterns/): the uses of Math.random in the core and the features per file (#546).
+# The list may only shrink; only the owner raises a line. Lower it with: node scripts/pattern-checks.ts --write
+src/core/battle.ts 2

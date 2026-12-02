@@ -84,3 +84,7 @@ src/client/                state, components (generic), views
   (#242). Knip takes it as an entry, Vitest coverage and Stryker leave it
   out; Stryker leaves the `lexicon.de.ts` files out like the text files
   (see [Lexicanum](/features/lexicanum.md)).
+
+## Checked by
+
+* `src/test/gen-features.test.ts`: the generated indexes of the feature folders.
