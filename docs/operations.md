@@ -49,6 +49,23 @@ docker compose exec app nova maintenance off              # let them back in
 docker compose exec app nova maintenance status
 ```
 
+Commands that need no shell in the container (and none starts a migration, so
+they also work while the server is stopped after a refused migration; each is
+written to the audit log as `source: operator` where the database can take it):
+
+```bash
+docker compose exec app nova version                      # the version of the image
+docker compose exec app nova whoami                       # the numeric user id the server runs as
+docker compose exec app nova config check                 # the effective settings, secrets only as set/unset
+docker compose exec app nova health                       # asks /healthz; exit code 0 = ok
+docker compose exec app nova health --cmdline             # the command line of process 1
+docker compose exec app nova backup                       # verified copy in /data/backups (0600)
+docker compose exec app nova db check                     # integrity_check and foreign_key_check
+docker compose exec app nova migrations status            # applied and pending migrations
+docker compose exec app nova stats                        # players, planets, fleets, schema, size
+docker compose cp app:/data/backups/nova-<time>.sqlite .  # take the backup out of the container
+```
+
 ## Maintenance
 
 Players get HTTP 503 with a German maintenance message and the header
