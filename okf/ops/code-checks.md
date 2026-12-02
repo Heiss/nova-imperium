@@ -1,7 +1,7 @@
 ---
 type: Policy
 title: Code checks as ratchets
-description: The machine checks of #546 against short names, single-feature code in src/core and wide feature changes; ratchet files that may only shrink.
+description: The machine checks of #546 against short names, single-feature code in src/core, wide feature changes and the older patterns; ratchet files that may only shrink.
 tags: [ci, lint, ratchet, names, boundaries]
 status: draft
 generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
@@ -77,3 +77,54 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
 * **[V]** `pnpm check` runs `lint:names` and `lint:core`; the CI runs both
   in the job „Lint, types, unit tests with coverage, build“ against
   `HEAD^1`.
+
+# Built (#546, part B): the older patterns
+
+* **[E]** Owner, 2026-11-30, #546: the older patterns are checked in the CI
+  too, as ratchets where today's code has findings; every page in
+  `okf/architecture/patterns/` names under „Checked by“ the checks that
+  hold it, and a meta-test fails when a named check file does not exist.
+  Pattern 7 is held by the guard of #544, patterns 10 to 16 by their
+  existing checks.
+* **[V]** `scripts/pattern-checks.ts` (`pnpm lint:patterns`, in
+  `pnpm check` and in the CI against `HEAD^1`): one pass of the TypeScript
+  parser over the production files of `src/` (no tests, no `src/test/`, no
+  generated files, not `src/server/test-helpers.ts`), for pattern 2 the
+  Svelte files of `src/` too. A ratchet file per pattern in `ratchets/`,
+  today's findings per file:
+  * 2, texts (`ratchets/pattern-02-texts.txt`, 992 in 210 files): a string
+    or template part with a German letter or a German function word
+    (`der`, `die`, `und`, `nicht`, `ist`, `ein`, `mit`, …, lower case,
+    whole words) outside `*.de.ts`, `*-texts.ts` and `src/core/lexicon/`.
+    A capitalised German word alone is not recognised. **[E]** The Svelte
+    files count too (owner, 2026-12-01, #546 question 6): their texts,
+    attribute values and the strings of their scripts, parsed with
+    `svelte/compiler`; no comment and no module name.
+  * 3, economy (`ratchets/pattern-03-economy.txt`, 14 in 5 files): an
+    assignment, `++`/`--` or `Object.assign` on `x.res`, `x.res.m` or
+    `x.res[k]` outside `src/core/economy.ts` and `src/core/settle.ts`
+    (owner, 2026-12-01, #546 question 7). A write through another name of
+    the stock is not recognised. The booking of every change of a stock is
+    #575 (Production, Pricing and Stock as bounded contexts); [V] once the
+    Stock context is built, the check counts the writes outside it.
+  * 4, missions (`ratchets/pattern-04-missions.txt`, 5 in 3 files):
+    `switch` on `mission` or a comparison of `mission` with a string
+    outside `src/features/missions/`.
+  * 5, battle (`ratchets/pattern-05-battle.txt`, 2 in
+    `src/core/battle.ts`): `Math.random` in `src/core` and `src/features`.
+  * 6, places (`ratchets/pattern-06-places.txt`, none): outside
+    `src/core/place.ts`, `.split('_')`, a template with two `_` between
+    its parts, or a regular expression with `\d` and `_`. The ids are
+    `p1_2_3`, `m…`, `d…`, so the `.split(':')` of the decision would never
+    match.
+  * 8, store (`ratchets/pattern-08-store.txt`, 166 in 20 files): `ctx.db`
+    and `.prepare(` outside the repositories `src/server/db/repos/` and
+    the migrations `src/server/db/migrations/` (owner, 2026-12-01, #546
+    question 9); the rest of `src/server/db/`, `database.ts` too, is
+    checked.
+* **[V]** Every numbered pattern page ends with the section
+  „Checked by“; `src/test/pattern-pages.test.ts` checks that each page
+  has it, names at least one file, that every named file exists, and that
+  the pages of patterns 2, 3, 4, 5, 6 and 8 name their ratchet. Page 7
+  names the guard of #544 as not built yet.
+

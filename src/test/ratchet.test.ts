@@ -296,9 +296,7 @@ describe('a ratchet check in a repository', () => {
       await runRatchet(root, fixed(new Map()), { base, write: false }, files),
     ).toEqual({
       code: 0,
-      lines: [
-        'floors.txt: no findings left; make the rule a hard error (#546).',
-      ],
+      lines: ['floors.txt: no findings left: every new one fails (#546).'],
     });
   });
 

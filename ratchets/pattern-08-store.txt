@@ -1,0 +1,22 @@
+# Pattern 8 (okf/architecture/patterns/): the database accesses outside the repositories and the migrations per file (#546).
+# The list may only shrink; only the owner raises a line. Lower it with: node scripts/pattern-checks.ts --write
+src/server/account-security.ts 30
+src/server/auth.ts 2
+src/server/authenticator.ts 18
+src/server/db/database.ts 6
+src/server/db/round-reset.ts 1
+src/server/delete-account.ts 12
+src/server/error-export.ts 4
+src/server/error-log.ts 8
+src/server/game/abandon.ts 2
+src/server/game/achievements.ts 15
+src/server/game/admin.ts 1
+src/server/game/diagnostics.ts 4
+src/server/game/playtime.ts 6
+src/server/game/scores.ts 5
+src/server/http/app.ts 2
+src/server/news.ts 4
+src/server/passkeys.ts 16
+src/server/push-options.ts 6
+src/server/push-store.ts 4
+src/server/web-push.ts 20

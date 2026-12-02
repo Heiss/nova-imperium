@@ -254,7 +254,7 @@ export async function runRatchet(
       ...allowed,
       count
         ? `${ratchet.file}: ${count} ${ratchet.what}, as the ratchet allows${base === undefined ? ' (no base to compare with)' : ''}.`
-        : `${ratchet.file}: no ${ratchet.what} left; make the rule a hard error (#546).`,
+        : `${ratchet.file}: no ${ratchet.what} left: every new one fails (#546).`,
     ],
   };
 }
@@ -290,10 +290,20 @@ export async function ratchetCommand(
   return code;
 }
 
-/** Runs the command of <ratchet> from the command line. */
-export async function ratchetCli(ratchet: Ratchet): Promise<void> {
-  const done = await ratchetCommand(
-    ratchet,
+/**
+ * Runs a ratchet command from the command line: the checkout, its arguments,
+ * whether it runs on CI and the labels of the pull request (#546); an error
+ * is printed and exits 1.
+ */
+export async function runRatchetCli(
+  command: (
+    root: string,
+    args: readonly string[],
+    onCi: boolean,
+    labels: string | undefined,
+  ) => Promise<number>,
+): Promise<void> {
+  const done = await command(
     process.cwd(),
     process.argv.slice(2),
     process.env.CI === 'true',
@@ -304,3 +314,9 @@ export async function ratchetCli(ratchet: Ratchet): Promise<void> {
   });
   runCli(() => done);
 }
+
+/** Runs the command of <ratchet> from the command line. */
+export const ratchetCli = (ratchet: Ratchet): Promise<void> =>
+  runRatchetCli((root, args, onCi, labels) =>
+    ratchetCommand(ratchet, root, args, onCi, labels),
+  );

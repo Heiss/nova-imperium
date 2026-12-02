@@ -47,10 +47,16 @@ description: 'The dependency rules the CI Gate enforces between the core, the fe
   folder; `*.server.ts` never reaches the client; a hint on a pull request
   that changes many directories outside its feature's folder.
 * **[E]** The older patterns are checked in the CI too (owner, 2026-11-30,
-  #546, not built yet), as ratchets: texts apart from rules (2), stocks
+  #546, built in part B with #546), as ratchets: texts apart from rules (2), stocks
   changed only by `settle` and the booking (3), no `switch (mission)`
   outside the mission folders (4), no `Math.random` in `src/core` and
   `src/features` (5), place ids only through `placeId()`/`parsePlaceId()`
   (6), no SQL outside the repositories (8); pattern 7 by the guard of #544;
   every pattern page names under „Geprüft durch“ its checks, and a
   meta-test checks that they exist.
+
+## Checked by
+
+* `.dependency-cruiser.cjs` and `src/test/boundaries.test.ts`: the import rules.
+* `scripts/core-single-use.ts`, ratchet `core-single-use.txt`: core files of one feature (#546).
+* `scripts/name-ratchet.ts`, ratchet `name-floors.txt`: short names and feature keys (#546).

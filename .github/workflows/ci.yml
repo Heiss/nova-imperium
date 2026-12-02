@@ -390,6 +390,12 @@ jobs:
       - run: pnpm lint:core HEAD^1
         env:
           PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
+      # The older patterns (scripts/pattern-checks.ts, #546): the findings
+      # of patterns 2, 3, 4, 5, 6 and 8 per file in ratchets/ may only
+      # shrink, against the base HEAD^1; a raise only with "owner-review".
+      - run: pnpm lint:patterns HEAD^1
+        env:
+          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
       - run: pnpm format:check
       - run: pnpm typecheck
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
