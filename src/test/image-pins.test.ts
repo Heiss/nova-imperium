@@ -100,4 +100,33 @@ describe('the Renovate setup for the digests (#622)', () => {
       ),
     ).toBe(true);
   });
+
+  it('reads every pinned alpine of the operations guide with its regular expression', () => {
+    const manager = (
+      JSON.parse(read('renovate.json')) as {
+        customManagers: {
+          managerFilePatterns: string[];
+          matchStrings: string[];
+        }[];
+      }
+    ).customManagers.find((m) =>
+      m.managerFilePatterns.includes('/^docs\\/operations\\.md$/'),
+    )!;
+    const guide = read('docs/operations.md');
+    const pins = [
+      ...guide.matchAll(new RegExp(manager.matchStrings[0]!, 'g')),
+    ].map((m) => m.groups!);
+    // Every `alpine:<version>@sha256:…` of the guide is one Renovate sees.
+    expect(pins.length).toBe(
+      (guide.match(/\balpine:[\w.]+@sha256:[0-9a-f]{64}/g) ?? []).length,
+    );
+    expect(pins.length).toBeGreaterThanOrEqual(3);
+    for (const pin of pins) {
+      expect(pin.depName).toBe('alpine');
+      expect(pin.currentValue).toMatch(/^\d+\.\d+$/);
+      expect(pin.currentDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    }
+    // No bare alpine is left in a backup command.
+    expect(guide).not.toMatch(/\balpine(?![:\w.-])/);
+  });
 });
