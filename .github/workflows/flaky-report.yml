@@ -1,0 +1,37 @@
+name: Flaky report
+
+# A weekly report of the flaky tests (scripts/flaky-report.ts, #610; owner,
+# 2026-12-01 and 2026-12-02): a test that failed in an attempt of a CI run
+# that succeeded in a later attempt on the same commit. It only reads the
+# runs and their logs and writes one table into the job summary and one
+# issue; it changes nothing else.
+on:
+  schedule:
+    - cron: '19 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Flaky tests of the last runs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            .node-version
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node scripts/flaky-report.ts issue | tee -a "$GITHUB_STEP_SUMMARY"
