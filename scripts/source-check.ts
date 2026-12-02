@@ -188,28 +188,32 @@ export interface PullRequest {
   repo: string;
 }
 
-/** The branches of the automatic hotfix and of its merge-back (security-hotfix.yml, hotfix-back.sh). */
-const AUTOMATIC = ['sec-fix/', 'hotfix-back/'];
+/**
+ * The release App of the repository: the author of the pull request
+ * `release/main` on GitHub (seen 2026-12-02). Its pull requests, the
+ * hotfix and its merge-back are written by a workflow, not by a person [V].
+ */
+export const RELEASE_BOT = 'nova-imperium-release[bot]';
+
+/** The branches only the release bot may use without an issue, with the reason. */
+const OF_THE_BOT: readonly [prefix: string, why: string][] = [
+  ['release/', 'the release pull request'],
+  ['sec-fix/', 'the automatic hotfix of the release App'],
+  ['hotfix-back/', 'the automatic hotfix of the release App'],
+];
 
 /**
  * Why a pull request needs no clarified issue, or null when it needs one [V].
- * Only an author counts for a bot: Renovate by its login, the automatic hotfix
- * by its branch together with a bot as author (`appLogin`, the login of the
- * release App, narrows it to that one when the repository knows it: the files
- * of the repository do not name it, GitHub gives it at run time). A branch
- * of that name from a person is a pull request like any other (review of
- * #652).
+ * Only the author counts for a bot: Renovate by its login, the release, the
+ * hotfix and its merge-back by branch AND the login of the release bot. A
+ * branch of that name from a person or another bot is a pull request like
+ * any other (review of #652).
  */
-export function exemption(pr: PullRequest, appLogin = ''): string | null {
+export function exemption(pr: PullRequest): string | null {
   if (pr.labels.includes(SKIP_LABEL)) return `the label ${SKIP_LABEL}`;
   if (pr.author === 'renovate[bot]') return 'Renovate';
-  if (
-    AUTOMATIC.some((prefix) => pr.head.startsWith(prefix)) &&
-    (appLogin ? pr.author === appLogin : pr.author.endsWith('[bot]'))
-  )
-    return 'the automatic hotfix of the release App';
-  if (pr.head.startsWith('release/')) return 'the release pull request';
-  return null;
+  if (pr.author !== RELEASE_BOT) return null;
+  return OF_THE_BOT.find(([prefix]) => pr.head.startsWith(prefix))?.[1] ?? null;
 }
 
 /** The issues a body names, in order, each once, without the pull request itself. */
@@ -260,9 +264,8 @@ export async function prFailure(
   pr: PullRequest,
   fetcher: Fetch,
   token: string,
-  appLogin = '',
 ): Promise<string | null> {
-  const free = exemption(pr, appLogin);
+  const free = exemption(pr);
   if (free) {
     console.log(`No clarified issue needed: ${free}.`);
     return null;
@@ -351,7 +354,6 @@ export async function pr(cli: Cli): Promise<number> {
     },
     cli.fetcher,
     env.GITHUB_TOKEN ?? '',
-    env.RELEASE_APP_LOGIN ?? '',
   );
   if (failure) cli.out(`::error::${failure}`);
   return failure ? 1 : 0;

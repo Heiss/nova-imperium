@@ -12,6 +12,7 @@ import {
   clarified,
   escapeRegExp,
   exemption,
+  RELEASE_BOT,
   type Fetch,
   hasSource,
   issueRefs,
@@ -261,7 +262,7 @@ describe('the clarified issue of a pull request (#554)', () => {
     expect(clarified([])).toBe(false);
   });
 
-  it('is not needed for Renovate, the release and the label „kein-issue“ [V]', () => {
+  it('is not needed for Renovate and the label „kein-issue“ [V]', () => {
     expect(exemption(pr)).toBeNull();
     expect(exemption({ ...pr, labels: ['x', 'kein-issue'] })).toBe(
       'the label kein-issue',
@@ -272,30 +273,32 @@ describe('the clarified issue of a pull request (#554)', () => {
     expect(
       exemption({ ...pr, author: 'peter', head: 'renovate/vite-8.x' }),
     ).toBeNull();
-    expect(exemption({ ...pr, head: 'release/main' })).toBe(
-      'the release pull request',
-    );
     expect(exemption({ ...pr, head: 'claude/release/x' })).toBeNull();
   });
 
-  it('is not needed for the automatic hotfix and its merge-back, only from a bot [V] (review of #652)', () => {
-    const bot = 'nova-release[bot]';
-    for (const head of ['sec-fix/GHSA-1', 'hotfix-back/hotfix-26.12'])
-      expect(exemption({ ...pr, author: bot, head })).toBe(
-        'the automatic hotfix of the release App',
-      );
-    // The same branch of a person is a pull request like any other.
-    for (const head of ['sec-fix/GHSA-1', 'hotfix-back/hotfix-26.12'])
-      expect(exemption({ ...pr, author: 'peter', head })).toBeNull();
-    // A bot with another branch is none either.
-    expect(exemption({ ...pr, author: bot, head: 'feature/x' })).toBeNull();
-    // With the login of the App known, no other bot is exempt.
+  it('is not needed for the release, the hotfix and its merge-back, only from the release bot [V] (review of #652)', () => {
+    // The author of the pull request release/main on GitHub (2026-12-02).
+    expect(RELEASE_BOT).toBe('nova-imperium-release[bot]');
+    const heads = {
+      'release/main': 'the release pull request',
+      'sec-fix/GHSA-1': 'the automatic hotfix of the release App',
+      'hotfix-back/hotfix-26.12': 'the automatic hotfix of the release App',
+    };
+    for (const [head, why] of Object.entries(heads)) {
+      expect(exemption({ ...pr, author: RELEASE_BOT, head })).toBe(why);
+      // A person, another bot or a lookalike with that branch: a pull request like any other.
+      for (const author of [
+        'peter',
+        'other[bot]',
+        'nova-release[bot]',
+        'nova-imperium-release',
+      ])
+        expect(exemption({ ...pr, author, head })).toBeNull();
+    }
+    // The release bot with another branch is none either.
     expect(
-      exemption({ ...pr, author: 'other[bot]', head: 'sec-fix/x' }, bot),
+      exemption({ ...pr, author: RELEASE_BOT, head: 'feature/x' }),
     ).toBeNull();
-    expect(exemption({ ...pr, author: bot, head: 'sec-fix/x' }, bot)).toBe(
-      'the automatic hotfix of the release App',
-    );
   });
 
   /** A fake GitHub with the comments of each issue, in pages of 100. */
