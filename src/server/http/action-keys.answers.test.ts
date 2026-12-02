@@ -72,31 +72,37 @@ function dataActions(): string[] {
   return found.sort();
 }
 
+/**
+ * The object literals an expression can be: itself, or either branch of a
+ * conditional (the shape a mutation run gives an object in the sandbox, where
+ * every expression is wrapped in a switch of mutants).
+ */
+function objects(node: ts.Node | undefined): ts.ObjectLiteralExpression[] {
+  if (!node) return [];
+  if (ts.isObjectLiteralExpression(node)) return [node];
+  if (ts.isParenthesizedExpression(node)) return objects(node.expression);
+  if (ts.isConditionalExpression(node))
+    return [...objects(node.whenTrue), ...objects(node.whenFalse)];
+  return [];
+}
+
+/** The fields of the `json` of the answer of one call of `sealed`. */
+function answerFields(answer: ts.ObjectLiteralExpression): string[] {
+  return answer.properties
+    .filter(
+      (p): p is ts.PropertyAssignment =>
+        ts.isPropertyAssignment(p) && p.name.getText() === 'json',
+    )
+    .flatMap((p) => objects(p.initializer))
+    .flatMap((json) => json.properties.map((f) => f.name?.getText() ?? ''));
+}
+
 /** The fields of the `json` of every `sealed(seal, { json: { … } })` in a file. */
 function sealedKeys(source: ts.SourceFile): string[] {
   const keys: string[] = [];
-  const fieldsOf = (answer: ts.ObjectLiteralExpression): string[] =>
-    answer.properties
-      .filter(
-        (p): p is ts.PropertyAssignment =>
-          ts.isPropertyAssignment(p) &&
-          p.name.getText() === 'json' &&
-          ts.isObjectLiteralExpression(p.initializer),
-      )
-      .flatMap((p) =>
-        (p.initializer as ts.ObjectLiteralExpression).properties.map(
-          (f) => f.name?.getText() ?? '',
-        ),
-      );
   const visit = (node: ts.Node): void => {
-    const answer = ts.isCallExpression(node) ? node.arguments[1] : undefined;
-    if (
-      ts.isCallExpression(node) &&
-      node.expression.getText() === 'sealed' &&
-      answer &&
-      ts.isObjectLiteralExpression(answer)
-    )
-      keys.push(...fieldsOf(answer));
+    if (ts.isCallExpression(node) && node.expression.getText() === 'sealed')
+      keys.push(...objects(node.arguments[1]).flatMap(answerFields));
     ts.forEachChild(node, visit);
   };
   visit(source);
