@@ -35,6 +35,7 @@ export function rewardHint(state: GameState): string | undefined {
   if (achievement && daily) return 'Erfolg und Tagesbelohnung abholbar';
   if (achievement) return 'Erfolg abholbar';
   if (daily) return 'Tagesbelohnung abholbar';
+  return undefined;
 }
 
 /** A mark of a menu entry with its view (views/index.ts, MENU_HINTS, #426). */

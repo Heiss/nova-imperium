@@ -96,3 +96,14 @@ export function errorExport(ctx: Ctx, range: Range) {
     },
   };
 }
+
+/** The audit log of the range as one JSON Lines file (#594: `nova audit export`). */
+export function auditExport(ctx: Ctx, range: Range) {
+  const lines = auditLines(ctx, range);
+  const day = (time: number): string => iso(time).slice(0, 10);
+  return {
+    name: `nova-imperium-audit-${day(range.since)}-${day(range.until)}.jsonl`,
+    text: jsonLines(lines),
+    count: lines.length,
+  };
+}

@@ -232,7 +232,9 @@ export function viewBlock(b: Block, open: Open = ALL): ViewBlock {
       if (b.caption) t.caption = b.caption;
       return t;
     }
-    default:
+    case 'chips':
+    case 'formula':
+    case 'stand':
       return b;
   }
 }

@@ -109,6 +109,7 @@ export function friendCall(
       return ['cancelFriend', { uid: d.uid }];
     case 'remove':
       return confirm(FRIEND_END) ? ['removeFriend', { uid: d.uid }] : null;
+    case undefined:
     default:
       return null;
   }
