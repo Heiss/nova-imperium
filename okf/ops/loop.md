@@ -452,8 +452,13 @@ tasks).
   ideas for the performance of the software,
   gaps and new questions, ideas that fit the features, research on
   technologies for the game and the loop, and the preparation of the next
-  issues. It produces only issues (`idea`, `frage-owner`, `ready` after
-  clarification), no extra pull requests; superfluous tests are only
+  issues. It produces issues (`idea`, `frage-owner`, `ready` after
+  clarification) and, for a small self-contained finding, a prepared fix
+  on a branch of its own that becomes a pull request only when there is
+  room under the limit of open pull requests (owner, 2026-12-02: the loop
+  never stands still, both subagents always work; a prepared branch older
+  than a day is rebuilt from `main`); gaps in the test pipeline are part of
+  it; superfluous tests are only
   proposed, never removed by the loop; security findings go into normal
   issues (`bug`, `ready`) that the loop fixes with priority, gate first
   (owner, 2026-12-01: no private advisories for this project).
