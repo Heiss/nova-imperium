@@ -52,14 +52,69 @@ function updateOf(line: string): Update | null {
   return name && to ? { name, to } : null;
 }
 
+/**
+ * The part of the description above Renovate's release notes: they start
+ * after a line of dashes or a `<details>` and are text of the upstream
+ * projects, which anyone can write (review of #573).
+ */
+function tableOf(body: string): string[] {
+  const lines = body.split('\n');
+  const end = lines.findIndex((line) =>
+    /^(?:-{3,}|<details)/.test(line.trim()),
+  );
+  return end < 0 ? lines : lines.slice(0, end);
+}
+
 /** The packages of Renovate's table in the body, each once, in order. */
 export function updatesOf(body: string): Update[] {
   const seen = new Map<string, Update>();
-  for (const line of body.split('\n')) {
+  for (const line of tableOf(body)) {
     const u = updateOf(line.trim());
     if (u && !seen.has(u.name)) seen.set(u.name, u);
   }
   return [...seen.values()];
+}
+
+/** A file of a pull request as GitHub lists it; `patch` is missing for a large one. */
+export interface ChangedFile {
+  filename: string;
+  patch?: string;
+}
+
+const escape = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
+
+/** Whether an added line of a manifest or a lockfile sets the package to the version. */
+function adds(line: string, update: Update): boolean {
+  const name = escape(update.name);
+  const to = escape(update.to);
+  const edge = `(?:^|[\\s'"/])`;
+  // pnpm-lock.yaml: „  vite@8.3.8:“, also quoted and with a peer suffix.
+  if (new RegExp(`${edge}${name}@${to}(?:[\\s'":(]|$)`).test(line)) return true;
+  // package.json: „"vite": "^8.3.8"“.
+  return (
+    new RegExp(`"${name}"\\s*:`).test(line) &&
+    new RegExp(`[\\s"^~=v]${to}"`).test(line)
+  );
+}
+
+/**
+ * The updates the pull request really makes: those an added line of a
+ * package.json or pnpm-lock.yaml in its changes names at that version. A
+ * package of the description without such a line is a claim, not a change
+ * (review of #573).
+ */
+export function verified(
+  updates: readonly Update[],
+  files: readonly ChangedFile[],
+): Update[] {
+  const added = files
+    .filter((f) =>
+      /(?:^|\/)(?:package\.json|pnpm-lock\.yaml)$/.test(f.filename),
+    )
+    .flatMap((f) => (f.patch ?? '').split('\n'))
+    .filter((line) => line.startsWith('+') && !line.startsWith('+++'));
+  return updates.filter((u) => added.some((line) => adds(line, u)));
 }
 
 /** The numbers of a version „v1.2.3-x“ → [1, 2, 3], or null for any other text. */
@@ -180,6 +235,24 @@ export async function alertsOf(
   }
 }
 
+/** The changed files of the pull request, every page (read only). */
+export async function filesOf(
+  fetcher: Fetch,
+  repo: string,
+  pr: number,
+  token: string,
+): Promise<ChangedFile[]> {
+  const out: ChangedFile[] = [];
+  for (let page = 1; ; page++) {
+    const url = `${API}/repos/${repo}/pulls/${pr}/files?per_page=100&page=${page}`;
+    const res = await fetcher(url, { headers: headers(token) });
+    if (!res.ok) throw new Error(`GitHub: files of #${pr}: ${res.status}`);
+    const rows = (await res.json()) as ChangedFile[];
+    out.push(...rows);
+    if (rows.length < 100) return out;
+  }
+}
+
 /** Turns on auto-merge (squash) for the pull request with the node id `id`. */
 export async function enableAutoMerge(
   fetcher: Fetch,
@@ -249,7 +322,10 @@ export interface Run {
 
 /** The whole run: read, decide, act; answers what it did. */
 export async function run(r: Run, fetcher: Fetch): Promise<string> {
-  const updates = updatesOf(r.body);
+  const updates = verified(
+    updatesOf(r.body),
+    await filesOf(fetcher, r.repo, r.pr, r.token),
+  );
   const alerts: Alert[] = [];
   for (const u of updates)
     alerts.push(...(await alertsOf(fetcher, r.repo, u.name, r.token)));

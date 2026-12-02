@@ -9,6 +9,7 @@ import {
   decide,
   type Fetch,
   fixedBy,
+  verified,
   MARKER,
   OWNER_LABEL,
   run,
@@ -70,6 +71,45 @@ describe('the packages of a Renovate security pull request (#572)', () => {
   });
 });
 
+describe('the packages come from what the pull request changes (review of #573)', () => {
+  const FORGED = [
+    BODY,
+    '',
+    '---',
+    '',
+    '### Release Notes',
+    '',
+    '<details><summary>other/other-pkg</summary>',
+    '',
+    '| [other-pkg](https://x) | `1.0.0` -&gt; `99.0.0` |',
+    '| [other-pkg](https://x) | `1.0.0` -> `99.0.0` |',
+    '</details>',
+  ].join('\n');
+
+  it('reads the table only, not the release notes below it', () => {
+    expect(updatesOf(FORGED)).toEqual(updatesOf(BODY));
+    expect(updatesOf(FORGED).map((u) => u.name)).not.toContain('other-pkg');
+  });
+
+  it('keeps an update only when an added line of the manifest or the lockfile names it at that version', () => {
+    const updates = [
+      { name: 'vite', to: '8.3.8' },
+      { name: '@sveltejs/kit', to: '2.1.4' },
+      { name: 'other-pkg', to: '99.0.0' },
+      { name: 'vite-plugin', to: '8.3.8' },
+    ];
+    expect(verified(updates, FILES)).toEqual(updates.slice(0, 2));
+    // A removed line, another file, a patch GitHub left out: no evidence.
+    expect(
+      verified(updates, [
+        { filename: 'package.json', patch: '-    "vite": "^8.3.8",' },
+        { filename: 'docs/x.md', patch: '+ vite@8.3.8' },
+        { filename: 'pnpm-lock.yaml' },
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe('the decision (#572)', () => {
   const updates = [{ name: 'vite', to: '8.3.8' }];
 
@@ -112,8 +152,36 @@ describe('the decision (#572)', () => {
   });
 });
 
+/** The files a Renovate pull request changes: the manifest and the lockfile. */
+const FILES = [
+  {
+    filename: 'package.json',
+    patch: [
+      '@@ -3,3 +3,3 @@',
+      '-    "vite": "^8.3.7",',
+      '+    "vite": "^8.3.8",',
+      '-    "@sveltejs/kit": "2.1.0",',
+      '+    "@sveltejs/kit": "2.1.4",',
+    ].join('\n'),
+  },
+  {
+    filename: 'pnpm-lock.yaml',
+    patch: [
+      '@@ -9,3 +9,3 @@',
+      '-  vite@8.3.7:',
+      '+  vite@8.3.8:',
+      "+  '@sveltejs/kit@2.1.4':",
+    ].join('\n'),
+  },
+  { filename: 'README.md', patch: '+ vite@99.0.0' },
+];
+
 /** A fake GitHub: alerts by package, the comments, what was asked. */
-function github(alerts: Record<string, object[]>, comments: object[] = []) {
+function github(
+  alerts: Record<string, object[]>,
+  comments: object[] = [],
+  files: object[] = FILES,
+) {
   const asked: { url: string; method: string; body?: unknown }[] = [];
   const fetcher: Fetch = async (url, init) => {
     const method = init.method ?? 'GET';
@@ -125,6 +193,8 @@ function github(alerts: Record<string, object[]>, comments: object[] = []) {
     expect(init.headers).toMatchObject({ authorization: 'Bearer tok' });
     if (url.endsWith('/graphql'))
       return new Response(JSON.stringify({ data: {} }), { status: 200 });
+    if (url.includes('/pulls/9/files'))
+      return new Response(JSON.stringify(files), { status: 200 });
     if (url.endsWith('/labels')) return new Response('[]', { status: 200 });
     if (url.includes('/comments'))
       return new Response(JSON.stringify(method === 'GET' ? comments : {}), {
@@ -159,6 +229,21 @@ const pr = {
 };
 
 describe('the run against GitHub (#572)', () => {
+  it('merges nothing for a package that only the release notes of the description name (review of #573)', async () => {
+    const forged = {
+      ...pr,
+      body: `| [other-pkg](https://x) | \`1.0.0\` -> \`1.0.1\` |\n\n---\n\n### Release Notes\n\n| [vite](https://x) | \`8.3.7\` -> \`8.3.8\` |`,
+    };
+    const { fetcher, asked } = github(
+      { vite: [row(5, 'high', '8.3.8')] },
+      [],
+      [{ filename: 'package.json', patch: '+    "other-pkg": "1.0.1",' }],
+    );
+    const said = await run(forged, fetcher);
+    expect(asked.some((a) => a.url.endsWith('/graphql'))).toBe(false);
+    expect(said).toContain('No auto-merge');
+  });
+
   it('turns on auto-merge for a high alert, reading every page of alerts', async () => {
     const many = [
       ...Array.from({ length: 100 }, (_, i) => row(100 + i, 'low', '1.0.0')),
@@ -167,6 +252,7 @@ describe('the run against GitHub (#572)', () => {
     const { fetcher, asked } = github({ vite: many });
     expect(await run(pr, fetcher)).toBe('Auto-merge on: fixes #5.');
     expect(asked.map((a) => `${a.method} ${a.url}`)).toEqual([
+      'GET https://api.github.com/repos/Heiss/nova-imperium/pulls/9/files?per_page=100&page=1',
       'GET https://api.github.com/repos/Heiss/nova-imperium/dependabot/alerts?state=open&package=vite&per_page=100&page=1',
       'GET https://api.github.com/repos/Heiss/nova-imperium/dependabot/alerts?state=open&package=vite&per_page=100&page=2',
       'GET https://api.github.com/repos/Heiss/nova-imperium/dependabot/alerts?state=open&package=%40sveltejs%2Fkit&per_page=100&page=1',
@@ -219,42 +305,55 @@ describe('the run against GitHub (#572)', () => {
     const refused: Fetch = async (url) =>
       url.endsWith('/labels')
         ? new Response('{}', { status: 403 })
-        : new Response(
-            JSON.stringify(
-              url.includes('/comments') ? [] : [row(5, 'high', '9.0.0')],
-            ),
-            { status: 200 },
-          );
+        : url.includes('/files')
+          ? new Response(JSON.stringify(FILES), { status: 200 })
+          : new Response(
+              JSON.stringify(
+                url.includes('/comments') ? [] : [row(5, 'high', '9.0.0')],
+              ),
+              { status: 200 },
+            );
     await expect(run(pr, refused)).rejects.toThrow('GitHub: label of #9: 403');
   });
 
   it('stops at an error of GitHub', async () => {
-    const denied: Fetch = async () => new Response('{}', { status: 403 });
+    const denied: Fetch = async (url) =>
+      url.includes('/files')
+        ? new Response(JSON.stringify(FILES), { status: 200 })
+        : new Response('{}', { status: 403 });
     await expect(run(pr, denied)).rejects.toThrow(
       'GitHub: Dependabot alerts of vite: 403',
     );
+    const noFiles: Fetch = async () => new Response('{}', { status: 403 });
+    await expect(run(pr, noFiles)).rejects.toThrow('GitHub: files of #9: 403');
     const refused: Fetch = async (url) =>
-      url.endsWith('/graphql')
-        ? new Response(JSON.stringify({ errors: [{ message: 'no' }] }), {
-            status: 200,
-          })
-        : new Response(JSON.stringify([row(5, 'high', '8.3.8')]), {
-            status: 200,
-          });
+      url.includes('/files')
+        ? new Response(JSON.stringify(FILES), { status: 200 })
+        : url.endsWith('/graphql')
+          ? new Response(JSON.stringify({ errors: [{ message: 'no' }] }), {
+              status: 200,
+            })
+          : new Response(JSON.stringify([row(5, 'high', '8.3.8')]), {
+              status: 200,
+            });
     await expect(run(pr, refused)).rejects.toThrow(
       'GitHub: auto-merge: 200 no',
     );
     const noComments: Fetch = async (url) =>
       url.includes('/comments')
         ? new Response('{}', { status: 500 })
-        : new Response('[]', { status: 200 });
+        : new Response(url.includes('/files') ? JSON.stringify(FILES) : '[]', {
+            status: 200,
+          });
     await expect(run(pr, noComments)).rejects.toThrow(
       'GitHub: comments of #9: 500',
     );
     const noPost: Fetch = async (url, init) =>
       url.includes('/comments') && init.method === 'POST'
         ? new Response('{}', { status: 403 })
-        : new Response('[]', { status: 200 });
+        : new Response(url.includes('/files') ? JSON.stringify(FILES) : '[]', {
+            status: 200,
+          });
     await expect(run(pr, noPost)).rejects.toThrow('GitHub: comment on #9: 403');
   });
 });
