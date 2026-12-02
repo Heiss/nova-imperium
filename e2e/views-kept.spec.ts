@@ -22,7 +22,10 @@ const action = (page: Page, data: object): Promise<string | undefined> =>
   page.evaluate(async (body) => {
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify(body),
     });
     return ((await r.json()) as { error?: string }).error;

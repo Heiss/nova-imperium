@@ -3,7 +3,7 @@
 // request with a key it has already run only once. A script that posts the
 // same action twice with one key changes the game once.
 import { expect, test } from '@playwright/test';
-import { nav, register, seed, uniqueName, watch } from './helpers.ts';
+import { buildOf, nav, register, seed, uniqueName, watch } from './helpers.ts';
 
 test('the same action posted twice with one key runs once; the browser sends a key per action (#450)', async ({
   page,
@@ -14,14 +14,19 @@ test('the same action posted twice with one key runs once; the browser sends a k
   seed({ name, res: { m: 10000, c: 10000, d: 10000 } });
   await page.reload();
   const origin = new URL(page.url()).origin;
+  const build = await buildOf(page);
   const pct = (v: number, key: string) =>
     page.request.post('/api/action', {
       data: { type: 'pct', key: 'metal', v },
-      headers: { origin, 'idempotency-key': key },
+      headers: { origin, 'idempotency-key': key, 'x-nova-build': build },
     });
   const metalPct = async (): Promise<number> =>
     (
-      (await (await page.request.get('/api/state')).json()) as {
+      (await (
+        await page.request.get('/api/state', {
+          headers: { 'x-nova-build': build },
+        })
+      ).json()) as {
         planet: { pct: Record<string, number> };
       }
     ).planet.pct.metal ?? 100;

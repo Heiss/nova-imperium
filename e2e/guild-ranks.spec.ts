@@ -110,7 +110,10 @@ async function rankFlow(page: Page, browser: Browser): Promise<void> {
   const refused = await pp.evaluate(async (id) => {
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify({
         type: 'reviewGuildApplication',
         uid: id,
@@ -214,7 +217,10 @@ async function handOverAndDissolve(
   const refused = await page.evaluate(async (t) => {
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-nova-build': document.documentElement.dataset.build ?? '',
+      },
       body: JSON.stringify({ type: 'dissolveGuild', tag: t }),
     });
     return ((await r.json()) as { error?: string }).error;

@@ -80,7 +80,10 @@ test.describe('fleet and battle (#68)', () => {
         Number((document.getElementById(id) as HTMLInputElement).value);
       const r = await fetch('/api/action', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          'x-nova-build': document.documentElement.dataset.build ?? '',
+        },
         body: JSON.stringify({
           type: 'send',
           ships: { lf: 1 },
