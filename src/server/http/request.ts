@@ -18,14 +18,11 @@ export function readJson(
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    let over = false;
     req.on('data', (c: Buffer) => {
-      // Over the limit the first chunk rejects once; what follows is dropped
-      // unread and the handler closes the connection (#621).
-      if (over) return;
+      // Over the limit the chunks are no longer kept: the first rejects, the
+      // rest only count on, and the handler closes the connection (#621).
       size += c.length;
       if (size > limit) {
-        over = true;
         chunks.length = 0;
         reject(new BodyTooLarge());
       } else chunks.push(c);

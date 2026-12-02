@@ -156,6 +156,28 @@ describe('the limit of game actions per account (#328)', () => {
     ]);
   });
 
+  it('writes the audit entry of the first refused read, with the limit of reads (#621)', async () => {
+    const s = await twoPlayers();
+    await login(s, 'Anna');
+    for (let i = 0; i < 120; i++) await s.call('GET', '/api/news');
+    expect(entries(s)).toEqual([]);
+    const first = await s.call('GET', '/api/news');
+    expect(first.status).toBe(400);
+    expect(entries(s)).toEqual([
+      {
+        actor: 'u_Anna',
+        category: 'game',
+        action: 'rateLimit',
+        outcome: 'rejected',
+        requestId: first.headers.get('x-request-id'),
+        detail: '{"limit":120,"windowSeconds":60}',
+      },
+    ]);
+    // One entry an hour: a second refusal adds none.
+    await s.call('GET', '/api/news');
+    expect(entries(s)).toHaveLength(1);
+  });
+
   it('limits an admin like everyone', async () => {
     const s = await asAdmin();
     await fill(s, 120);
