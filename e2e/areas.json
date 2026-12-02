@@ -1,0 +1,303 @@
+{
+  "smoke": [
+    "e2e/accounts.spec.ts",
+    "e2e/buildings.spec.ts",
+    "e2e/fleet-send.spec.ts",
+    "e2e/guilds.spec.ts",
+    "e2e/admin.spec.ts"
+  ],
+  "everything": [
+    "playwright.config.ts",
+    "e2e/helpers.ts",
+    "e2e/env.ts",
+    "e2e/start-server.ts",
+    "e2e/fleet-helpers.ts",
+    "e2e/area-planets.ts",
+    "e2e/seed/**",
+    "vite.config.ts",
+    "package.json",
+    "pnpm-lock.yaml",
+    ".node-version",
+    "scripts/gen-features.ts",
+    "scripts/gen-sdk.ts",
+    "src/server/db/**",
+    "src/server/main.ts",
+    "src/server/server.ts",
+    "src/server/config.ts"
+  ],
+  "shared": [
+    "src/client/*.ts",
+    "src/client/static/**",
+    "src/client/views/**",
+    "src/client/logic/**",
+    "src/client/features/**",
+    "src/core/**",
+    "src/server/*.ts",
+    "src/server/game/**",
+    "src/server/http/**",
+    "src/server/db/**",
+    "src/features/**",
+    "src/test/**",
+    "src/server/test-helpers.ts"
+  ],
+  "areas": {
+    "fleet": {
+      "paths": [
+        "src/**/*abandon*",
+        "src/**/*arrival*",
+        "src/**/*debris*",
+        "src/**/*deploy*",
+        "src/**/*espionage*",
+        "src/**/*expedition*",
+        "src/**/*fleet*",
+        "src/**/*hold*",
+        "src/**/*mission*",
+        "src/**/*quick-target*",
+        "src/**/*transport*",
+        "src/**/*union*",
+        "src/features/missions/**"
+      ],
+      "specs": [
+        "e2e/abandon-colony.spec.ts",
+        "e2e/debris.spec.ts",
+        "e2e/espionage.spec.ts",
+        "e2e/expedition.spec.ts",
+        "e2e/fleet-cargo.spec.ts",
+        "e2e/fleet-deploy.spec.ts",
+        "e2e/fleet-form.spec.ts",
+        "e2e/fleet-mission-list.spec.ts",
+        "e2e/fleet-quick-targets.spec.ts",
+        "e2e/fleet-send.spec.ts",
+        "e2e/fleet-transport.spec.ts",
+        "e2e/hold-option-save.spec.ts",
+        "e2e/hold-rework.spec.ts",
+        "e2e/holding.spec.ts",
+        "e2e/incoming-fleets.spec.ts",
+        "e2e/union.spec.ts"
+      ]
+    },
+    "battle": {
+      "paths": [
+        "src/**/*battle*",
+        "src/**/*bomber*",
+        "src/**/*combat*",
+        "src/**/*defense*",
+        "src/**/*jump*",
+        "src/**/*missile*",
+        "src/**/*moon*",
+        "src/**/*phalanx*",
+        "src/**/*report*",
+        "src/features/*/**"
+      ],
+      "specs": [
+        "e2e/battle.spec.ts",
+        "e2e/battlecruiser-destroyer.spec.ts",
+        "e2e/bomber.spec.ts",
+        "e2e/deathstar.spec.ts",
+        "e2e/defense.spec.ts",
+        "e2e/jump-gate.spec.ts",
+        "e2e/missiles.spec.ts",
+        "e2e/moon-chance.spec.ts",
+        "e2e/moonbreak.spec.ts",
+        "e2e/moons.spec.ts",
+        "e2e/phalanx.spec.ts"
+      ]
+    },
+    "galaxy": {
+      "paths": [
+        "src/**/*carto*",
+        "src/**/*coloni*",
+        "src/**/*colony*",
+        "src/**/*field*",
+        "src/**/*galaxy*",
+        "src/**/*planet*",
+        "src/**/*position*"
+      ],
+      "specs": [
+        "e2e/fields.spec.ts",
+        "e2e/galaxy-fields.spec.ts",
+        "e2e/galaxy-navigation.spec.ts",
+        "e2e/galaxy.spec.ts",
+        "e2e/main-planet.spec.ts",
+        "e2e/origin.spec.ts",
+        "e2e/planet-limit.spec.ts"
+      ]
+    },
+    "economy": {
+      "paths": [
+        "src/**/*build*",
+        "src/**/*catalog*",
+        "src/**/*cost*",
+        "src/**/*demol*",
+        "src/**/*economy*",
+        "src/**/*energy*",
+        "src/**/*level*",
+        "src/**/*market*",
+        "src/**/*nanite*",
+        "src/**/*overview*",
+        "src/**/*production*",
+        "src/**/*queue*",
+        "src/**/*research*",
+        "src/**/*resource*",
+        "src/**/*shipyard*",
+        "src/**/*storage*",
+        "src/**/*trading*",
+        "src/features/*/**"
+      ],
+      "specs": [
+        "e2e/buildings.spec.ts",
+        "e2e/demolition.spec.ts",
+        "e2e/energy.spec.ts",
+        "e2e/level-overview.spec.ts",
+        "e2e/marketplace.spec.ts",
+        "e2e/nanite-factory.spec.ts",
+        "e2e/overview-cards.spec.ts",
+        "e2e/research.spec.ts",
+        "e2e/shipyard-cancel.spec.ts",
+        "e2e/shipyard.spec.ts",
+        "e2e/trading-post-hidden.spec.ts"
+      ]
+    },
+    "guild": {
+      "paths": ["src/**/*guild*"],
+      "specs": [
+        "e2e/guild-chat.spec.ts",
+        "e2e/guild-ranks.spec.ts",
+        "e2e/guild-switch.spec.ts",
+        "e2e/guilds.spec.ts"
+      ]
+    },
+    "social": {
+      "paths": [
+        "src/**/*activity*",
+        "src/**/*chat*",
+        "src/**/*friend*",
+        "src/**/*message*",
+        "src/**/*pm-*",
+        "src/**/*push*"
+      ],
+      "specs": [
+        "e2e/activity.spec.ts",
+        "e2e/chat-window.spec.ts",
+        "e2e/friends.spec.ts",
+        "e2e/pm-compose.spec.ts",
+        "e2e/private-messages.spec.ts",
+        "e2e/push-kinds.spec.ts"
+      ]
+    },
+    "account": {
+      "paths": [
+        "src/**/*account*",
+        "src/**/*action-key*",
+        "src/**/*auth*",
+        "src/**/*bot*",
+        "src/**/*delete-account*",
+        "src/**/*endzeit*",
+        "src/**/*invit*",
+        "src/**/*login*",
+        "src/**/*mail*",
+        "src/**/*passkey*",
+        "src/**/*password*",
+        "src/**/*playtime*",
+        "src/**/*reward*",
+        "src/**/*round*",
+        "src/**/*security*",
+        "src/**/*session*",
+        "src/**/*survey*",
+        "src/**/*totp*",
+        "src/**/*vacation*"
+      ],
+      "specs": [
+        "e2e/accounts.spec.ts",
+        "e2e/action-key.spec.ts",
+        "e2e/bot-brake.spec.ts",
+        "e2e/daily-reward.spec.ts",
+        "e2e/endzeit.spec.ts",
+        "e2e/mail-accounts.spec.ts",
+        "e2e/new-round.spec.ts",
+        "e2e/playtime.spec.ts",
+        "e2e/rewind.spec.ts",
+        "e2e/round-archive.spec.ts",
+        "e2e/survey.spec.ts",
+        "e2e/vacation.spec.ts"
+      ]
+    },
+    "admin": {
+      "paths": [
+        "src/**/*admin*",
+        "src/**/*audit*",
+        "src/**/*diagnostic*",
+        "src/**/*error-log*",
+        "src/**/*maintenance*",
+        "src/**/*preset*"
+      ],
+      "specs": [
+        "e2e/admin-explanations.spec.ts",
+        "e2e/admin-groups.spec.ts",
+        "e2e/admin-presets.spec.ts",
+        "e2e/admin-settings-draft.spec.ts",
+        "e2e/admin.spec.ts",
+        "e2e/error-log.spec.ts",
+        "e2e/event-log.spec.ts",
+        "e2e/news-maintenance.spec.ts"
+      ]
+    },
+    "lexicon": {
+      "paths": [
+        "src/**/*article*",
+        "src/**/*explain*",
+        "src/**/*lexic*",
+        "src/**/*lexicon*"
+      ],
+      "specs": [
+        "e2e/explanations.spec.ts",
+        "e2e/lexicanum.spec.ts",
+        "e2e/lexicon-focus.spec.ts"
+      ]
+    },
+    "highscore": {
+      "paths": ["src/**/*achievement*", "src/**/*highscore*", "src/**/*score*"],
+      "specs": ["e2e/highscore-passes.spec.ts", "e2e/highscore.spec.ts"]
+    },
+    "ui": {
+      "paths": [
+        "src/**/*dom*",
+        "src/**/*draft*",
+        "src/**/*focus*",
+        "src/**/*header*",
+        "src/**/*icon*",
+        "src/**/*keyed*",
+        "src/**/*modal*",
+        "src/**/*navigation*",
+        "src/**/*options*",
+        "src/**/*phone*",
+        "src/**/*render*",
+        "src/**/*routing*",
+        "src/**/*sticky*",
+        "src/**/*style*",
+        "src/**/*sw*",
+        "src/**/*toast*",
+        "src/**/*view*",
+        "src/**/*news*"
+      ],
+      "specs": [
+        "e2e/a11y.spec.ts",
+        "e2e/header.spec.ts",
+        "e2e/hide-switched-off.spec.ts",
+        "e2e/layout.spec.ts",
+        "e2e/navigation.spec.ts",
+        "e2e/options-steady.spec.ts",
+        "e2e/phone-build.spec.ts",
+        "e2e/phone-lists.spec.ts",
+        "e2e/phone-overflow.spec.ts",
+        "e2e/pwa.spec.ts",
+        "e2e/quick-duplicates.spec.ts",
+        "e2e/redraw-drafts.spec.ts",
+        "e2e/sticky-header.spec.ts",
+        "e2e/touch-targets.spec.ts",
+        "e2e/views-fresh.spec.ts",
+        "e2e/views-kept.spec.ts"
+      ]
+    }
+  }
+}

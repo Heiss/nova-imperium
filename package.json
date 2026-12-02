@@ -20,6 +20,7 @@
     "lint:dupes": "jscpd src scripts .github/scripts",
     "lint:deps": "node scripts/gen-features.ts && depcruise src e2e scripts --config .dependency-cruiser.cjs --output-type err",
     "lint:size": "node scripts/size-ratchet.ts",
+    "ci:scope": "node scripts/ci-scope.ts",
     "lint:escapes": "node scripts/type-escapes.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
