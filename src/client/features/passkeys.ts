@@ -7,6 +7,10 @@ import { optionsForm } from '../logic/options-form.svelte.ts';
 import { addPasskey } from '../passkeys.ts';
 import type { ClientCtx, ClientFeature } from './contract.ts';
 
+/** [V] Removing a passkey asks for the password, typed into the field of the form. */
+const NEEDS_PASSWORD =
+  'Zum Entfernen bitte zuerst das Passwort in das Feld „Passwort für neuen Passkey“ eingeben.';
+
 async function showPasskeys({ api, toast }: ClientCtx): Promise<void> {
   try {
     const j = await api('/api/passkeys/list', {});
@@ -44,9 +48,15 @@ export const clientFeature = {
   acts: (ctx) => ({
     listPasskeys: () => showPasskeys(ctx),
     removePasskey: async (d) => {
+      // The server asks for the password (#619): the field of the form above.
+      const password = val('#passkey-password');
+      if (!password) {
+        ctx.toast(NEEDS_PASSWORD);
+        return;
+      }
       if (!window.confirm('Diesen Passkey entfernen?')) return;
       try {
-        await ctx.api('/api/passkeys/remove', { id: d.id });
+        await ctx.api('/api/passkeys/remove', { id: d.id, password });
         await showPasskeys(ctx);
       } catch (error) {
         ctx.toast((error as Error).message, error as Error);
