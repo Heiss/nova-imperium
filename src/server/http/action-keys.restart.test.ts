@@ -8,8 +8,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase, type Db } from '../db/database.ts';
 import { addPlanet, addUser, testCtx } from '../test-helpers.ts';
+import { addMoon } from '../game/moons.ts';
 import { start } from '../../test/http.ts';
-import { STORED_MS } from './action-keys.ts';
+import { MAX_OUTCOME, STORED_MS } from './action-keys.ts';
 
 const KEY = 'idempotency-key';
 const T0 = 1_000_000;
@@ -209,5 +210,132 @@ describe('an admin write over a restart (#551 Q3, owner, 2026-12-01)', () => {
     // Nothing was sent, and the audit entry says the write failed.
     expect(messages(s)).toBe(sent);
     expect(audits(s, 'announce')).toEqual(['error']);
+  });
+});
+
+describe('a paid action that answers data over a restart (#551, review of #557)', () => {
+  const MOON = 'm1_5_4';
+
+  /** Anna's moon with a phalanx and Bert in range, on the database `db`. */
+  async function scanServer(db: string, t: number, first = false) {
+    const conn = openDatabase(db);
+    opened.push(conn);
+    const ctx = testCtx(t, 42, conn);
+    if (first) {
+      addUser(ctx, 'Anna');
+      const home = addPlanet(ctx, 'u_Anna', { g: 1, s: 5, p: 4 });
+      const moon = addMoon(ctx, home, 10, ctx.now());
+      ctx.planets.save({
+        ...moon,
+        b: { moonbase: 1, phalanx: 2 },
+        res: { m: 100, c: 200, d: 12_000 },
+      });
+      addUser(ctx, 'Bert');
+      addPlanet(ctx, 'u_Bert', { g: 1, s: 7, p: 7 });
+    }
+    const s = await start({ ctx });
+    await s.call('POST', '/api/login', { name: 'anna', password: 'secret1' });
+    return s;
+  }
+
+  const scan = (s: Awaited<ReturnType<typeof scanServer>>, key: string) =>
+    s.call(
+      'POST',
+      '/api/action',
+      { type: 'scan', planet: MOON, target: 'p1_7_7' },
+      { [KEY]: key },
+    );
+
+  const promethium = (s: Awaited<ReturnType<typeof scanServer>>): number =>
+    s.ctx.planets.get(MOON)!.res.d;
+
+  it('charges the scan once and answers the repeat with the same scan, also on a new server', async () => {
+    const db = file();
+    const before = await scanServer(db, T0, true);
+    const first = await scan(before, 'k-scan');
+    expect(first.status).toBe(200);
+    expect(first.json).toMatchObject({ data: { scan: { target: 'p1_7_7' } } });
+    const left = promethium(before);
+    expect(left).toBeLessThan(12_000);
+
+    const after = await scanServer(db, T0 + 5_000);
+    const again = await scan(after, 'k-scan');
+    expect(again.status).toBe(200);
+    expect(again.json).toMatchObject({ data: first.json!.data });
+    expect(promethium(after)).toBe(left);
+  });
+
+  it('answers without the data, and still charges once, when the scan is too long to keep', async () => {
+    const db = file();
+    const before = await scanServer(db, T0, true);
+    // Many flights to the target make the answer longer than the table keeps.
+    for (let i = 0; i < 40; i++)
+      before.ctx.fleets.save({
+        id: `fx${i}`,
+        owner: 'u_Bert',
+        from: 'p1_7_7',
+        fromC: { g: 1, s: 7, p: 7 },
+        to: 'p1_7_7',
+        toC: { g: 1, s: 7, p: 7 },
+        mission: 'attack',
+        ships: { lc: 10 },
+        cargo: { m: 0, c: 0, d: 0 },
+        dep: T0,
+        arr: T0 + 1_000_000 + i,
+        ret: T0 + 2_000_000,
+        state: 'out',
+        recalled: false,
+        fuel: 0,
+      });
+    const first = await scan(before, 'k-long');
+    expect(JSON.stringify(first.json).length).toBeGreaterThan(MAX_OUTCOME);
+    const left = promethium(before);
+    const after = await scanServer(db, T0 + 5_000);
+    const again = await scan(after, 'k-long');
+    expect(again.status).toBe(200);
+    expect(promethium(after)).toBe(left);
+  });
+});
+
+describe('the admin switch „Automatisierung prüfen“ over a restart (#551 Q3, review of #557)', () => {
+  it('switches once and answers the repeat with the first answer on a new server', async () => {
+    const db = file();
+    const conn = openDatabase(db);
+    opened.push(conn);
+    const ctx = testCtx(T0, 42, conn);
+    addUser(ctx, 'Boss', { admin: true });
+    addUser(ctx, 'Anna');
+    const before = await start({ ctx });
+    await before.call('POST', '/api/login', {
+      name: 'boss',
+      password: 'secret1',
+    });
+    const send = (s: typeof before, key: string) =>
+      s.call(
+        'POST',
+        '/api/admin/bot-check',
+        { player: 'u_Anna', stage: 1 },
+        { [KEY]: key },
+      );
+    const first = await send(before, 'k-bot');
+    expect(first.status).toBe(200);
+    const entries = (c: typeof ctx): number =>
+      c.db
+        .prepare("SELECT COUNT(*) FROM audit_events WHERE action = 'botCheck'")
+        .pluck()
+        .get() as number;
+    expect(entries(ctx)).toBe(1);
+
+    const conn2 = openDatabase(db);
+    opened.push(conn2);
+    const ctx2 = testCtx(T0 + 5_000, 42, conn2);
+    const after = await start({ ctx: ctx2 });
+    await after.call('POST', '/api/login', {
+      name: 'boss',
+      password: 'secret1',
+    });
+    const again = await send(after, 'k-bot');
+    expect(again.json).toEqual(first.json);
+    expect(entries(ctx2)).toBe(1);
   });
 });

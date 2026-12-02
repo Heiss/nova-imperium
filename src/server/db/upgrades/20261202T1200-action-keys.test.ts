@@ -1,4 +1,4 @@
-// Upgrade test of migration 20261201T0100-action-keys (#551): the table of
+// Upgrade test of migration 20261202T1200-action-keys (#551): the table of
 // the stored action keys. A running server has none stored: the table starts
 // empty and no other table changes; the repository then keeps one row per
 // player, route and key, and a deleted account takes its keys with it.
@@ -8,7 +8,7 @@ import { migrate, type Db } from '../database.ts';
 import migrations from '../migrations/551/migrations.ts';
 import { Store } from '../store.ts';
 
-const ID = '20261201T0100-action-keys';
+const ID = '20261202T1200-action-keys';
 const through = migrationsThrough(ID);
 
 type Rows = Record<string, unknown>[];

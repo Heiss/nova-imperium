@@ -2,7 +2,7 @@
 // never changed once it is on main and has its upgrade test
 // src/server/db/upgrades/<id>.test.ts.
 //
-// 20261201T0100-action-keys: the outcomes of the action keys of #450 are
+// 20261202T1200-action-keys: the outcomes of the action keys of #450 are
 // stored, so a restart of the server between an action and its repetition
 // does not run it twice (owner, 2026-12-01, #551). One row per player, route
 // and key: the outcome of the first run as JSON (an answer, or the refusal of
@@ -12,7 +12,7 @@ import type { Migration } from '../../migration-files.ts';
 
 const migrations: Migration[] = [
   {
-    id: '20261201T0100-action-keys',
+    id: '20261202T1200-action-keys',
     sql: `
     CREATE TABLE action_keys (
       player TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

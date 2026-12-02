@@ -28,6 +28,7 @@ import {
   type ActionKeys,
   actionKeys,
   freshState,
+  KEEPS_DATA,
   keyOf,
   type Seal,
 } from './action-keys.ts';
@@ -71,6 +72,8 @@ export type Reply = {
   cookie?: string | string[];
   /** A download instead of JSON (the ZIP of the admin tab „Fehler“). */
   file?: { type: string; name: string; body: Uint8Array };
+  /** The action changed the game and its `data` is part of its outcome: the table of action keys keeps it too (#551, KEEPS_DATA). */
+  keepData?: boolean;
 };
 /** Refuses a request that exceeds the rate limit. */
 export type Guard = (req: IncomingMessage) => void;
@@ -422,6 +425,7 @@ const answerBody = (answer: ReturnType<typeof answerOf>, state: unknown) => ({
 });
 
 function actionReply(ctx: Ctx, u: User, call: Call, seal: Seal): Reply {
+  const keepData = KEEPS_DATA.includes(String(call.body.type));
   let answer: ReturnType<typeof answerOf>;
   try {
     recordActivity(ctx, u, 'action');
@@ -429,7 +433,10 @@ function actionReply(ctx: Ctx, u: User, call: Call, seal: Seal): Reply {
     // answer without its state, which a repeat builds anew.
     answer = answerOf(
       playerAction(ctx, u, call, (result) =>
-        seal({ json: answerBody(answerOf(result), undefined) }),
+        seal({
+          json: answerBody(answerOf(result), undefined),
+          keepData,
+        }),
       ),
     );
     // The end of a vacation records the activity from this action on (#223).
@@ -443,7 +450,7 @@ function actionReply(ctx: Ctx, u: User, call: Call, seal: Seal): Reply {
       json: { error: DATABASE_BUSY, code: 'ACTION_DB_BUSY' },
     };
   }
-  return { json: answerBody(answer, actionState(ctx, u, call)) };
+  return { json: answerBody(answer, actionState(ctx, u, call)), keepData };
 }
 
 /** The state an action answers with, for the place the request shows. */

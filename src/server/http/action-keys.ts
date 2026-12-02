@@ -145,7 +145,7 @@ function split(routeKey: string): { route: string; key: string } {
 }
 
 /** The fields of an answer the table keeps: the outcome of an action, never what it read (review of #557). */
-const STORED_FIELDS: ReadonlySet<string> = new Set([
+export const STORED_FIELDS: ReadonlySet<string> = new Set([
   'ok',
   'msg',
   'state',
@@ -154,14 +154,30 @@ const STORED_FIELDS: ReadonlySet<string> = new Set([
   // How many players a server message reached: the outcome of the admin
   // write „Servernachricht“, which a repeat must not send again (#551 Q3) [V].
   'recipients',
+  // The new state of the check of a player the admin switched: the outcome of
+  // the admin write „Automatisierung prüfen“, which a repeat must not switch
+  // and audit again (#551 Q3, review of #557) [V].
+  'botCheck',
 ]);
+
+/**
+ * The actions that change the game and answer `data`: it is part of their
+ * outcome, so the table keeps it (within MAX_OUTCOME; longer, the answer is
+ * kept without it, and a repeat still runs nothing twice). The other actions
+ * that answer `data` only read, and what they read is never stored (review of
+ * #557); `action-keys.answers.test.ts` makes every action with `data` take a
+ * side [V].
+ */
+export const KEEPS_DATA: readonly string[] = ['scan'];
 
 /** The longest outcome the table keeps, in characters ([V]). */
 export const MAX_OUTCOME = 2000;
 
-/** Whether the body of an answer has only the fields the table keeps (none is such a body too). */
-const thin = (json: unknown): boolean =>
-  Object.keys(json ?? {}).every((k) => STORED_FIELDS.has(k));
+/** Whether the body of an answer has only the fields the table keeps (none is such a body too); `data` too for an action that keeps it. */
+const thin = (json: unknown, keepData = false): boolean =>
+  Object.keys(json ?? {}).every(
+    (k) => STORED_FIELDS.has(k) || (keepData && k === 'data'),
+  );
 
 /** The text of an outcome, or null above MAX_OUTCOME. */
 const sized = (text: string): string | null =>
@@ -171,21 +187,25 @@ const sized = (text: string): string | null =>
  * An outcome as the table stores it, or null for one it does not: a refusal
  * of the limit or the brake, an answer with a body of its own, a cookie or a
  * file. The empty `state` of a slim answer is stored as null, so the mark
- * for `freshState` survives JSON.
+ * for `freshState` survives JSON. The `data` of an action that keeps it
+ * stays while it is short enough; else the answer is kept without it.
  */
 function encode(o: Outcome): string | null {
   if ('error' in o)
     return o.error instanceof LimitRefusal
       ? null
       : sized(JSON.stringify({ refused: (o.error as Error).message }));
-  const { file, cookie, json } = o.reply;
-  if (file || cookie || !thin(json)) return null;
+  const { file, cookie, json, keepData, ...rest } = o.reply;
+  if (file || cookie || !thin(json, keepData)) return null;
   const body = json as Record<string, unknown> | undefined;
-  const reply =
-    body && 'state' in body
-      ? { ...o.reply, json: { ...body, state: null } }
-      : o.reply;
-  return sized(JSON.stringify({ reply }));
+  const stored = (answer: Record<string, unknown> | undefined) => ({
+    ...rest,
+    json: answer && 'state' in answer ? { ...answer, state: null } : answer,
+  });
+  const whole = sized(JSON.stringify({ reply: stored(body) }));
+  if (whole !== null || !keepData || !body) return whole;
+  const { data: _data, ...without } = body;
+  return sized(JSON.stringify({ reply: stored(without) }));
 }
 
 /** An outcome of the table, or null for a row that cannot be read. */

@@ -94,7 +94,7 @@ description: 'Server actions as commands, their checks in pure functions of the 
 * **[E]** The outcomes of the keys are stored durably, so a restart keeps
   them (owner, 2026-12-01, #551; part of the safety net of #547).
   **[V]** As built: the table `action_keys` (player, route, key, outcome as
-  JSON, time; migration `20261201T0100-action-keys`, repository
+  JSON, time; migration `20261202T1200-action-keys`, repository
   `actionKeys`), kept 10 minutes (`STORED_MS`) and purged by the hourly
   sweep; a deleted account takes its keys with it; a new round keeps them.
   The memory stays as a cache in front of it: a key the memory no longer has
