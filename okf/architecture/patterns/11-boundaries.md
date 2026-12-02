@@ -40,7 +40,7 @@ description: 'The dependency rules the CI Gate enforces between the core, the fe
   of client code in a feature folder (pattern 11) and the separate places of
   pattern 13 and 14. Names are readable (#543), and each rule exists once and
   is checked by the server (#544).
-* **[E]** Checked first (owner, 2026-11-30, #546, not built yet): names of
+* **[E]** Checked first (owner, 2026-11-30, #546, built in part A with #546): names of
   at least 4 characters and readable feature folders and catalog keys, as a
   ratchet; no file in `src/core` that only one feature imports (a ratchet
   list of today's cases); a feature imports only `src/core` and its own

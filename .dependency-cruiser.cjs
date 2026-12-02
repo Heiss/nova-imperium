@@ -111,6 +111,22 @@ module.exports = {
       to: { path: '^src/features/index\\.server\\.gen\\.ts$' },
     },
     {
+      name: 'client-parts-browser-only',
+      severity: 'error',
+      comment:
+        'A *.client.ts part holds browser code only: no server and no *.server.ts part (#546).',
+      from: { path: '\\.client\\.ts$' },
+      to: { path: '^src/server/|\\.server\\.ts$' },
+    },
+    {
+      name: 'client-parts-in-browser',
+      severity: 'error',
+      comment:
+        'A *.client.ts part is imported only by the browser (src/client), by other *.client.ts parts and by tests (#546).',
+      from: { pathNot: '^src/client/|\\.client\\.ts$|\\.test\\.ts$' },
+      to: { path: '\\.client\\.ts$' },
+    },
+    {
       name: 'client-not-server',
       severity: 'error',
       comment: 'The browser reaches the server only through the HTTP API.',

@@ -315,6 +315,16 @@ jobs:
           # mutate) proves its mutation jobs, any other value does not
           # (scripts/already-tested.ts, #342).
           echo "::notice title=Mutation jobs::$mutation"
+      # A hint, never a gate, on a feature pull request that changes
+      # production files in more than 4 directories outside its feature
+      # folders (scripts/change-width.ts, #546): a warning and a line in the
+      # summary of the job.
+      - name: Width of the change (a hint)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: git diff --name-only --no-renames "$PR_BASE" "$HEAD_SHA" | node scripts/change-width.ts || true
 
   # Every pull request that changes the game brings a German changelog
   # fragment in changes/, or carries the label "kein-changelog"; all
@@ -365,6 +375,21 @@ jobs:
       # commit of a pull request, and the commit before for a push. No file
       # holds the limit, so no pull request edits one for it.
       - run: pnpm lint:size HEAD^1
+      # The short names (scripts/name-ratchet.ts, #546): name-floors.txt
+      # holds today's names shorter than 4 per file and the short feature
+      # keys; it may only shrink, against the same base HEAD^1. A raise
+      # passes only with the label "owner-review" (owner, 2026-12-01, #546).
+      - run: pnpm lint:names HEAD^1
+        env:
+          # A push carries no labels: its raise passed the pull request
+          # already, so it counts as allowed there [V].
+          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
+      # The files of src/core that exactly one feature imports
+      # (scripts/core-single-use.ts, #546): core-single-use.txt may only
+      # shrink, against the base HEAD^1; a raise only with "owner-review".
+      - run: pnpm lint:core HEAD^1
+        env:
+          PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || 'owner-review' }}
       - run: pnpm format:check
       - run: pnpm typecheck
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
