@@ -66,6 +66,20 @@ docker compose exec app nova stats                        # players, planets, fl
 docker compose cp app:/data/backups/nova-<time>.sqlite .  # take the backup out of the container
 ```
 
+Accounts and exports (each is written to the audit log as `source: operator`; an
+admin account can be managed here as well, the web panel refuses that):
+
+```bash
+docker compose exec app nova user show Name                    # record: id, mail, admin, suspension, sessions, app, passkeys
+docker compose exec app nova user suspend Name 24 "Spam"      # hours 0 to 720 (0 = until lifted) and a reason
+docker compose exec app nova user unsuspend Name
+docker compose exec app nova user logout-all Name              # ends every session
+docker compose exec app nova password-link Name                # a link that sets a new password (30 minutes, once a minute)
+docker compose exec app nova errors export --days 30           # ZIP of the error log in /data/exports
+docker compose exec app nova audit export --days 30            # the audit log as JSON Lines in /data/exports
+docker compose cp app:/data/exports/<file> .                    # take it out of the container
+```
+
 ## Maintenance
 
 Players get HTTP 503 with a German maintenance message and the header
