@@ -109,10 +109,22 @@ export const botValues = (
 ): BotValues =>
   Object.fromEntries(BOT_SETTINGS.map((s) => [s.key, stored(s.key) ?? s.def]));
 
+/**
+ * A value of the form as a whole number: a number, or a text of digits with
+ * an optional minus (blanks around it allowed); anything else, an empty
+ * field above all, is no number. `Number` alone would read an empty or blank
+ * text and null as 0, and „1e1“ or „0x1“ as numbers.
+ */
+const wholeOf = (raw: unknown): number => {
+  if (typeof raw === 'number') return raw;
+  if (typeof raw === 'string' && /^-?\d+$/.test(raw.trim())) return Number(raw);
+  return Number.NaN;
+};
+
 /** The refusal of every value out of its range, in the order of the settings; none when all fit. */
 export const botSettingsErrors = (input: Record<string, unknown>): string[] =>
   BOT_SETTINGS.flatMap((s) => {
-    const value = Number(input[s.key]);
+    const value = wholeOf(input[s.key]);
     return Number.isInteger(value) && value >= s.min && value <= s.max
       ? []
       : [rangeError(s)];

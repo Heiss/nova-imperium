@@ -16,7 +16,11 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HOLD_OPTION_TITLE } from '../core/hold-texts.ts';
 import { EXPLAIN_MODES } from '../core/explain.ts';
-import { LEVEL_MODES, type LevelMode } from '../core/level-overview.ts';
+import {
+  LEVEL_MODES,
+  levelMode,
+  type LevelMode,
+} from '../core/level-overview.ts';
 import { mainLocked } from '../core/main-planet.ts';
 import {
   GUILD_PUSH_TOPICS,
@@ -29,7 +33,6 @@ import { reportFormHTML } from '../client/logic/error-report.ts';
 import { explainMode } from '../client/logic/explain.ts';
 import { coords, esc } from '../client/logic/format.ts';
 import { lockEnd } from '../client/logic/main-planet.ts';
-import { levelMode } from '../core/level-overview.ts';
 import {
   archive,
   forgetArchive,
