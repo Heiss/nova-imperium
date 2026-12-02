@@ -14,6 +14,7 @@ import path from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCommand } from './commands.ts';
+import { moderate } from './game/moderation.ts';
 import { addUser, testConfig, testCtx } from './test-helpers.ts';
 
 let dir: string;
@@ -176,6 +177,77 @@ describe('`nova user suspend|unsuspend <name>`', () => {
     expect(s.ctx.admin.suspension('u_Anna', s.ctx.now())).toBeUndefined();
     expect(s.audit().map((e) => e.action)).toEqual(['ban', 'unban']);
     expect(s.audit()[1]!.detail).toEqual({ source: 'operator' });
+  });
+});
+
+describe('the reason of `nova user suspend` is cleaned and limited as the panel does (review of #636)', () => {
+  const INPUTS: [string, string][] = [
+    ['a right-to-left override', 'Spam\u202eevil'],
+    ['zero-width and soft hyphen', 'a\u200bb\u00adc\u2060d'],
+    ['a control character', 'Zeile\u0000eins\u001f'],
+    ['too long', 'x'.repeat(500)],
+    ['spaces around', '   Spam im Chat   '],
+  ];
+
+  /** What the panel stores for this reason (moderation.ts). */
+  function panel(reason: string): string | undefined {
+    const s = setup();
+    const entry = { category: 'admin.write', action: 'ban' } as never;
+    moderate(
+      s.ctx,
+      s.ctx.players.get('u_Boss')!,
+      { player: 'u_Anna', reason, hours: 1 },
+      entry,
+    );
+    return s.ctx.admin.suspension('u_Anna', s.ctx.now())?.reason;
+  }
+
+  it.each(INPUTS)(
+    'stores the same reason as the panel: %s',
+    async (_name, input) => {
+      const s = setup();
+      expect(await s.exec('user', 'suspend', 'Anna', '1', input)).toBe(0);
+      const stored = s.ctx.admin.suspension('u_Anna', s.ctx.now())?.reason;
+      expect(stored).toBe(panel(input));
+      for (const bad of [
+        '\u202e',
+        '\u200b',
+        '\u00ad',
+        '\u2060',
+        '\u0000',
+        '\u001f',
+      ])
+        expect(stored, bad).not.toContain(bad);
+      expect(stored!.length).toBeLessThanOrEqual(200);
+      // The audit entry holds the cleaned reason too.
+      expect(s.audit()[0]!.detail.reason).toBe(stored);
+    },
+  );
+
+  it('cleans the words of the command line the same way', async () => {
+    const s = setup();
+    await s.exec(
+      'user',
+      'suspend',
+      'Anna',
+      '1',
+      'Spam\u202e',
+      'im',
+      'Chat\u200b',
+    );
+    expect(s.ctx.admin.suspension('u_Anna', s.ctx.now())?.reason).toBe(
+      'Spam im Chat',
+    );
+  });
+
+  it('refuses a reason that is empty after cleaning, as the panel does', async () => {
+    const s = setup();
+    expect(await s.exec('user', 'suspend', 'Anna', '1', '\u200b\u202e')).toBe(
+      1,
+    );
+    expect(s.ctx.admin.suspension('u_Anna', s.ctx.now())).toBeUndefined();
+    expect(() => panel('\u200b\u202e')).toThrow('Bitte einen Grund angeben.');
+    expect(s.audit()).toEqual([]);
   });
 });
 

@@ -12,6 +12,7 @@ import type { Config } from './config.ts';
 import type { User } from './db/repos/players.ts';
 import { auditExport, errorExport, exportRange } from './error-export.ts';
 import type { Ctx } from './game/context.ts';
+import { cleanReason } from './game/moderation.ts';
 import { passkeysOf } from './passkeys.ts';
 
 export interface Output {
@@ -81,7 +82,8 @@ function suspend(
 ): number {
   const [hoursText, ...words] = rest;
   const hours = /^\d+$/.test(hoursText ?? '') ? Number(hoursText) : NaN;
-  const reason = words.join(' ').trim();
+  // As the admin panel stores it: no control or bidi characters, 200 at most.
+  const reason = cleanReason(words.join(' '));
   if (!(hours >= 0 && hours <= 720) || !reason) {
     o.err(
       'Usage: nova user suspend <name> <hours 0 to 720, 0 = until lifted> <reason>',
