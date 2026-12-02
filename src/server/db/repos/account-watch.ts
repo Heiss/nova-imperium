@@ -109,10 +109,10 @@ export interface AccountWatch {
   purge(before: number): void;
 }
 
-/** The two players of a pair in their stored order. */
 /** A day in milliseconds, for the days of the marks. */
 const DAY_MS = 86_400_000;
 
+/** The two players of a pair in their stored order. */
 const pair = (one: string, other: string): [string, string] =>
   one < other ? [one, other] : [other, one];
 

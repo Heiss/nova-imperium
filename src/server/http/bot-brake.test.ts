@@ -170,6 +170,7 @@ describe('the brake of the game actions (#468, decisions 5 and 6)', () => {
           botStrongPerMinute: '10',
           botStrongGap: '5',
           botBrakeMessage: '0',
+          accountDetect: '0',
         },
       });
     for (let i = 0; i < 3; i++)
