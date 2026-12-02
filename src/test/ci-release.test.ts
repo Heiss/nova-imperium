@@ -506,10 +506,8 @@ describe('CI Gate', () => {
   const gate = script('- name: Evaluate the result');
   const green = {
     CHANGES: 'success',
-    SECURITY: 'success',
+    STATIC: 'success',
     MIGRATIONS: 'success',
-    WORKFLOWS: 'success',
-    REDOS: 'success',
     CODEQL: 'success',
     FRAGMENTS: 'success',
     SOURCES: 'success',
@@ -574,8 +572,7 @@ describe('CI Gate', () => {
       ['CODEQL', 'CodeQL'],
       ['FRAGMENTS', 'Changelog fragments'],
       ['SOURCES', 'Sources of decisions'],
-      ['WORKFLOWS', 'Workflow lint'],
-      ['REDOS', 'ReDoS lint'],
+      ['STATIC', 'Secrets, dependencies, workflows and ReDoS'],
     ] as const) {
       const { code, out } = evaluate({
         ...skipped,
@@ -808,10 +805,8 @@ describe('CI Gate', () => {
       MUTATION: 'skipped',
     };
     const cheap = [
-      ['SECURITY', 'PROOF_SECURITY', 'Secrets and dependencies'],
+      ['STATIC', 'PROOF_STATIC', 'Secrets, dependencies, workflows and ReDoS'],
       ['MIGRATIONS', 'PROOF_MIGRATIONS', 'Migrations append-only'],
-      ['WORKFLOWS', 'PROOF_WORKFLOWS', 'Workflow lint'],
-      ['REDOS', 'PROOF_REDOS', 'ReDoS lint'],
     ] as const;
     for (const [jobKey, proof, name] of cheap) {
       // Proven and skipped: green.
@@ -910,8 +905,8 @@ describe('CI Gate', () => {
 
 describe('gitleaks in ci.yml (owner, 2026-11-25, 143a; 2026-11-26, 153a)', () => {
   const job = CI.slice(
-    CI.indexOf('  security:\n'),
-    CI.indexOf('\n  # ', CI.indexOf('  security:\n')),
+    CI.indexOf('  static:\n'),
+    CI.indexOf('\n  # ', CI.indexOf('  static:\n')),
   );
   const step = job.slice(job.indexOf('- name: No secrets in the history'));
   const script = ((): string => {
