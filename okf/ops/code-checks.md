@@ -48,6 +48,16 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
   them short keys. The guard test
   `src/test/name-ratchet.test.ts` checks that the short keys of the
   checkout and of the list are the same.
+* **[E]** Names fixed from outside are exempt (owner, 2026-12-02, #540,
+  #546): the migrations `src/server/db/migrations/` are not checked, and
+  an explicit allow-list file holds the property names that a shared
+  contract (`sql` of a migration, `key` of `repos/contract.ts` and of the
+  options contract), a stored database column (`due`), the wire format
+  (`ok`, `msg`), a third-party API (nodemailer `to`) or the game's short
+  type keys (`g`/`s`/`p`, `m`/`c`/`d`, `dep`/`arr`/`ret`) prescribe. The
+  allow-list is a ratchet in the other direction: a new entry needs the
+  label `owner-review`. Computed keys (`['key']`) that only dodge the
+  check are reverted. Property names the author chooses still count.
 * **[V]** Core files of one feature, `core-single-use.txt`
   (`pnpm lint:core`, `scripts/core-single-use.ts`): a file of `src/core`,
   no test and not generated, that exactly one feature
