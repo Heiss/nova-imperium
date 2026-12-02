@@ -27,7 +27,7 @@ it('combines independent live hints and clears claimed rewards', () => {
   const state = {
     me: { id: 'player' },
     planet: {},
-    round: { achievements: true, daily: true },
+    round: { achievements: 1, daily: 1 },
     achievements: {
       progress: { 'buildings:metal': 1 },
       claimed: [],
@@ -60,7 +60,7 @@ it('combines independent live hints and clears claimed rewards', () => {
     false,
   );
   state.achievements!.daily!.claimed = false;
-  state.round.achievements = false;
+  state.round.achievements = 0;
   expect(menuHints(MENU_HINTS, state, new Map(), 0).get('achievements')).toBe(
     'Tagesbelohnung abholbar',
   );
@@ -71,11 +71,11 @@ it('combines independent live hints and clears claimed rewards', () => {
 });
 
 it('marks no guild applications in a round without guilds (#191)', () => {
-  // The server sends no guild data while guilds are off.
+  // The state may still hold guild data while guilds are off (#579); the menu mark follows the round switch.
   const state = {
     me: { id: 'player' },
     planet: {},
-    round: { achievements: false, daily: false, guilds: false },
+    round: { achievements: 0, daily: 0, guilds: 0 },
     achievements: { progress: {}, claimed: [], daily: null },
     fleets: [],
     guilds: null,
@@ -91,7 +91,7 @@ it('marks „Gilden“ for new messages in the guild chat (#169; owner, 2026-11-
     ({
       me: { id: 'player' },
       planet: {},
-      round: { achievements: false, daily: false, guilds: true },
+      round: { achievements: 0, daily: 0, guilds: 1 },
       achievements: { progress: {}, claimed: [], daily: null },
       fleets: [],
       guilds: {
@@ -187,7 +187,7 @@ it('marks „Freunde“ while requests to the player are open (#227)', () => {
     ({
       me: { id: 'player' },
       planet: {},
-      round: { achievements: false, daily: false, guilds: false },
+      round: { achievements: 0, daily: 0, guilds: 0 },
       fleets: [],
       friends: { list: [], incoming, outgoing: ['u_Cora'] },
     }) as unknown as GameState;
@@ -202,7 +202,7 @@ it('marks „Freunde“ while requests to the player are open (#227)', () => {
 it('lets a mark replace a completed text of its view, and „Flotte“ follow it (#426)', () => {
   const state = {
     me: { id: 'me' },
-    round: { achievements: false, daily: false },
+    round: { achievements: 0, daily: 0 },
     fleets: [{ owner: 'enemy', state: 'out' }],
     guilds: { chat: { unread: true } },
   } as unknown as GameState;

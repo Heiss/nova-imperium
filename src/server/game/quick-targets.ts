@@ -8,6 +8,7 @@ import type { ServerFeature, StatePart } from './feature.ts';
 import type { StateShape } from '../../core/state/quick-targets.ts';
 import { mainPlanetOf } from './main-planet.ts';
 import type { RoundRules } from '../../core/round.ts';
+import { guildsOn } from '../../core/guild-chat.ts';
 
 /** How many last hostile targets the list shows (owner, 2026-11-17). */
 const LAST_SHOWN = 5;
@@ -90,7 +91,7 @@ export function quickState(
 ): { friends: string[]; guild: string[]; last: string[] } {
   const friends = friendIds(ctx, u.id);
   // A friend who is a guild member too is listed once, as a friend (owner, 2026-11-17).
-  const guild = guildIds(ctx, u.id, round.guilds).filter(
+  const guild = guildIds(ctx, u.id, guildsOn(round)).filter(
     (id) => !friends.includes(id),
   );
   const friendPlaces = mains(ctx, friends);

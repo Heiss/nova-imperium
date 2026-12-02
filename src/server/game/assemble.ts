@@ -4,7 +4,14 @@
 // so no feature silently replaces another by the order of a spread.
 import { claim } from '../claim.ts';
 import type { Action } from './actions.ts';
-import type { Gate, Handlers, ServerFeature, StatePart } from './feature.ts';
+import { switchOn } from '../../core/round.ts';
+import type {
+  FeatureSwitch,
+  Gate,
+  Handlers,
+  ServerFeature,
+  StatePart,
+} from './feature.ts';
 
 /** The modules as the generated list gives them: `[path in src/server, serverFeature]`. */
 export type Listed = readonly (readonly [string, ServerFeature])[];
@@ -22,12 +29,36 @@ export interface ActionTables {
   admin: ReadonlySet<string>;
 }
 
-/** The switch of a feature that can be off, if it is one; `enabled` without `off` stops the start. */
-function gateOf(name: string, feature: ServerFeature): Gate | undefined {
-  if (!feature.enabled) return undefined;
-  if (!feature.off)
-    throw new Error(`${fileOf(name)} has enabled but no refusal (off).`);
-  return { enabled: feature.enabled, off: feature.off };
+/** The switches of a feature as a list (#579). */
+const switchesOf = (feature: ServerFeature): readonly FeatureSwitch[] =>
+  feature.switch === undefined
+    ? []
+    : 'name' in feature.switch
+      ? [feature.switch]
+      : feature.switch;
+
+/** The gate of a switch; a name that is no switch stops the start (#579). */
+function gateOf(name: string, one: FeatureSwitch): Gate {
+  const enabled = (round: Parameters<Gate['enabled']>[0]): boolean =>
+    switchOn(round as unknown as Record<string, unknown>, one.name);
+  try {
+    enabled({} as Parameters<Gate['enabled']>[0]);
+  } catch (error) {
+    throw new Error(`${fileOf(name)}: ${(error as Error).message}`, {
+      cause: error,
+    });
+  }
+  return { enabled, off: one.off, name: one.name };
+}
+
+/** The gate of the action `type` of a feature: the switch that names it, or its only switch for all. */
+function gateFor(
+  type: string,
+  gates: readonly (readonly [FeatureSwitch, Gate])[],
+): Gate | undefined {
+  return gates.find(
+    ([one]) => one.actions === undefined || one.actions.includes(type as never),
+  )?.[1];
 }
 
 /** The actions of the frame and of all `features`, each name once. */
@@ -42,7 +73,9 @@ export function assembleActions(
   const gates = new Map<string, Gate>();
   const admin = new Set<string>();
   for (const [name, feature] of features) {
-    const gate = gateOf(name, feature);
+    const own = switchesOf(feature).map(
+      (one) => [one, gateOf(name, one)] as const,
+    );
     const groups = [
       [feature.actions, undefined],
       [feature.adminActions, admin],
@@ -54,6 +87,7 @@ export function assembleActions(
         // the map of its name (feature.ts), here the type is erased.
         actions[type] = action as unknown as Action;
         group?.add(type);
+        const gate = gateFor(type, own);
         if (gate) gates.set(type, gate);
       }
   }
@@ -68,9 +102,9 @@ export function assembleState(
   const parts: (readonly [string, StatePart])[] = [
     ...frame.map((part) => [FRAME_STATE, part] as const),
     ...features.flatMap(([name, feature]) =>
-      feature.state
-        ? [[fileOf(name), switched(feature.state, feature.enabled)] as const]
-        : [],
+      // A feature that is switched off keeps its state; only its actions are
+      // refused and its views hidden (owner, 2026-12-01, #579).
+      feature.state ? [[fileOf(name), feature.state] as const] : [],
     ),
   ];
   const keys = new Map<string, string>();
@@ -80,20 +114,6 @@ export function assembleState(
     for (const key of part.keys) claim('state key', keys, key, file);
   }
   return parts.map(([, part]) => part).sort((a, b) => a.order - b.order);
-}
-
-/** The part of a feature that can be off: every key null while it is off in the round (#374). */
-function switched(
-  part: StatePart,
-  enabled: ServerFeature['enabled'],
-): StatePart {
-  if (!enabled) return part;
-  const off = Object.fromEntries(part.keys.map((key) => [key, null]));
-  return {
-    ...part,
-    build: (ctx, u, view) =>
-      enabled(view.round) ? part.build(ctx, u, view) : { ...off },
-  };
 }
 
 /** The actions whose switch refuses with `off`: those of the features behind one switch. */

@@ -196,7 +196,7 @@ describe('the daily state (#556, 7)', () => {
     ctx.admin.putSettings([['roundStart', REWARD_SHIFT]]);
     const u = addUser(ctx, 'Anna');
     addPlanet(ctx, u.id, { b: { metal: 5, crystal: 3, solar: 8 } });
-    const rules = { ...roundRules(ctx), achievements: false, daily: true };
+    const rules = { ...roundRules(ctx), achievements: 0, daily: 1 };
     // The first reading is a millisecond before the boundary, every later one
     // after it.
     let reads = 0;

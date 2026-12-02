@@ -729,10 +729,12 @@ describe('the settings of the round (owner, 2026-11-19)', () => {
         max: 1,
         def: 0,
         live: true,
+        // „An“/„Aus“ and marked as a switch since #579 (switchSetting).
         choices: [
-          { value: 0, label: 'Nein' },
-          { value: 1, label: 'Ja' },
+          { value: 1, label: 'An' },
+          { value: 0, label: 'Aus' },
         ],
+        onOff: true,
       }),
     ]);
     expect(SETTINGS).toEqual(roundSettings);

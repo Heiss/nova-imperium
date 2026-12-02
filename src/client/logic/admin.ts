@@ -221,7 +221,7 @@ export type RoundField = {
   key: string;
 } & (
   | { kind: 'switch'; checked: boolean; note: string | null }
-  | { kind: 'choice'; choices: Choice[] }
+  | { kind: 'choice'; choices: Choice[]; note?: string }
   | {
       kind: 'number';
       min: number;
@@ -249,6 +249,7 @@ function roundField(s: RoundSetting, value: number | boolean): RoundField {
       ...field,
       kind: 'choice',
       choices: choicesOf(s.choices, Number(value)),
+      ...(s.note ? { note: s.note } : {}),
     };
   return {
     ...field,

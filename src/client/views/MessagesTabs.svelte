@@ -8,7 +8,7 @@
   import type { Readable } from 'svelte/store';
   import { showGuildChat } from '../logic/chat-shown.ts';
   import { chatBox } from '../logic/guilds.ts';
-  import { keptTab, messageTabs } from '../logic/message-tabs.ts';
+  import { guildChat, keptTab, messageTabs } from '../logic/message-tabs.ts';
   import { messagesPage } from '../logic/messages.ts';
   import { quickChoice } from '../logic/pm-compose.ts';
   import { privatePage, type MessageTab } from '../logic/private-messages.ts';
@@ -37,9 +37,8 @@
   /** The label of a tab, as „Posteingang (2)“ or „Gilde (3)“. */
   const labelOf = (key: MessageTab): string =>
     labels.find((t) => t.key === key)!.label;
-  const guildChat = $derived(
-    $viewState.s.guilds?.chat ? chatBox($viewState.s.guilds.chat) : null,
-  );
+  const ownChat = $derived(guildChat($viewState.s));
+  const shownChat = $derived(ownChat ? chatBox(ownChat) : null);
   // `lock` is fixed for the life of the view: it is set when the view is mounted.
   // svelte-ignore state_referenced_locally
   let chosen = $state<MessageTab>(lock ? 'inbox' : 'reports');
@@ -120,11 +119,11 @@
   <PmSent bind:this={sent} />
 </section>
 <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-{#if guildChat}<section
+{#if shownChat}<section
     id="messages-panel-guild"
     role="tabpanel"
     aria-labelledby="messages-tab-guild"
     hidden={tab !== 'guild'}
   >
-    <GuildChat chat={guildChat} place="messages" />
+    <GuildChat chat={shownChat} place="messages" />
   </section>{/if}

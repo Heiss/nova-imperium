@@ -198,7 +198,7 @@ const sendMessage = (
 ): string =>
   error === 'notOffered'
     ? // A mission the round switched off has its own words (#440).
-      rules.offered!.refusal
+      rules.switch!.off
     : (error === 'notAlly' && NOT_ALLY[roundRules(ctx).allies]) ||
       SEND_ERROR[error];
 

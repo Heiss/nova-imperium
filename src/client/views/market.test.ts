@@ -220,7 +220,7 @@ describe('the settings of the marketplace in the dialog and the admin panel', ()
     expect(html).not.toContain('<legend>Marktplatz</legend>');
     expect(html).toContain(
       normalize(
-        '<label for="round-market-on">Marktplatz aktiv</label> <select id="round-market-on"><option value="1">Ja</option><option value="0" selected>Nein</option></select>',
+        '<label for="round-market-on">Marktplatz aktiv</label> <select id="round-market-on"><option value="1">An</option><option value="0" selected>Aus</option></select>',
       ),
     );
     expect(html).toContain(

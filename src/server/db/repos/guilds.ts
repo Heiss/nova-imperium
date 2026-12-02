@@ -2,7 +2,11 @@
 // and chat (#169). The rules of the ranks are in
 // src/server/game/guild-ranks.ts, those of the chat in
 // src/server/game/guild-chat.ts.
-import { CHAT_HISTORY, type ChatEventKind } from '../../../core/guild-chat.ts';
+import {
+  CHAT_HISTORY,
+  type ChatEventKind,
+  guildsOn,
+} from '../../../core/guild-chat.ts';
 import {
   GUILD_RIGHTS,
   MEMBER_RIGHTS,
@@ -172,14 +176,18 @@ class SqliteGuilds implements Guilds {
       Guild | undefined;
   }
 
+  // The lists in the order the rows were written, which has no time column
+  // here: the rowid (#556, 8) [V].
   all(): Guild[] {
-    return this.db.prepare('SELECT * FROM guilds').all() as Guild[];
+    return this.db
+      .prepare('SELECT * FROM guilds ORDER BY rowid')
+      .all() as Guild[];
   }
 
   players(): GuildPlayer[] {
     return this.db
       .prepare(
-        'SELECT u.id, u.name, m.guild_id, m.status, m.rank_id FROM guild_members m JOIN users u ON u.id = m.user_id',
+        'SELECT u.id, u.name, m.guild_id, m.status, m.rank_id FROM guild_members m JOIN users u ON u.id = m.user_id ORDER BY m.rowid',
       )
       .all() as GuildPlayer[];
   }
@@ -465,10 +473,14 @@ export const repository = {
  * chats, guilds on or off (#169, D6).
  */
 export const roundReset = [
-  { order: 20, clears: ['guilds'], when: (rules: RoundRules) => !rules.guilds },
+  {
+    order: 20,
+    clears: ['guilds'],
+    when: (rules: RoundRules) => !guildsOn(rules),
+  },
   { order: 30, clears: ['guild_chat'] },
   {
     keeps: ['guilds', 'guild_members', 'guild_ranks', 'guild_rank_rights'],
-    when: (rules: RoundRules) => rules.guilds,
+    when: (rules: RoundRules) => guildsOn(rules),
   },
 ] satisfies readonly RoundReset[];

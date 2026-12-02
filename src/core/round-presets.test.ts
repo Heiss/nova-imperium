@@ -39,8 +39,10 @@ describe('the presets of the round settings (#441)', () => {
     const values = presetValues('standard', true);
     const live = ROUND_SETTINGS.filter((s) => s.kind === 'number' && s.live);
     expect(Object.keys(values)).toEqual(live.map((s) => s.key));
-    expect(values).not.toHaveProperty('roundGuilds');
-    expect(values).not.toHaveProperty('roundAchievements');
+    // Changed on purpose since #579: the guilds and the achievements are
+    // live switches, rows under „Universum“ too.
+    expect(values.roundGuilds).toBe(1);
+    expect(values.roundAchievements).toBe(1);
     expect(values.roundMarketOn).toBe(1);
   });
 
