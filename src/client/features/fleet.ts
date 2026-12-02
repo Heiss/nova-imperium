@@ -8,6 +8,7 @@
 // and write it, and logic/fleet-choice.ts works out what the form shows.
 import { settle } from '../../core/settle.ts';
 import { nightAttackRefusal } from '../../core/night-protection.ts';
+import { stayError, stayRefusal } from '../../core/fleet-checks.ts';
 import type { Planet, Resources } from '../../core/types.ts';
 import { $, setField } from '../dom.ts';
 import { clampInt, dur, fmt } from '../logic/format.ts';
@@ -85,6 +86,14 @@ function unionFields(
   if (plan === null) return { plan: 'now' };
   const arr = new Date(plan).getTime();
   return { plan: Number.isNaN(arr) ? 0 : arr };
+}
+
+/** The refusal of a stay above what the research allows (#93, #558), or null. */
+function stayRefused(form: FleetForm): string | null {
+  const { stays, stayMost } = choiceOf();
+  return stays && stayError(form.stay ?? 1, stayMost)
+    ? stayRefusal(stayMost)
+    : null;
 }
 
 function readFleetForm(): FleetForm {
@@ -291,11 +300,16 @@ const flightActs = ({
   act,
   actHere,
   render,
+  toast,
 }: ClientCtx): Record<string, Handler> => ({
   send: async () => {
     const form = readFleetForm();
     // No mission fits the target: the list is empty and sending is blocked (#253).
     if (!form.mission) return;
+    // A stay above the most hours is refused here with the message of the
+    // server, and nothing is sent (owner, 2026-12-01, #558).
+    const refused = stayRefused(form);
+    if (refused) return toast(refused, true);
     if (await actHere('send', form)) {
       client.ui.ft = null;
       client.ui.fk = undefined;

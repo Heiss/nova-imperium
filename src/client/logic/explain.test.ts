@@ -6,6 +6,7 @@ import {
   explanation,
   PANEL_ID,
   paragraphs,
+  takesFocus,
 } from './explain.ts';
 
 const metal = text('metal')!;
@@ -62,5 +63,16 @@ describe('the option in „Optionen“ (#285 B2)', () => {
       expect(explainChoices(mode).filter((c) => c.selected)).toEqual([
         { value: 'icon', label: 'Anzeigen', selected: true },
       ]);
+  });
+});
+
+describe('the focus of the side panel (#514)', () => {
+  it('goes to the panel only when a different article opens, not on a render of the same', () => {
+    expect(takesFocus(null, 'metal')).toBe(true);
+    expect(takesFocus('metal', 'metal')).toBe(false);
+    expect(takesFocus('metal', 'crystal')).toBe(true);
+    // Closed: nothing to focus; opened again, it takes the focus again.
+    expect(takesFocus('metal', null)).toBe(false);
+    expect(takesFocus(null, null)).toBe(false);
   });
 });

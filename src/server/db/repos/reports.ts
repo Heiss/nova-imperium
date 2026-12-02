@@ -1,4 +1,5 @@
 // Reports (#117): the messages of a player, kept up to a limit.
+import type { ReportType } from '../../../core/report-types.ts';
 import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -7,7 +8,7 @@ import type { Row } from './rows.ts';
 export interface Report {
   id: string;
   time: number;
-  type: 'info' | 'spy' | 'battle' | 'survey';
+  type: ReportType;
   title: string;
   [field: string]: unknown;
 }

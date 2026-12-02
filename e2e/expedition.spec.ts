@@ -10,6 +10,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shipCount } from './fleet-helpers.ts';
 import {
+  countActions,
   galaxyAction,
   nav,
   ownArea,
@@ -113,13 +114,19 @@ test.describe('the expedition (#93)', () => {
     await expect(page.getByLabel('Haltezeit in Stunden')).toBeVisible();
     await expect(page.getByText(/Expeditionen \(0 \/ 2\)/)).toBeVisible();
 
-    // More hours than the level allows are refused with the most.
+    // The field names the most hours, and more are refused with the
+    // message of the server before anything is sent (#558).
+    await expect(page.locator('#t_stay_most')).toHaveText(
+      'höchstens 4 Stunden',
+    );
     await page.getByLabel('Anzahl Lastbarke').fill('2');
     await page.getByLabel('Haltezeit in Stunden').fill('9');
+    const sent = countActions(page, '"type":"send"');
     await page.getByRole('button', { name: 'Flotte losschicken' }).click();
     await expect(lastToast(page)).toContainText(
       'Die Haltezeit beträgt höchstens 4 Stunden.',
     );
+    expect(await sent.sent()).toBe(0);
 
     // A stay of two hours: the fleet flies, and the form shows the stay in its times.
     await page.getByLabel('Haltezeit in Stunden').fill('2');
