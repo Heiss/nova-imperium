@@ -155,9 +155,10 @@ describe('problem reports', () => {
     const sweep = vi.spyOn(RateLimiter.prototype, 'sweep');
     const { app } = await player();
     app.sweep();
-    // The login limit, the limit of actions per account (#328) and the
-    // three windows of the error log.
-    expect(sweep).toHaveBeenCalledTimes(5);
+    // The login limit, the limit of actions per account (#328), the three
+    // windows of the error log and the two of the reports of the content
+    // security policy (#623).
+    expect(sweep).toHaveBeenCalledTimes(7);
     sweep.mockRestore();
   });
 
@@ -331,5 +332,147 @@ describe('admin tab „Fehler“', () => {
       401,
     );
     expect(auditOf(ctx, 'errorDownload')).toHaveLength(2);
+  });
+});
+
+describe('reports of the content security policy (#623)', () => {
+  const REPORT = {
+    'csp-report': {
+      'document-uri': 'https://nova.example/?x=1',
+      'violated-directive': 'script-src-elem',
+      'effective-directive': 'script-src-elem',
+      'blocked-uri': 'inline',
+      'source-file': 'https://nova.example/assets/main.js',
+      'line-number': 12,
+      'column-number': 7,
+      'script-sample': 'alert(1)',
+      disposition: 'enforce',
+    },
+  };
+  const UA = { 'user-agent': 'TestBrowser/1' };
+
+  it('records a violation without a session, as an anonymous entry of the log', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    const r = await call('POST', '/api/csp-report', REPORT, UA);
+    expect(r).toMatchObject({ status: 200, json: { ok: true } });
+    expect(errorRows(ctx)).toMatchObject([
+      {
+        kind: 'client',
+        player: null,
+        action: 'csp',
+        page: '/',
+        version: NEWS.version,
+        browser: 'TestBrowser/1',
+        message: 'script-src-elem: inline',
+        count: 1,
+      },
+    ]);
+    expect(String(errorRows(ctx)[0]!.detail)).toBe(
+      'source: /assets/main.js:12:7\nsample: alert(1)',
+    );
+  });
+
+  it('takes the request of a browser: type application/csp-report, no Origin', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    const browser = { 'content-type': 'application/csp-report', origin: null };
+    expect(
+      await call('POST', '/api/csp-report', REPORT, { ...UA, ...browser }),
+    ).toMatchObject({ status: 200, json: { ok: true } });
+    expect(errorRows(ctx)).toMatchObject([{ action: 'csp', count: 1 }]);
+    // No other route takes it: they keep the check of the origin.
+    expect(await call('POST', '/api/errors', BODY, browser)).toMatchObject({
+      status: 403,
+      json: { error: 'Anfrage abgelehnt.' },
+    });
+  });
+
+  it('merges the same violation of a day into one entry with a count', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    await call('POST', '/api/csp-report', REPORT, UA);
+    await call('POST', '/api/csp-report', REPORT, UA);
+    expect(errorRows(ctx)).toMatchObject([{ count: 2 }]);
+  });
+
+  it('keeps no query, fragment or secret of an address or a sample', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    await call('POST', '/api/csp-report', {
+      'csp-report': {
+        ...REPORT['csp-report'],
+        'document-uri':
+          'https://nova.example/game?invite=abc#invite=abcdefghijklmnopqrstuvwxyz0123456789',
+        'blocked-uri':
+          'https://evil.example/a.js?token=abcdefghijklmnopqrstuvwxyz0123456789',
+        'script-sample': 'fetch("/x", {password: "hunter2"})',
+      },
+    });
+    const row = errorRows(ctx)[0]!;
+    expect(row.page).toBe('/game');
+    expect(row.message).toBe('script-src-elem: https://evil.example/a.js');
+    expect(JSON.stringify(row)).not.toMatch(/invite|token|hunter2|abcdefghij/);
+  });
+
+  it('cuts the texts at the limits of the log', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    await call(
+      'POST',
+      '/api/csp-report',
+      {
+        'csp-report': {
+          ...REPORT['csp-report'],
+          'blocked-uri': 'x'.repeat(5000),
+          'script-sample': 'y'.repeat(5000),
+          'source-file': 'https://nova.example/' + 'z'.repeat(5000),
+        },
+      },
+      { 'user-agent': 'u'.repeat(1000) },
+    );
+    const row = errorRows(ctx)[0]!;
+    expect(String(row.message).length).toBeLessThanOrEqual(500);
+    expect(String(row.detail).length).toBeLessThanOrEqual(4000);
+    expect(String(row.browser).length).toBeLessThanOrEqual(200);
+  });
+
+  it.each([
+    ['no report', {}],
+    ['a report that is no object', { 'csp-report': 'x' }],
+    ['a report that is a list', { 'csp-report': [REPORT['csp-report']] }],
+    [
+      'a report without a directive',
+      { 'csp-report': { 'blocked-uri': 'inline' } },
+    ],
+  ])('refuses %s and stores nothing', async (_what, body) => {
+    const { ctx, call } = await start({ news: NEWS });
+    expect(await call('POST', '/api/csp-report', body)).toMatchObject({
+      status: 400,
+      json: { error: 'Ungültige Anfrage.' },
+    });
+    expect(errorRows(ctx)).toEqual([]);
+  });
+
+  it('takes 10 a minute and 200 a day per address; refused ones are not stored', async () => {
+    const { ctx, call } = await start({ news: NEWS });
+    ctx.clock.t = 10 * DAY;
+    let n = 0;
+    const send = async () =>
+      (
+        await call('POST', '/api/csp-report', {
+          'csp-report': {
+            ...REPORT['csp-report'],
+            'blocked-uri': `https://e.example/${n++}`,
+          },
+        })
+      ).status;
+    for (let i = 0; i < 10; i++) expect(await send()).toBe(200);
+    expect(await send()).toBe(429);
+    expect(errorRows(ctx)).toHaveLength(10);
+    for (let minute = 1; minute < 20; minute++) {
+      ctx.clock.t += 60000;
+      for (let i = 0; i < 10; i++) expect(await send()).toBe(200);
+    }
+    ctx.clock.t += 60000;
+    expect(await send()).toBe(429);
+    expect(errorRows(ctx)).toHaveLength(200);
+    ctx.clock.t = 11 * DAY;
+    expect(await send()).toBe(200);
   });
 });
