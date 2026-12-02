@@ -3,6 +3,7 @@
 // is no id the deletion of an account could find. The deletion rewrites the
 // name instead, in every stored server message and its waiting push.
 import type { Db } from './db/database.ts';
+import { nameKey } from './name-key.ts';
 
 /** The title of every report of a server message. */
 export const ANNOUNCEMENT_TITLE = 'Servernachricht';
@@ -19,19 +20,46 @@ const WORD = /[\p{L}\p{N}_]/u;
 const joins = (char: string | undefined): boolean =>
   char !== undefined && WORD.test(char);
 
+/** A letter with the marks that belong to it, or marks alone at the start. */
+const CLUSTER = /\P{M}\p{M}*|\p{M}+/gu;
+
 /**
- * `text` with every whole-word, case-sensitive `name` replaced by
- * „Gelöschter Spieler“ [V]: „Anna“ goes in „Anna, Bert“, stays in „Annabell“
- * and „anna“.
+ * `text` with every whole-word `name` replaced by „Gelöschter Spieler“ [V]:
+ * „Anna“ goes in „Anna, Bert“, stays in „Annabell“. A name is found by the
+ * rule that makes two names one name (`nameKey`, #618), so „anna“ and „ANNA“
+ * go too when „Anna“ is deleted [V], as „STRASSE“ for „Straße“. The text is
+ * read in clusters (a letter and its marks), each folded by itself, so a
+ * match maps back to the letters of the text.
  */
 export function withoutName(text: string, name: string): string {
-  if (!name) return text;
+  const key = nameKey(name);
+  if (!key) return text;
+  const clusters = [...text.matchAll(CLUSTER)].map((m) => ({
+    from: m.index,
+    to: m.index + m[0].length,
+    key: nameKey(m[0]),
+  }));
+  let folded = '';
+  const startsAt = new Map<number, number>();
+  const endsAt = new Map<number, number>();
+  clusters.forEach((c, i) => {
+    if (c.key) startsAt.set(folded.length, i);
+    folded += c.key;
+    if (c.key) endsAt.set(folded.length, i);
+  });
   let out = '';
   let from = 0;
-  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
-    const end = at + name.length;
-    if (at < from || joins(text[at - 1]) || joins(text[end])) continue;
-    out += text.slice(from, at) + DELETED_PLAYER;
+  for (
+    let at = folded.indexOf(key);
+    at >= 0;
+    at = folded.indexOf(key, at + 1)
+  ) {
+    const first = startsAt.get(at);
+    const last = endsAt.get(at + key.length);
+    if (first === undefined || last === undefined) continue;
+    const [start, end] = [clusters[first]!.from, clusters[last]!.to];
+    if (start < from || joins(text[start - 1]) || joins(text[end])) continue;
+    out += text.slice(from, start) + DELETED_PLAYER;
     from = end;
   }
   return out + text.slice(from);
@@ -42,34 +70,32 @@ export function withoutName(text: string, name: string): string {
  * still waiting, inside the deletion's transaction (`removeAccount`).
  */
 export function forgetNameInAnnouncements(db: Db, name: string): void {
+  const key = nameKey(name);
+  // The name may stand in any case, so the rows are not picked by a text
+  // search of the database (which folds ASCII only): every server message is
+  // read, and only a text that holds the key of the name is matched closely.
+  const mentions = (text: string): boolean => nameKey(text).includes(key);
   const reports = db
     .prepare(
-      `SELECT id, user_id AS user, body FROM reports
-       WHERE type = 'info' AND title = ? AND instr(body, ?) > 0`,
+      "SELECT id, user_id AS user, body FROM reports WHERE type = 'info' AND title = ?",
     )
-    // The body is JSON: a name with `"` or a backslash stands in it escaped.
-    .all(ANNOUNCEMENT_TITLE, JSON.stringify(name).slice(1, -1)) as {
-    id: string;
-    user: string;
-    body: string;
-  }[];
+    .all(ANNOUNCEMENT_TITLE) as { id: string; user: string; body: string }[];
   const report = db.prepare(
     'UPDATE reports SET body = ? WHERE id = ? AND user_id = ?',
   );
   for (const row of reports) {
     const body = JSON.parse(row.body) as { text?: unknown };
-    if (typeof body.text !== 'string') continue;
+    if (typeof body.text !== 'string' || !mentions(body.text)) continue;
     const text = withoutName(body.text, name);
     if (text !== body.text)
       report.run(JSON.stringify({ ...body, text }), row.id, row.user);
   }
   const jobs = db
-    .prepare(
-      'SELECT rowid AS row, body FROM push_jobs WHERE topic = ? AND instr(body, ?) > 0',
-    )
-    .all(ANNOUNCEMENT_TOPIC, name) as { row: number; body: string }[];
+    .prepare('SELECT rowid AS row, body FROM push_jobs WHERE topic = ?')
+    .all(ANNOUNCEMENT_TOPIC) as { row: number; body: string }[];
   const job = db.prepare('UPDATE push_jobs SET body = ? WHERE rowid = ?');
   for (const row of jobs) {
+    if (!mentions(row.body)) continue;
     const body = withoutName(row.body, name);
     if (body !== row.body) job.run(body, row.row);
   }

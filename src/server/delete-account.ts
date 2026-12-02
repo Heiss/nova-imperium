@@ -77,6 +77,7 @@ export function adminDeleteAccount(
     fail('Dieses Konto kann nur auf dem Server verwaltet werden.');
   const reason = str(body.reason, 200);
   if (!reason) fail('Bitte einen Grund angeben.');
+  // The wording of this refusal is a proposal [V] (okf/features/admin.md).
   if (str(body.name, 40) !== user.name)
     fail('Der eingegebene Name stimmt nicht mit dem Spieler überein.');
   removeAccount(ctx, user);

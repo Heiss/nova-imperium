@@ -11,7 +11,7 @@ import {
 import { addUser, testCtx } from './test-helpers.ts';
 
 describe('withoutName (#590)', () => {
-  it('replaces the name as a whole word, case-sensitive [V]', () => {
+  it('replaces the name as a whole word', () => {
     const cases: [string, string][] = [
       ['Anna', DELETED_PLAYER],
       ['Grüße an Anna!', `Grüße an ${DELETED_PLAYER}!`],
@@ -26,7 +26,7 @@ describe('withoutName (#590)', () => {
       ['Anna2', 'Anna2'],
       ['ÄAnna', 'ÄAnna'],
       ['Annaé', 'Annaé'],
-      ['anna und ANNA', 'anna und ANNA'],
+      ['anna und ANNA', `${DELETED_PLAYER} und ${DELETED_PLAYER}`],
       ['AnnaAnna Anna', `AnnaAnna ${DELETED_PLAYER}`],
       ['', ''],
     ];
@@ -41,6 +41,24 @@ describe('withoutName (#590)', () => {
     expect(withoutName('aa aaa', 'aa')).toBe(`${DELETED_PLAYER} aaa`);
   });
 
+  it('replaces the name by the rule of the names, whatever its case (#618)', () => {
+    // Two names are one name when their `nameKey` is the same, so a server
+    // message that says „anna“ or „ANNA“ names the account „Anna“ [V].
+    expect(withoutName('Grüße an anna und ANNA!', 'Anna')).toBe(
+      `Grüße an ${DELETED_PLAYER} und ${DELETED_PLAYER}!`,
+    );
+    expect(withoutName('STRASSE und Straße', 'Straße')).toBe(
+      `${DELETED_PLAYER} und ${DELETED_PLAYER}`,
+    );
+    expect(withoutName('ÉMILE, émile', 'Émile')).toBe(
+      `${DELETED_PLAYER}, ${DELETED_PLAYER}`,
+    );
+    // Still whole words only, and another name stays.
+    expect(withoutName('annabell ANNAS Anna2 Marianna', 'Anna')).toBe(
+      'annabell ANNAS Anna2 Marianna',
+    );
+  });
+
   it('replaces a match once when the name overlaps itself', () => {
     // „a-a“ stands twice in „a-a-a“, sharing the middle „a“: the second match
     // starts inside the replaced one and is left alone.
@@ -51,9 +69,8 @@ describe('withoutName (#590)', () => {
     fc.assert(
       fc.property(fc.string(), (text) => {
         expect(withoutName(text, '')).toBe(text);
-        expect(withoutName(text.replaceAll('Q', ''), 'Q')).toBe(
-          text.replaceAll('Q', ''),
-        );
+        const without = text.replaceAll(/q/gi, '');
+        expect(withoutName(without, 'Q')).toBe(without);
       }),
     );
   });
@@ -103,6 +120,19 @@ describe('forgetNameInAnnouncements (#590)', () => {
     });
     expect(ctx.db.prepare('SELECT body FROM push_jobs').get()).toEqual({
       body: `Servernachricht: Hallo ${DELETED_PLAYER}!`,
+    });
+  });
+
+  it('finds the name in any case in a report and in a waiting push (#618)', () => {
+    const { ctx, report, job, bodyOf } = setup();
+    report('lower', '{"text": "Hallo anna und ANNA"}');
+    job('k3', 'Servernachricht: Hallo ANNA');
+    forgetNameInAnnouncements(ctx.db, 'Anna');
+    expect(JSON.parse(bodyOf('lower'))).toEqual({
+      text: `Hallo ${DELETED_PLAYER} und ${DELETED_PLAYER}`,
+    });
+    expect(ctx.db.prepare('SELECT body FROM push_jobs').get()).toEqual({
+      body: `Servernachricht: Hallo ${DELETED_PLAYER}`,
     });
   });
 

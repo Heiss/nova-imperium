@@ -73,7 +73,9 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   invitation. `adminDeleteAccount` in `src/server/delete-account.ts` runs
   the same code as the own deletion (a test compares every table of both).
   Not the admin's own account and not another admin's („Dieses Konto kann
-  nur auf dem Server verwaltet werden.“). The entry holds actor, target,
+  nur auf dem Server verwaltet werden.“). The typed „Name zur Bestätigung“
+  must be the name of the player exactly, else „Der eingegebene Name stimmt
+  nicht mit dem Spieler überein.“ [V]. The entry holds actor, target,
   reason and name, never the mail address; a new round removes the name
   (`forgetDeletedNames`). The mail: „Dein Konto bei Nova Imperium wurde von
   der Spielleitung gelöscht. Grund: {Grund}.“, subject „Dein Konto bei Nova

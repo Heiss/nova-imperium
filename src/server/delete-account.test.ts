@@ -168,7 +168,7 @@ describe('deleteAccount', () => {
 
     const after = [
       'Notiz: Gone',
-      'Servernachricht: Glückwunsch an Gelöschter Spieler und Gonerich, nicht an gone.',
+      'Servernachricht: Glückwunsch an Gelöschter Spieler und Gonerich, nicht an Gelöschter Spieler.',
       'Servernachricht: Gonerich gewinnt.',
     ];
     expect(texts(stay.id)).toEqual(after);
