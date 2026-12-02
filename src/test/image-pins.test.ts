@@ -38,13 +38,48 @@ describe('the images of the Compose files (#622)', () => {
   });
 });
 
+/**
+ * The base images of a Dockerfile: the `FROM` lines that name an image, not
+ * `scratch` and not a stage built earlier in the same file (`AS <name>`).
+ */
+function baseImages(dockerfile: string): string[] {
+  const stages = new Set<string>(['scratch']);
+  const images: string[] = [];
+  for (const m of dockerfile.matchAll(
+    /^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?/gim,
+  )) {
+    if (!stages.has(m[1]!)) images.push(m[1]!);
+    if (m[2]) stages.add(m[2]);
+  }
+  return images;
+}
+
 describe('the images of the Dockerfile (#622)', () => {
   it('pins every base image by its digest', () => {
-    const from = [...read('Dockerfile').matchAll(/^FROM\s+(\S+)/gm)]
-      .map((m) => m[1]!)
-      .filter((image) => image !== 'scratch' && !/^[a-z-]+$/.test(image));
+    const from = baseImages(read('Dockerfile'));
     expect(from.length).toBeGreaterThan(0);
     for (const image of from) expect(image).toMatch(/@sha256:[0-9a-f]{64}$/);
+  });
+
+  it('finds an unpinned base image, also a bare one like `FROM alpine` or `FROM node`', () => {
+    const file = [
+      'FROM node:26-slim@sha256:' + 'a'.repeat(64) + ' AS base',
+      'FROM base AS build',
+      'FROM alpine',
+      'FROM --platform=linux/amd64 node AS tools',
+      'FROM tools AS more',
+      'FROM scratch',
+    ].join('\n');
+    expect(baseImages(file)).toEqual([
+      'node:26-slim@sha256:' + 'a'.repeat(64),
+      'alpine',
+      'node',
+    ]);
+  });
+
+  it('does not take the name of an earlier stage for an image, but a name that was no stage yet', () => {
+    expect(baseImages('FROM base AS x\nFROM x')).toEqual(['base']);
+    expect(baseImages('FROM node AS base\nFROM base')).toEqual(['node']);
   });
 });
 
