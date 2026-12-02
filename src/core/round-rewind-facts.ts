@@ -380,6 +380,7 @@ function arrivalConsumes(e: RewindEvent, known: Unrecorded): boolean {
       return fate === 'gone';
     case 'moonbreak':
       return (ships?.dstar ?? 0) > 0;
+    case undefined:
     default:
       return false;
   }
