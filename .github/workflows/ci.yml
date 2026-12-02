@@ -431,7 +431,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Two commits: HEAD^1, the base of the size ratchet below.
+          # Two commits: HEAD^1, the base of the ratchets below.
           fetch-depth: 2
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -445,11 +445,6 @@ jobs:
       - run: pnpm lint:dead
       - run: pnpm lint:dupes
       - run: pnpm lint:deps
-      # src/client/main.ts must not have more lines than on its base
-      # (scripts/size-ratchet.ts, #242, #317): HEAD^1 is main for the merge
-      # commit of a pull request, and the commit before for a push. No file
-      # holds the limit, so no pull request edits one for it.
-      - run: pnpm lint:size HEAD^1
       # The short names (scripts/name-ratchet.ts, #546): name-floors.txt
       # holds today's names shorter than 4 per file and the short feature
       # keys; it may only shrink, against the same base HEAD^1. A raise
@@ -540,7 +535,7 @@ jobs:
       # the cost of a state build is checked by the unit test
       # state-budget.test.ts above; here the gzip size of every file of the
       # build, +2 %. On a pull request no budget may rise above its value on
-      # the base (HEAD^1, as for the size ratchet) without the label
+      # the base (HEAD^1, as for the ratchets) without the label
       # owner-review; the label reruns this workflow.
       - run: node scripts/budgets.ts bundle
       - if: github.event_name == 'pull_request'

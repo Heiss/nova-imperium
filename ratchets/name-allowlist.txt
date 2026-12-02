@@ -1,0 +1,20 @@
+# Property names shorter than 4 characters that the code does not choose (#546; owner, 2026-12-02).
+# One name per line, then why it is fixed from outside. Only a PROPERTY of that name is not counted by
+# scripts/name-ratchet.ts; a variable, a parameter or a function of the name still counts. A new line
+# needs the label owner-review on the pull request.
+sql the contract of a migration (type Migration, src/server/db/migration-files.ts)
+key the contract of a repository module and of an options module (RepositoryModule, OptionsContract)
+due the column of the mail queue in the database (mail_queue.due)
+ok the wire: the answer of the API says whether it went through ({ ok, msg })
+msg the wire: the text of the answer of the API shown to the player ({ ok, msg })
+to the field of a mail (nodemailer) and of a fleet (type Fleet)
+g the key of a position in the game's own types (Coords: g, s, p)
+s the key of a position in the game's own types (Coords: g, s, p)
+p the key of a position in the game's own types (Coords: g, s, p)
+m the key of a stock in the game's own types (metal, crystal, deuterium: m, c, d)
+c the key of a stock in the game's own types (metal, crystal, deuterium: m, c, d)
+d the key of a stock in the game's own types (metal, crystal, deuterium: m, c, d)
+dep the key of the departure time in the game's own type Fleet
+arr the key of the arrival time in the game's own type Fleet
+ret the key of the return time in the game's own type Fleet
+toC the key of the target position in the game's own type Fleet

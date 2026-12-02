@@ -13,11 +13,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ALLOWLIST_FILE,
+  allowlistGrowth,
   EXCEPTIONS,
   FILE,
   findNames,
   MIN_LENGTH,
+  namesCommand,
   NAMES,
+  parseAllowlist,
   shortKeys,
   shortNames,
 } from '../../scripts/name-ratchet.ts';
@@ -146,5 +150,172 @@ describe('the guard of the catalog keys (#546)', () => {
     const stored = parseCounts(readFileSync(FILE, 'utf8'), FILE);
     const keys = [...stored.keys()].filter((entry) => entry.endsWith('/'));
     expect(keys.sort()).toEqual([...shortKeys(process.cwd()).keys()].sort());
+  });
+});
+
+describe('the migrations and the names fixed from outside (owner, 2026-12-02)', () => {
+  it('does not check the migrations, and checks every other file of the server', async () => {
+    const code = "export const migrations = [{ sql: 'x', ab: 1 }];\n";
+    putFile('src/server/db/migrations/578/migrations.ts', code);
+    putFile('src/server/db/migration-files.ts', code);
+    putFile('src/server/db/upgrades/x.ts', code);
+    expect(await shortNames(root)).toEqual(
+      new Map([
+        ['src/server/db/migration-files.ts', 2],
+        ['src/server/db/upgrades/x.ts', 2],
+      ]),
+    );
+  });
+
+  it('exempts a property of the list: a key, an assignment to a member, a member of a type', async () => {
+    putFile(
+      ALLOWLIST_FILE,
+      'sql the Migration type\nkey the repository contract\n',
+    );
+    putFile(
+      'src/a.ts',
+      [
+        "export const entry = { sql: 'x', key: 'y' };",
+        'export interface Contract { readonly key: string; sql: string }',
+        'export class Holder { key = 1; sql(): void {} }',
+        "entry.key = 'z';",
+        'export const { key: renamed } = entry;',
+        '',
+      ].join('\n'),
+    );
+    expect(await shortNames(root)).toEqual(new Map());
+  });
+
+  it('still counts a name of the list as a variable, a parameter, a function or an import', async () => {
+    putFile(
+      ALLOWLIST_FILE,
+      'sql the Migration type\nkey the repository contract\n',
+    );
+    putFile(
+      'src/a.ts',
+      [
+        "import { sql } from './b.ts';",
+        'export const key = 1;',
+        'export function sql2(key: string): string { return key; }',
+        'export function sql(): void {}',
+        'const { id: key } = { id: 1 };',
+        'export const shorthand = { key };',
+        '',
+      ].join('\n'),
+    );
+    // The import `sql`, the constant `key`, the parameter `key`, the function
+    // `sql` and the binding `key`: five (the shorthand `{ key }` is no name of its own).
+    const counts = await shortNames(root);
+    expect(counts.get('src/a.ts')).toBe(5);
+  });
+
+  it('does not exempt a name that is not on the list, as a property either', async () => {
+    putFile(ALLOWLIST_FILE, 'sql the Migration type\n');
+    putFile(
+      'src/a.ts',
+      "export const entry = { sql: 'x', key: 'y', ab: 1 };\n",
+    );
+    expect(await shortNames(root)).toEqual(new Map([['src/a.ts', 2]]));
+  });
+
+  it('reads the list: a name, then why it is fixed from outside; comments and blanks apart', () => {
+    expect(
+      parseAllowlist(
+        '# a comment\n\nsql the Migration type\nkey   the contract of a repository\n',
+        'list.txt',
+      ),
+    ).toEqual(
+      new Map([
+        ['sql', 'the Migration type'],
+        ['key', 'the contract of a repository'],
+      ]),
+    );
+    expect(() => parseAllowlist('sql\n', 'list.txt')).toThrow('list.txt:1');
+    expect(() => parseAllowlist('sql a\nsql b\n', 'list.txt')).toThrow(
+      'list.txt:2',
+    );
+    expect(() => parseAllowlist('long a reason\n', 'list.txt')).toThrow(
+      'list.txt:1',
+    );
+  });
+
+  it('fails when the list grows, unless the pull request has the label owner-review', () => {
+    const base = 'sql a reason\nkey another reason\n';
+    expect(allowlistGrowth(base, base, false)).toEqual([]);
+    expect(allowlistGrowth('sql a reason\n', base, false)).toEqual([]);
+    const grown = base + 'due a column\n';
+    const errors = allowlistGrowth(grown, base, false);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('due');
+    expect(errors[0]).toContain(ALLOWLIST_FILE);
+    expect(errors[0]).toContain('owner-review');
+    expect(allowlistGrowth(grown, base, true)).toEqual([]);
+    // No list on the base: the change that introduces it has nothing to grow from.
+    expect(allowlistGrowth(grown, undefined, false)).toEqual([]);
+    // A new reason for a name that was there is no growth.
+    expect(
+      allowlistGrowth('sql a new reason\nkey another reason\n', base, false),
+    ).toEqual([]);
+  });
+
+  it('holds exactly the names the owner allowed, each with a reason', () => {
+    const listed = parseAllowlist(
+      readFileSync(ALLOWLIST_FILE, 'utf8'),
+      ALLOWLIST_FILE,
+    );
+    expect([...listed.keys()].sort()).toEqual(
+      [
+        'arr',
+        'c',
+        'd',
+        'dep',
+        'due',
+        'g',
+        'key',
+        'm',
+        'msg',
+        'ok',
+        'p',
+        'ret',
+        's',
+        'sql',
+        'to',
+        'toC',
+      ].sort(),
+    );
+  });
+
+  it('the command checks the names and the growth of the list against the base', async () => {
+    const runGit = (...args: string[]): void => {
+      spawnSync('git', [
+        '-C',
+        root,
+        '-c',
+        'user.name=x',
+        '-c',
+        'user.email=x@example.org',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      ]);
+    };
+    putFile(FILE, '');
+    mkdirSync(path.join(root, 'src/features/missions'), { recursive: true });
+    putFile(ALLOWLIST_FILE, 'sql a reason\n');
+    runGit('init', '-q', '-b', 'main');
+    runGit('add', '.');
+    runGit('commit', '-q', '-m', 'base');
+    putFile(ALLOWLIST_FILE, 'sql a reason\nkey another reason\n');
+    const said: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation(
+      (line: string) => void said.push(line),
+    );
+    vi.spyOn(console, 'error').mockImplementation(
+      (line: string) => void said.push(line),
+    );
+    expect(await namesCommand(root, ['HEAD'], false, '')).toBe(1);
+    expect(said.join('\n')).toContain('key');
+    said.length = 0;
+    expect(await namesCommand(root, ['HEAD'], false, 'owner-review')).toBe(0);
   });
 });

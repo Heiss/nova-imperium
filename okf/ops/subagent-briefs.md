@@ -75,12 +75,7 @@ when the second built on the first.
   `E2E_RUN` value for the data folder and an own `E2E_PORT` above 1024
   (three ports from it downwards), so runs of two agents do not wait for
   each other.
-* `src/client/main.ts` has no more lines than on main (`pnpm lint:size`
-  compares with the merge base; there is no file to edit and no number to
-  keep: a branch that moves code out of `main.ts` just commits the smaller
-  file). `size-ratchet.json` no longer exists (#317 part 4): a branch that
-  still edits it conflicts, and the conflict is resolved by deleting the
-  file.
+* `src/client/main.ts` has no size limit any more (the owner dropped the size ratchet on 2026-12-02); a feature still puts its client code into its own module.
 * A new per-round setting is defined in the feature's own file of
   `src/core` and exported as `roundSettings`; nothing else is edited (the
   list is generated). It has its own `order` number, and the brief names
