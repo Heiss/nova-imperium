@@ -32,7 +32,7 @@ function send(act: Act, call: Exclude<PmCall, PmLoad>): Promise<boolean> {
       return act(call[0], call[1]);
     case 'unblockPlayer':
       return act(call[0], call[1]);
-    default:
+    case 'privateMessageOptions':
       return act(call[0], call[1]);
   }
 }

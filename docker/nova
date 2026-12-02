@@ -1,3 +1,4 @@
-#!/bin/sh
-# Operator command inside the container: docker compose exec app nova <command>
-exec node /app/src/server/cli.ts "$@"
+#!/usr/local/bin/node
+// Operator command inside the container: docker compose exec app nova <command>
+// The image has no shell: the kernel runs this file with node (#594).
+import('/app/src/server/cli.ts');

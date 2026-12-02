@@ -2,7 +2,7 @@
 // second factor (97b). With one set up, a sign-in with the password asks for
 // its code and never for a mail code (102a); a lost app is reset by the admin
 // only (103c); „Passwort vergessen“ asks for its code too and keeps it (104).
-// The secret is stored plain like the VAPID key (127a), in the table `totp`
+// The secret is stored sealed (#620, replacing 127a) in the table `totp`
 // that no reader of `users` sees; it never leaves the server but once, as
 // the address of the QR code at the setup.
 import { passwordMatches } from './auth.ts';
@@ -28,9 +28,16 @@ interface Row {
   attempts: number;
 }
 
-const rowOf = (ctx: Ctx, uid: string): Row | undefined =>
-  ctx.db.prepare('SELECT * FROM totp WHERE user_id = ?').get(uid) as
-    Row | undefined;
+/** Where the secret of an account is sealed (#620). */
+const placeOf = (uid: string): string => `totp:${uid}`;
+
+/** The row of the account, its secret opened (#620). */
+function rowOf(ctx: Ctx, uid: string): Row | undefined {
+  const row = ctx.db
+    .prepare('SELECT * FROM totp WHERE user_id = ?')
+    .get(uid) as Row | undefined;
+  return row && { ...row, secret: ctx.vault.open(row.secret, placeOf(uid)) };
+}
 
 /** Whether the account signs in with the code of its app. */
 export const hasAuthenticator = (ctx: Ctx, uid: string): boolean =>
@@ -64,7 +71,7 @@ export function beginSetup(
        ON CONFLICT (user_id) DO UPDATE SET secret = excluded.secret,
          created = excluded.created, last_step = NULL, attempts = 0`,
     )
-    .run(user.id, secret, ctx.now());
+    .run(user.id, ctx.vault.seal(secret, placeOf(user.id)), ctx.now());
   return { uri: otpauthUri(secret, user.name), secret };
 }
 

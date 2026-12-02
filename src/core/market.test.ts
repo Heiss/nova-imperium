@@ -5,7 +5,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { withoutExplain } from '../test/explain.ts';
-import { planet } from '../test/fixtures.ts';
+import { planet, roundDefaults } from '../test/fixtures.ts';
 import { buildErrors } from './economy-checks.ts';
 import {
   DAILY_LIMIT,
@@ -58,7 +58,6 @@ import {
   roundValues,
 } from './round.ts';
 import { DEFAULT_UNIVERSE, liveSpecs, universeErrors } from './universe.ts';
-import { roundDefaults } from '../test/fixtures.ts';
 import { priceChanged, rateText } from './market-text.ts';
 
 /** The base terms of an exchange at level 1: 500 per 1,000, the base price, a fee of 10 %. */

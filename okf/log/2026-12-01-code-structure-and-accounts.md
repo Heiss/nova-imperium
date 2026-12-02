@@ -1,0 +1,8 @@
+---
+type: log-entry
+date: 2026-12-01T00:30
+kind: Decision
+issues: [542, 543, 544, 481, 540, 541, 181]
+---
+
+The owner on code quality and on accounts (2026-11-30). A measurement on `main` found about 8,700 of the 12,800 lines of the top-level files of `src/core` to be workflows of single features, a feature commit touching a median of 10 production files, 3,279 names of at most 2 characters, and five rules computed apart in the browser and on the server. Decided: every feature in one folder with its rules, checks, server and client part, `src/core` only for what features share, moved by hot spots on `main` before new features (#542); a lint rule for readable names, renames with each move, and readable catalog keys with a migration (#543); one function per rule and an audit that the server checks every action (#544); the hand-kept tables per action join the registry of #481. Accounts, for the next release: a detection of account sharing (two sessions of one account from two addresses in the same minute) and of multiple accounts (one address and an interaction), with two server-wide switches (report, automatic suspension until the admin decides), pairs that share a connection named by the players and confirmed by the admin, addresses only as a salted hash for 30 days, a warning and a pause when the proxy hides the real addresses, and a section in „Fair spielen“ (#540); the admin deletes an account like the player's own deletion, with a reason, the name typed, an audit entry and a mail (#541). The page „Fair spielen“ still says no player is told about the check, against D5 of #181.

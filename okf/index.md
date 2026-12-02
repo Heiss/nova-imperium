@@ -14,6 +14,8 @@ okf_version: "0.2"
 * [Design patterns](/architecture/patterns.md) - catalog components, economy events, missions, repositories, Svelte components, feature folders, migration order
 * [Checks of the server actions](/architecture/action-checks.md) - audit of #214, where each action checks, what the browser repeats, where they disagree, the follow-up pull requests
 * [Data exchange and realtime](/architecture/realtime.md) - polling of the full state today, Server-Sent Events decided, requirements on the proxies, Cobalt27 rejected
+* [Performance and maintainability audit](/architecture/performance-audit.md) - measurements of 2026-11-28 on server, client, tests and image, the issues #479 to #484, what is not measured
+* [Stack evaluation](/architecture/stack-evaluation.md) - Rust with rust-anything, WebAssembly and Bun checked on 2026-11-28, none recommended [V]
 * [Docker operation](/architecture/docker.md) - services, volumes, secrets, hardening
 * [SQLite storage](/data/sqlite.md) - schema, migrations, transactions, backup
 
@@ -81,6 +83,7 @@ okf_version: "0.2"
 * [Branching and release](/ops/branching-release.md) - pull requests with changelog fragments, CI Gate, release pull request, CalVer tags, hotfixes, Renovate
 * [v3](/ops/v3.md) - the foundation to main in normal releases, the features on a v3 branch released together, test features in the admin panel (#351)
 * [Release loop](/ops/loop.md) - `/loop` with `.claude/loop.md`: plan with the owner, clarify, build, make the release ready, keep it ready until the owner merges it, stop
+* [Pilot "Map the fog"](/ops/fog-pilot.md) - larger features: map the unknowns before „Geklärt“, slice by verifiable behaviour, audit the decisions made while building; worked example: the attack union
 * [Briefs for subagents](/ops/subagent-briefs.md) - what a task for a building subagent contains, the rules to state every time, and what went wrong before
 * [Languages](/ops/language.md) - development in English, game interface in German
 * [Defaults stay inside](/ops/defaults.md) - a fresh instance is closed and talks to nobody

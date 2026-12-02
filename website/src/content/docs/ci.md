@@ -4,11 +4,13 @@ description: Every job of the CI with what it checks and when it runs, how the C
 ---
 
 The CI is `.github/workflows/ci.yml`. It runs on every pull request (opened,
-updated, reopened, labeled, unlabeled), on every push to `main` and
-`hotfix/**`, and every night on `main`. Pushes run the full suite, except a
-job proven on the same content (see below); a pull request runs what its
-changes need; a release pull request runs only the cheap checks. One job,
-**CI Gate**, collects the results and is the only required check of `main`. The rules behind it are in
+updated, reopened, labeled, unlabeled), on every group of the merge queue of
+`main` (`merge_group`, #553), on every push to `main` and `hotfix/**`, and
+every night on `main`. Pushes run the full suite, except a job proven on
+the same content (see below); a pull request and a group of the merge queue
+run what their changes need; a release pull request runs only the cheap
+checks. One job, **CI Gate**, collects the results and is the only required
+check of `main`, in the pull request and in the queue. The rules behind it are in
 [Test strategy](/okf/ops/testing.md) and
 [Branching and release](/okf/ops/branching-release.md).
 
@@ -48,8 +50,11 @@ nightly run sets everything to true except the mutation jobs, which
 does not contain the base commit of its event fails at once, before any
 expensive job, with the fix in its message (`git fetch origin && git merge
 origin/main`, then push; #431); a pull request into `hotfix/**` and a release
-pull request are left out. A pull request compares its changes with its
-base:
+pull request are left out. This check stays until the merge queue of `main`
+is on (#553). A group of the merge queue decides as a pull request into
+`main`, against the base of the group; it checks no fragment and no release
+head and takes over no mutation result. A pull request compares its changes
+with its base:
 
 - **code** is true when a file outside `okf/`, `docs/`, `changes/` and
   `website/` changes, except Markdown files at the top level. A pull request
@@ -123,7 +128,11 @@ tests `main`.
 - **Merge of a pull request** (#342): the pushed commit merged one pull
   request whose green CI run tested a head with the identical Git tree; each
   job that succeeded there is proven.
-- **Merge of a release pull request** (#387): a push that changes only
+- **Landed by the merge queue** (#553): a green run of a group of the merge
+  queue of the pushed branch tested the pushed commit itself; each job that
+  succeeded there is proven, before the run of the pull request.
+- **Merge of a release pull request** (#387)
+  : a push that changes only
   `VERSION`, `CHANGELOG.md` and `changes/` against its first parent takes
   over the proofs of that parent's green push run: every job that succeeded
   there, or was skipped there with its own proof.

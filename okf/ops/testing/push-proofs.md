@@ -39,7 +39,19 @@ description: 'When a push to main or a hotfix branch skips a job that succeeded 
   „Docker image and Compose stack“, „Documentation website“. The cheap jobs
   (secrets and dependencies, migrations, workflow lint, ReDoS lint since
   #367, CodeQL, the change detection) run on every push.
+* **[V]** A push that the merge queue of `main` landed (#553) is also
+  proven by a green run of `.github/workflows/ci.yml`, event `merge_group`,
+  of the pushed commit itself (`GET
+  /repos/{repo}/actions/workflows/ci.yml/runs?event=merge_group&head_sha=…`),
+  of this repository and not of a fork, whose head branch is a group of the
+  queue of the pushed branch (`gh-readonly-queue/<branch>/…`): the queue
+  tested the commit that lands, so the tree is the same. Its jobs prove as
+  above; the runs of the queue come first, then those of the pull request,
+  whose head now often has another tree (it need not contain the current
+  `main`). Without a pull request for the commit the run of the queue
+  still proves (`scripts/already-tested.ts`, `queueRuns`).
 * **[V]** It fails closed: no pull request (a direct push), two of them, one
+
   not merged or into another branch, no green run, a run of a fork or of
   another workflow, a red, cancelled or running run, a different tree, an answer of another shape and every error of the API prove nothing,
   and so does a failure of the step itself (it writes no proof then, and only

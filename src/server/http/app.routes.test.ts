@@ -370,7 +370,12 @@ describe('passkey routes', () => {
     ).toEqual([{ actor: 'u_Anna', outcome: 'ok' }]);
 
     expect(
-      (await call('POST', '/api/passkeys/remove', { id: 'key' })).json,
+      (
+        await call('POST', '/api/passkeys/remove', {
+          id: 'key',
+          password: 'secret1',
+        })
+      ).json,
     ).toEqual({ ok: true });
     expect((await call('POST', '/api/passkeys/list', {})).json).toEqual({
       keys: [],
