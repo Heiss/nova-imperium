@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'svelte/compiler';
 import ts from 'typescript';
+import { svelteScripts } from './svelte-scripts.ts';
 
 const PROPERTIES = new Set(['innerHTML', 'outerHTML']);
 const CALLS = new Set(['insertAdjacentHTML', 'createContextualFragment']);
@@ -68,11 +69,6 @@ export function tsSinks(code: string): string[] {
   return out;
 }
 
-/** A script of a component in the syntax tree: where its code starts and ends. */
-interface ScriptNode {
-  content: { start: number; end: number };
-}
-
 /** The sinks of a component: its `{@html …}` tags as `{@html expression}`, and those of its scripts. */
 export function svelteSinks(code: string): string[] {
   const out: string[] = [];
@@ -87,18 +83,10 @@ export function svelteSinks(code: string): string[] {
     for (const [key, child] of Object.entries(n))
       if (key !== 'parent') visit(child);
   };
-  const root = parse(code, { modern: true }) as unknown as {
-    instance?: ScriptNode | null;
-    module?: ScriptNode | null;
-  };
-  visit(root);
-  // The code of the scripts comes from the syntax tree, not from a pattern
-  // for the tags: the compiler decides what a script is (`</script >` and
-  // other forms a pattern misses; CodeQL on #634).
-  const scripts = [root.instance, root.module].flatMap((script) =>
-    script ? [code.slice(script.content.start, script.content.end)] : [],
-  );
-  return [...out, ...scripts.flatMap((script) => tsSinks(script))];
+  visit(parse(code, { modern: true }));
+  // The code of the scripts comes from the compiler (svelte-scripts.ts), not
+  // from a pattern for the tags.
+  return [...out, ...svelteScripts(code).flatMap((script) => tsSinks(script))];
 }
 
 /** The code of the game below `dir`: no test, no test helper. */
