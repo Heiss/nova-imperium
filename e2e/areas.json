@@ -216,6 +216,7 @@
         "e2e/mail-accounts.spec.ts",
         "e2e/new-round.spec.ts",
         "e2e/playtime.spec.ts",
+        "e2e/register-twice.spec.ts",
         "e2e/rewind.spec.ts",
         "e2e/round-archive.spec.ts",
         "e2e/shared-connection.spec.ts",

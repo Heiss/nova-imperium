@@ -132,5 +132,10 @@ description: 'The rules of muffelblog this project follows, which pushes run the
   run, runs only the tests that failed at each step, and opens or updates one
   issue naming the pull request. It only reports; it pushes, reverts and
   quarantines nothing.
-* **[U]** Not yet done of #610: the small jobs (secrets, workflow lint, ReDoS
-  lint, website) as one job, and the weekly script for flaky tests.
+* **[V]** #610: the small jobs „Secrets and dependencies“, „Workflow lint“ and
+  „ReDoS lint“ are one job (`static` in `ci.yml`: one runner, one checkout,
+  one install); CodeQL and the website stay their own (the website's proof
+  says that it was built). `flaky-report.yml` (Mondays) reads the runs of
+  `ci.yml` that needed another attempt and then succeeded, and writes one
+  table with the test files into the job summary and one issue
+  (`scripts/flaky-report.ts`); it changes nothing else (report only).

@@ -168,10 +168,10 @@ export function issueText(result: Result): { title: string; body: string } {
   };
 }
 
-type Api = (path: string, ...extra: string[]) => string;
+export type Api = (path: string, ...extra: string[]) => string;
 
 /** The REST API through gh (GH_TOKEN). */
-const githubApi: Api = (path, ...extra) =>
+export const githubApi: Api = (path, ...extra) =>
   execFileSync('gh', ['api', '--method', 'GET', path, ...extra], {
     encoding: 'utf8',
     maxBuffer: 256 << 20,
