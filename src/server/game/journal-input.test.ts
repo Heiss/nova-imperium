@@ -1,10 +1,15 @@
 // The allow-list of the journal input (#235): per action, which fields are
 // kept, which are reduced, and that everything else is dropped. Security
 // relevant (no password, code, token, e-mail address or free text may reach
-// the history of the round), so every action and field is pinned here by hand,
-// independent of the table in journal-input.ts.
+// the history of the round). Each action declares its rule in its feature
+// (#582), and every action and field is pinned here by hand, independent of
+// those declarations: a rule changed from `length` to `keep` fails here, which
+// a table derived from the declarations would not notice. Every action of the
+// server has a rule, and no rule keeps a field named like a secret.
 import { describe, expect, it } from 'vitest';
+import { DECLARED_ACTIONS } from '../../core/actions.ts';
 import { addUser, testCtx } from '../test-helpers.ts';
+import { ACTIONS } from './dispatch.ts';
 import { hiddenTexts, INPUT, inputOf } from './journal-input.ts';
 
 interface Kinds {
@@ -13,6 +18,13 @@ interface Kinds {
   seat?: string[];
   name?: string[];
 }
+
+const GROUP = {
+  keep: 'keep',
+  length: 'length',
+  seat: 'seat',
+  seatByName: 'name',
+} as const;
 
 /** Per action: the fields by how the journal stores them (`name` = account name stored as a seat). */
 const KINDS: Record<string, Kinds> = {
@@ -43,7 +55,6 @@ const KINDS: Record<string, Kinds> = {
       'stay',
       'union',
       'plan',
-      'id',
     ],
   },
   recall: { keep: ['id'] },
@@ -139,12 +150,33 @@ const SECRETS = [
 ];
 
 describe('the input allow-list, action by action', () => {
-  it('pins an entry for exactly the actions of the table', () => {
+  it('pins an entry for exactly the actions with a field rule', () => {
     expect(Object.keys(KINDS).sort()).toEqual(
-      Object.keys(INPUT)
-        .filter((a) => a !== 'reset')
+      Object.entries(INPUT)
+        .filter(([, spec]) => spec !== 'scalars')
+        .map(([name]) => name)
         .sort(),
     );
+  });
+
+  it('has a class and a journal rule for every action of the server (#582)', () => {
+    expect(Object.keys(DECLARED_ACTIONS).sort()).toEqual(
+      Object.keys(ACTIONS).sort(),
+    );
+    for (const [name, { kind, journal }] of Object.entries(DECLARED_ACTIONS)) {
+      expect(['change', 'click', 'view', 'auto'], name).toContain(kind);
+      if (journal === 'scalars') continue;
+      expect(typeof journal, name).toBe('object');
+      for (const how of Object.values(journal))
+        expect(Object.keys(GROUP), name).toContain(how);
+    }
+  });
+
+  it('keeps no field named like a secret, of any action', () => {
+    for (const [name, spec] of Object.entries(INPUT))
+      if (spec !== 'scalars')
+        for (const field of SECRETS)
+          expect(Object.hasOwn(spec, field), `${name}.${field}`).toBe(false);
   });
 
   it.each(Object.entries(KINDS))(

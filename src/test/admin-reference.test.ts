@@ -124,18 +124,21 @@ function roundField(s: RoundSetting, value: number | boolean): string {
     // Changed on purpose since #118: the „?“ of its explanation (#358).
     return `<label><input type="checkbox" id="${id}"${note} ${value ? 'checked' : ''}> ${label}</label> ${explainButton(s.key, 'r')}`;
   }
+  // Changed on purpose since #579: a live switch carries the note of its
+  // checkbox before (the warning of „Gilden“), named by its selection.
+  const described = s.note ? ` aria-describedby="${id}-note"` : '';
   const field = s.choices
-    ? `<select id="${id}">${choiceOptions(s.choices, Number(value))}</select>`
+    ? `<select${described} id="${id}">${choiceOptions(s.choices, Number(value))}</select>`
     : `<input type="number" id="${id}" min="${s.min}" max="${s.max}" step="${s.step ?? 1}" value="${Number(value)}" required> <span class="dim">${s.min} bis ${s.max}</span>`;
   return `<label for="${id}">${label}</label> ${field} ${explainButton(s.key, 'r')}`;
 }
 
 /** One setting as its own paragraph, with the note below a checkbox. */
 function roundRow(s: RoundSetting, value: number | boolean): string {
-  const note =
-    s.kind === 'switch' && s.note
-      ? `<br>\n  <span id="${roundFieldId(s)}-note">${esc(s.note)}</span>`
-      : '';
+  // Changed on purpose since #579: the note of a live switch, below its selection.
+  const note = s.note
+    ? `<br>\n  <span id="${roundFieldId(s)}-note">${esc(s.note)}</span>`
+    : '';
   return `<p>${roundField(s, value)}${note}</p>`;
 }
 
@@ -758,7 +761,7 @@ describe('the dialog „Neue Runde“ against the HTML before #118, bundle 7', (
     ],
     [
       'guilds off and the marketplace off',
-      () => [{ ...defaults(), guilds: false, marketOn: 0 }, ROUND_SETTINGS],
+      () => [{ ...defaults(), guilds: 0, marketOn: 0 }, ROUND_SETTINGS],
     ],
   ];
 

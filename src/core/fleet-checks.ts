@@ -57,6 +57,19 @@ export const holdTimeError = (
 export const stayError = (chosen: number, most: number): 'stay' | null =>
   chosen > most ? 'stay' : null;
 
+/** „1 Stunde“, „4 Stunden“: the hours the player enters, before the universe speed. */
+const hoursOf = (n: number): string => `${n} ${n === 1 ? 'Stunde' : 'Stunden'}`;
+
+/**
+ * The refusal of a stay above the most hours (#93): the server sends it, and
+ * the fleet form shows the same before it sends (owner, 2026-12-01, #558).
+ */
+export const stayRefusal = (most: number): string =>
+  `Die Haltezeit beträgt höchstens ${hoursOf(most)}.`;
+
+/** The hint next to the field „Haltezeit“ of an expedition (owner, 2026-12-01, #558). */
+export const stayHint = (most: number): string => `höchstens ${hoursOf(most)}`;
+
 /** Why the load cannot start: more than the hold, or too little Promethium. */
 export type CargoError = 'hold' | 'fuel';
 

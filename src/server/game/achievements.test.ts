@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ACHIEVEMENTS } from '../../core/achievements.ts';
-import { dailyReward } from '../../core/daily-reward.ts';
+import {
+  dailyReward,
+  REWARD_SHIFT,
+  rewardDayOf,
+} from '../../core/daily-reward.ts';
 import { production } from '../../core/economy.ts';
 import { settle } from '../../core/settle.ts';
 import type { Cost, Planet } from '../../core/types.ts';
@@ -9,6 +13,7 @@ import { addPlanet, addUser, testCtx } from '../test-helpers.ts';
 import {
   achievementState,
   claimDailyReward,
+  dailyBeat,
   recordAchievementAction,
 } from './achievements.ts';
 import { universe, type Ctx } from './context.ts';
@@ -89,13 +94,13 @@ describe('achievements', () => {
     expect(() =>
       runAction(ctx, u.id, {
         type: 'reset',
-        rewards: { achievements: false },
+        rewards: { achievements: 0 },
       }),
     ).toThrow('beide Belohnungseinstellungen');
     expect(ctx.planets.get(p.id)?.b.metal).toBe(1);
     runAction(ctx, u.id, {
       type: 'reset',
-      rewards: { achievements: false, daily: true },
+      rewards: { achievements: 0, daily: 1 },
     });
     // The other settings are not sent and keep their values (here the defaults;
     // the planet limit takes 6 in the first new round, #237).
@@ -103,8 +108,8 @@ describe('achievements', () => {
       ...roundDefaults(),
       colonyBase: 6,
       number: 2,
-      achievements: false,
-      daily: true,
+      achievements: 0,
+      daily: 1,
     });
     recordAchievementAction(ctx, u.id, 'send');
     const current = ctx.players.get(u.id)!;
@@ -122,8 +127,10 @@ describe('achievements', () => {
     runAction(ctx, u.id, { type: 'claimDailyReward' });
     runAction(ctx, u.id, {
       type: 'reset',
-      rewards: { achievements: true, daily: false },
+      rewards: { achievements: 1, daily: 0 },
     });
+    // Switched off, the daily reward counts no day (the new round emptied
+    // it), and its claim is refused (#579).
     expect(achievementState(ctx, ctx.players.get(u.id)!)).toEqual({
       progress: {},
       claimed: [],
@@ -135,9 +142,40 @@ describe('achievements', () => {
     );
   });
 
-  it('limits claims to once per UTC day and resets a missed streak, not the reward', () => {
-    const ctx = testCtx(DAY - 1);
-    ctx.admin.putSettings([['roundStart', 0]]);
+  it('keeps the progress, the claims and the streak while switched off during the round, and counts on once on again (#579)', () => {
+    const ctx = testCtx();
+    const u = addUser(ctx, 'Anna');
+    addPlanet(ctx, u.id, { b: { metal: 1 } });
+    const id = 'buildings:metal:1';
+    runAction(ctx, u.id, { type: 'claimAchievement', id });
+    runAction(ctx, u.id, { type: 'claimDailyReward' });
+    const on = achievementState(ctx, ctx.players.get(u.id)!);
+    ctx.admin.putSettings([
+      ['roundAchievements', 0],
+      ['roundDaily', 0],
+    ]);
+    recordAchievementAction(ctx, u.id, 'send');
+    const off = achievementState(ctx, ctx.players.get(u.id)!);
+    // Nothing counts while off: no fleet started, the day as it stood.
+    expect(off).toEqual(on);
+    expect(() => runAction(ctx, u.id, { type: 'claimDailyReward' })).toThrow(
+      'deaktiviert',
+    );
+    ctx.admin.putSettings([
+      ['roundAchievements', 1],
+      ['roundDaily', 1],
+    ]);
+    recordAchievementAction(ctx, u.id, 'send');
+    const again = achievementState(ctx, ctx.players.get(u.id)!);
+    expect(again.claimed).toEqual([id]);
+    expect(again.progress['fleet:send']).toBe(1);
+    expect(again.daily).toMatchObject({ claimed: true, streak: 1 });
+  });
+
+  it('limits claims to once per day of the reward (from 00:05 UTC) and resets a missed streak, not the reward', () => {
+    // Just before 00:05 UTC of the second day; the round started at 00:05.
+    const ctx = testCtx(DAY + REWARD_SHIFT - 1);
+    ctx.admin.putSettings([['roundStart', REWARD_SHIFT]]);
     const u = addUser(ctx, 'Anna');
     const p = addPlanet(ctx, u.id, { b: { metal: 5, crystal: 3, solar: 8 } });
     const output = hourly(ctx, [p]);
@@ -147,6 +185,7 @@ describe('achievements', () => {
       day: 1,
       reward: dailyReward(output, 1),
       next: dailyReward(output, 2),
+      weakest: 10,
     });
     runAction(ctx, u.id, { type: 'claimDailyReward' });
     expect(() => runAction(ctx, u.id, { type: 'claimDailyReward' })).toThrow(
@@ -182,16 +221,16 @@ describe('achievements', () => {
     expect(after.c - before.c).toBeCloseTo(reward[1], 6);
   });
   it('reads the clock once per daily claim, so day and reward stay one day', () => {
-    const ctx = testCtx(DAY - 1);
-    ctx.admin.putSettings([['roundStart', 0]]);
+    const ctx = testCtx(DAY + REWARD_SHIFT - 1);
+    ctx.admin.putSettings([['roundStart', REWARD_SHIFT]]);
     const u = addUser(ctx, 'Anna');
     const p = addPlanet(ctx, u.id, { b: { metal: 5, crystal: 3, solar: 8 } });
     const output = hourly(ctx, [p]);
-    // The first read is just before UTC midnight, every later one after it.
+    // The first read is just before 00:05 UTC, every later one after it.
     let reads = 0;
     const late: Ctx = {
       ...ctx,
-      now: () => (reads++ === 0 ? DAY - 1 : DAY),
+      now: () => (reads++ === 0 ? DAY + REWARD_SHIFT - 1 : DAY + REWARD_SHIFT),
     };
     const before = settled(ctx, ctx.planets.get(p.id)!).res;
     ctx.tx(() => claimDailyReward(late, u, {}));
@@ -273,21 +312,114 @@ describe('daily reward scaled by the production of all players (#220)', () => {
     expect(w.ctx.planets.get(w.coraP.id)!.res).toEqual(w.coraP.res);
   });
 
-  it('follows the production of all players at the time of the claim', () => {
+  it('fixes the median once a day: two claims at different productions give the same reward (#479)', () => {
     const w = universeOfFour();
     const shown = achievementState(w.ctx, w.anna).daily!.reward;
-    // Bert's mines grow past Anna's: the median player changes.
+    // Bert's mines grow past Anna's: the median player would change ...
     w.ctx.planets.save({
       ...w.bertP,
       b: { metal: 14, crystal: 11, deut: 9, solar: 19 },
     });
-    const now = achievementState(w.ctx, w.anna).daily!.reward;
-    expect(now[0]).toBeGreaterThan(shown[0]);
+    // ... but the median of the day is fixed: Anna and Bert get the same.
+    expect(achievementState(w.ctx, w.anna).daily!.reward).toEqual(shown);
     const before = settled(w.ctx, w.ctx.planets.get(w.home.id)!).res;
     runAction(w.ctx, w.anna.id, { type: 'claimDailyReward' });
     const after = w.ctx.planets.get(w.home.id)!.res;
-    expect(after.m - before.m).toBeCloseTo(now[0], 6);
+    expect(after.m - before.m).toBeCloseTo(shown[0], 6);
     expect(w.ctx.planets.get(w.colony.id)!.res).toEqual(w.colony.res);
+    w.ctx.clock.t += 3 * 60 * 60_000;
+    expect(achievementState(w.ctx, w.bert).daily!.reward).toEqual(shown);
+    // The next day, from 00:05 UTC, fixes the new median.
+    w.ctx.clock.t = Date.UTC(2026, 10, 21, 0, 5);
+    const next = achievementState(w.ctx, w.anna).daily!;
+    expect(next.day).toBe(6);
+    expect(next.reward[0]).toBeGreaterThan(
+      dailyReward(
+        w.ctx.rewardDays.get(rewardDayOf(Date.UTC(2026, 10, 20, 12)))!.median,
+        6,
+      )[0],
+    );
+  });
+
+  it('settles the planets of the universe once a day, not at every state (#479)', () => {
+    const w = universeOfFour();
+    achievementState(w.ctx, w.anna);
+    const all = vi.spyOn(w.ctx.planets, 'all');
+    achievementState(w.ctx, w.anna);
+    achievementState(w.ctx, w.bert);
+    expect(all).not.toHaveBeenCalled();
+  });
+
+  it('keeps the fixed value in the table, so a restart reads it (#479)', () => {
+    const w = universeOfFour();
+    const shown = achievementState(w.ctx, w.anna).daily!.reward;
+    const day = rewardDayOf(w.ctx.now());
+    expect(w.ctx.rewardDays.get(day)).toMatchObject({
+      day,
+      at: w.ctx.now(),
+      counted: 3,
+      leftOut: 0,
+      weakest: 10,
+    });
+    // Another server on the same database (its own context) reads the row.
+    w.ctx.planets.save({ ...w.bertP, b: { metal: 30 } });
+    const again = testCtx(w.ctx.now(), 42, w.ctx.db);
+    expect(
+      achievementState(again, again.players.get(w.anna.id)!).daily!.reward,
+    ).toEqual(shown);
+  });
+
+  it('is fixed by the clock at its first beat of the day, only with daily rewards on (#479)', () => {
+    const w = universeOfFour();
+    const day = rewardDayOf(w.ctx.now());
+    dailyBeat(w.ctx);
+    expect(w.ctx.rewardDays.get(day)?.at).toBe(w.ctx.now());
+    w.ctx.clock.t += 60_000;
+    dailyBeat(w.ctx);
+    expect(w.ctx.rewardDays.get(day)?.at).toBe(w.ctx.now() - 60_000);
+    const off = universeOfFour();
+    off.ctx.admin.putSettings([['roundDaily', 0]]);
+    dailyBeat(off.ctx);
+    expect(off.ctx.rewardDays.get(day)).toBeNull();
+  });
+
+  it('fixes nothing while no account owns a planet, so the first players do not get a median of nothing (#479)', () => {
+    const ctx = testCtx(Date.UTC(2026, 10, 20, 12));
+    ctx.admin.putSettings([['roundStart', Date.UTC(2026, 10, 16, 12)]]);
+    const day = rewardDayOf(ctx.now());
+    dailyBeat(ctx);
+    expect(ctx.rewardDays.get(day)).toBeNull();
+    const anna = addUser(ctx, 'Anna');
+    const home = addPlanet(ctx, anna.id, { b: { metal: 4, solar: 6 } });
+    // The clock tries an unfixed day again after a minute.
+    dailyBeat(ctx);
+    expect(ctx.rewardDays.get(day)).toBeNull();
+    ctx.clock.t += 60_000;
+    dailyBeat(ctx);
+    expect(ctx.rewardDays.get(day)).toMatchObject({ counted: 1 });
+    expect(achievementState(ctx, anna).daily!.reward).toEqual(
+      dailyReward(hourly(ctx, [home]), 5),
+    );
+  });
+
+  it('leaves the weakest share out of the median by total points, rounded half up (#479)', () => {
+    const w = universeOfFour();
+    // 50 % of 3 players: 1.5, rounded half up 2; the two weakest by points
+    // are Anna and Bert, so Cora alone counts.
+    w.ctx.admin.putSettings([['roundDailyWeakest', 50]]);
+    const cora = hourly(w.ctx, [w.coraP]);
+    expect(achievementState(w.ctx, w.anna).daily).toMatchObject({
+      reward: dailyReward(cora, 5),
+      weakest: 50,
+    });
+    expect(w.ctx.rewardDays.get(rewardDayOf(w.ctx.now()))).toMatchObject({
+      counted: 1,
+      leftOut: 2,
+      weakest: 50,
+    });
+    // A change applies from the next fixed day on.
+    w.ctx.admin.putSettings([['roundDailyWeakest', 0]]);
+    expect(achievementState(w.ctx, w.bert).daily?.weakest).toBe(50);
   });
 
   it('starts at day 1 again with a new round', () => {

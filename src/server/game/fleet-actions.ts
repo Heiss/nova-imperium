@@ -15,12 +15,7 @@ import {
   fuelFor,
   holdFuel,
 } from '../../core/flight.ts';
-import {
-  ALLIES,
-  HOLD_LIMITS,
-  HOUR_MS,
-  LAPSES_AT_HOLD,
-} from '../../core/holding.ts';
+import { ALLIES, HOLD_LIMITS, HOUR_MS } from '../../core/holding.ts';
 import {
   cargoError,
   type CargoError,
@@ -30,6 +25,7 @@ import {
   startError,
   type StartError,
   stayError,
+  stayRefusal,
 } from '../../core/fleet-checks.ts';
 import {
   type MissionRules,
@@ -202,7 +198,7 @@ const sendMessage = (
 ): string =>
   error === 'notOffered'
     ? // A mission the round switched off has its own words (#440).
-      rules.offered!.refusal
+      rules.switch!.off
     : (error === 'notAlly' && NOT_ALLY[roundRules(ctx).allies]) ||
       SEND_ERROR[error];
 
@@ -297,7 +293,7 @@ export function checkDestination(
       // lifts nothing.
       protects: (owner) =>
         !(
-          LAPSES_AT_HOLD.includes(mission) &&
+          rules.lapsesAtHold === true &&
           heldByOthers(ctx, occupied!.id, owner, u.id)
         ) && isProtected(u.id, owner, exactPoints(ctx, [u.id, owner])),
       vacation: inVacation(ctx),
@@ -383,14 +379,10 @@ function chosenStay(
   const world = universe(ctx);
   const most = rules.maxStay(researchOf(ctx, u).research, hoursPerLevel(world));
   const chosen = int(hours, 1, Number.MAX_SAFE_INTEGER);
-  if (stayError(chosen, most))
-    fail(
-      `Die Haltezeit beträgt höchstens ${most} ${most === 1 ? 'Stunde' : 'Stunden'}.`,
-    );
+  if (stayError(chosen, most)) fail(stayRefusal(most));
   return stayDuration(chosen, world);
 }
 
-/** The fuel of the launch: the flight, and the holding time of a Halten (#55, D2). */
 /**
  * The cargo of the launch with the intent of the „alles“ buttons (#407): the
  * rule of the browser (core/cargo-fill.ts) on what the planet can load now,
@@ -404,6 +396,7 @@ function withIntent(p: Planet, x: Plan, fuel: number, raw: unknown): Resources {
   return resolveCargo(stock, capacity(x.ships), x.cargo, intent);
 }
 
+/** The fuel of the launch: the flight, and the holding time of a Halten (#55, D2). */
 const launchFuel = (x: Plan, holds: boolean, dist: number): number =>
   fuelFor(x.ships, dist, x.pct) + (holds ? holdFuel(x.ships, x.hours) : 0);
 

@@ -83,14 +83,57 @@ description: 'Server actions as commands, their checks in pure functions of the 
   most 240 keys per player (twice the 120 actions of a minute, room for the
   admin writes; the oldest finished key goes first, a run in progress is
   never dropped). Every request with a key first drops the keys past their
-  time and the players left without one, of every player; a restart forgets
-  them. An answer is kept without its `state`, which a repeat builds anew.
+  time and the players left without one, of every player. An answer is
+  kept without its `state`, which a repeat builds anew.
   Kept are only final outcomes: an answer below 500 or a
   refusal of the game. The refusal of the limit of actions („Zu viele
   Aktionen …“) is a refusal of the game too, so a repeat of its key gets it
   again (by design). A busy database (503 `ACTION_DB_BUSY`), a server
   error, a missing session and every other failure are forgotten, so a
   resend runs again.
+* **[E]** The outcomes of the keys are stored durably, so a restart keeps
+  them (owner, 2026-12-01, #551; part of the safety net of #547).
+  **[V]** As built: the table `action_keys` (player, route, key, outcome as
+  JSON, time; migration `20261202T1200-action-keys`, repository
+  `actionKeys`), kept 10 minutes (`STORED_MS`) and purged by the hourly
+  sweep; a deleted account takes its keys with it; a new round keeps them.
+  The memory stays as a cache in front of it: a key the memory no longer has
+  (60 s past, or after a restart) is read from the table. The table keeps
+  only what a repeat needs (review of #557): an answer whose body has
+  nothing but `ok`, `msg`, `error`, `code` and the mark of its `state`, or
+  the message of a refusal of the game. Never stored: an answer with a body
+  of its own (the link of an invitation with its token, a page of private
+  messages, a report: what an action read), a cookie, a file, the refusals
+  of the limit of actions and of the brake (`LimitRefusal`, so a flood of
+  fresh keys writes no rows), and an outcome above `MAX_OUTCOME` (2,000
+  characters [V]); those stay in memory only, as before. At most
+  `KEYS_PER_PLAYER` rows per player, the newest.
+  **[E]** The row of a game action is written inside the transaction of the
+  action (owner, 2026-12-01, #551 Geklärt): the run gets a `seal`, which
+  `playerAction` calls after the action ran and before its audit entry and
+  commit, so the action, its audit entry and its key commit together or not
+  at all. A row that cannot be written throws and rolls the action back; an
+  action that rolls back after its seal (a failed audit entry) leaves no
+  row, so a resend runs. **[V]** What is not sealed is written right after
+  the run, best effort (a failure is logged): the refusal of the game,
+  stored as its message and thrown again (its audit note of #328/#468
+  commits on its own, as before), and the invitation, which awaits its
+  mail. The answer of a busy database (503) is not final and stored
+  nowhere.
+  **[E]** The admin writes take the seal too (owner, 2026-12-01, #551 Q3):
+  revoke, announce, moderate, moon, bot-check and totp-reset build their
+  answer inside the transaction of their audit entry (`audited`) and seal
+  it there, so the write, its entry and its key commit together and a
+  repeat never runs an admin write twice, also over a restart. Their
+  refusals keep their audit note. **[V]** The answer of „Servernachricht“
+  (`recipients`, how many it reached) is stored like `ok` and `msg`, so a
+  repeat sends no second message; the bot-check answer holds what it read
+  (the days of the check) and stays in memory only, and switching it again
+  sets the same state.
+  `src/server/http/action-keys.restart.test.ts` runs an action, starts a new
+  server on the same database and repeats the key: the first outcome,
+  nothing twice. An invitation repeated after a restart runs again [V]: its
+  answer holds the token and is not stored.
 * **[V]** A repeat gets the outcome of the first run, an answer with a
   `state` with the state of now (`freshState`); it runs no handler, writes
   no audit entry, records no activity and is not counted against the limit
@@ -100,3 +143,13 @@ description: 'Server actions as commands, their checks in pure functions of the 
   letters, digits or dashes), runs as before, the transition until the key
   is required (#408). No new German text: a repeat shows the answer of the
   first.
+
+* **[E]** Changed for #542, not built yet (owner, 2026-11-30): every feature
+  gets one folder `src/features/<feature>/` with its rules and checks, its
+  action inputs and state shape, its Lexicanum page, its server part
+  (`*.server.ts`) and its client part (`*.client.ts`), and its tests;
+  `src/core` keeps only what two or more features share. This replaces, once
+  #542 is built, the place of the checks in `src/core` (pattern 7), the ban
+  of client code in a feature folder (pattern 11) and the separate places of
+  pattern 13 and 14. Names are readable (#543), and each rule exists once and
+  is checked by the server (#544).

@@ -8,6 +8,7 @@ import type { ExplainMode } from '../explain.ts';
 import type { SeenShips } from '../fleet-recognition.ts';
 import type { LevelMode } from '../level-overview.ts';
 import type { PushTopic } from '../push.ts';
+import type { ReportType } from '../report-types.ts';
 import type { LabSite } from '../research.ts';
 import type { RoundRules } from '../round.ts';
 import type {
@@ -38,6 +39,8 @@ interface Me {
   vacation: number | null;
   /** Whether an authenticator app is set up (#401); never its secret. */
   totp: boolean;
+  /** Whether the account founded a guild: the deletion of the account dissolves it, also with guilds off (#597). */
+  leadsGuild: boolean;
 }
 
 export type ClientFleet = Pick<
@@ -53,7 +56,7 @@ export type ClientFleet = Pick<
 export interface Report {
   id: string;
   time: number;
-  type: 'info' | 'spy' | 'battle' | 'survey';
+  type: ReportType;
   title: string;
   [k: string]: unknown;
 }

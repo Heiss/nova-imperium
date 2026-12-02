@@ -9,9 +9,13 @@ import type { Ui } from './common.ts';
 import { lockHTML } from './vacation-lock.ts';
 
 const START = Date.UTC(2026, 10, 17, 12, 0);
-const state = (vacation: number | null, guilds = true): GameState =>
+const state = (
+  vacation: number | null,
+  guilds = true,
+  leadsGuild = false,
+): GameState =>
   ({
-    me: { vacation, pushOff: [] },
+    me: { vacation, pushOff: [], leadsGuild },
     round: { vacationHours: 48, guilds },
   }) as unknown as GameState;
 const ui = { webPush: true } as Ui;
@@ -98,5 +102,16 @@ describe('the lock screen', () => {
       lockHTML(state(START), { webPush: false } as Ui, START),
     ).not.toContain('>Benachrichtigungen<');
     expect(lockHTML(state(START), ui, START)).toContain('>Benachrichtigungen<');
+  });
+});
+
+describe('„Account löschen“ on the lock screen with guilds off (#597)', () => {
+  it('names the guild of its founder, as the server dissolves it with the account, and of nobody else', () => {
+    expect(lockHTML(state(START, false, true), ui, START)).toContain(
+      'Leitest du eine Gilde, wird sie aufgelöst.',
+    );
+    expect(lockHTML(state(START, false, false), ui, START)).not.toContain(
+      'Gilde',
+    );
   });
 });

@@ -81,6 +81,37 @@ docker compose exec app nova maintenance off              # let them back in
 docker compose exec app nova maintenance status
 ```
 
+Commands that need no shell in the container (and none starts a migration, so
+they also work while the server is stopped after a refused migration; each is
+written to the audit log as `source: operator` where the database can take it):
+
+```bash
+docker compose exec app nova version                      # the version of the image
+docker compose exec app nova whoami                       # the numeric user id the server runs as
+docker compose exec app nova config check                 # the effective settings, secrets only as set/unset
+docker compose exec app nova health                       # asks /healthz; exit code 0 = ok
+docker compose exec app nova health --cmdline             # the command line of process 1
+docker compose exec app nova backup                       # verified copy in /data/backups (0600)
+docker compose exec app nova db check                     # integrity_check and foreign_key_check
+docker compose exec app nova migrations status            # applied and pending migrations
+docker compose exec app nova stats                        # players, planets, fleets, schema, size
+docker compose cp app:/data/backups/nova-<time>.sqlite .  # take the backup out of the container
+```
+
+Accounts and exports (each is written to the audit log as `source: operator`; an
+admin account can be managed here as well, the web panel refuses that):
+
+```bash
+docker compose exec app nova user show Name                    # record: id, mail, admin, suspension, sessions, app, passkeys
+docker compose exec app nova user suspend Name 24 "Spam"      # hours 0 to 720 (0 = until lifted) and a reason
+docker compose exec app nova user unsuspend Name
+docker compose exec app nova user logout-all Name              # ends every session
+docker compose exec app nova password-link Name                # a link that sets a new password (30 minutes, once a minute)
+docker compose exec app nova errors export --days 30           # ZIP of the error log in /data/exports
+docker compose exec app nova audit export --days 30            # the audit log as JSON Lines in /data/exports
+docker compose cp app:/data/exports/<file> .                    # take it out of the container
+```
+
 ## Maintenance
 
 Players get HTTP 503 with a German maintenance message and the header
@@ -118,8 +149,8 @@ The database is the file `nova.sqlite` (with `-wal` and `-shm`) in the volume
 
 ```bash
 docker compose stop app
-docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/nova-data-$(date +%F).tgz -C /data .
+docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f \
+  sh -c 'umask 077 && tar czf /backup/nova-data-$(date +%F).tgz -C /data .'
 docker compose start app
 ```
 
@@ -127,12 +158,25 @@ Restore into the same volume:
 
 ```bash
 docker compose stop app
-docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine \
+docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f \
   sh -c 'rm -rf /data/* && tar xzf /backup/nova-data-YYYY-MM-DD.tgz -C /data && chown -R 1000:1000 /data'
 docker compose start app
 ```
 
+The backup is a copy of the database: `umask 077` makes the tarball readable
+for you only, and the image is pinned by its digest (Renovate keeps it current).
+The server itself runs with `umask 077`, so its database files are `0600`.
+
 Keep `.env` and `secrets/` in your own backup as well; they are not in Git.
+
+**The data key** (`secrets/data_key`) seals the TOTP secrets, the push keys and
+the auth secrets of the push devices in the database. Back it up **apart from
+the data**: whoever has both can read the secrets, and without it they are
+lost (players then set up the authenticator app again and the browsers
+subscribe to push again). `docker/init-env.sh` makes it once and never
+overwrites it; do not replace it on a server that has data. An older backup
+(also the automatic `nova.sqlite.vN.bak`) from before the key was used still
+holds those secrets in plain text: delete it when it is not needed.
 
 ## Releases
 
@@ -179,8 +223,11 @@ or the newest base image; its pull request and its release pull request
 merge themselves when the CI Gate is green, so `stable` gets the fix without
 the unreleased work of `main`. An issue „Sicherheits-Hotfix sec-<id>“
 reports it; merge the pull request `hotfix/sec-<id>` → `main` afterwards.
-The image installs Debian's security updates at build time, so a fix in
-Debian does not wait for a new official Node image.
+The image installs Debian's security updates in its build stage and copies
+Node with the libraries it needs into an image without a shell (`FROM
+scratch`), so a fix in Debian does not wait for a new official Node image. There
+is no shell and no other program in the container: use `nova <command>` and
+`docker compose cp`.
 Setup: Dependabot alerts on, Dependabot security updates off (Renovate
 opens those pull requests), „Allow auto-merge“ on, and the release App as
 bypass in the ruleset that restricts creating `hotfix/**`.
@@ -194,6 +241,21 @@ CalVer like `26.11.0`). Pin a version in `.env` and pull it:
 # NOVA_VERSION=26.11.0 in .env
 docker compose pull
 docker compose up -d
+```
+
+**Upgrade to the version with the data key (#620).** The server does not start
+without `secrets/data_key`. Before you update an existing installation, run
+`docker/init-env.sh` once: it creates only the missing file and never overwrites
+a file that exists. Then back the key up **apart from the data** (see
+„Backup and restore“). At its first start the new version seals the TOTP
+secrets, the push keys and the push auth secrets that are still stored in plain
+text; an older backup from before that still holds them in plain text.
+
+Every release image has a provenance attestation (where and how it was built),
+stored in the registry next to it. Check it before you run an image:
+
+```bash
+gh attestation verify oci://ghcr.io/heiss/nova-imperium:26.11.0 --repo heiss/nova-imperium
 ```
 
 Tags: `26.11.0` for every release, `latest` and `stable` for the newest
@@ -219,7 +281,7 @@ stop the app, put the backup in place and start the previous tag:
 
 ```bash
 docker compose stop app
-docker run --rm -v nova-imperium_data:/data alpine sh -c \
+docker run --rm -v nova-imperium_data:/data alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f sh -c \
   'cp /data/nova.sqlite.v8.bak /data/nova.sqlite && rm -f /data/nova.sqlite-wal /data/nova.sqlite-shm && chown 1000:1000 /data/nova.sqlite'
 # NOVA_VERSION=<previous tag> in .env
 docker compose up -d

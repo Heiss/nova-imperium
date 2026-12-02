@@ -13,6 +13,8 @@ CREATE INDEX account_tokens_expiry ON account_tokens(expires);
 
 CREATE INDEX account_tokens_user ON account_tokens(user_id, purpose, expires);
 
+CREATE INDEX action_keys_at ON action_keys (at);
+
 CREATE INDEX attack_union_invites_user ON attack_union_invites(user_id);
 
 CREATE INDEX attack_unions_leader ON attack_unions(leader);
@@ -139,6 +141,15 @@ CREATE TABLE achievement_progress (
     PRIMARY KEY (user_id, metric)
   ) STRICT;
 
+CREATE TABLE action_keys (
+      player TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      route TEXT NOT NULL,
+      key TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (player, route, key)
+    ) STRICT;
+
 CREATE TABLE attack_union_invites (
       union_id TEXT NOT NULL,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -172,6 +183,17 @@ CREATE TABLE bot_checks (
       player TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       since INTEGER NOT NULL
     , stage INTEGER NOT NULL DEFAULT 1 CHECK (stage BETWEEN 1 AND 3)) STRICT;
+
+CREATE TABLE daily_reward_days (
+      day INTEGER PRIMARY KEY,
+      m REAL NOT NULL,
+      c REAL NOT NULL,
+      d REAL NOT NULL,
+      at INTEGER NOT NULL,
+      counted INTEGER NOT NULL,
+      left_out INTEGER NOT NULL,
+      weakest INTEGER NOT NULL
+    ) STRICT;
 
 CREATE TABLE daily_rewards (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -238,7 +260,7 @@ CREATE TABLE fleets (
       gift INTEGER NOT NULL DEFAULT 0 CHECK (gift IN (0, 1)),
       hold INTEGER NOT NULL DEFAULT 0 CHECK (hold >= 0),
       aim TEXT
-    , union_id TEXT) STRICT;
+    , union_id TEXT, seq INTEGER NOT NULL DEFAULT 0 CHECK (seq >= 0)) STRICT;
 
 CREATE TABLE friendships (
       requester TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -321,6 +343,13 @@ CREATE TABLE last_targets (
       owner TEXT NOT NULL,
       at INTEGER NOT NULL,
       PRIMARY KEY (user_id, place)
+    ) STRICT;
+
+CREATE TABLE login_failures (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      failures INTEGER NOT NULL,
+      at INTEGER NOT NULL,
+      locked_until INTEGER NOT NULL DEFAULT 0
     ) STRICT;
 
 CREATE TABLE market_prices (
@@ -630,6 +659,12 @@ CREATE TABLE users (
   , explain_mode TEXT NOT NULL DEFAULT 'icon'
     CHECK (explain_mode IN ('always', 'icon', 'hidden')), rq_planet TEXT, main_planet TEXT, main_switched INTEGER, active_at INTEGER, vacation INTEGER, level_table TEXT NOT NULL DEFAULT 'icon'
       CHECK (level_table IN ('always', 'icon', 'hidden')), main_lock_end INTEGER) STRICT;
+
+CREATE TRIGGER fleets_seq AFTER INSERT ON fleets
+    BEGIN
+      UPDATE fleets SET seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM fleets)
+      WHERE id = NEW.id;
+    END;
 
 CREATE TRIGGER private_messages_orphans AFTER DELETE ON users
     BEGIN

@@ -2,8 +2,20 @@
 import { type Attr, input } from '../action-input.ts';
 
 export const actionInputs = {
-  requestFriend: input<{ name: string }>(),
-  answerFriend: input<{ uid: Attr; accept: boolean }>(),
-  cancelFriend: input<{ uid: Attr }>(),
-  removeFriend: input<{ uid: Attr }>(),
+  requestFriend: input<{ name: string }>({
+    kind: 'change',
+    journal: { name: 'seatByName' },
+  }),
+  answerFriend: input<{ uid: Attr; accept: boolean }>({
+    kind: 'change',
+    journal: { uid: 'seat', accept: 'keep' },
+  }),
+  cancelFriend: input<{ uid: Attr }>({
+    kind: 'change',
+    journal: { uid: 'seat' },
+  }),
+  removeFriend: input<{ uid: Attr }>({
+    kind: 'change',
+    journal: { uid: 'seat' },
+  }),
 };

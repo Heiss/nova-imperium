@@ -72,17 +72,29 @@ export interface ServerFeature {
   /** The keys the feature adds to the state. */
   state?: StatePart;
   /**
-   * Whether the feature is on in the round (default: always; #374). While it
-   * is off, each of its `actions` is refused with `off` and every key of its
-   * `state` is null.
+   * The switch of a feature that is not core (owner, 2026-12-01, #579;
+   * okf/ops/feature-switches.md): while it is off, the dispatcher refuses
+   * its actions with `off` and its views are hidden; its `state` stays as it
+   * is, so a live switch-off loses no data (owner, 2026-12-01, #579). One
+   * switch gates all actions; a list names the actions of each.
    */
-  enabled?: (round: RoundRules) => boolean;
-  /** The refusal of its actions while the feature is off; required with `enabled`. */
-  off?: string;
+  switch?: FeatureSwitch | readonly FeatureSwitch[];
 }
 
-/** The switch of the actions of a feature that can be off (#374). */
+/** A switch of the round that gates actions of a feature (#579). */
+export interface FeatureSwitch {
+  /** The name of a switch of the round settings (`switchOn`, core/round.ts). */
+  name: string;
+  /** The refusal of its actions while it is off. */
+  off: string;
+  /** The actions it gates; all actions of the feature when missing. */
+  actions?: readonly ActionName[];
+}
+
+/** The switch of an action of a feature that can be off (#374, #579). */
 export interface Gate {
   enabled: (round: RoundRules) => boolean;
   off: string;
+  /** The name of the switch, for the test of the switches (#579). */
+  name: string;
 }

@@ -1,4 +1,8 @@
-import { ACHIEVEMENTS } from '../../core/achievements.ts';
+import {
+  ACHIEVEMENTS,
+  achievementsOn,
+  dailyOn,
+} from '../../core/achievements.ts';
 import { isShip } from '../../core/catalog.ts';
 import type { Planet } from '../../core/types.ts';
 import type { GameState } from './types.ts';
@@ -21,16 +25,17 @@ export function rewardHint(state: GameState): string | undefined {
   if (!rewards || !state.planet) return;
   const claimed = new Set(rewards.claimed);
   const achievement =
-    state.round.achievements &&
+    achievementsOn(state.round) &&
     ACHIEVEMENTS.some(
       (item) =>
         !claimed.has(item.id) &&
         (rewards.progress[item.metric] ?? 0) >= item.target,
     );
-  const daily = rewards.daily && !rewards.daily.claimed;
+  const daily = dailyOn(state.round) && rewards.daily && !rewards.daily.claimed;
   if (achievement && daily) return 'Erfolg und Tagesbelohnung abholbar';
   if (achievement) return 'Erfolg abholbar';
   if (daily) return 'Tagesbelohnung abholbar';
+  return undefined;
 }
 
 /** A mark of a menu entry with its view (views/index.ts, MENU_HINTS, #426). */

@@ -11,6 +11,7 @@ import {
   isFleet,
   launchOf,
   MISSION,
+  MISSION_RULES,
   type MissionRules,
   type SendError,
   type SendFleet,
@@ -149,6 +150,12 @@ const planets = fc.option(
 );
 
 describe('the rules of every mission (contract)', () => {
+  it('has the rules of exactly the missions of the fleet form (#602)', () => {
+    expect(Object.keys(MISSION_RULES).sort()).toEqual(
+      Object.keys(MISSION).sort(),
+    );
+  });
+
   it('lists the missions of the folders, the first one preselected', () => {
     expect(RULES.map(([m]) => m)).toEqual([
       'attack',
@@ -192,6 +199,15 @@ describe('the rules of every mission (contract)', () => {
     expect(isFleet({ mission: 'nope' as Mission })).toBe(false);
   });
 
+  it('names the attacks on their way and where the protection lapses at a hold, in the rules (#582)', () => {
+    const having = (fact: 'hostile' | 'lapsesAtHold') =>
+      RULES.filter(([, r]) => r[fact] === true)
+        .map(([m]) => m)
+        .sort();
+    expect(having('hostile')).toEqual(['attack', 'missile', 'moonbreak']);
+    expect(having('lapsesAtHold')).toEqual(['attack', 'spy']);
+  });
+
   it.each(RULES)('%s: has exactly the typed fields', (m, rules) => {
     // `launch` is only set where a mission does not start as a fleet (#54),
     // `maxStay` where it stays at its target (#93).
@@ -205,8 +221,11 @@ describe('the rules of every mission (contract)', () => {
       ...(rules.remembered === undefined ? [] : ['remembered']),
       // `withoutShips` is set by the spy only (F12 of #214).
       ...(rules.withoutShips === undefined ? [] : ['withoutShips']),
-      // `offered` is set by the Wache stellen only (#440).
-      ...(rules.offered === undefined ? [] : ['offered']),
+      // `switch` is set by the Wache stellen only (#440, #579).
+      ...(rules.switch === undefined ? [] : ['switch']),
+      // `hostile` and `lapsesAtHold` are facts of a few missions (#582).
+      ...(rules.hostile === undefined ? [] : ['hostile']),
+      ...(rules.lapsesAtHold === undefined ? [] : ['lapsesAtHold']),
     ];
     expect(Object.keys(rules).sort(), m).toEqual(fields.sort());
     expect(TARGETS, m).toContain(rules.target);

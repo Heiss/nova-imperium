@@ -192,6 +192,18 @@ export interface MissionRules {
    */
   readonly remembered?: true;
   /**
+   * Whether the fleet is an attack on its way, of which the card „Achtung“
+   * warns the target (#189, D5): the Sturmangriff, the Mondbruch and the
+   * missiles; a spy, a transport or a holding fleet is none. Missing: no.
+   */
+  readonly hostile?: true;
+  /**
+   * Whether the noob protection lapses where a fleet of a third player holds
+   * (#440, owner, 2026-11-27, 281b): the Sturmangriff and the
+   * Auspex-Erkundung; the Mondbruch and the missiles keep it. Missing: no.
+   */
+  readonly lapsesAtHold?: true;
+  /**
    * The most hours the fleet stays at the target before it flies home, from
    * the research of its owner and the hours per level of the round, which the
    * player chooses at the send (the expeditions, #93). Without it the fleet
@@ -199,13 +211,19 @@ export interface MissionRules {
    */
   readonly maxStay?: (research: Levels, hoursPerLevel: number) => number;
   /**
-   * Whether the mission is offered in the round (#440: „Wache stellen“ is a
-   * switch of the round), with the refusal of a launch while it is not, in
-   * the words of the mission. Missing: always.
+   * The switch of the round that offers the mission (#440: „Wache stellen“;
+   * owner, 2026-12-01, #579): its name in the round settings and the
+   * refusal of a launch while it is off, in the words of the mission.
+   * Missing: always offered. A module exports it as `switch`.
    */
-  readonly offered?: {
-    readonly open: (round: RoundRules) => boolean;
-    readonly refusal: string;
+  readonly switch?: {
+    readonly name: string;
+    readonly off: string;
+    /**
+     * Whether it is on in a round: the `isOn` of its `switchSetting`, given
+     * by the mission, so the core of the missions imports no registry.
+     */
+    readonly isOn: (round: RoundRules) => boolean;
   };
   /**
    * The refusal of a launch without ships when it is not the general
@@ -224,6 +242,11 @@ const INDEX: readonly (readonly [Mission, MissionRules])[] = MISSIONS;
 const ORDERED = [...INDEX].sort(([, a], [, b]) => a.order - b.order);
 
 const BY_NAME: ReadonlyMap<string, MissionRules> = new Map(INDEX);
+
+/** The rules of every mission by its name, for a name the type already checked. */
+export const MISSION_RULES = Object.fromEntries(INDEX) as Readonly<
+  Record<Mission, MissionRules>
+>;
 
 /** The rules of a mission; undefined for a name that is no mission. */
 export const missionRules = (m: string): MissionRules | undefined =>
@@ -298,7 +321,6 @@ const OTHER: Partial<Record<TargetKind, SendError>> = {
   ally: 'notAlly',
 };
 
-/** The kinds that fly to a foreign planet, which the noob protection keeps. */
 /**
  * The kinds of target the noob protection keeps from a player: a foreign
  * one. A Halten (`ally`) is no longer one (#440, 238c): a hold at a weak host
@@ -381,7 +403,7 @@ export function fitError(
 ): SendError | undefined {
   if (target.moon && NEVER_MOON.includes(rules.target)) return 'moonTarget';
   // A mission the round switched off is not offered (#440).
-  if (rules.offered && target.round && !rules.offered.open(target.round))
+  if (rules.switch && target.round && !rules.switch.isOn(target.round))
     return 'notOffered';
   return rules.target === 'debris'
     ? debrisError(target)

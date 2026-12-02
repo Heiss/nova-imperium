@@ -1,4 +1,8 @@
-import type { AchievementState } from '../../core/achievements.ts';
+import {
+  achievementsOn,
+  type AchievementState,
+  dailyOn,
+} from '../../core/achievements.ts';
 import {
   achievementOf,
   claimError,
@@ -8,25 +12,30 @@ import {
 } from '../../core/reward-checks.ts';
 import type { RoundRules } from '../../core/round.ts';
 import {
+  counted,
   dailyReward,
+  leftOut,
   medianOutput,
   playerOutputs,
+  rewardDayOf,
   roundDay,
 } from '../../core/daily-reward.ts';
 import { production } from '../../core/economy.ts';
 import { settle, settleR } from '../../core/settle.ts';
 import type { Cost, Levels, Planet } from '../../core/types.ts';
+import type { RewardDay } from '../db/repos/daily-reward-days.ts';
 import type { User } from '../db/repos/players.ts';
 import type { Handler } from './actions.ts';
 import { fail, universe, type Ctx } from './context.ts';
 
+import { pointsMap } from './points.ts';
 import { roundRules, roundStart } from './round.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 import type { StateShape } from '../../core/state/achievements.ts';
 import type { RoundReset } from '../db/round-reset.ts';
 
-const DAY = 86_400_000;
-const dayOf = (ctx: Ctx): number => Math.floor(ctx.now() / DAY);
+// The day of the reward changes at 00:05 UTC (#479): the streak and the claim.
+const dayOf = (ctx: Ctx): number => rewardDayOf(ctx.now());
 
 interface Daily {
   streak: number;
@@ -44,10 +53,14 @@ function recordDay(ctx: Ctx, uid: string, day: number): Daily {
     WHERE excluded.last_day > last_day
   `,
   ).run(uid, day);
-  return db
-    .prepare('SELECT streak, claimed_day FROM daily_rewards WHERE user_id = ?')
-    .get(uid) as Daily;
+  return storedDay(ctx, uid)!;
 }
+
+/** The streak as it stands, without counting the day; none before the first visit. */
+const storedDay = (ctx: Ctx, uid: string): Daily | undefined =>
+  ctx.db
+    .prepare('SELECT streak, claimed_day FROM daily_rewards WHERE user_id = ?')
+    .get(uid) as Daily | undefined;
 
 function progressOf(ctx: Ctx, uid: string): Record<string, number> {
   const rows = ctx.db
@@ -89,38 +102,116 @@ function settledPlanet(ctx: Ctx, uid: string): Planet | null {
 }
 
 /**
- * The median hourly production of all players (#220): per player the sum of
- * all their planets and moons as they produce now, then the median of each
- * resource over every account that owns a planet.
+ * The median hourly production of the players (#220) at `now`: per player
+ * the sum of all their planets and moons as they produce now, then the
+ * median of each resource over every account that owns a planet, without
+ * the weakest `weakest` % by their exact total points (#479).
  */
-function medianProduction(ctx: Ctx): Cost {
+function medianProduction(ctx: Ctx, weakest: number): Omit<RewardDay, 'day'> {
   const now = ctx.now();
+  const planets = ctx.planets.all();
+  // Nobody owns a planet: nothing to count, and nothing to fix.
+  if (!planets.length)
+    return { median: [0, 0, 0], at: now, counted: 0, leftOut: 0, weakest };
   const u = universe(ctx);
   const owners = new Map(ctx.players.all().map((x) => [x.id, x]));
-  const planets = ctx.planets.all().map((p) => {
-    // Every planet has an owner (foreign key of the database).
-    const owner = owners.get(p.owner)!;
-    const research = settleR(owner, now).research;
-    const { m, c, d } = production(settle(p, now, u, owner), u, research);
-    return { owner: p.owner, m, c, d };
-  });
-  return medianOutput(playerOutputs(planets));
-}
-
-/** The day of the round and its reward now, and tomorrow's at the same production. */
-function rewardNow(ctx: Ctx): { day: number; reward: Cost; next: Cost } {
-  const day = roundDay(roundStart(ctx), ctx.now());
-  const output = medianProduction(ctx);
+  // Counted are the accounts that own a planet (every planet has an owner,
+  // the foreign key of the database).
+  const holders = [...new Set(planets.map((p) => p.owner))].map((id) =>
+    owners.get(id)!,
+  );
+  const kept = new Set(
+    counted(holders, weakest ? pointsMap(ctx) : {}, weakest).map((x) => x.id),
+  );
+  const outputs = planets
+    .filter((p) => kept.has(p.owner))
+    .map((p) => {
+      const owner = owners.get(p.owner)!;
+      const research = settleR(owner, now).research;
+      const { m, c, d } = production(settle(p, now, u, owner), u, research);
+      return { owner: p.owner, m, c, d };
+    });
   return {
-    day,
-    reward: dailyReward(output, day),
-    next: dailyReward(output, day + 1),
+    median: medianOutput(playerOutputs(outputs)),
+    at: now,
+    counted: kept.size,
+    leftOut: leftOut(holders.length, weakest),
+    weakest,
   };
 }
 
-function dailyState(ctx: Ctx, uid: string): AchievementState['daily'] {
+/**
+ * The median of today's reward, fixed once (#479): the first caller of the
+ * day, the clock at or after 00:05 UTC or a reader, computes and stores it;
+ * every other reads it. A restart keeps it. A universe in which no account
+ * owns a planet yet fixes nothing ([V]): its median of nothing would hold
+ * for the whole day, also for the first players who join.
+ */
+function fixedMedian(ctx: Ctx): RewardDay {
   const day = dayOf(ctx);
-  const daily = recordDay(ctx, uid, day);
+  const stored = ctx.rewardDays.get(day);
+  if (stored) return stored;
+  const found = {
+    day,
+    ...medianProduction(ctx, roundRules(ctx).dailyWeakest),
+  };
+  return found.counted ? ctx.rewardDays.fix(found) : found;
+}
+
+/** The day of the round and its reward now, and tomorrow's at the same median. */
+function rewardNow(ctx: Ctx): {
+  day: number;
+  reward: Cost;
+  next: Cost;
+  weakest: number;
+} {
+  const day = roundDay(roundStart(ctx), ctx.now());
+  const fixed = fixedMedian(ctx);
+  return {
+    day,
+    reward: dailyReward(fixed.median, day),
+    next: dailyReward(fixed.median, day + 1),
+    weakest: fixed.weakest,
+  };
+}
+
+/** The last try of the clock to fix a median, per database. */
+const tried = new WeakMap<object, number>();
+
+/** While a day is not fixed (nobody owns a planet), the clock tries at most this often ([V]). */
+const RETRY_MS = 60_000;
+
+/**
+ * The clock fixes the median at its first beat of the day (#479), with daily
+ * rewards on. A beat of a fixed day reads one row; an unfixed day is tried
+ * at most once a minute, so a beat every second stays cheap.
+ */
+export function dailyBeat(ctx: Ctx): void {
+  const now = ctx.now();
+  if (ctx.rewardDays.get(rewardDayOf(now))) return;
+  const last = tried.get(ctx.db);
+  if (last !== undefined && now - last < RETRY_MS && now >= last) return;
+  tried.set(ctx.db, now);
+  if (roundRules(ctx).daily) ctx.tx(() => fixedMedian(ctx));
+}
+
+/**
+ * The daily reward of the player: while it is on, today counts for the
+ * streak; switched off, the streak stays as it stands and none is counted
+ * (owner, 2026-12-01, #579).
+ */
+function dailyState(
+  live: Ctx,
+  uid: string,
+  on: boolean,
+): AchievementState['daily'] {
+  // One timestamp for the day, the streak and the reward (#556, 7), as in
+  // claimDailyReward: a state at UTC midnight shows one day throughout.
+  const at = live.now();
+  const ctx: Ctx = { ...live, now: () => at };
+  const day = dayOf(ctx);
+  const daily = on ? recordDay(ctx, uid, day) : storedDay(ctx, uid);
+  if (!daily) return null;
   return {
     streak: daily.streak,
     claimed: daily.claimed_day === day,
@@ -134,20 +225,20 @@ export function achievementState(
   rules: RoundRules = roundRules(ctx),
 ): AchievementState {
   return ctx.tx(() => {
-    const progress = rules.achievements
+    // Switched off, the progress is kept as it stands and not counted on;
+    // the claims and the streak stay (owner, 2026-12-01, #579).
+    const progress = achievementsOn(rules)
       ? recordProgress(ctx, u, settledPlanet(ctx, u.id))
-      : {};
-    const rows = rules.achievements
-      ? (ctx.db
-          .prepare(
-            'SELECT achievement_id FROM achievement_claims WHERE user_id = ?',
-          )
-          .all(u.id) as { achievement_id: string }[])
-      : [];
+      : progressOf(ctx, u.id);
+    const rows = ctx.db
+      .prepare(
+        'SELECT achievement_id FROM achievement_claims WHERE user_id = ?',
+      )
+      .all(u.id) as { achievement_id: string }[];
     return {
       progress,
       claimed: rows.map((row) => row.achievement_id),
-      daily: rules.daily ? dailyState(ctx, u.id) : null,
+      daily: dailyState(ctx, u.id, dailyOn(rules)),
     };
   });
 }
@@ -159,9 +250,12 @@ function credit(ctx: Ctx, p: Planet, reward: Cost): void {
   ctx.planets.save(p);
 }
 
+/** The refusals of the switches (#214; the dispatcher, #579). */
+const ACHIEVEMENTS_OFF = 'Achievements sind in dieser Runde deaktiviert.';
+const DAILY_OFF = 'Tagesbelohnungen sind in dieser Runde deaktiviert.';
+
 /** The refusals of `claimError` (#214). */
 const CLAIM_ERROR: Readonly<Record<ClaimError, string>> = {
-  off: 'Achievements sind in dieser Runde deaktiviert.',
   unknown: 'Unbekanntes Achievement.',
   planet: 'Du brauchst einen Planeten.',
   open: 'Dieses Achievement ist noch offen.',
@@ -169,18 +263,16 @@ const CLAIM_ERROR: Readonly<Record<ClaimError, string>> = {
 
 /** The refusals of `dailyError` (#214). */
 const DAILY_ERROR: Readonly<Record<DailyError, string>> = {
-  off: 'Tagesbelohnungen sind in dieser Runde deaktiviert.',
   planet: 'Du brauchst einen Planeten.',
 };
 
 const claimAchievement: Handler<'claimAchievement'> = (ctx, u, data) => {
   // Gathered in the order of the checks: the planet only for a known
-  // achievement in a round with achievements, the progress only with it.
-  const on = roundRules(ctx).achievements;
-  const achievement = on ? achievementOf(data.id) : undefined;
+  // achievement, the progress only with it; the switch came first (#579).
+  const achievement = achievementOf(data.id);
   const p = achievement ? settledPlanet(ctx, u.id) : null;
   const progress = p ? recordProgress(ctx, u, p) : {};
-  const error = claimError(on, achievement, p !== null, progress);
+  const error = claimError(achievement, p !== null, progress);
   if (error) fail(CLAIM_ERROR[error]);
   const insert = ctx.db
     .prepare('INSERT OR IGNORE INTO achievement_claims VALUES (?, ?)')
@@ -195,9 +287,8 @@ export const claimDailyReward: Handler<'claimDailyReward'> = (live, u) => {
   // midnight does not record one day and credit the next one's reward.
   const at = live.now();
   const ctx: Ctx = { ...live, now: () => at };
-  const on = roundRules(ctx).daily;
-  const p = on ? settledPlanet(ctx, u.id) : null;
-  const error = dailyError(on, p !== null);
+  const p = settledPlanet(ctx, u.id);
+  const error = dailyError(p !== null);
   if (error) fail(DAILY_ERROR[error]);
   const day = dayOf(ctx);
   recordDay(ctx, u.id, day);
@@ -235,6 +326,15 @@ export function recordAchievementAction(
 
 export const serverFeature = {
   actions: { claimAchievement, claimDailyReward },
+  // Two switches of the round, one for each action (#214, #579).
+  switch: [
+    {
+      name: 'achievements',
+      off: ACHIEVEMENTS_OFF,
+      actions: ['claimAchievement'],
+    },
+    { name: 'daily', off: DAILY_OFF, actions: ['claimDailyReward'] },
+  ],
   state: {
     order: 130,
     keys: ['achievements'],

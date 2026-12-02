@@ -42,7 +42,6 @@ export interface ClientCtx {
   ) => Promise<boolean>;
   /** Shows the HTML or the component in the dialog; the empty string closes it. */
   modal: (content: string | Dialog) => void;
-  /** Shows a view with its address and renders it. */
   /** Shows a view; `values` are its address parameters in the order it declares them (#379). */
   go: (
     view: string,
@@ -53,7 +52,6 @@ export interface ClientCtx {
   render: (fresh?: boolean) => void;
   /** Calls the server; a refusal throws an error with the server's words. */
   api: (url: string, body?: unknown) => Promise<Record<string, unknown>>;
-  /** Shows a note that goes away by itself; `err` for a refusal. */
   /** `err`: true for an error message, or the error itself (its call is named). */
   toast: (msg: string, err?: boolean | Error) => void;
   /** Sets the value of an input, when it is there. */

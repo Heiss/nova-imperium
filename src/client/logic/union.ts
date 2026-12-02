@@ -20,7 +20,7 @@ import {
 import { flightMs } from '../../core/flight.ts';
 import type { Levels, Universe } from '../../core/types.ts';
 import type { V } from '../views/common.ts';
-import { coords, dt } from './format.ts';
+import { coords, dt, esc } from './format.ts';
 import { nameOf } from './game.ts';
 import type { ClientFleet, GameState, UnionState } from './types.ts';
 
@@ -255,7 +255,7 @@ export const unionSpeed = (pct: number): string =>
  */
 export const unionArrivalLine = (join: UnionJoin): string =>
   'refusal' in join
-    ? `<span class="bad">${join.refusal}</span>`
+    ? `<span class="bad">${esc(join.refusal)}</span>`
     : `${dt(join.arr)} / ${dt(join.arr + join.ms)} <span class="dim">(Verband: ${join.start === undefined ? `Geschwindigkeit ${unionSpeed(join.pct)}` : laterPart(join.start, join.pct)})</span>`;
 
 /** The words of a later start in the arrival line (#478) [V]: „Start am …, 50 %“. */

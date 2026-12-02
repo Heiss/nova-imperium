@@ -359,10 +359,15 @@ describe('passkey list and removal', () => {
       { id: 'new', created: 20 },
     ]);
     for (const id of [undefined, 7, 'theirs', 'missing'])
-      expect(() => removePasskey(ctx, user, id)).toThrow(
+      expect(() => removePasskey(ctx, user, id, 'secret1')).toThrow(
         new GameError('Passkey nicht gefunden.'),
       );
-    removePasskey(ctx, user, 'old');
+    // Removing asks for the password as adding does (#619).
+    for (const password of ['wrong', undefined, 7])
+      expect(() => removePasskey(ctx, user, 'old', password)).toThrow(
+        new GameError('Das bisherige Passwort ist falsch.'),
+      );
+    removePasskey(ctx, user, 'old', 'secret1');
     expect(passkeysOf(ctx, user)).toEqual([{ id: 'new', created: 20 }]);
     expect(passkeysOf(ctx, other)).toHaveLength(1);
   });

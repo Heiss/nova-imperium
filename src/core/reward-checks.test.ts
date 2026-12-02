@@ -105,12 +105,10 @@ describe('achievementOf', () => {
 
 /** The first failed check, written as the list of the server. */
 function expectedClaim(
-  on: boolean,
   known: boolean,
   planet: boolean,
   value: number,
 ): string | null {
-  if (!on) return 'off';
   if (!known) return 'unknown';
   if (!planet) return 'planet';
   return value < item.target ? 'open' : null;
@@ -120,15 +118,13 @@ describe('claimError', () => {
   const at = { 'buildings:metal': 5 };
   const below = { 'buildings:metal': 4 };
 
-  it('answers each code in the order of the server', () => {
-    expect(claimError(false, undefined, false, {})).toBe('off');
-    expect(claimError(false, item, true, at)).toBe('off');
-    expect(claimError(true, undefined, false, {})).toBe('unknown');
-    expect(claimError(true, undefined, true, at)).toBe('unknown');
-    expect(claimError(true, item, false, at)).toBe('planet');
-    expect(claimError(true, item, true, below)).toBe('open');
-    expect(claimError(true, item, true, {})).toBe('open');
-    expect(claimError(true, item, true, at)).toBeNull();
+  it('answers each code in the order of the server; the switch refuses before (#579)', () => {
+    expect(claimError(undefined, false, {})).toBe('unknown');
+    expect(claimError(undefined, true, at)).toBe('unknown');
+    expect(claimError(item, false, at)).toBe('planet');
+    expect(claimError(item, true, below)).toBe('open');
+    expect(claimError(item, true, {})).toBe('open');
+    expect(claimError(item, true, at)).toBeNull();
   });
 
   it('names the first failed check of any inputs', () => {
@@ -136,14 +132,13 @@ describe('claimError', () => {
       fc.property(
         fc.boolean(),
         fc.boolean(),
-        fc.boolean(),
         fc.nat(10),
-        (on, known, planet, value) => {
+        (known, planet, value) => {
           const progress = { 'buildings:metal': value };
-          const expected = expectedClaim(on, known, planet, value);
-          expect(
-            claimError(on, known ? item : undefined, planet, progress),
-          ).toBe(expected);
+          const expected = expectedClaim(known, planet, value);
+          expect(claimError(known ? item : undefined, planet, progress)).toBe(
+            expected,
+          );
         },
       ),
     );
@@ -151,10 +146,8 @@ describe('claimError', () => {
 });
 
 describe('dailyError', () => {
-  it('refuses off first, then without a planet', () => {
-    expect(dailyError(false, false)).toBe('off');
-    expect(dailyError(false, true)).toBe('off');
-    expect(dailyError(true, false)).toBe('planet');
-    expect(dailyError(true, true)).toBeNull();
+  it('refuses without a planet; the switch refuses before (#579)', () => {
+    expect(dailyError(false)).toBe('planet');
+    expect(dailyError(true)).toBeNull();
   });
 });

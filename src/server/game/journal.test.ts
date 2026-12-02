@@ -313,6 +313,64 @@ describe('the guard: every action and every input field is classified', () => {
     );
     expect([...new Set(missing)]).toEqual([]);
   });
+
+  /**
+   * The fields the handler of `type` reads from an empty input before it
+   * refuses, as an admin in a guild of their own with a planet: at least the
+   * first field each action checks. Only the password is given (the one of
+   * the test accounts), so the abandon action gets past it.
+   */
+  function readsOf(type: string): string[] {
+    const ctx = testCtx();
+    const u = addUser(ctx, 'Anna', { admin: true });
+    addPlanet(ctx, u.id);
+    runAction(ctx, u.id, { type: 'createGuild', tag: 'OR', name: 'Outer Rim' });
+    const read = new Set<string>();
+    const d = new Proxy<Record<string, unknown>>(
+      { type, password: 'secret1' },
+      {
+        get(target, key) {
+          if (typeof key === 'string' && key !== 'type') read.add(key);
+          return Reflect.get(target, key) as unknown;
+        },
+      },
+    );
+    try {
+      ACTIONS[type]!(ctx, ctx.players.get(u.id)!, d);
+    } catch {
+      // Refused: what it read until then counts.
+    }
+    return [...read];
+  }
+
+  // Deliberately never stored: the password of the abandon action (#224).
+  const NEVER_STORED = new Set(['password']);
+
+  it.each(Object.keys(ACTIONS))(
+    '%s: every field its handler reads is in its own journal rule (#582)',
+    (type) => {
+      const spec = INPUT[type as keyof typeof INPUT];
+      const unlisted = readsOf(type).filter(
+        (field) =>
+          spec !== 'scalars' &&
+          !NEVER_STORED.has(field) &&
+          !Object.hasOwn(spec, field),
+      );
+      expect(unlisted).toEqual([]);
+    },
+  );
+
+  it('reads a field of the input in every action whose rule lists one', () => {
+    const silent = Object.keys(ACTIONS).filter((type) => {
+      const spec = INPUT[type as keyof typeof INPUT];
+      return (
+        spec !== 'scalars' &&
+        Object.keys(spec).length > 0 &&
+        !readsOf(type).some((field) => Object.hasOwn(spec, field))
+      );
+    });
+    expect(silent).toEqual([]);
+  });
 });
 
 describe('one event per arrival and return', () => {

@@ -66,6 +66,42 @@ describe('the settings of the tab „Automatisierung“ (#468)', () => {
     });
   });
 
+  it('refuse an empty field, a blank, no value and a text that is no whole number, per key (review of #501)', () => {
+    const fine = Object.fromEntries(
+      BOT_SETTINGS.map((s) => [s.key, String(s.def)]),
+    );
+    for (const s of BOT_SETTINGS)
+      for (const bad of [
+        '',
+        ' ',
+        null,
+        undefined,
+        'abc',
+        '1e1',
+        '0x1',
+        '1.5',
+        '+1',
+        '--1',
+        true,
+      ])
+        expect(
+          botSettingsErrors({ ...fine, [s.key]: bad }),
+          `${s.key} = ${JSON.stringify(bad)}`,
+        ).toEqual([`${s.label}: ganze Zahl von ${s.min} bis ${s.max}.`]);
+    // A whole number as a number or as digits, blanks around them allowed.
+    for (const ok of [
+      String(BOT_SETTINGS[0]!.def),
+      ` ${BOT_SETTINGS[0]!.def} `,
+      BOT_SETTINGS[0]!.def,
+    ])
+      expect(
+        botSettingsErrors({ ...fine, [BOT_SETTINGS[0]!.key]: ok }),
+      ).toEqual([]);
+    expect(botSettingsErrors({ ...fine, botLightGap: '-1' })).toEqual([
+      'Leichte Bremse: Mindestabstand (s): ganze Zahl von 0 bis 60.',
+    ]);
+  });
+
   it('refuse every value out of its range, in their order, and take the edges', () => {
     expect(botSettingsErrors(DEFAULTS)).toEqual([]);
     expect(

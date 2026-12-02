@@ -5,7 +5,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { withoutExplain } from '../test/explain.ts';
-import { planet } from '../test/fixtures.ts';
+import { planet, roundDefaults } from '../test/fixtures.ts';
 import { buildErrors } from './economy-checks.ts';
 import {
   DAILY_LIMIT,
@@ -58,7 +58,6 @@ import {
   roundValues,
 } from './round.ts';
 import { DEFAULT_UNIVERSE, liveSpecs, universeErrors } from './universe.ts';
-import { roundDefaults } from '../test/fixtures.ts';
 import { priceChanged, rateText } from './market-text.ts';
 
 /** The base terms of an exchange at level 1: 500 per 1,000, the base price, a fee of 10 %. */
@@ -195,10 +194,12 @@ describe('the settings of the round (#283, #310, X1)', () => {
         min: 0,
         max: 1,
         def: 1,
+        // „An“/„Aus“ and marked as a switch since #579 (switchSetting).
         choices: [
-          { value: 1, label: 'Ja' },
-          { value: 0, label: 'Nein' },
+          { value: 1, label: 'An' },
+          { value: 0, label: 'Aus' },
         ],
+        onOff: true,
       },
       {
         ...ratio,
@@ -361,8 +362,8 @@ describe('the settings of the round (#283, #310, X1)', () => {
       max: 1,
       def: 1,
       choices: [
-        { value: 1, label: 'Ja' },
-        { value: 0, label: 'Nein' },
+        { value: 1, label: 'An' },
+        { value: 0, label: 'Aus' },
       ],
     });
   });

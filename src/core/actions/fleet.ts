@@ -32,6 +32,21 @@ export interface FleetOrder {
 }
 
 export const actionInputs = {
-  send: input<FleetOrder>(),
-  recall: input<{ id: Attr }>(),
+  send: input<FleetOrder>({
+    kind: 'change',
+    journal: {
+      planet: 'keep',
+      mission: 'keep',
+      to: 'keep',
+      ships: 'keep',
+      cargo: 'keep',
+      cargoAll: 'keep',
+      pct: 'keep',
+      hold: 'keep',
+      stay: 'keep',
+      union: 'keep',
+      plan: 'keep',
+    },
+  }),
+  recall: input<{ id: Attr }>({ kind: 'change', journal: { id: 'keep' } }),
 };

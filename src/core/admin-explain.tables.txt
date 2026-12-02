@@ -112,7 +112,7 @@ Kreuzzugs-Kartografie Stufe 9: längste Haltezeit | 9 Std. 0 Min. | 81 Std. 0 Mi
 Kreuzzugs-Kartografie Stufe 16: längste Haltezeit | 16 Std. 0 Min. | 144 Std. 0 Min. | 256 Std. 0 Min. | 384 Std. 0 Min. | 16 Std. 0 Min.
 
 ## roundExpeditionSpeed
-Haltezeit durch das Universums-Tempo teilen | Nein | Ja | Nein (jetzt)
+Haltezeit durch das Universums-Tempo teilen | Aus | An | Aus (jetzt)
 Kreuzzugs-Kartografie Stufe 1: längste Haltezeit | 1 Std. 0 Min. | 12 Min. 0 Sek. | 1 Std. 0 Min.
 Kreuzzugs-Kartografie Stufe 4: längste Haltezeit | 4 Std. 0 Min. | 48 Min. 0 Sek. | 4 Std. 0 Min.
 Kreuzzugs-Kartografie Stufe 9: längste Haltezeit | 9 Std. 0 Min. | 1 Std. 48 Min. | 9 Std. 0 Min.
