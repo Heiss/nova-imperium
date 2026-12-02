@@ -11,6 +11,7 @@ import {
   optionsPage,
 } from './options.ts';
 import { archive, forgetArchive } from './round-archive.ts';
+import { inGuild } from './delete-account.ts';
 
 const NOW = Date.UTC(2026, 10, 19, 12, 0);
 
@@ -116,6 +117,16 @@ describe('the page „Optionen“', () => {
       optionsPage(view({ ui: { view: 'help', passwordMinLength: 12 } }))
         .passwordMinLength,
     ).toBe(12);
+  });
+});
+
+describe('whether the player is in a guild, for „Account löschen“ (#597)', () => {
+  it('is true for a member only', () => {
+    expect(inGuild({ guilds: { own: { status: 'member' } } })).toBe(true);
+    expect(inGuild({ guilds: { own: { status: 'pending' } } })).toBe(false);
+    expect(inGuild({ guilds: { own: null } })).toBe(false);
+    expect(inGuild({ guilds: null })).toBe(false);
+    expect(inGuild({})).toBe(false);
   });
 });
 
