@@ -3,17 +3,20 @@
 // logout-all`, `password-link`, `errors export` and `audit export`. Each one
 // is audited as `source: operator`; no secret (token, code) is in an entry.
 import {
+  closeSync,
+  fstatSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCommand } from './commands.ts';
+import { moderate } from './game/moderation.ts';
 import { addUser, testConfig, testCtx } from './test-helpers.ts';
 
 let dir: string;
@@ -57,6 +60,16 @@ function setup() {
       detail: JSON.parse(e.detail) as Record<string, unknown>,
     }));
   return { ctx, out, err, exec, audit };
+}
+
+/** The permission bits and the content of a file, from one open descriptor (no gap between the look and the read). */
+function mine(file: string): { mode: number; bytes: Buffer } {
+  const fd = openSync(file, 'r');
+  try {
+    return { mode: fstatSync(fd).mode & 0o777, bytes: readFileSync(fd) };
+  } finally {
+    closeSync(fd);
+  }
 }
 
 describe('`nova user show <name>`', () => {
@@ -179,6 +192,77 @@ describe('`nova user suspend|unsuspend <name>`', () => {
   });
 });
 
+describe('the reason of `nova user suspend` is cleaned and limited as the panel does (review of #636)', () => {
+  const INPUTS: [string, string][] = [
+    ['a right-to-left override', 'Spam\u202eevil'],
+    ['zero-width and soft hyphen', 'a\u200bb\u00adc\u2060d'],
+    ['a control character', 'Zeile\u0000eins\u001f'],
+    ['too long', 'x'.repeat(500)],
+    ['spaces around', '   Spam im Chat   '],
+  ];
+
+  /** What the panel stores for this reason (moderation.ts). */
+  function panel(reason: string): string | undefined {
+    const s = setup();
+    const entry = { category: 'admin.write', action: 'ban' } as never;
+    moderate(
+      s.ctx,
+      s.ctx.players.get('u_Boss')!,
+      { player: 'u_Anna', reason, hours: 1 },
+      entry,
+    );
+    return s.ctx.admin.suspension('u_Anna', s.ctx.now())?.reason;
+  }
+
+  it.each(INPUTS)(
+    'stores the same reason as the panel: %s',
+    async (_name, input) => {
+      const s = setup();
+      expect(await s.exec('user', 'suspend', 'Anna', '1', input)).toBe(0);
+      const stored = s.ctx.admin.suspension('u_Anna', s.ctx.now())?.reason;
+      expect(stored).toBe(panel(input));
+      for (const bad of [
+        '\u202e',
+        '\u200b',
+        '\u00ad',
+        '\u2060',
+        '\u0000',
+        '\u001f',
+      ])
+        expect(stored, bad).not.toContain(bad);
+      expect(stored!.length).toBeLessThanOrEqual(200);
+      // The audit entry holds the cleaned reason too.
+      expect(s.audit()[0]!.detail.reason).toBe(stored);
+    },
+  );
+
+  it('cleans the words of the command line the same way', async () => {
+    const s = setup();
+    await s.exec(
+      'user',
+      'suspend',
+      'Anna',
+      '1',
+      'Spam\u202e',
+      'im',
+      'Chat\u200b',
+    );
+    expect(s.ctx.admin.suspension('u_Anna', s.ctx.now())?.reason).toBe(
+      'Spam im Chat',
+    );
+  });
+
+  it('refuses a reason that is empty after cleaning, as the panel does', async () => {
+    const s = setup();
+    expect(await s.exec('user', 'suspend', 'Anna', '1', '\u200b\u202e')).toBe(
+      1,
+    );
+    expect(s.ctx.admin.suspension('u_Anna', s.ctx.now())).toBeUndefined();
+    expect(() => panel('\u200b\u202e')).toThrow('Bitte einen Grund angeben.');
+    expect(s.audit()).toEqual([]);
+  });
+});
+
 describe('`nova user logout-all <name>`', () => {
   it('ends every session and sign-in under way, and says how many', async () => {
     const s = setup();
@@ -261,8 +345,9 @@ describe('`nova errors export` and `nova audit export`', () => {
     expect(name).toBe('nova-imperium-fehler-2026-11-25-2026-12-02.zip');
     const file = path.join(dir, 'exports', name!);
     expect(s.out).toEqual([`Export written: ${file}`]);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(Object.keys(unzipSync(readFileSync(file))).sort()).toEqual([
+    const written = mine(file);
+    expect(written.mode).toBe(0o600);
+    expect(Object.keys(unzipSync(written.bytes)).sort()).toEqual([
       'audit.jsonl',
       'errors.jsonl',
       'reports.jsonl',
@@ -289,7 +374,8 @@ describe('`nova errors export` and `nova audit export`', () => {
     expect(await s.exec('audit', 'export')).toBe(0);
     const [name] = listed();
     expect(name).toBe('nova-imperium-audit-2026-11-25-2026-12-02.jsonl');
-    const lines = readFileSync(path.join(dir, 'exports', name!), 'utf8')
+    const lines = mine(path.join(dir, 'exports', name!))
+      .bytes.toString('utf8')
       .trim()
       .split('\n')
       .map((l) => JSON.parse(l) as Record<string, unknown>);

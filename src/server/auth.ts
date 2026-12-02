@@ -199,7 +199,15 @@ export function login(ctx: Ctx, name: unknown, password: unknown): User {
 
 // ----- sessions -----
 
-export function startSession(ctx: Ctx, cfg: Config, uid: string): string {
+/** A session without „angemeldet bleiben“ ends on the server after this long (#619) [V]. */
+const SHORT_SESSION = 12 * 3_600_000;
+
+export function startSession(
+  ctx: Ctx,
+  cfg: Config,
+  uid: string,
+  remember = true,
+): string {
   ensureActive(ctx, uid);
   // A login sets activity on the main planet (#229).
   recordActivity(ctx, ctx.players.get(uid)!, 'login');
@@ -207,7 +215,7 @@ export function startSession(ctx: Ctx, cfg: Config, uid: string): string {
   ctx.players.addSession(
     hashToken(token),
     uid,
-    ctx.now() + cfg.sessionDays * DAY,
+    ctx.now() + (remember ? cfg.sessionDays * DAY : SHORT_SESSION),
   );
   return token;
 }

@@ -15,7 +15,10 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
 * **[E]** Settings from `.env` (`docker/init-env.sh` creates it from
   `.env.example`), secrets from files in `secrets/` as Compose secrets.
 * **[E]** The SMTP password reaches the game only through the secret file;
-  `compose.yaml` passes no `SMTP_PASSWORD` variable.
+  `compose.yaml` passes no `SMTP_PASSWORD` variable. **[E]** The key of the
+  data (`secrets/data_key`, `NOVA_DATA_KEY_FILE`, #620) is a secret file too,
+  made once by `docker/init-env.sh`, never overwritten, never in `/data`.
+* **[E]** Every image of the Compose files and the Dockerfile is pinned by its digest (#622, owner, 2026-12-01), the game itself excepted (the operator picks its version by tag); `src/test/image-pins.test.ts` is the gate and Renovate (`docker:pinDigests`) keeps the digests current, also the alpine of the backup commands in `docs/operations.md`.
 * **[E]** The database lives in the volume `data` and survives restarts,
   updates and reboots. The CI restarts the stack and logs in again to check it.
 * **[E]** `compose.demo.yaml` adds Mailpit for the demo and the CI;

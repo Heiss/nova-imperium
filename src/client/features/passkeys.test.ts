@@ -80,6 +80,20 @@ describe('removing a passkey', () => {
     expect(ctx.api).not.toHaveBeenCalled();
   });
 
+  it('asks for the password first, in the field of the form, and sends nothing without it (#619)', async () => {
+    vi.stubGlobal('document', {
+      querySelector: (sel: string) =>
+        sel === '#passkey-password' ? { value: '' } : null,
+    });
+    const ctx = fakeCtx();
+    await clientFeature.acts(ctx).removePasskey({ id: 'k0' });
+    expect(ctx.toast).toHaveBeenCalledWith(
+      'Zum Entfernen bitte zuerst das Passwort in das Feld „Passwort für neuen Passkey“ eingeben.',
+    );
+    expect(confirm).not.toHaveBeenCalled();
+    expect(ctx.api).not.toHaveBeenCalled();
+  });
+
   it('removes it and lists the rest', async () => {
     const api = vi.fn(async (url: string) =>
       url === '/api/passkeys/list' ? { keys: [] } : {},
@@ -87,6 +101,7 @@ describe('removing a passkey', () => {
     await clientFeature.acts(fakeCtx({ api })).removePasskey({ id: 'k0' });
     expect(api).toHaveBeenNthCalledWith(1, '/api/passkeys/remove', {
       id: 'k0',
+      password: 'geheim',
     });
     expect(api).toHaveBeenNthCalledWith(2, '/api/passkeys/list', {});
   });

@@ -1,6 +1,7 @@
 // What the game logic needs from outside: the repositories with their unit of
 // work, the clock, chance and ids. Tests pass a fixed clock and a seeded
 // generator.
+import { noVault, type Vault } from '../data-key.ts';
 import { randomBytes } from 'node:crypto';
 import type { Rng } from '../../core/battle.ts';
 import type { Coords, Resources, Universe } from '../../core/types.ts';
@@ -19,13 +20,15 @@ export interface Ctx extends Repositories {
   now: () => number;
   rng: Rng;
   id: () => string;
+  /** Seals the secrets of the database (#620). */
+  vault: Vault;
 }
 
 const randomId = (): string => randomBytes(9).toString('base64url');
 
 export function createCtx(
   store: Store,
-  over: Partial<Pick<Ctx, 'now' | 'rng' | 'id'>> = {},
+  over: Partial<Pick<Ctx, 'now' | 'rng' | 'id' | 'vault'>> = {},
 ): Ctx {
   const ctx: Ctx = {
     ...store.repos,
@@ -34,6 +37,7 @@ export function createCtx(
     now: Date.now,
     rng: Math.random,
     id: randomId,
+    vault: noVault,
     ...over,
   };
   // The places and reports note what they commit for the journal of the round (#235).
@@ -57,9 +61,18 @@ export const int = (v: unknown, lo: number, hi: number): number =>
 // what follows), the zero-width and invisible characters and the soft hyphen
 // (they hide a difference between two names) and the line and paragraph
 // separators (a name is one line).
-const CONTROL =
-  // eslint-disable-next-line no-control-regex
-  /[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g;
+// The class (inside `[]`) of what no text keeps besides the C0 controls: the
+// C1 controls, the soft hyphen, the zero-width, directional and separator
+// characters. The error log takes it too (`UNSEEN`, #626): one place.
+const UNSEEN_CLASS =
+  '\\u007f-\\u009f\\u00ad\\u200b-\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff';
+const CONTROL = new RegExp(`[\\u0000-\\u001f${UNSEEN_CLASS}]`, 'g');
+/**
+ * The characters no text keeps besides the C0 controls, for a text that treats
+ * those on its own (the error log, #626). Only for `String.replace`: the flag
+ * `g` makes `test` and `exec` carry `lastIndex` from one call to the next.
+ */
+export const UNSEEN = new RegExp(`[${UNSEEN_CLASS}]`, 'g');
 /** A text without control, bidirectional and invisible characters, trimmed. */
 export const clean = (v: unknown): string =>
   String(v ?? '')

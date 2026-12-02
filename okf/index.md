@@ -83,6 +83,7 @@ okf_version: "0.2"
 * [Branching and release](/ops/branching-release.md) - pull requests with changelog fragments, CI Gate, release pull request, CalVer tags, hotfixes, Renovate
 * [v3](/ops/v3.md) - the foundation to main in normal releases, the features on a v3 branch released together, test features in the admin panel (#351)
 * [Release loop](/ops/loop.md) - `/loop` with `.claude/loop.md`: plan with the owner, clarify, build, make the release ready, keep it ready until the owner merges it, stop
+* [Pilot "Map the fog"](/ops/fog-pilot.md) - larger features: map the unknowns before „Geklärt“, slice by verifiable behaviour, audit the decisions made while building; worked example: the attack union
 * [Briefs for subagents](/ops/subagent-briefs.md) - what a task for a building subagent contains, the rules to state every time, and what went wrong before
 * [Languages](/ops/language.md) - development in English, game interface in German
 * [Defaults stay inside](/ops/defaults.md) - a fresh instance is closed and talks to nobody

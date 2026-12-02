@@ -1,4 +1,6 @@
 // Entry point of the operator command `nova` (see commands.ts).
+import './private-files.ts';
+import { createVault } from './data-key.ts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,7 +46,7 @@ const operated = await operatorCommand(
 );
 if (operated !== null) process.exit(operated);
 const db = openDatabase(databaseFile(config));
-const ctx = createCtx(new Store(db));
+const ctx = createCtx(new Store(db), { vault: createVault(config.dataKey) });
 const mailer = config.smtp ? createMailer(config.smtp) : null;
 const code = await runCommand(ctx, config, mailer, args, {
   out: (l) => console.log(l),

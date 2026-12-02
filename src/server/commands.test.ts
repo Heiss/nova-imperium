@@ -74,6 +74,22 @@ describe('operator commands', () => {
     ]);
   });
 
+  it('lists the names of guilds like those of players, with „guild“ in front (#626)', async () => {
+    const r = run(['names']);
+    addUser(r.ctx, 'Ben');
+    addUser(r.ctx, 'Cleo');
+    r.ctx.guilds.create('g1', 'AA', 'Outer Rim', '', 'u_Anna');
+    r.ctx.guilds.create('g2', 'BB', 'ＯＵＴＥＲ ＲＩＭ', '', 'u_Ben');
+    r.ctx.guilds.create('g3', 'CC', 'Gil\u200bde', '', 'u_Cleo');
+    expect(await r.exec()).toBe(0);
+    expect(r.out).toEqual([
+      [
+        'guild hidden characters: Gil\\u{200b}de',
+        'guild same name: Outer Rim = ＯＵＴＥＲ ＲＩＭ',
+      ].join('\n'),
+    ]);
+  });
+
   it('name an unknown player', async () => {
     const r = run(['admin', 'Bob']);
     expect(await r.exec()).toBe(1);

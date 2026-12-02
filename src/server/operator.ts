@@ -7,7 +7,7 @@
 // with a note.
 import { chmodSync, mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import type { Config } from './config.ts';
+import { type Config, SETTINGS } from './config.ts';
 import {
   type Db,
   openExisting,
@@ -31,6 +31,8 @@ export interface Host {
   fetch: (url: string) => Promise<{ ok: boolean }>;
   readFile: (file: string) => string;
   now: () => number;
+  /** How long a write waits for a busy database, in ms (5000 by default). */
+  busyMs?: number;
 }
 
 const secret = (value: string | undefined): string => (value ? 'set' : 'unset');
@@ -46,36 +48,37 @@ const NO_MAIL = {
   from: '',
 };
 
-/** The mail settings, secrets only as set or unset. */
-function mailLines(smtp: Config['smtp']): string[] {
-  const m = smtp ?? NO_MAIL;
-  return [
-    `SMTP_HOST=${m.host}`,
-    `SMTP_PORT=${m.port}`,
-    `SMTP_TLS=${m.tls}`,
-    `SMTP_USERNAME=${secret(m.username)}`,
-    `SMTP_PASSWORD=${secret(m.password)}`,
-    `MAIL_FROM=${m.from}`,
-  ];
-}
+/**
+ * What `nova config check` prints for each name of `SETTINGS`: the value of
+ * the setting, a secret only as set or unset. The names come from
+ * `SETTINGS` (config.ts), so a setting that is added there and has no entry
+ * here prints `?`, and a test fails.
+ */
+const VALUES: Readonly<Record<string, (cfg: Config) => string | number>> = {
+  NOVA_PUBLIC_URL: (c) => c.publicUrl,
+  NOVA_HOST: (c) => c.host,
+  NOVA_DATA_DIR: (c) => c.dataDir,
+  NOVA_TRUST_PROXY: (c) => flag(c.trustProxy),
+  NOVA_EMAIL_LOGIN_CODES: (c) => flag(c.emailLoginCodes),
+  NOVA_WEB_PUSH: (c) => flag(c.webPush),
+  NOVA_PORT: (c) => c.port,
+  NOVA_SESSION_DAYS: (c) => c.sessionDays,
+  NOVA_PASSWORD_MIN_LENGTH: (c) => c.passwordMinLength,
+  NOVA_INVITE_DAYS: (c) => c.inviteDays,
+  NOVA_RATE_LIMIT_ATTEMPTS: (c) => c.rateLimitAttempts,
+  NOVA_RATE_LIMIT_MINUTES: (c) => c.rateLimitMinutes,
+  SMTP_HOST: (c) => (c.smtp ?? NO_MAIL).host,
+  SMTP_PORT: (c) => (c.smtp ?? NO_MAIL).port,
+  SMTP_TLS: (c) => (c.smtp ?? NO_MAIL).tls,
+  SMTP_USERNAME: (c) => secret((c.smtp ?? NO_MAIL).username),
+  SMTP_PASSWORD: (c) => secret((c.smtp ?? NO_MAIL).password),
+  MAIL_FROM: (c) => (c.smtp ?? NO_MAIL).from,
+  NOVA_DATA_KEY: (c) => secret(c.dataKey.length ? 'key' : ''),
+};
 
-/** The effective settings of the server. */
+/** The effective settings of the server, in the order of `SETTINGS`. */
 function configLines(cfg: Config): string[] {
-  return [
-    `NOVA_PUBLIC_URL=${cfg.publicUrl}`,
-    `NOVA_HOST=${cfg.host}`,
-    `NOVA_PORT=${cfg.port}`,
-    `NOVA_DATA_DIR=${cfg.dataDir}`,
-    `NOVA_TRUST_PROXY=${flag(cfg.trustProxy)}`,
-    `NOVA_EMAIL_LOGIN_CODES=${flag(cfg.emailLoginCodes)}`,
-    `NOVA_WEB_PUSH=${flag(cfg.webPush)}`,
-    `NOVA_SESSION_DAYS=${cfg.sessionDays}`,
-    `NOVA_PASSWORD_MIN_LENGTH=${cfg.passwordMinLength}`,
-    `NOVA_INVITE_DAYS=${cfg.inviteDays}`,
-    `NOVA_RATE_LIMIT_ATTEMPTS=${cfg.rateLimitAttempts}`,
-    `NOVA_RATE_LIMIT_MINUTES=${cfg.rateLimitMinutes}`,
-    ...mailLines(cfg.smtp),
-  ];
+  return SETTINGS.map((name) => `${name}=${VALUES[name]?.(cfg) ?? '?'}`);
 }
 
 async function health(
@@ -105,7 +108,11 @@ async function health(
   }
 }
 
-/** The audit entry of an operator command; a database that cannot take it is told, not stopped. */
+/**
+ * The audit entry of an operator command. A database that is busy (the server
+ * writes) is waited for; a database without the audit table (too old) and any
+ * other failure are told with their own reason, the command itself has run.
+ */
 function audit(
   file: string,
   action: string,
@@ -113,9 +120,18 @@ function audit(
   o: Output,
   host: Host,
 ): void {
+  const unaudited = (why: string): void =>
+    o.err(`The command ran, but it is not audited: ${why}`);
   let db: Db | undefined;
   try {
     db = openExisting(file, false);
+    db.pragma(`busy_timeout = ${host.busyMs ?? 5000}`);
+    const table = db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'audit_events'",
+      )
+      .get();
+    if (!table) return unaudited('the database has no audit table.');
     db.prepare(
       `INSERT INTO audit_events (time, actor, category, action, outcome, target, request_id, detail)
        VALUES (?, NULL, 'admin.read', ?, 'ok', NULL, NULL, ?)`,
@@ -124,10 +140,8 @@ function audit(
       action,
       JSON.stringify({ source: 'operator', ...detail }),
     );
-  } catch {
-    o.err(
-      'The command ran, but it is not audited: the database has no audit table.',
-    );
+  } catch (e) {
+    unaudited(`${(e as Error).message}.`);
   } finally {
     db?.close();
   }
@@ -140,14 +154,15 @@ function backup(db: Db, dataDir: string, o: Output, host: Host): number {
   const dir = path.join(dataDir, 'backups');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const target = path.join(dir, `nova-${stamp(host.now())}.sqlite`);
+  // No look at the file first: `VACUUM INTO` refuses an existing target itself,
+  // and a check before it would leave a gap between the look and the write.
   try {
-    statSync(target);
+    db.prepare('VACUUM INTO ?').run(target);
+  } catch (e) {
+    if (!/already exists/i.test((e as Error).message)) throw e;
     o.err(`A backup of this second exists: ${target}.`);
     return 1;
-  } catch {
-    // Not there: the way is free.
   }
-  db.prepare('VACUUM INTO ?').run(target);
   // Private whatever the umask of the process is (#622).
   chmodSync(target, 0o600);
   verifyBackup(
