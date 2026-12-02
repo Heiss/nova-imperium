@@ -102,6 +102,15 @@ docker compose start app
 
 Keep `.env` and `secrets/` in your own backup as well; they are not in Git.
 
+**The data key** (`secrets/data_key`) seals the TOTP secrets, the push keys and
+the auth secrets of the push devices in the database. Back it up **apart from
+the data**: whoever has both can read the secrets, and without it they are
+lost (players then set up the authenticator app again and the browsers
+subscribe to push again). `docker/init-env.sh` makes it once and never
+overwrites it; do not replace it on a server that has data. An older backup
+(also the automatic `nova.sqlite.vN.bak`) from before the key was used still
+holds those secrets in plain text: delete it when it is not needed.
+
 ## Releases
 
 A release is the merge of the release pull request „Release <version>“. It

@@ -1,5 +1,7 @@
 // Starts the game: database, HTTP server and the background clock that lands
 // fleets and removes old sessions while nobody is online.
+import { createVault } from './data-key.ts';
+import { sealStoredSecrets } from './seal-stored.ts';
 import {
   createServer,
   type IncomingMessage,
@@ -241,7 +243,10 @@ function openGame(
   log: NonNullable<StartOptions['log']>,
 ) {
   const db = openDatabase(file);
-  const ctx = createCtx(new Store(db));
+  const ctx = createCtx(new Store(db), { vault: createVault(o.cfg.dataKey) });
+  // What an older server stored plain is sealed now (#620).
+  const sealed = sealStoredSecrets(ctx);
+  if (sealed) log(`Sealed ${sealed} stored secrets with the data key.`);
   const news = o.news ?? { version: null, versions: [] };
   const told = announceUpdate(ctx, news);
   if (told) log(`Told ${told} players about version ${news.version}.`);

@@ -47,6 +47,7 @@ describe('server start', () => {
         NOVA_DATA_DIR: dir,
         // No SMTP here; the mail code is on by default (94b, #401).
         NOVA_EMAIL_LOGIN_CODES: '0',
+        NOVA_DATA_KEY: Buffer.alloc(32, 7).toString('base64'),
       },
     });
     const exited = new Promise((r) => child.once('exit', r));
@@ -74,5 +75,26 @@ describe('server start', () => {
     expect(stderr).toContain('did not migrate; the database is unchanged');
     expect(stdout).not.toContain('listens on');
     expect(hash(file)).toBe(before);
+  });
+
+  it('refuses to start without the key file of the data and says how to make it (#620)', async () => {
+    const child = spawn(process.execPath, ['src/server/main.ts'], {
+      env: {
+        ...process.env,
+        NOVA_PUBLIC_URL: 'http://localhost:8098',
+        NOVA_PORT: '8098',
+        NOVA_HOST: '127.0.0.1',
+        NOVA_DATA_DIR: dir,
+        NOVA_EMAIL_LOGIN_CODES: '0',
+        NOVA_DATA_KEY: '',
+        NOVA_DATA_KEY_FILE: '',
+      },
+    });
+    let stderr = '';
+    child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
+    const code = await new Promise((r) => child.once('exit', r));
+    expect(code).toBe(1);
+    expect(stderr).toContain('NOVA_DATA_KEY_FILE is required.');
+    expect(stderr).toContain('openssl rand -base64 32 > secrets/data_key');
   });
 });
