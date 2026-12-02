@@ -16,9 +16,3 @@ export function planetNameError(name: string): PlanetNameError | null {
   if (!name) return 'empty';
   return name.length > MAX_PLANET_NAME ? 'long' : null;
 }
-
-/** The refusals of a name, the same on the server and in the browser. */
-export const PLANET_NAME_ERROR: Record<PlanetNameError, string> = {
-  empty: 'Bitte einen Namen eingeben.',
-  long: `Der Name darf höchstens ${MAX_PLANET_NAME} Zeichen haben.`,
-};

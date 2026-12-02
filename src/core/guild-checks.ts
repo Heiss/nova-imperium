@@ -49,17 +49,6 @@ export interface GuildProfile {
 /** A refused profile: the tag, the name, the text, or tag or name taken. */
 export type ProfileError = 'tag' | 'name' | 'text' | 'taken';
 
-/**
- * The refusals of a profile (#68), by its codes; the server and the form of
- * the guild show the same words (#581).
- */
-export const PROFILE_ERROR: Record<ProfileError, string> = {
-  tag: `Das Kürzel braucht ${MIN_GUILD_TAG} bis ${MAX_GUILD_TAG} Buchstaben oder Ziffern.`,
-  name: `Der Gildenname braucht ${MIN_GUILD_NAME} bis ${MAX_GUILD_NAME} Zeichen.`,
-  text: `Der Gildentext darf höchstens ${MAX_GUILD_TEXT.toLocaleString('de-DE')} Zeichen haben.`,
-  taken: 'Das Kürzel oder der Name ist schon vergeben.',
-};
-
 /** The profile of a guild as typed: the tag in upper case, all trimmed. */
 export const typedProfile = (typed: {
   tag: unknown;

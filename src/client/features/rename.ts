@@ -1,10 +1,7 @@
 // „Umbenennen“ of the shown planet or moon: the button opens a dialog with
 // the name, its button sends it.
-import {
-  MAX_PLANET_NAME,
-  PLANET_NAME_ERROR,
-  planetNameError,
-} from '../../core/planet-name.ts';
+import { MAX_PLANET_NAME, planetNameError } from '../../core/planet-name.ts';
+import { PLANET_NAME_ERROR } from '../../core/planet-name-texts.ts';
 import { val } from '../dom.ts';
 import { esc } from '../logic/format.ts';
 import { client } from '../logic/state.svelte.ts';

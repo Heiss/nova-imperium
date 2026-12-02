@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import * as auth from './auth.ts';
 import { addUser, testConfig, testCtx } from './test-helpers.ts';
 import { fast, HOSTILE, sameOn } from '../test/redos.ts';
-import { PLANET_NAME_ERROR } from '../core/planet-name.ts';
-import { PLAYER_NAME_ERROR } from '../core/player-name.ts';
+import { PLANET_NAME_ERROR } from '../core/planet-name-texts.ts';
+import { PLAYER_NAME_ERROR } from '../core/player-name-texts.ts';
 
 const cfg = testConfig();
 const DAY = 86400000;

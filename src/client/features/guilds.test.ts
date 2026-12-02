@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_GUILD_NAME, PROFILE_ERROR } from '../../core/guild-checks.ts';
+import { MAX_GUILD_NAME } from '../../core/guild-checks.ts';
+import { PROFILE_ERROR } from '../../core/guild-checks-texts.ts';
 import { forgetForms } from '../logic/form-state.svelte.ts';
 import { guildForm } from '../logic/guild-form.svelte.ts';
 import { client } from '../logic/state.svelte.ts';

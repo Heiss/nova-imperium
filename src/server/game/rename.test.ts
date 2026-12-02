@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLANET_NAME_ERROR } from '../../core/planet-name.ts';
+import { PLANET_NAME_ERROR } from '../../core/planet-name-texts.ts';
 import { addPlanet, addUser, testCtx } from '../test-helpers.ts';
 import { rename } from './actions.ts';
 

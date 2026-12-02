@@ -4,8 +4,10 @@
 // ändern“ of the options (the same call as the new password). The screens are
 // views/Auth.svelte; what the steps remember between two screens is
 // logic/login.ts.
-import { PLANET_NAME_ERROR, planetNameError } from '../../core/planet-name.ts';
-import { PLAYER_NAME_ERROR, playerNameError } from '../../core/player-name.ts';
+import { planetNameError } from '../../core/planet-name.ts';
+import { PLANET_NAME_ERROR } from '../../core/planet-name-texts.ts';
+import { playerNameError } from '../../core/player-name.ts';
+import { PLAYER_NAME_ERROR } from '../../core/player-name-texts.ts';
 import { $, val } from '../dom.ts';
 import { coords } from '../logic/format.ts';
 import { homeSystem, login } from '../logic/login.ts';

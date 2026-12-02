@@ -51,28 +51,23 @@ const isNumber = (node: ts.Expression): boolean =>
     node.operator === ts.SyntaxKind.MinusToken &&
     ts.isNumericLiteral(node.operand));
 
-/** The bounds written as numbers in the calls of `str` and `int` of a script. */
-export function countCalls(code: string): number {
-  const source = ts.createSourceFile(
-    'file.ts',
-    code,
-    ts.ScriptTarget.Latest,
-    false,
-    ts.ScriptKind.TS,
-  );
-  let n = 0;
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      BOUNDED.has(node.expression.text)
-    )
-      n += node.arguments.slice(1).filter(isNumber).length;
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return n;
+/** The bounds written as numbers in the calls of `str` and `int` below a node. */
+function boundsBelow(node: ts.Node): number {
+  let total =
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    BOUNDED.has(node.expression.text)
+      ? node.arguments.slice(1).filter(isNumber).length
+      : 0;
+  ts.forEachChild(node, (child) => {
+    total += boundsBelow(child);
+  });
+  return total;
 }
+
+/** The bounds written as numbers in the calls of `str` and `int` of a script. */
+export const countCalls = (code: string): number =>
+  boundsBelow(ts.createSourceFile('bounds.ts', code, ts.ScriptTarget.Latest));
 
 /** The bounds written as numbers in a Svelte component. */
 export const countSvelte = (text: string): number =>

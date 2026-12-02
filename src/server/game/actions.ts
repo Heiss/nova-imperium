@@ -23,7 +23,8 @@ import {
 import { cancelOrder as takeOutOrder } from '../../core/cancel-order.ts';
 import { type ExplainMode, storedMode } from '../../core/explain.ts';
 import { isLevelMode, type LevelMode } from '../../core/level-overview.ts';
-import { PLANET_NAME_ERROR, planetNameError } from '../../core/planet-name.ts';
+import { planetNameError } from '../../core/planet-name.ts';
+import { PLANET_NAME_ERROR } from '../../core/planet-name-texts.ts';
 import {
   energyNeed,
   energyShort,

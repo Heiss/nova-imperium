@@ -102,6 +102,7 @@
     "src/test/image-pins.test.ts",
     "src/test/jsdoc-blocks.test.ts",
     "src/test/lint-options.test.ts",
+    "src/test/literal-bounds.test.ts",
     "src/test/mutation-changes.test.ts",
     "src/test/mutation-floorfile.test.ts",
     "src/test/mutation-floors.test.ts",

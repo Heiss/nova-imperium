@@ -2,11 +2,8 @@
 // server and the browser; a longer name is refused, not cut.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  MAX_PLANET_NAME,
-  PLANET_NAME_ERROR,
-  planetNameError,
-} from './planet-name.ts';
+import { MAX_PLANET_NAME, planetNameError } from './planet-name.ts';
+import { PLANET_NAME_ERROR } from './planet-name-texts.ts';
 
 describe('the name of a planet or moon (#581)', () => {
   it('refuses an empty and a too long name, takes one up to the limit', () => {

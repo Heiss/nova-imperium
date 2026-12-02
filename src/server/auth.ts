@@ -16,8 +16,10 @@ import { recordActivity } from './game/activity.ts';
 import { nameTaken } from './name-key.ts';
 import { ensureActive, suspension } from './game/moderation.ts';
 import { placePlanet } from './game/planets.ts';
-import { PLANET_NAME_ERROR, planetNameError } from '../core/planet-name.ts';
-import { PLAYER_NAME_ERROR, playerNameError } from '../core/player-name.ts';
+import { planetNameError } from '../core/planet-name.ts';
+import { PLANET_NAME_ERROR } from '../core/planet-name-texts.ts';
+import { playerNameError } from '../core/player-name.ts';
+import { PLAYER_NAME_ERROR } from '../core/player-name-texts.ts';
 
 const DAY = 86400000;
 

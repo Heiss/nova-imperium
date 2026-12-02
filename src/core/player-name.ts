@@ -18,9 +18,3 @@ export function playerNameError(name: string): PlayerNameError | null {
   if (name.length < MIN_PLAYER_NAME) return 'short';
   return name.length > MAX_PLAYER_NAME ? 'long' : null;
 }
-
-/** The refusals of a name, the same on the server and in the browser. */
-export const PLAYER_NAME_ERROR: Record<PlayerNameError, string> = {
-  short: `Der Name braucht mindestens ${MIN_PLAYER_NAME} Zeichen.`,
-  long: `Der Name darf höchstens ${MAX_PLAYER_NAME} Zeichen haben.`,
-};

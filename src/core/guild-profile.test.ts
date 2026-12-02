@@ -1,12 +1,8 @@
 // The texts of a refused guild profile and the profile as typed (#581): the
 // limits come from the constants, the words are the ones the server showed.
 import { describe, expect, it } from 'vitest';
-import {
-  MAX_GUILD_TEXT,
-  PROFILE_ERROR,
-  profileError,
-  typedProfile,
-} from './guild-checks.ts';
+import { MAX_GUILD_TEXT, profileError, typedProfile } from './guild-checks.ts';
+import { PROFILE_ERROR } from './guild-checks-texts.ts';
 
 describe('a guild profile (#581)', () => {
   it('words every refusal with the limits of the constants', () => {

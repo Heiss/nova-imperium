@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_PLANET_NAME, PLANET_NAME_ERROR } from '../../core/planet-name.ts';
+import { MAX_PLANET_NAME } from '../../core/planet-name.ts';
+import { PLANET_NAME_ERROR } from '../../core/planet-name-texts.ts';
 import { client } from '../logic/state.svelte.ts';
 import type { V } from '../views/common.ts';
 import { clientFeature } from './rename.ts';

@@ -8,12 +8,12 @@ import {
   createGuildError,
   leaveError,
   manageMemberError,
-  PROFILE_ERROR,
   reviewError,
   typedProfile,
   updateGuildError,
   type GuildProfile,
 } from '../../core/guild-checks.ts';
+import { PROFILE_ERROR } from '../../core/guild-checks-texts.ts';
 import type { Wire } from '../../core/actions.ts';
 import type { Handler } from './actions.ts';
 import type { Guild, GuildPlayer } from '../db/repos/guilds.ts';

@@ -1,5 +1,7 @@
-import { MAX_PLANET_NAME, PLANET_NAME_ERROR } from '../../core/planet-name.ts';
-import { MAX_PLAYER_NAME, PLAYER_NAME_ERROR } from '../../core/player-name.ts';
+import { MAX_PLANET_NAME } from '../../core/planet-name.ts';
+import { PLANET_NAME_ERROR } from '../../core/planet-name-texts.ts';
+import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
+import { PLAYER_NAME_ERROR } from '../../core/player-name-texts.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '../logic/login.ts';
 import { client } from '../logic/state.svelte.ts';

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_PLAYER_NAME,
   MIN_PLAYER_NAME,
-  PLAYER_NAME_ERROR,
   playerNameError,
 } from './player-name.ts';
+import { PLAYER_NAME_ERROR } from './player-name-texts.ts';
 
 describe('the name of a player (#581)', () => {
   it('takes names between the limits and refuses shorter and longer ones', () => {

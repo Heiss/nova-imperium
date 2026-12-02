@@ -3,11 +3,8 @@
 // of a guild; the forms of a guild, of a transfer and of a dissolution. The
 // chat and the buddy list of the members are in features/social.ts, the
 // markup in views/guilds.ts.
-import {
-  PROFILE_ERROR,
-  profileError,
-  typedProfile,
-} from '../../core/guild-checks.ts';
+import { profileError, typedProfile } from '../../core/guild-checks.ts';
+import { PROFILE_ERROR } from '../../core/guild-checks-texts.ts';
 import { $, byId, keepChatScroll, val } from '../dom.ts';
 import { sameSignIn } from '../logic/guild-chat.ts';
 import { guildForm } from '../logic/guild-form.svelte.ts';
