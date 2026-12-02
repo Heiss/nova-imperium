@@ -32,7 +32,7 @@ export interface Contact {
 }
 
 /** A contact as stored: it has its row. */
-export type StoredContact = Contact & { id: number };
+type StoredContact = Contact & { id: number };
 
 /** The kinds of a case. */
 export type CaseKind = 'sharing' | 'multiple';
@@ -52,7 +52,7 @@ interface AccountCase {
 }
 
 /** A connection one of the two agreed to: it has the time. */
-export type AgreedConnection = SharedConnection & { agreed: number };
+type AgreedConnection = SharedConnection & { agreed: number };
 
 /** Two players who share a connection; `low` sorts before `high`. */
 export interface SharedConnection {
