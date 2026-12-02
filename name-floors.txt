@@ -120,14 +120,14 @@ e2e/sticky-header.spec.ts 15
 e2e/survey.spec.ts 14
 e2e/touch-targets.spec.ts 36
 e2e/trading-post-hidden.spec.ts 14
-e2e/union.spec.ts 36
+e2e/union.spec.ts 40
 e2e/vacation.spec.ts 11
 e2e/views-fresh.spec.ts 19
 e2e/views-kept.spec.ts 17
 eslint.config.js 2
 playwright.config.ts 7
 scripts/already-tested.ts 53
-scripts/budgets.ts 18
+scripts/budgets.ts 20
 scripts/changelog.ts 33
 scripts/e2e-shards.ts 21
 scripts/gen-features.ts 54
@@ -146,7 +146,7 @@ scripts/okf-log.ts 18
 scripts/os-coverage.ts 17
 scripts/planet-textures.ts 37
 scripts/power-table.ts 3
-scripts/ratchet.ts 2
+scripts/ratchet.ts 4
 scripts/security-hotfix.ts 49
 scripts/size-ratchet.ts 8
 scripts/source-check.ts 44
@@ -1215,7 +1215,7 @@ src/server/game/guilds.test.ts 129
 src/server/game/guilds.ts 54
 src/server/game/highscore.test.ts 111
 src/server/game/highscore.ts 1
-src/server/game/hold-rework.test.ts 172
+src/server/game/hold-rework.test.ts 173
 src/server/game/holding.test.ts 313
 src/server/game/holding.ts 61
 src/server/game/idle-queues.test.ts 59
@@ -1367,13 +1367,14 @@ src/test/already-tested.test.ts 33
 src/test/archive-frozen.ts 20
 src/test/auth-reference.test.ts 13
 src/test/boundaries.test.ts 4
-src/test/budgets.test.ts 11
+src/test/budgets.test.ts 12
 src/test/catalog-keys.test.ts 85
 src/test/catalog-list-reference.test.ts 184
 src/test/catalog-reference/states.ts 9
 src/test/changelog.test.ts 4
 src/test/ci-drafts.test.ts 5
 src/test/ci-release.test.ts 117
+src/test/clock-lint.test.ts 2
 src/test/comment-paths.test.ts 5
 src/test/comment-paths.ts 19
 src/test/cost-views-reference.test.ts 31
@@ -1385,6 +1386,7 @@ src/test/explain.ts 4
 src/test/feature-names.test.ts 12
 src/test/feature-switches.test.ts 34
 src/test/field-writes.test.ts 15
+src/test/fixed-clock.ts 1
 src/test/fixtures.ts 17
 src/test/fleet-reference.test.ts 132
 src/test/fleet-view.ts 1
@@ -1421,7 +1423,7 @@ src/test/market-view.ts 1
 src/test/markup.ts 25
 src/test/messages-reference.test.ts 49
 src/test/messages-view.ts 1
-src/test/migrations.ts 59
+src/test/migrations.ts 60
 src/test/mutation-changes.test.ts 19
 src/test/mutation-floors.test.ts 26
 src/test/mutation-gate.test.ts 24
@@ -1431,6 +1433,7 @@ src/test/mutation-partial.test.ts 77
 src/test/mutation-reuse.test.ts 58
 src/test/mutation-shards.property.test.ts 125
 src/test/mutation-shards.test.ts 97
+src/test/name-ratchet.test.ts 1
 src/test/naming.test.ts 29
 src/test/naming.ts 89
 src/test/needs-reference.test.ts 47
@@ -1444,7 +1447,7 @@ src/test/os-coverage.test.ts 3
 src/test/overview-reference.test.ts 127
 src/test/phone-css.test.ts 3
 src/test/power-table.test.ts 2
-src/test/ratchet.test.ts 2
+src/test/ratchet.test.ts 4
 src/test/redos.ts 3
 src/test/release-guards.test.ts 53
 src/test/release-metadata.test.ts 3
@@ -1464,7 +1467,7 @@ src/test/security-622.test.ts 7
 src/test/security-hotfix.test.ts 25
 src/test/seed-relocate.test.ts 40
 src/test/size-ratchet.test.ts 39
-src/test/source-check.test.ts 39
+src/test/source-check.test.ts 40
 src/test/statement-cache.ts 6
 src/test/trivy-gate.test.ts 9
 src/test/zip.ts 1
