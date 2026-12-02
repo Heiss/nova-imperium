@@ -50,7 +50,15 @@ describe('countsAsPlayAction', () => {
   });
 
   it('does not count an unknown name, however it is spelled', () => {
-    for (const name of ['unknown', '', 'toString', '__proto__', 'Build'])
+    for (const name of [
+      'unknown',
+      '',
+      'toString',
+      'constructor',
+      'hasOwnProperty',
+      '__proto__',
+      'Build',
+    ])
       expect(countsAsPlayAction(name), name).toBe(false);
   });
 });

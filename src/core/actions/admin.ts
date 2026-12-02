@@ -6,7 +6,7 @@ export const actionInputs = {
   /** The form sends the texts of its fields by key; the server reads numbers too. */
   settings: input<{
     settings: Readonly<Partial<Universe>> | Readonly<Record<string, string>>;
-  }>(),
+  }>({ kind: 'change', journal: { settings: 'keep' } }),
   /** The values of the settings of a round by name, groups nested (`roundRequest`); all optional. */
-  reset: input<Record<string, unknown>>(),
+  reset: input<Record<string, unknown>>({ kind: 'change', journal: 'scalars' }),
 };
