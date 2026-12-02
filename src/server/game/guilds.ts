@@ -1,4 +1,7 @@
-import type { Guild as PublicGuild } from '../../core/state/guilds.ts';
+import type {
+  Guild as PublicGuild,
+  StateShape,
+} from '../../core/state/guilds.ts';
 import { highscoreShows, SHOWS } from '../../core/highscore-categories.ts';
 import {
   applyError,
@@ -31,7 +34,6 @@ import {
   type Actor,
 } from './guild-ranks.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
-import type { StateShape } from '../../core/state/guilds.ts';
 
 const JOINED = 'Du hast bereits eine Gilde oder eine offene Bewerbung.';
 const NO_GUILD = 'Diese Gilde gibt es nicht.';

@@ -8,6 +8,7 @@
   // follows them, and features/market.ts reads them when „Tauschen“ sends and
   // writes the amount for „max“. The preview is MarketPreview.svelte (#337).
   import { RES_NAME, TRADED } from '../../core/market.ts';
+  import { MARKET_NAME } from '../../core/feature-names.ts';
   import type { Res } from '../../core/market.ts';
   import { chooseGive, draft } from '../logic/market-form.svelte.ts';
   import type { MarketPage } from '../logic/market-page.ts';
@@ -20,7 +21,7 @@
   const shown = $derived(fixed(draft));
 </script>
 
-<h2>Marktplatz</h2>
+<h2>{MARKET_NAME}</h2>
 {#if page.kind === 'notice'}
   <div class="notice">{page.text}</div>
 {:else}
