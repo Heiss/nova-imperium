@@ -114,6 +114,26 @@ gave `0`). Own pull request after #395 (98a).
   `changes/authenticator-app.md`.
 * **[E]** `src/server/http/login-code.ts` is a security file of
   `mutation-standard.json` (coordinator, 2026-11-25).
+* **[V]** Hardening of #619 (audit of 2026-12-01, marked [V] until the owner
+  confirms the numbers):
+  * Wrong codes of the second factor count per account in `login_failures`
+    (migration 20261201T2300-login-failures), not per sign-in: a new login
+    with the password does not reset them. The tenth within a day locks the
+    code login for 15 minutes: no new sign-in code, no code taken, „Zu viele
+    falsche Codes – die Anmeldung mit Code ist für 15 Minuten gesperrt.“; the
+    owner of the account gets a mail „Anmeldung mit Code gesperrt“. A right
+    code clears the count; failures older than a day count no more. The table
+    stays across rounds.
+  * „Authenticator-App zurücksetzen“ refuses an admin and the admin itself
+    as target, as moderation does; an admin's app is reset on the server.
+  * A session without „angemeldet bleiben“ ends on the server after 12 hours
+    (with it: the days of `NOVA_SESSION_DAYS`).
+  * The rate limit keeps at most 10 000 addresses; at the cap the windows that
+    are over go, then the oldest address.
+  * Removing a passkey asks for the password as adding one does; the page
+    takes it from the password field of the form above the list.
+  * The code of the app is compared with `timingSafeEqual`, every step of the
+    window, whatever fits.
 * **[E]** The data key (#620, owner, 2026-12-01): the TOTP secrets and the VAPID
   private key are sealed with AES-256-GCM under a key from the secret file
   `NOVA_DATA_KEY_FILE` (`secrets/data_key` in Compose, 32 random bytes as
