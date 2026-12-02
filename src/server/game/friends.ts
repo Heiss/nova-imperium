@@ -7,6 +7,7 @@
 import {
   type FriendAction,
   type FriendError,
+  type FriendLink,
   friendError,
   isOnline,
   relationOf,
@@ -100,11 +101,11 @@ export function friendState(
   ctx: Ctx,
   uid: string,
   recentMinutes: number,
+  links: readonly FriendLink[] = ctx.friends.links(uid),
 ): { list: FriendView[]; incoming: string[]; outgoing: string[] } {
   const names = new Map(ctx.players.all().map((p) => [p.id, p.name]));
   const byName = (a: string, b: string): number =>
     (names.get(a) ?? '').localeCompare(names.get(b) ?? '', 'de');
-  const links = ctx.friends.links(uid);
   const other = (from: string, to: string): string =>
     from === uid ? to : from;
   const ids = (keep: (from: string) => boolean): string[] =>
@@ -136,7 +137,7 @@ export const serverFeature = {
     keys: ['friends'],
     // The buddy list (#227): only the player's own friends and requests.
     build: (ctx, u, view) => ({
-      friends: friendState(ctx, u.id, view.limits.recent),
+      friends: friendState(ctx, u.id, view.limits.recent, view.friendLinks),
     }),
   } satisfies StatePart<StateShape>,
 } satisfies ServerFeature;

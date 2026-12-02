@@ -207,8 +207,7 @@ const playersOf: Build<'players'> = (ctx, u, view) => {
   // to everyone while the highscore shows something, and always the own one
   // and those of the friends, for the own row and the buddy list.
   const friends = new Set(
-    ctx.friends
-      .links(u.id)
+    view.friendLinks
       .filter((l) => l.status === 'friend')
       .map((l) => (l.from === u.id ? l.to : l.from)),
   );
@@ -349,6 +348,7 @@ export function stateFor(
     main,
     planet: requested?.owner === u.id ? requested : main.planet,
     places: ctx.planets.all(),
+    friendLinks: ctx.friends.links(u.id),
     // The stored pass, N times a day (#405), read once for the whole state.
     pts: scores.total,
     scores,
