@@ -7,3 +7,10 @@ allowBuilds:
   better-sqlite3: false
   esbuild: true
 engineStrict: true
+# Versions with a high or critical advisory are lifted to the patched one
+# (#622, owner, 2026-12-01: dev dependencies are audited from „high“ on); the
+# moderate qs advisories as it is a trivial patch bump. Remove an entry once
+# no dependency asks for the old range any more.
+overrides:
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
+  qs@<6.16.1: 6.16.1

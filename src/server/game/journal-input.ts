@@ -15,14 +15,18 @@
 // Not listed on purpose: passwords, codes, tokens, e-mail addresses (no action
 // takes a token or an e-mail address; the password of the abandon action of
 // #224 is the only secret), the guild tag typed to confirm a dissolution.
+import type { ActionName } from '../../core/actions.ts';
 import type { Ctx } from './context.ts';
 
 type Field = 'keep' | 'length' | 'seat' | 'seatByName';
 /** `scalars`: every field of the input that is a number or a switch (the rules of a round, the settings). */
 type Spec = Readonly<Record<string, Field>> | 'scalars';
 
-/** The input fields of every action, by action name; `{}` is an action without input. */
-export const INPUT: Readonly<Record<string, Spec>> = {
+/**
+ * The input fields of every action, by action name; `{}` is an action
+ * without input. Every action has its entry, checked by the compiler (#582).
+ */
+export const INPUT = {
   // The core game.
   build: { planet: 'keep', at: 'keep', key: 'keep' },
   cancelBuild: { planet: 'keep' },
@@ -125,7 +129,10 @@ export const INPUT: Readonly<Record<string, Spec>> = {
   endzeit: { minutes: 'keep' },
   closeRound: {},
   deleteRound: { round: 'keep' },
-};
+} as const satisfies Readonly<Record<ActionName, Spec>>;
+
+/** The entries by any name a request may carry. */
+const SPECS: Readonly<Record<string, Spec>> = INPUT;
 
 const MAX_TEXT = 64;
 const MAX_JSON = 400;
@@ -171,7 +178,7 @@ function storedField(
 }
 
 const specOf = (type: string): Spec =>
-  Object.hasOwn(INPUT, type) ? INPUT[type]! : {};
+  Object.hasOwn(SPECS, type) ? SPECS[type]! : {};
 
 /** The input of an action as the journal keeps it; the field `type` is the cause and not part of it. */
 /**

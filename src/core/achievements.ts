@@ -122,6 +122,9 @@ const REWARDS: RoundGroup = {
   legend: 'Belohnungen für die neue Runde',
 };
 
+/** The share of the weakest players left out of the median, in % (#479). */
+const DAILY_WEAKEST = { min: 0, max: 50, def: 10 } as const;
+
 const REWARDS_REFUSAL =
   'Bitte beide Belohnungseinstellungen für die neue Runde auswählen.';
 
@@ -162,6 +165,24 @@ export const roundSettings = [
     def: true,
     refusal: REWARDS_REFUSAL,
   },
+  {
+    // The weakest players by total points left out of the median (#479,
+    // owner, 2026-11-28: a round setting, 10 % by default; 0 to 50 and the
+    // texts are [V]). Live: a change applies from the next fixed day on.
+    kind: 'number',
+    key: 'roundDailyWeakest',
+    explain: {
+      text: 'Wie viel Prozent der Spieler mit den wenigsten Punkten (Gesamt) bei der mittleren Stundenproduktion der Tagesbelohnung nicht mitzählen, kaufmännisch gerundet. Sie erhalten die Belohnung trotzdem. Ohne Anteil zählen alle. Eine Änderung gilt ab dem nächsten Tag der Belohnung, wenn der Wert neu festgelegt wird.',
+    },
+    name: 'dailyWeakest',
+    label: 'Schwächste Spieler ohne Einfluss auf die Tagesbelohnung (%)',
+    order: 25,
+    min: DAILY_WEAKEST.min,
+    max: DAILY_WEAKEST.max,
+    def: DAILY_WEAKEST.def,
+    refusal: `Bitte für die schwächsten Spieler ohne Einfluss auf die Tagesbelohnung ${DAILY_WEAKEST.min} bis ${DAILY_WEAKEST.max} Prozent angeben.`,
+    live: true,
+  },
 ] as const satisfies readonly RoundSetting[];
 
 /**
@@ -179,7 +200,7 @@ export interface AchievementState {
   /**
    * The daily reward (#220): the shown streak, whether today's is claimed,
    * the day of the round, today's reward and tomorrow's at today's median
-   * production.
+   * production, fixed at 00:05 UTC (#479).
    */
   daily: {
     streak: number;
@@ -187,5 +208,7 @@ export interface AchievementState {
     day: number;
     reward: Cost;
     next: Cost;
+    /** The share of the weakest players the fixed median of the day left out, in % (#479). */
+    weakest: number;
   } | null;
 }

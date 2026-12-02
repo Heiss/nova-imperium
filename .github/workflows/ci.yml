@@ -52,7 +52,9 @@ on:
   pull_request:
     # labeled/unlabeled: the label "kein-changelog" changes the fragment
     # check.
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    # ready_for_review: a draft does not run CI (#606, owner,
+    # 2026-12-01); the loop marks the next pull request ready to run it.
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
   push:
     branches: [main, 'hotfix/**']
   # The merge queue of main (#553): the CI Gate of the group decides
@@ -82,6 +84,8 @@ jobs:
   # (#342).
   changes:
     name: Detect changes
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # checks: read for the check runs of the previous head (#167); actions
     # and pull-requests: read for the pull request and the run of a push
@@ -197,6 +201,8 @@ jobs:
           # 195a and 200a; output "nightly"). A push to hotfix/** runs the
           # complete run unless proven.
           if [ "$EVENT" = "push" ] || [ -z "$PR_BASE" ]; then
+            # A push to main runs none (#627); a push to hotfix/** keeps its
+            # complete run unless proven.
             mutation=true
             if [ "$EVENT" = "push" ] && [ "$BRANCH" = main ]; then mutation=nightly; fi
             {
@@ -273,7 +279,7 @@ jobs:
             esac
             # What can change the image, its start, the stack or the upgrade.
             case "$file" in
-              Dockerfile|.dockerignore|compose*.yaml|docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.node-version|scripts/gen-features.ts|scripts/static-qemu.sh) image=true ;;
+              Dockerfile|.dockerignore|compose*.yaml|docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.node-version|scripts/gen-features.ts|scripts/static-qemu.sh|scripts/os-coverage.ts) image=true ;;
               src/server/db/*|src/server/main.ts|src/server/server.ts|src/server/config.ts|src/server/cli.ts|src/server/maintenance.ts) image=true ;;
               .github/workflows/ci.yml) image=true ;;
             esac
@@ -283,65 +289,18 @@ jobs:
               okf/*|docs/*|website/*|scripts/okf-log.ts|.github/workflows/ci.yml|.github/workflows/pages.yml) site=true ;;
             esac
           done <<< "$files"
-          # The mutation jobs run when the changes touch a file of the mutate
-          # globs of stryker.config.json, a test file, the mutation
-          # configuration or the versions of Stryker, Vitest or TypeScript in
-          # the lockfile (scripts/mutation-changes.ts, owner, 2026-11-13,
-          # #146). A release pull request ran no mutation job above (#387).
-          # Every other pull request, one into a hotfix branch excepted, runs
-          # them for the changed files only, at any size (output "partial",
-          # scripts/mutation-partial.ts, owner, 2026-11-18, #309, and
-          # 2026-11-26, #370, 189a): the files of the mutate globs it changes
-          # and the source of each test file it changes, plus every file whose
-          # floor in mutation-floors.txt it adds, changes or removes, split
-          # into parts of about 12 files by the weights of the last complete
-          # run (190a). A change of the mutation configuration
-          # (stryker.config.json, vitest.config.ts, tsconfig.json,
-          # scripts/mutation-*.ts, mutation-standard.json) or of the test tool
-          # chain still runs everything ("true"); no such file means no
-          # mutation job ("false"). While the last nightly complete run on
-          # main (mutation.yml) is red or missing, a pull request into main
-          # that would run the partial run runs the complete run instead,
-          # until a nightly run is green again (194a via 197b,
-          # scripts/mutation-nightly.ts; every error of the lookup counts as
-          # missing).
+          # A pull request runs no mutation job (owner, 2026-12-01, #627):
+          # mutation runs only at night on main, complete (mutation.yml); a
+          # missed floor opens the issue „Mutation floor missed on main“,
+          # fixed first the next morning. This replaces the partial run of
+          # #309 and the complete run for a change of the mutation
+          # configuration; a pull request into a hotfix branch runs none
+          # either [V].
+          mutation=false
           mutation_files=
           mutation_plan=
           mutation_parts=
           mutation_nightly=
-          case "$PR_BASE_REF" in
-            hotfix/*) mutation=$(node scripts/mutation-changes.ts "$PR_BASE" "$HEAD_SHA") ;;
-            *)
-              partial=$(node scripts/mutation-partial.ts plan "$PR_BASE" "$HEAD_SHA")
-              case "$partial" in
-                true) mutation=true ;;
-                '[]') mutation=false ;;
-                *) mutation=partial; mutation_files=$partial ;;
-              esac
-              ;;
-          esac
-          if [ "$mutation" = partial ] && [ "$PR_BASE_REF" = main ]; then
-            nightly=$(node scripts/mutation-nightly.ts check)
-            mutation_nightly=$(sed -n 2p <<< "$nightly")
-            if [ "$(sed -n 1p <<< "$nightly")" != green ]; then
-              mutation=true
-              mutation_files=
-            fi
-          fi
-          if [ "$mutation" = partial ]; then
-            mutation_plan=$(MUTATION_FILES="$mutation_files" node scripts/mutation-partial.ts parts)
-            mutation_parts=$(MUTATION_PLAN="$mutation_plan" node scripts/mutation-shards.ts numbers)
-          fi
-          # A pull request into main whose newest head only merged main takes
-          # over the green mutation result of the head before (output
-          # "reuse", scripts/mutation-reuse.ts, owner, 2026-11-13, #167).
-          # $HEAD_SHA is the merge commit the CI tests, $PR_HEAD the head
-          # commit of the branch, on which the check runs are. A group of
-          # the merge queue takes over nothing: it is a tree of its own
-          # (#553).
-          if [ "$mutation" = true ] && [ "$PR_BASE_REF" = main ] && [ "$EVENT" = pull_request ]; then
-            mutation=$(node scripts/mutation-reuse.ts decide "$PR_BASE" "$HEAD_SHA" "$PR_HEAD")
-          fi
           {
             echo "code=$code"
             echo "image=$image"
@@ -362,7 +321,8 @@ jobs:
   # fragments must be well-formed (scripts/changelog.ts).
   fragments:
     name: Changelog fragments
-    if: github.event_name == 'pull_request'
+    # Not for a draft (#606).
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -765,17 +725,17 @@ jobs:
           package-manager-cache: false
       - name: The production setup is valid, and a missing value is named
         run: |
-          mkdir -p secrets && : > secrets/smtp_password
+          mkdir -p secrets && : > secrets/smtp_password && : > secrets/data_key
           NOVA_PUBLIC_URL=https://game.example.org docker compose --env-file /dev/null -f compose.yaml config -q
           if docker compose --env-file /dev/null -f compose.yaml config -q 2> missing.txt; then
             echo 'compose.yaml must require NOVA_PUBLIC_URL'; exit 1
           fi
           grep NOVA_PUBLIC_URL missing.txt
-          rm secrets/smtp_password
+          rm secrets/smtp_password secrets/data_key
       # The demo: Mailpit as the mail sink, COMPOSE_FILE with compose.demo.yaml.
       - run: docker/init-env.sh --demo
       - name: Make the demo secret readable by the container user
-        run: sudo chown 1000:1000 secrets/smtp_password
+        run: sudo chown 1000:1000 secrets/smtp_password secrets/data_key
       # Upgrade as on the server (owner, 2026-11-11): the last release writes
       # data, then the new image starts on the same volume.
       - name: Start the last release and write data
@@ -842,9 +802,60 @@ jobs:
           else
             node scripts/trivy-gate.ts trivy-image.json
           fi
-      - name: The image holds no compiler, package manager or tests
+      # The image has no shell (#594): its files are listed from outside, and
+      # `nova whoami` names the user it runs as.
+      - name: The image holds no shell, compiler, package manager or tests
         run: |
-          docker compose exec -T app sh -c '! command -v npm && ! command -v pnpm && ! command -v gcc && [ -z "$(find /app/src -name "*.test.ts")" ]'
+          docker export "$(docker compose ps -q app)" | tar -t > image-files.txt
+          if grep -E '(^|/)(sh|bash|dash|busybox|npm|npx|pnpm|corepack|gcc|cc|apt|apt-get|dpkg)$|\.test\.ts$' image-files.txt; then
+            echo '::error::The image holds a shell, a compiler, a package manager or a test.'; exit 1
+          fi
+          test "$(docker compose exec -T app nova whoami)" = 1000
+      # The libraries of the image have no package database to scan (#594 part
+      # 4b2): the `sbom` stage of the Dockerfile holds the dpkg entries of
+      # exactly the Debian packages that own them. Trivy makes the SBOM of
+      # it and scans the SBOM; the check names a library of the image that
+      # has no owner, an owner the SBOM lacks, or an SBOM without an
+      # operating system, which Trivy would scan to "no hole". Every hole with
+      # a fix blocks at the severity of the gate above, with no comparison to
+      # the base branch: the build installs Debian's updates and fails when
+      # any is held back, so no such hole stays unless Debian has no fix.
+      - name: SBOM of the OS libraries, and the Trivy gate on it
+        env:
+          SEVERITY: ${{ steps.gate.outputs.severity }}
+        run: |
+          docker build --target sbom --output type=local,dest=sbom-rootfs .
+          trivy() {
+            docker run --rm -v "$PWD:/out" \
+              aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb "$@"
+          }
+          trivy rootfs --format cyclonedx --output /out/sbom.cdx.json --no-progress /out/sbom-rootfs
+          node scripts/os-coverage.ts sbom-rootfs/shipped-files.txt image-files.txt sbom.cdx.json
+          trivy sbom --scanners vuln --severity "$SEVERITY" --ignore-unfixed --format json \
+            --output /out/trivy-os.json --no-progress /out/sbom.cdx.json
+          node scripts/trivy-gate.ts trivy-os.json
+      # What the image weighs, for the ratchet of #587: there is no measured
+      # value yet, so nothing is limited; the first runs write it down.
+      - name: Measurements of the image
+        run: |
+          image="ghcr.io/heiss/nova-imperium:$NOVA_VERSION"
+          {
+            echo "image bytes: $(docker image inspect --format '{{.Size}}' "$image")"
+            echo "layers: $(docker image inspect --format '{{len .RootFS.Layers}}' "$image")"
+            echo "files: $(grep -vc '/$' image-files.txt)"
+            echo "sbom packages: $(node -e "const s=JSON.parse(require('fs').readFileSync('sbom.cdx.json','utf8'));console.log((s.components??[]).filter((c)=>c.type!=='operating-system').length)")"
+            docker history --no-trunc --format '{{.Size}}\t{{.CreatedBy}}' "$image" | cut -c1-120
+          } | tee image-measures.txt
+          { echo '### Image'; echo '```'; cat image-measures.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-sbom
+          path: |
+            sbom.cdx.json
+            trivy-os.json
+            image-measures.txt
+            sbom-rootfs/shipped-files.txt
+          retention-days: 14
       - name: A wrong setting stops the start with a message
         run: |
           if docker compose run --rm --no-deps -e NOVA_SESSION_DAYS=0 app > wrong.txt 2>&1; then
@@ -873,7 +884,7 @@ jobs:
           export NOVA_QEMU
           docker compose down --volumes
           docker compose up --detach --no-build --wait
-          docker compose exec -T app sh -c 'tr "\0" " " < /proc/1/cmdline' | grep -q 'qemu-x86_64-static -cpu Denverton'
+          docker compose exec -T app nova health --cmdline | grep -q 'qemu-x86_64-static -cpu Denverton'
           docker/smoke.sh
       - name: Logs
         if: failure()
@@ -887,6 +898,8 @@ jobs:
   # documentation included.
   security:
     name: Secrets and dependencies
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -938,7 +951,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: No known high or critical holes in the production dependencies
-        run: pnpm audit --prod --audit-level high
+        run: pnpm audit --audit-level high
 
   # A migration on main is never removed or changed and keeps its ID;
   # existing databases would skip it silently. A new migration sorts after
@@ -951,6 +964,8 @@ jobs:
   # hotfix branch its own, and no new migration, O19). Runs for every change.
   migrations:
     name: Migrations append-only
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1008,6 +1023,8 @@ jobs:
   # Runs for every change, documentation included.
   workflows:
     name: Workflow lint
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1029,6 +1046,8 @@ jobs:
   # checked again.
   redos:
     name: ReDoS lint
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1053,6 +1072,8 @@ jobs:
   # CodeQL result of the exact commit, and a skipped job uploads none.
   codeql:
     name: CodeQL
+    # Not for a draft (#606).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     env:
       # Apply the same full analysis to pull requests and main.
@@ -1130,7 +1151,9 @@ jobs:
         compose,
         site,
       ]
-    if: always()
+    # Not for a draft (#606): it cannot merge, and its gate would be a
+    # result the next merge outdates.
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     # checks: read to verify a mutation result taken over (#167).
     permissions:

@@ -38,8 +38,12 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
       # The SMTP password comes only from the secret file, never from .env.
       SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      # The key that seals the secrets of the database (#620): only from its
+      # secret file, never stored in /data, backed up apart from it.
+      NOVA_DATA_KEY_FILE: /run/secrets/data_key
     secrets:
       - smtp_password
+      - data_key
     volumes:
       # The SQLite database; survives restarts, updates and reboots.
       - data:/data
@@ -51,7 +55,7 @@ services:
       - no-new-privileges:true
 
   web:
-    image: caddy:2.11-alpine
+    image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     # Caddy starts even when the game is not healthy (migrating or stopped)
     # and then shows docker/maintenance.html instead of nothing (issue #80).
@@ -89,6 +93,8 @@ services:
 secrets:
   smtp_password:
     file: ./secrets/smtp_password
+  data_key:
+    file: ./secrets/data_key
 
 volumes:
   data:

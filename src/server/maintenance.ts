@@ -99,6 +99,7 @@ export function maintenanceCommand(
     case 'status':
       out(existsSync(file) ? 'Maintenance is on.' : 'Maintenance is off.');
       return 0;
+    case undefined:
     default:
       out('Usage: nova maintenance on|off|status');
       return 1;
