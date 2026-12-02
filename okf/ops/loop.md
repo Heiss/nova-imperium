@@ -465,3 +465,9 @@ tasks).
   causes of red runs, the slowest tests, the Lexicanum and the operator
   docs against the code, a balance simulation (values stay the owner's),
   the backlog and the updates waiting for the owner.
+* **[E]** Pilot „Map the fog“ (owner, 2026-12-01): the next five larger
+  features (label `pilot-fog`) are mapped before „Geklärt“, cut into parts
+  by verifiable behaviour and audited for the decisions made while
+  building; the result is compared with the five features before, in
+  tokens, questions after „Geklärt“, review findings, red runs and rework
+  ([Pilot "Map the fog"](/ops/fog-pilot.md)).
