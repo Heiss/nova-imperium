@@ -11,7 +11,7 @@
 // (src/server/game/union.ts), the browser reads the same values from the
 // round.
 import { flightMs } from './flight.ts';
-import { LIVE_SWITCH } from './live-switch.ts';
+import { switchSetting } from './live-switch.ts';
 import type { RoundSetting } from './round.ts';
 import type { Resources, Universe } from './types.ts';
 
@@ -37,6 +37,35 @@ export const UNION_RANGES = {
  * uses for the feature: the changelog entry „Verbandsangriff“ [V].
  */
 export const roundHeading = 'Verbandsangriff';
+
+/**
+ * The switch of the attack union (#466, owner, 2026-11-28, 4; switchSetting,
+ * #579): „An“ in a universe without the key (261a).
+ */
+const unionSwitch = switchSetting({
+  key: 'roundUnionOn',
+  explain: {
+    text: 'Schaltet den Verbandsangriff für die Runde ein oder aus. Aus: Niemand plant, lädt ein oder tritt bei; Verbände, die schon fliegen, kommen an, und jeder kann seine eigene Flotte zurückrufen.',
+  },
+  name: 'unionOn',
+  label: 'Verbandsangriff',
+  order: 240,
+});
+
+/** The switch of the timing of a union (#478; switchSetting, #579): „An“/„Aus“, before „Ja“/„Nein“ [V]. */
+const unionTimingSwitch = switchSetting({
+  key: 'roundUnionTimingOn',
+  name: 'unionTimingOn',
+  label: 'Timing für Verbandsangriffe aktiviert',
+  order: 250,
+  blocks: [
+    { in: 'action:send', part: 'the delayed start of a new union' },
+    { in: 'view:fleet', part: 'the field of the start time of a new union' },
+  ],
+  explain: {
+    text: 'Erlaubt den automatischen Spätstart der Anführerflotte. Aus: Die Flotte startet sofort mit der gewählten Geschwindigkeit. Bereits geplante Starts laufen weiter.',
+  },
+});
 
 /**
  * The settings of the attack union as entries of the registry of the round
@@ -85,36 +114,8 @@ export const roundSettings = [
     def: UNION_DEFAULTS.cutoff,
     live: true,
   },
-  {
-    // The switch of the round (#466, owner, 2026-11-28, 4;
-    // okf/ops/feature-switches.md), live like „Wache stellen“: a number of 1
-    // (An) and 0 (Aus), because a switch of the registry cannot be live. A
-    // universe without the key reads the default, „An“ (261a).
-    kind: 'number',
-    key: 'roundUnionOn',
-    explain: {
-      text: 'Schaltet den Verbandsangriff für die Runde ein oder aus. Aus: Niemand plant, lädt ein oder tritt bei; Verbände, die schon fliegen, kommen an, und jeder kann seine eigene Flotte zurückrufen.',
-    },
-    name: 'unionOn',
-    label: 'Verbandsangriff',
-    order: 240,
-    ...LIVE_SWITCH,
-  },
-  {
-    kind: 'number',
-    key: 'roundUnionTimingOn',
-    name: 'unionTimingOn',
-    label: 'Timing für Verbandsangriffe aktiviert',
-    order: 250,
-    ...LIVE_SWITCH,
-    choices: [
-      { value: 1, label: 'Ja' },
-      { value: 0, label: 'Nein' },
-    ],
-    explain: {
-      text: 'Erlaubt den automatischen Spätstart der Anführerflotte. Bei Nein startet die Flotte sofort mit der gewählten Geschwindigkeit. Bereits geplante Starts laufen weiter.',
-    },
-  },
+  unionSwitch.setting,
+  unionTimingSwitch.setting,
 ] as const satisfies readonly RoundSetting[];
 
 /**
@@ -122,13 +123,12 @@ export const roundSettings = [
  * round without the value is on. Off, nobody plans, invites or joins; what
  * flies arrives.
  */
-export const unionOpen = (round: { unionOn?: number }): boolean =>
-  round.unionOn !== 0;
+export const unionOpen = unionSwitch.isOn;
 
 /** Whether a new union may schedule a later launch for its leader. */
 export const unionTimingOn = (
   round: { unionTimingOn?: number } = {},
-): boolean => round.unionTimingOn !== 0;
+): boolean => unionTimingSwitch.isOn(round);
 
 export const UNION_TIMING_OFF_REFUSAL =
   'Das Timing für Verbandsangriffe ist ausgeschaltet. Starte den Verband mit der gewählten Geschwindigkeit.';

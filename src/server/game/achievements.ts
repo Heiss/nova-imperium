@@ -1,5 +1,9 @@
 import type { AccountDeletion } from '../db/account-deletion.ts';
-import type { AchievementState } from '../../core/achievements.ts';
+import {
+  achievementsOn,
+  type AchievementState,
+  dailyOn,
+} from '../../core/achievements.ts';
 import {
   achievementOf,
   claimError,
@@ -50,10 +54,14 @@ function recordDay(ctx: Ctx, uid: string, day: number): Daily {
     WHERE excluded.last_day > last_day
   `,
   ).run(uid, day);
-  return db
-    .prepare('SELECT streak, claimed_day FROM daily_rewards WHERE user_id = ?')
-    .get(uid) as Daily;
+  return storedDay(ctx, uid)!;
 }
+
+/** The streak as it stands, without counting the day; none before the first visit. */
+const storedDay = (ctx: Ctx, uid: string): Daily | undefined =>
+  ctx.db
+    .prepare('SELECT streak, claimed_day FROM daily_rewards WHERE user_id = ?')
+    .get(uid) as Daily | undefined;
 
 function progressOf(ctx: Ctx, uid: string): Record<string, number> {
   const rows = ctx.db
@@ -188,13 +196,23 @@ export function dailyBeat(ctx: Ctx): void {
   if (roundRules(ctx).daily) ctx.tx(() => fixedMedian(ctx));
 }
 
-function dailyState(live: Ctx, uid: string): AchievementState['daily'] {
+/**
+ * The daily reward of the player: while it is on, today counts for the
+ * streak; switched off, the streak stays as it stands and none is counted
+ * (owner, 2026-12-01, #579).
+ */
+function dailyState(
+  live: Ctx,
+  uid: string,
+  on: boolean,
+): AchievementState['daily'] {
   // One timestamp for the day, the streak and the reward (#556, 7), as in
   // claimDailyReward: a state at UTC midnight shows one day throughout.
   const at = live.now();
   const ctx: Ctx = { ...live, now: () => at };
   const day = dayOf(ctx);
-  const daily = recordDay(ctx, uid, day);
+  const daily = on ? recordDay(ctx, uid, day) : storedDay(ctx, uid);
+  if (!daily) return null;
   return {
     streak: daily.streak,
     claimed: daily.claimed_day === day,
@@ -208,20 +226,20 @@ export function achievementState(
   rules: RoundRules = roundRules(ctx),
 ): AchievementState {
   return ctx.tx(() => {
-    const progress = rules.achievements
+    // Switched off, the progress is kept as it stands and not counted on;
+    // the claims and the streak stay (owner, 2026-12-01, #579).
+    const progress = achievementsOn(rules)
       ? recordProgress(ctx, u, settledPlanet(ctx, u.id))
-      : {};
-    const rows = rules.achievements
-      ? (ctx.db
-          .prepare(
-            'SELECT achievement_id FROM achievement_claims WHERE user_id = ?',
-          )
-          .all(u.id) as { achievement_id: string }[])
-      : [];
+      : progressOf(ctx, u.id);
+    const rows = ctx.db
+      .prepare(
+        'SELECT achievement_id FROM achievement_claims WHERE user_id = ?',
+      )
+      .all(u.id) as { achievement_id: string }[];
     return {
       progress,
       claimed: rows.map((row) => row.achievement_id),
-      daily: rules.daily ? dailyState(ctx, u.id) : null,
+      daily: dailyState(ctx, u.id, dailyOn(rules)),
     };
   });
 }
@@ -233,9 +251,12 @@ function credit(ctx: Ctx, p: Planet, reward: Cost): void {
   ctx.planets.save(p);
 }
 
+/** The refusals of the switches (#214; the dispatcher, #579). */
+const ACHIEVEMENTS_OFF = 'Achievements sind in dieser Runde deaktiviert.';
+const DAILY_OFF = 'Tagesbelohnungen sind in dieser Runde deaktiviert.';
+
 /** The refusals of `claimError` (#214). */
 const CLAIM_ERROR: Readonly<Record<ClaimError, string>> = {
-  off: 'Achievements sind in dieser Runde deaktiviert.',
   unknown: 'Unbekanntes Achievement.',
   planet: 'Du brauchst einen Planeten.',
   open: 'Dieses Achievement ist noch offen.',
@@ -243,18 +264,16 @@ const CLAIM_ERROR: Readonly<Record<ClaimError, string>> = {
 
 /** The refusals of `dailyError` (#214). */
 const DAILY_ERROR: Readonly<Record<DailyError, string>> = {
-  off: 'Tagesbelohnungen sind in dieser Runde deaktiviert.',
   planet: 'Du brauchst einen Planeten.',
 };
 
 const claimAchievement: Handler<'claimAchievement'> = (ctx, u, data) => {
   // Gathered in the order of the checks: the planet only for a known
-  // achievement in a round with achievements, the progress only with it.
-  const on = roundRules(ctx).achievements;
-  const achievement = on ? achievementOf(data.id) : undefined;
+  // achievement, the progress only with it; the switch came first (#579).
+  const achievement = achievementOf(data.id);
   const p = achievement ? settledPlanet(ctx, u.id) : null;
   const progress = p ? recordProgress(ctx, u, p) : {};
-  const error = claimError(on, achievement, p !== null, progress);
+  const error = claimError(achievement, p !== null, progress);
   if (error) fail(CLAIM_ERROR[error]);
   const insert = ctx.db
     .prepare('INSERT OR IGNORE INTO achievement_claims VALUES (?, ?)')
@@ -269,9 +288,8 @@ export const claimDailyReward: Handler<'claimDailyReward'> = (live, u) => {
   // midnight does not record one day and credit the next one's reward.
   const at = live.now();
   const ctx: Ctx = { ...live, now: () => at };
-  const on = roundRules(ctx).daily;
-  const p = on ? settledPlanet(ctx, u.id) : null;
-  const error = dailyError(on, p !== null);
+  const p = settledPlanet(ctx, u.id);
+  const error = dailyError(p !== null);
   if (error) fail(DAILY_ERROR[error]);
   const day = dayOf(ctx);
   recordDay(ctx, u.id, day);
@@ -309,6 +327,15 @@ export function recordAchievementAction(
 
 export const serverFeature = {
   actions: { claimAchievement, claimDailyReward },
+  // Two switches of the round, one for each action (#214, #579).
+  switch: [
+    {
+      name: 'achievements',
+      off: ACHIEVEMENTS_OFF,
+      actions: ['claimAchievement'],
+    },
+    { name: 'daily', off: DAILY_OFF, actions: ['claimDailyReward'] },
+  ],
   state: {
     order: 130,
     keys: ['achievements'],

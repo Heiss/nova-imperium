@@ -38,7 +38,10 @@ test.describe('admin (#68)', () => {
     await expect(
       page.getByText('Wirklich eine neue Runde starten?'),
     ).toBeVisible();
-    await expect(page.getByLabel('Tagesbelohnungen aktivieren')).toBeChecked();
+    // Changed on purpose since #579: a live switch „An“/„Aus“.
+    await expect(
+      page.getByRole('dialog').getByLabel('Tagesbelohnungen aktivieren'),
+    ).toHaveValue('1');
     await page.getByRole('button', { name: 'Ja, neue Runde' }).click();
     await expect(lastToast(page)).toContainText(
       'Neue Runde gestartet – alle Spieler haben einen frischen Planeten.',

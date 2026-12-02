@@ -235,7 +235,7 @@ universe settings) and their ranges are not decided yet.
   fields. That are the legends „Aktivität“, „Fremde Flotten erkennen“,
   „Expeditionen“, „Marktplatz“ and „Planetengrenze“ („Aktivität“ was not in
   the owner's list of four but repeats its heading, so the rule covers it
-  [V]); „Belohnungen für die neue Runde“ (heading „Tagesbelohnung und
+  [V]); „Belohnungen“ (since #579, before „Belohnungen für die neue Runde“ [V]; heading „Tagesbelohnung und
   Erfolge“) and „Rückbau“ (heading „Zurückbauen“) stay.
 
 ## An explanation per setting behind a „?“ (#358, part 1)

@@ -75,8 +75,10 @@ async function openRoundDialog(page: Page): Promise<Locator> {
     page.getByText('Wirklich eine neue Runde starten?'),
   ).toBeVisible();
   // The warning stands below the box, whatever the box shows (owner,
-  // 2026-11-14), and the box names it as its description.
-  const box = page.getByLabel(BOX);
+  // 2026-11-14), and the box names it as its description. Changed on
+  // purpose since #579: a live switch, a selection „An“/„Aus“ of the dialog
+  // (the tab „Universum“ has one with the same label).
+  const box = page.getByRole('dialog').getByLabel(BOX);
   await expect(page.getByText(WARNING)).toBeVisible();
   await expect(box).toHaveAccessibleDescription(WARNING);
   // The lock of the main planet (#221): 7 days, as no round changed it. The
@@ -180,9 +182,9 @@ async function switchFlow(page: Page, browser: Browser): Promise<void> {
 
   // The dialog „Neue Runde“ shows the current setting: on.
   const box = await openRoundDialog(page);
-  await expect(box).toBeChecked();
+  await expect(box).toHaveValue('1');
   found.push(...(await violations(page, 'dialog')));
-  await box.uncheck();
+  await box.selectOption('0');
   await startRound(page);
 
   // The guilds are gone, nobody sees „Gilden“, the server refuses.
@@ -191,7 +193,9 @@ async function switchFlow(page: Page, browser: Browser): Promise<void> {
     await p.goto(`${E2E_MAIL_URL}/?view=guilds`);
     await expect(p.locator('h2')).toContainText('Übersicht');
     await expect(guildEntry(p)).toHaveCount(0);
-    expect(await guildData(p)).toBeNull();
+    // Changed on purpose since #579: the state keeps the part of the
+    // guilds while off; the new round without guilds emptied it.
+    expect(await guildData(p)).toMatchObject({ directory: [], own: null });
     expect(
       await refusal(p, {
         type: 'createGuild',
@@ -208,9 +212,9 @@ async function switchFlow(page: Page, browser: Browser): Promise<void> {
   // The next dialog shows the current setting: off. On again brings guilds
   // back, without the old guild.
   const again = await openRoundDialog(page);
-  await expect(again).not.toBeChecked();
+  await expect(again).toHaveValue('0');
   found.push(...(await violations(page, 'dialog without guilds')));
-  await again.check();
+  await again.selectOption('1');
   await startRound(page);
   await expect(guildEntry(page).first()).toBeAttached();
   await nav(page, 'guilds');

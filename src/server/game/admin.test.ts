@@ -420,6 +420,7 @@ describe('points and state', () => {
       admin: true,
       vacation: null,
       totp: false,
+      leadsGuild: false,
     });
   });
 

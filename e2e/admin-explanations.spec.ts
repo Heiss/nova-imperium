@@ -91,7 +91,8 @@ test('the „?“ in „Neue Runde“ opens the explanation inside the dialog; E
   await ask.click();
   // Inside the modal dialog, so a screen reader reads it as part of it.
   await expect(dialog.locator('#admin-explain-panel')).toContainText(
-    'Schaltet die Gilden mit Chat und Rängen',
+    // Changed on purpose since #579: the explanation of a live switch.
+    'An: Gilden mit Chat und Rängen.',
   );
   // A switch of the round has no table.
   await expect(panel(page).locator('table')).toHaveCount(0);

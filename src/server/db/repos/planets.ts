@@ -60,7 +60,7 @@ class SqlitePlanets implements Planets {
     if (!r) return null;
     const q = (sql: string): Row[] => this.db.prepare(sql).all(r.id) as Row[];
     const units = q(
-      'SELECT kind, key, count FROM planet_units WHERE planet_id = ?',
+      'SELECT kind, key, count FROM planet_units WHERE planet_id = ? ORDER BY kind, key',
     );
     const unitsOf = (kind: string): Levels =>
       levels(

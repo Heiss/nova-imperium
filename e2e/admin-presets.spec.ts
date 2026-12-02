@@ -122,7 +122,8 @@ test('the preset „Standard“ asks, fills the fields and saves only with „Sp
     await expect(row.getByRole('alertdialog')).toContainText(QUESTION);
     await row.getByRole('button', { name: 'Umstellen' }).click();
     await expect(field).toHaveValue('20');
-    await expect(modal.getByLabel('Gilden (mit Chat)')).toBeChecked();
+    // Changed on purpose since #579: a live switch „An“/„Aus“.
+    await expect(modal.getByLabel('Gilden (mit Chat)')).toHaveValue('1');
     await page.keyboard.press('Escape');
   } finally {
     try {

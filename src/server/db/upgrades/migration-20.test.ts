@@ -305,7 +305,7 @@ describe('upgrade to migration 20', () => {
     const ctx = testCtx(1_000_000, 42, db);
     ctx.guilds.addChat('g1', 'u_Cora', 1, 'alte Runde');
     ctx.guilds.addChat('g2', 'u_Emil', 2, 'alte Runde');
-    runAction(ctx, 'u_Finn', { type: 'reset', guilds: true });
+    runAction(ctx, 'u_Finn', { type: 'reset', guilds: 1 });
     expect(all(db, 'guild_chat')).toEqual([]);
     expect(
       ctx.guilds

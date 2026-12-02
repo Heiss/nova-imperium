@@ -262,7 +262,7 @@ describe('a new round and a deleted account', () => {
     answer(ctx, 'Bert', 'Anna', true);
     request(ctx, 'Cora', 'Anna');
     const before = ctx.friends.links('u_Anna');
-    run(ctx, 'Anna', 'reset', { guilds: false });
+    run(ctx, 'Anna', 'reset', { guilds: 0 });
     expect(ctx.friends.links('u_Anna')).toEqual(before);
   });
 

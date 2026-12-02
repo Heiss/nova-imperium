@@ -154,6 +154,16 @@ export const PRESETS = [{ id: 'standard', name: 'Standard' }] as const;
 /** The id of a preset. */
 export type PresetId = (typeof PRESETS)[number]['id'];
 
+/**
+ * A part of an action or of a view that a switch blocks while it is off
+ * (#579): `in` names the action (`action:send`), the view (`view:fleet`) or
+ * the frame of the game (`frame`); `part` says what of it, in English.
+ */
+interface SwitchBlock {
+  in: `action:${string}` | `view:${string}` | 'frame';
+  part: string;
+}
+
 /** A value of yes or no, a checkbox in the dialog. */
 interface RoundSwitch<N extends string = string> extends Common<N> {
   kind: 'switch';
@@ -186,12 +196,28 @@ export interface RoundNumber<N extends string = string> extends Common<N> {
   /** Named values instead of a number field (each lies in the range). */
   choices?: readonly { value: number; label: string }[];
   /**
+   * A sentence below the selection of `choices`, which the selection names as
+   * its description (the warning of „Gilden“, #191, live since #579).
+   */
+  note?: string;
+  /**
    * The step of the number field (default 1). Only the field takes it; the
    * server checks a step with `agrees` and words it with `refusal` (#433, 218a).
    */
   step?: number;
   /** Also a row of the universe settings, changed during the round (X1). */
   live?: true;
+  /**
+   * A switch of a feature, made by `switchSetting` (live-switch.ts, #579):
+   * on at 1, off at 0; the test of the switches asks what it gates.
+   */
+  onOff?: true;
+  /**
+   * What a switch of a rule blocks while it is off, where its feature has no
+   * action and no view of its own (owner, 2026-12-01, #579): a part of an
+   * action or of a view, each a real block [V: which one].
+   */
+  blocks?: readonly SwitchBlock[];
   /**
    * Whether the value agrees with the other values of the round, a rule
    * between settings (#237); asked only once every value is in its range.
@@ -213,6 +239,46 @@ const byOrder = <S extends RoundSetting>(settings: readonly S[]): S[] =>
  * group stand together.
  */
 export const ROUND_SETTINGS: readonly RoundSetting[] = byOrder(ROUND_ENTRIES);
+
+/**
+ * Whether a setting is a switch of a feature (#579): a switch of the
+ * registry (on at the start of a round) or a live one of `switchSetting`.
+ */
+const isSwitchSetting = (s: RoundSetting): boolean =>
+  s.kind === 'switch' || s.onOff === true;
+
+/** The names of the switches of the registry (#579). */
+export const SWITCH_NAMES: readonly string[] = ROUND_SETTINGS.filter(
+  isSwitchSetting,
+).map((s) => s.name);
+
+/**
+ * Whether any of the switches `names` is on in `round` (#579): a view or a
+ * page bound to several is offered while one of them is on.
+ */
+export const anySwitchOn = (
+  round: Readonly<Record<string, unknown>>,
+  names: string | readonly string[],
+): boolean =>
+  (typeof names === 'string' ? [names] : names).some((name) =>
+    switchOn(round, name),
+  );
+
+/**
+ * Whether the switch `name` is on in `round` (#579): its value, or its
+ * default when the round has none; a name that is no switch throws, so a
+ * wrong binding stops the start.
+ */
+export function switchOn(
+  round: Readonly<Record<string, unknown>>,
+  name: string,
+): boolean {
+  const setting = ROUND_SETTINGS.find((s) => s.name === name);
+  if (!setting || !isSwitchSetting(setting))
+    throw new Error(`"${name}" is no switch of the round settings (#579).`);
+  const value = round[name] ?? setting.def;
+  return value === true || value === 1;
+}
 
 /**
  * The settings of one feature under its heading in the admin panel (#357):

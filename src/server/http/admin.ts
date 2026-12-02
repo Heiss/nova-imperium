@@ -16,8 +16,13 @@ import { accountDeletedMail, type Mail } from '../mail.ts';
 import { queueMail } from '../mail-queue.ts';
 import { stateFor } from '../game/state.ts';
 import { VACATION_REFUSED } from '../game/vacation.ts';
-import { type ActionKeys, freshState, keyOf } from './action-keys.ts';
-import type { AppDeps, Call, Handler } from './app.ts';
+import {
+  type ActionKeys,
+  freshState,
+  keyOf,
+  type Seal,
+} from './action-keys.ts';
+import type { AppDeps, Call, Handler, Reply } from './app.ts';
 
 type AdminWork = (call: Call, user: User) => ReturnType<Handler>;
 
@@ -52,13 +57,15 @@ export function adminRoutes(
       return { json: audited(ctx, entry, () => work(entry, call)) };
     });
 
-  // An admin write runs once per key (#450, 2A), like a game action.
+  // An admin write runs once per key (#450, 2A), like a game action, and
+  // seals its answer inside its own transaction with its audit entry
+  // (owner, 2026-12-01, #551 Q3): a repeat never runs it twice.
   const write: Admin = (work) =>
     admin((call, u) =>
       keys.once(
         u.id,
         keyOf(call.req),
-        () => work(call, u),
+        (seal) => work(call, u, seal),
         (reply) => freshState(reply, () => stateFor(ctx, u)),
       ),
     );
@@ -74,7 +81,23 @@ type Read = (
   action: string,
   work: (entry: AuditEntry, call: Call) => object,
 ) => Handler;
-type Admin = (work: (call: Call, u: User) => ReturnType<Handler>) => Handler;
+/** A route of the admin: the guard of every admin route around its work. */
+type Guarded = (work: (call: Call, u: User) => ReturnType<Handler>) => Handler;
+
+/** An admin write: guarded, once per key, its answer sealed (#551 Q3). */
+type Admin = (
+  work: (call: Call, u: User, seal: Seal) => ReturnType<Handler>,
+) => Handler;
+
+/**
+ * The answer of an admin write, sealed inside the transaction of its audit
+ * entry right before the commit (`audited`), so the write, its entry and
+ * its key commit together (#551 Q3).
+ */
+const sealed = (seal: Seal, reply: Reply): Reply => {
+  seal(reply);
+  return reply;
+};
 
 function diagnosticRoutes(ctx: Ctx, read: Read): Record<string, Handler> {
   return {
@@ -132,7 +155,7 @@ function diagnosticRoutes(ctx: Ctx, read: Read): Record<string, Handler> {
 function errorLogRoutes(
   ctx: Ctx,
   read: Read,
-  admin: Admin,
+  admin: Guarded,
 ): Record<string, Handler> {
   return {
     'POST /api/admin/errors': read('errors', (entry, { body }) => {
@@ -166,29 +189,9 @@ function moderationRoutes(
   const { ctx } = d;
   return {
     'POST /api/admin/invite': admin(invite),
-    'POST /api/admin/revoke': admin((call, u) => {
-      const id = str(call.body.id, 40);
-      const entry = {
-        category: 'admin.write',
-        action: 'revoke',
-        actor: u.id,
-        requestId: call.requestId,
-        detail: { invitation: id },
-      } as const;
-      audited(ctx, entry, () => {
-        if (!id || !ctx.invitations.revoke({ id }, ctx.now()))
-          fail('Einladung nicht gefunden oder bereits widerrufen.');
-      });
-      return {
-        json: {
-          ok: true,
-          msg: 'Einladung widerrufen.',
-          state: stateFor(ctx, u),
-        },
-      };
-    }),
+    'POST /api/admin/revoke': revocation(ctx, admin),
     'POST /api/admin/announce': announcement(ctx, admin),
-    'POST /api/admin/moderate': admin((call, u) => {
+    'POST /api/admin/moderate': admin((call, u, seal) => {
       const action = String(call.body.action);
       if (!['ban', 'unban', 'revokeSessions'].includes(action))
         fail('Unbekannte Aktion.');
@@ -199,14 +202,41 @@ function moderationRoutes(
         target: str(call.body.player, 40),
         requestId: call.requestId,
       };
-      audited(ctx, entry, () => moderate(ctx, u, call.body, entry));
-      return { json: { ok: true } };
+      return audited(ctx, entry, () => {
+        moderate(ctx, u, call.body, entry);
+        return sealed(seal, { json: { ok: true } });
+      });
     }),
     'POST /api/admin/moon': moonCreation(ctx, admin),
     'POST /api/admin/bot-check': botCheckSwitch(ctx, admin),
     'POST /api/admin/totp-reset': totpReset(ctx, admin),
     'POST /api/admin/delete-account': accountDeletion(d, admin),
   };
+}
+
+/** „Widerrufen“ of an open invitation, an admin write. */
+function revocation(ctx: Ctx, admin: Admin): Handler {
+  return admin((call, u, seal) => {
+    const id = str(call.body.id, 40);
+    const entry = {
+      category: 'admin.write',
+      action: 'revoke',
+      actor: u.id,
+      requestId: call.requestId,
+      detail: { invitation: id },
+    } as const;
+    return audited(ctx, entry, () => {
+      if (!id || !ctx.invitations.revoke({ id }, ctx.now()))
+        fail('Einladung nicht gefunden oder bereits widerrufen.');
+      return sealed(seal, {
+        json: {
+          ok: true,
+          msg: 'Einladung widerrufen.',
+          state: stateFor(ctx, u),
+        },
+      });
+    });
+  });
 }
 
 /**
@@ -274,7 +304,7 @@ async function deletionMail(d: AppDeps, mail: Mail): Promise<MailState> {
  * admin write: the player signs in with the password and the mail code again.
  */
 function totpReset(ctx: Ctx, admin: Admin): Handler {
-  return admin((call, u) => {
+  return admin((call, u, seal) => {
     const target = str(call.body.player, 40);
     const entry: AuditEntry = {
       category: 'admin.write',
@@ -283,15 +313,15 @@ function totpReset(ctx: Ctx, admin: Admin): Handler {
       target,
       requestId: call.requestId,
     };
-    audited(ctx, entry, () => {
+    return audited(ctx, entry, () => {
       const player = ctx.players.get(target) ?? fail('Spieler nicht gefunden.');
       // An admin's app is reset on the server only, as moderation refuses
       // an admin (#619).
       if (player.admin || player.id === u.id)
         fail('Dieses Konto kann nur auf dem Server verwaltet werden.');
       resetAuthenticator(ctx, target);
+      return sealed(seal, { json: { ok: true } });
     });
-    return { json: { ok: true } };
   });
 }
 
@@ -300,47 +330,49 @@ function totpReset(ctx: Ctx, admin: Admin): Handler {
  * entry names who (actor), whom (target), when and whether on or off.
  */
 function botCheckSwitch(ctx: Ctx, admin: Admin): Handler {
-  return admin((call, u) => {
+  return admin((call, u, seal) => {
     const entry: AuditEntry = {
       category: 'admin.write',
       action: 'botCheck',
       actor: u.id,
       requestId: call.requestId,
     };
-    const botCheck = audited(ctx, entry, () =>
-      switchBotCheck(ctx, call.body, entry),
+    return audited(ctx, entry, () =>
+      sealed(seal, {
+        json: { botCheck: switchBotCheck(ctx, call.body, entry) },
+      }),
     );
-    return { json: { botCheck } };
   });
 }
 
 /** „Mond anlegen“ in the player record (#53; owner, 2026-11-14), an admin write. */
 function moonCreation(ctx: Ctx, admin: Admin): Handler {
-  return admin((call, u) => {
+  return admin((call, u, seal) => {
     const entry: AuditEntry = {
       category: 'admin.write',
       action: 'createMoon',
       actor: u.id,
       requestId: call.requestId,
     };
-    audited(ctx, entry, () => createMoon(ctx, call.body, entry));
-    return { json: { ok: true, msg: 'Mond angelegt.' } };
+    return audited(ctx, entry, () => {
+      createMoon(ctx, call.body, entry);
+      return sealed(seal, { json: { ok: true, msg: 'Mond angelegt.' } });
+    });
   });
 }
 
 function announcement(ctx: Ctx, admin: Admin): Handler {
-  return admin((call, u) => {
+  return admin((call, u, seal) => {
     const entry: AuditEntry = {
       category: 'admin.write',
       action: 'announce',
       actor: u.id,
       requestId: call.requestId,
     };
-    const recipients = audited(ctx, entry, () => {
+    return audited(ctx, entry, () => {
       const count = announce(ctx, call.body.message);
       entry.detail = { recipients: count };
-      return count;
+      return sealed(seal, { json: { recipients: count } });
     });
-    return { json: { recipients } };
   });
 }

@@ -1,5 +1,6 @@
 import { BUILD, DEF, RES, SHIPS } from './catalog.ts';
 import { lvlCost } from './economy.ts';
+import { switchSetting } from './live-switch.ts';
 import { text } from './text.ts';
 import type { RoundGroup, RoundSetting } from './round.ts';
 import type { Cost } from './types.ts';
@@ -113,20 +114,53 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
 ];
 
 /**
- * The reward options of a round (#214): two checkboxes in one fieldset of
- * the dialog „Neue Runde“, sent and refused together; existing universes
- * start with both on.
+ * The reward options of a round (#214): two switches in one fieldset of the
+ * dialog „Neue Runde“ and the universe settings, sent and refused together;
+ * existing universes start with both on. Live since #579 (owner,
+ * 2026-12-01): switched off, the claims are refused and the view is hidden,
+ * the progress and the streak stay [V: the legend and the refusal].
  */
 const REWARDS: RoundGroup = {
   name: 'rewards',
-  legend: 'Belohnungen für die neue Runde',
+  legend: 'Belohnungen',
 };
 
 /** The share of the weakest players left out of the median, in % (#479). */
 const DAILY_WEAKEST = { min: 0, max: 50, def: 10 } as const;
 
-const REWARDS_REFUSAL =
-  'Bitte beide Belohnungseinstellungen für die neue Runde auswählen.';
+const REWARDS_REFUSAL = 'Bitte beide Belohnungseinstellungen auswählen.';
+
+/** The switch of the achievements (#220; live, #579). */
+const achievementsSwitch = switchSetting({
+  key: 'roundAchievements',
+  explain: {
+    text: 'An: Die Achievements zählen ihren Fortschritt und zahlen ihre Belohnungen aus. Aus: Abholen ist gesperrt und die Ansicht verborgen; der Fortschritt bleibt erhalten und gilt wieder, sobald sie an sind. Jede neue Runde beginnt den Fortschritt von vorn.',
+  },
+  name: 'achievements',
+  label: 'Achievements aktivieren',
+  order: 10,
+  group: REWARDS,
+  refusal: REWARDS_REFUSAL,
+});
+
+/** The switch of the daily reward (#220; live, #579). */
+const dailySwitch = switchSetting({
+  key: 'roundDaily',
+  explain: {
+    text: 'An: Jeder Spieler kann einmal am Tag die Tagesbelohnung abholen. Aus: Abholen ist gesperrt; die Serie bleibt erhalten.',
+  },
+  name: 'daily',
+  label: 'Tagesbelohnungen aktivieren',
+  order: 20,
+  group: REWARDS,
+  refusal: REWARDS_REFUSAL,
+});
+
+/** Whether the round has achievements (#220, #579). */
+export const achievementsOn = achievementsSwitch.isOn;
+
+/** Whether the round has the daily reward (#220, #579). */
+export const dailyOn = dailySwitch.isOn;
 
 /**
  * The heading of these settings in the admin panel (#357), the name the game
@@ -139,32 +173,8 @@ export const roundHeading = 'Tagesbelohnung und Erfolge';
  * (#283). The export under this name registers them (#310, src/core/round.ts).
  */
 export const roundSettings = [
-  {
-    kind: 'switch',
-    key: 'roundAchievements',
-    explain: {
-      text: 'Schaltet die Achievements für die neue Runde ein oder aus: ihren Fortschritt und ihre Belohnungen. Jede neue Runde beginnt den Fortschritt von vorn.',
-    },
-    name: 'achievements',
-    label: 'Achievements aktivieren',
-    order: 10,
-    group: REWARDS,
-    def: true,
-    refusal: REWARDS_REFUSAL,
-  },
-  {
-    kind: 'switch',
-    key: 'roundDaily',
-    explain: {
-      text: 'Schaltet die Tagesbelohnung für die neue Runde ein oder aus.',
-    },
-    name: 'daily',
-    label: 'Tagesbelohnungen aktivieren',
-    order: 20,
-    group: REWARDS,
-    def: true,
-    refusal: REWARDS_REFUSAL,
-  },
+  achievementsSwitch.setting,
+  dailySwitch.setting,
   {
     // The weakest players by total points left out of the median (#479,
     // owner, 2026-11-28: a round setting, 10 % by default; 0 to 50 and the
@@ -190,9 +200,9 @@ export const roundSettings = [
  * view „Achievements“ (#373) and of its page in the Lexicanum (#404).
  */
 export const rewardsOn = (round: {
-  achievements: boolean;
-  daily: boolean;
-}): boolean => round.achievements || round.daily;
+  achievements: number;
+  daily: number;
+}): boolean => achievementsOn(round) || dailyOn(round);
 
 export interface AchievementState {
   progress: Record<string, number>;

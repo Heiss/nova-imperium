@@ -4,6 +4,8 @@ CREATE INDEX account_tokens_expiry ON account_tokens(expires);
 
 CREATE INDEX account_tokens_user ON account_tokens(user_id, purpose, expires);
 
+CREATE INDEX action_keys_at ON action_keys (at);
+
 CREATE INDEX attack_union_invites_user ON attack_union_invites(user_id);
 
 CREATE INDEX attack_unions_leader ON attack_unions(leader);
@@ -102,6 +104,15 @@ CREATE TABLE achievement_progress (
     value INTEGER NOT NULL,
     PRIMARY KEY (user_id, metric)
   ) STRICT;
+
+CREATE TABLE action_keys (
+      player TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      route TEXT NOT NULL,
+      key TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      PRIMARY KEY (player, route, key)
+    ) STRICT;
 
 CREATE TABLE attack_union_invites (
       union_id TEXT NOT NULL,

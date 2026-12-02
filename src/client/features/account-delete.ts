@@ -33,7 +33,10 @@ export const clientFeature = {
     deleteAccount: () =>
       ctx.modal(
         deleteAccountDialog(
-          deleteAccountDialogText(client.game!.round),
+          deleteAccountDialogText(
+            client.game!.round,
+            client.game!.me.leadsGuild,
+          ),
           (password) => deleteAccount(ctx, password),
         ),
       ),

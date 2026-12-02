@@ -45,7 +45,7 @@ export const lockHTML = (s: GameState, ui: Ui, now: number): string =>
  ${passwordBox(ui)}
  ${passkeysBox()}
  ${notificationBoxes(s, ui)}
- ${deleteAccountBox(s.round)}`;
+ ${deleteAccountBox(s.round, s.me.leadsGuild)}`;
 
 /** „Nachrichten“ of the lock screen: mounted once, so the open conversation and what is typed stay over a render. */
 let messages: {

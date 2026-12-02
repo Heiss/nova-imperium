@@ -5,6 +5,7 @@
 // The values are those of the owner's sources, owiki.de „Expedition“
 // (version 1.4.1 on), „Expeditionstechnik“ and the discussion page of
 // „Expedition“; without Dunkle Materie and without the Händler (#171).
+import { switchSetting } from './live-switch.ts';
 import type { Rng } from './battle.ts';
 import type { RoundGroup, RoundSetting, SettingExplain } from './round.ts';
 import { HOUR_MS } from './vacation.ts';
@@ -89,6 +90,23 @@ const STAY_ROWS: SettingExplain['rows'] = EXPO_LEVELS.map((level) => ({
   }),
 }));
 
+/** The switch of the stay by the speed of the universe (switchSetting, #579): „An“/„Aus“, before „Ja“/„Nein“ [V]. */
+const speedSwitch = switchSetting({
+  group: EXPEDITIONS,
+  key: 'roundExpeditionSpeed',
+  explain: {
+    text: 'An: Die Haltezeit einer Expedition wird wie eine Flugzeit durch das Tempo des Universums geteilt. Aus: Sie läuft in Echtzeit. Gilt ab dem nächsten Start.',
+    rows: STAY_ROWS,
+  },
+  name: 'expeditionSpeed',
+  label: 'Haltezeit durch das Universums-Tempo teilen',
+  order: 315,
+  def: 0,
+  blocks: [
+    { in: 'view:fleet', part: 'the real time of the stay beside its hours' },
+  ],
+});
+
 /**
  * The three settings of expeditions as entries of the registry (#283, #310):
  * number fields of the dialog „Neue Runde“ in one fieldset and, `live`, rows
@@ -133,26 +151,7 @@ export const roundSettings = [
     max: HOURS_PER_LEVEL.max,
     def: HOURS_PER_LEVEL.def,
   },
-  {
-    kind: 'number',
-    group: EXPEDITIONS,
-    live: true,
-    key: 'roundExpeditionSpeed',
-    explain: {
-      text: 'Ja: Die Haltezeit einer Expedition wird wie eine Flugzeit durch das Tempo des Universums geteilt. Nein: Sie läuft in Echtzeit. Gilt ab dem nächsten Start.',
-      rows: STAY_ROWS,
-    },
-    name: 'expeditionSpeed',
-    label: 'Haltezeit durch das Universums-Tempo teilen',
-    order: 315,
-    min: 0,
-    max: 1,
-    def: 0,
-    choices: [
-      { value: 0, label: 'Nein' },
-      { value: 1, label: 'Ja' },
-    ],
-  },
+  speedSwitch.setting,
 ] as const satisfies readonly RoundSetting[];
 
 /** The extra expedition places of the universe's round. */
@@ -165,7 +164,9 @@ export const hoursPerLevel = (u: Universe): number =>
 
 /** Whether the universe speed divides the stay of an expedition, as it divides a flight. */
 export const staysByUniverseSpeed = (u: Universe): boolean =>
-  u[roundSettings[2].key] === 1;
+  speedSwitch.isOn({
+    expeditionSpeed: u[speedSwitch.setting.key] as number | undefined,
+  });
 
 /**
  * The real duration of a stay of `hours` hours in milliseconds: the hours as
@@ -321,7 +322,10 @@ export function raidFleet(
   const spec = RAIDS[raider][size];
   const round = raider === 'pirates' ? Math.floor : Math.ceil;
   const out: Levels = {};
-  for (const [key, n] of Object.entries(fleet)) {
+  // One draw per ship type by the name of the type, whatever order the
+  // fleet was read in (#556, 4).
+  for (const key of Object.keys(fleet).sort()) {
+    const n = fleet[key]!;
     if (n <= 0) continue;
     const share = spec.share * (1 - SPREAD + 2 * SPREAD * rng());
     const count = round(n * share);
