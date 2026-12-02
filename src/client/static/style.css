@@ -87,6 +87,11 @@ a:hover,
   color: #fff6cc;
   text-decoration: underline;
 }
+/* A link a player wrote in a guild profile leaves the game (#623). */
+a.external::after {
+  content: ' ↗';
+  font-size: 0.8em;
+}
 
 /* ---------- Shell ---------- */
 #app {

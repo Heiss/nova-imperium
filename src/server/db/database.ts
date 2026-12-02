@@ -186,6 +186,14 @@ export function verifyBackup(db: Db, target: string, version: number): void {
 
 export type VerifyBackup = typeof verifyBackup;
 
+/**
+ * An existing database file, opened for the operator commands (#594): never
+ * created and never migrated, read-only unless the caller needs to write.
+ */
+export function openExisting(file: string, readonly: boolean): Db {
+  return new Database(file, { readonly, fileMustExist: true });
+}
+
 /** A consistent single-file copy (WAL included) before the schema changes. */
 function backup(
   db: Db,

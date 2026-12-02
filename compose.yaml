@@ -38,8 +38,12 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
       # The SMTP password comes only from the secret file, never from .env.
       SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      # The key that seals the secrets of the database (#620): only from its
+      # secret file, never stored in /data, backed up apart from it.
+      NOVA_DATA_KEY_FILE: /run/secrets/data_key
     secrets:
       - smtp_password
+      - data_key
     volumes:
       # The SQLite database; survives restarts, updates and reboots.
       - data:/data
@@ -89,6 +93,8 @@ services:
 secrets:
   smtp_password:
     file: ./secrets/smtp_password
+  data_key:
+    file: ./secrets/data_key
 
 volumes:
   data:
