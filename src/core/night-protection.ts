@@ -75,13 +75,14 @@ interface NightProtection {
 }
 
 /**
- * The row „Nachtruhe“ of the fleet form (#579): while the night protection
- * is on, the hours in which no attack may arrive; switched off, the row is
- * not there [V: the wording].
+ * The row „Nachtruhe“ of the fleet form (#579; owner, 2026-12-01: the hours
+ * in which no attack may arrive): the hours as the refusal below names
+ * them; switched off, the row is not there. No new sentence: the label and
+ * the hours are words of the heading and of the refusal.
  */
 export const nightNote = (round: NightProtection): string | null =>
   nightSwitch.isOn(round)
-    ? `Keine Angriffe mit Ankunft von ${timeLabel(round.nightProtectionStart)} bis ${timeLabel(round.nightProtectionEnd)} Uhr (Berlin)`
+    ? `von ${timeLabel(round.nightProtectionStart)} bis ${timeLabel(round.nightProtectionEnd)} Uhr (Europe/Berlin)`
     : null;
 
 /** Guard new hostile orders by the intended impact time in Berlin. */

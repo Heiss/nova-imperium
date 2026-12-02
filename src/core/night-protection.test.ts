@@ -96,7 +96,7 @@ describe('the row „Nachtruhe“ of the fleet form (#579)', () => {
   it('names the hours while the night protection is on, and is not there while off', () => {
     const round = { nightProtectionStart: 23, nightProtectionEnd: 6 };
     expect(nightNote({ ...round, nightProtectionOn: 1 })).toBe(
-      'Keine Angriffe mit Ankunft von 23:00 bis 06:00 Uhr (Berlin)',
+      'von 23:00 bis 06:00 Uhr (Europe/Berlin)',
     );
     expect(nightNote({ ...round, nightProtectionOn: 0 })).toBeNull();
   });
