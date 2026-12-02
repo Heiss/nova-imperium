@@ -173,6 +173,14 @@ docker compose pull
 docker compose up -d
 ```
 
+**Upgrade to the version with the data key (#620).** The server does not start
+without `secrets/data_key`. Before you update an existing installation, run
+`docker/init-env.sh` once: it creates only the missing file and never overwrites
+a file that exists. Then back the key up **apart from the data** (see
+„Backup and restore“). At its first start the new version seals the TOTP
+secrets, the push keys and the push auth secrets that are still stored in plain
+text; an older backup from before that still holds them in plain text.
+
 Tags: `26.11.0` for every release, `latest` and `stable` for the newest
 release, and `next` for the newest state of `main`: it is built after every
 green CI run of a push to `main` and shows what the next release brings, for
