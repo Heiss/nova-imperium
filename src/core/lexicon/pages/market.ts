@@ -27,6 +27,7 @@ import {
   table,
 } from '../say.ts';
 import type { Block, LexState, PageDef, PageSection } from '../types.ts';
+import { MARKET_NAME } from '../../feature-names.ts';
 
 const LEVELS = [1, 2, 3, 5, 10, 15];
 
@@ -143,9 +144,9 @@ const feeSection = (s: LexState): PageSection => {
 const page: PageDef = {
   id: 'rule-market',
   // Hidden in a round with the marketplace off, as its view (#404).
-  offered: marketOpen,
+  switch: 'marketOn',
   kind: 'rule',
-  title: 'Marktplatz',
+  title: MARKET_NAME,
   line: 'Wie du Rohstoffe tauschst: Verhältnisse, Preise, Gebühr und Tageslimit dieser Runde.',
   keywords: ['tauschen', 'Handel', 'Kurs', 'Gebühr', 'Rohstoffe'],
   seeAlso: ['market', 'faq-resources'],

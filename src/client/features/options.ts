@@ -14,7 +14,6 @@ import type { ClientFeature } from './contract.ts';
 const value = (sel: string): string =>
   document.querySelector<HTMLInputElement>(sel)?.value ?? '';
 
-/** The data-act handlers of the boxes of „Hilfe & Optionen“. */
 /** Planet animations on or off for this viewer (issue #61, D9). */
 function setAnimations(on: boolean): void {
   client.ui.animations = on;
@@ -26,6 +25,7 @@ function setAnimations(on: boolean): void {
   }
 }
 
+/** The data-act handlers of the boxes of „Hilfe & Optionen“. */
 export const clientFeature = {
   listen: () => {
     document.addEventListener('change', (e) => {

@@ -2,8 +2,9 @@
 // 2026-11-20: central capture at the entry points). An ALLOW-LIST per action
 // and field: a field that is not listed is never stored, so a secret, a free
 // text or an account name of a new action cannot get into the history of the
-// round by accident (the guard test `journal.test.ts` fails when an action or
-// a field of its input has no entry here). Four kinds of field:
+// round by accident (the guard test `journal.test.ts` fails when a field an
+// action reads has no entry). Each action declares its entry in its feature
+// (`input({ journal })`, src/core/actions/, #582). Four kinds of field:
 //   keep      an id, a key, a number, a switch or a place: stored as sent
 //             (strings up to 64 characters, nested lists and objects of the
 //             same, at most 400 characters of JSON; more is stored as its size);
@@ -15,117 +16,29 @@
 // Not listed on purpose: passwords, codes, tokens, e-mail addresses (no action
 // takes a token or an e-mail address; the password of the abandon action of
 // #224 is the only secret), the guild tag typed to confirm a dissolution.
+import type { JournalField } from '../../core/action-input.ts';
+import { type ActionName, DECLARED_ACTIONS } from '../../core/actions.ts';
 import type { Ctx } from './context.ts';
 
-type Field = 'keep' | 'length' | 'seat' | 'seatByName';
+type Field = JournalField;
 /** `scalars`: every field of the input that is a number or a switch (the rules of a round, the settings). */
 type Spec = Readonly<Record<string, Field>> | 'scalars';
 
-/** The input fields of every action, by action name; `{}` is an action without input. */
-export const INPUT: Readonly<Record<string, Spec>> = {
-  // The core game.
-  build: { planet: 'keep', at: 'keep', key: 'keep' },
-  cancelBuild: { planet: 'keep' },
-  research: { planet: 'keep', key: 'keep' },
-  cancelResearch: {},
-  order: { planet: 'keep', key: 'keep', n: 'keep' },
-  cancelOrder: { planet: 'keep', key: 'keep', pos: 'keep' },
-  pct: { planet: 'keep', key: 'keep', v: 'keep' },
-  rename: { planet: 'keep', name: 'length' },
-  options: { explain: 'keep', levelTable: 'keep', probes: 'keep' },
-  read: {},
-  delrep: { id: 'keep' },
-  delall: {},
-  demolish: { planet: 'keep', key: 'keep' },
-  mainPlanet: { main: 'keep' },
-  // Fleets, missions and what flies.
-  send: {
-    planet: 'keep',
-    mission: 'keep',
-    to: 'keep',
-    ships: 'keep',
-    cargo: 'keep',
-    cargoAll: 'keep',
-    pct: 'keep',
-    hold: 'keep',
-    stay: 'keep',
-    union: 'keep',
-    plan: 'keep',
-    id: 'keep',
-  },
-  recall: { id: 'keep' },
-  missile: { planet: 'keep', to: 'keep', n: 'keep', aim: 'keep' },
-  tearDownMissiles: { planet: 'keep', key: 'keep', n: 'keep' },
-  jump: { planet: 'keep', ships: 'keep', to: 'keep' },
-  scan: { planet: 'keep', target: 'keep' },
-  trade: {
-    planet: 'keep',
-    give: 'keep',
-    get: 'keep',
-    amount: 'keep',
-    price: 'keep',
-  },
-  inviteUnion: { id: 'keep', name: 'seatByName' },
-  cancelPlan: { id: 'keep' },
-  // The account and its rewards.
-  abandon: { target: 'keep', created: 'keep' },
-  claimAchievement: { id: 'keep' },
-  claimDailyReward: {},
-  startVacation: {},
-  endVacation: {},
-  pushOptions: { off: 'keep' },
-  // „Wache stellen“ (#440).
-  sendAway: { id: 'keep' },
-  holdOption: { on: 'keep' },
-  // Friends.
-  requestFriend: { name: 'seatByName' },
-  answerFriend: { uid: 'seat', accept: 'keep' },
-  cancelFriend: { uid: 'seat' },
-  removeFriend: { uid: 'seat' },
-  // Guilds and their chat: names, tags, descriptions and texts only as length.
-  createGuild: { tag: 'length', name: 'length', description: 'length' },
-  updateGuild: { tag: 'length', name: 'length', description: 'length' },
-  applyToGuild: { id: 'keep' },
-  reviewGuildApplication: { uid: 'seat', accept: 'keep' },
-  leaveGuild: {},
-  manageGuildMember: { uid: 'seat', transfer: 'keep', rank: 'keep' },
-  dissolveGuild: { tag: 'length' },
-  createGuildRank: { name: 'length' },
-  renameGuildRank: { rank: 'keep', name: 'length' },
-  setGuildRankRights: { rank: 'keep', rights: 'keep' },
-  moveGuildRank: { rank: 'keep', up: 'keep' },
-  deleteGuildRank: { rank: 'keep' },
-  setGuildDefaultRank: { rank: 'keep' },
-  assignGuildRank: { uid: 'seat', rank: 'keep' },
-  sendGuildChat: { text: 'length' },
-  deleteGuildChat: { id: 'keep' },
-  seeGuildChat: { id: 'keep' },
-  // Private messages (#226): the text only as length, the other player by seat or as the name's seat.
-  sendPrivateMessage: { name: 'seatByName', text: 'length' },
-  readPrivateMessages: { name: 'seatByName' },
-  deletePrivateMessage: { id: 'keep' },
-  deletePrivateConversation: { name: 'seatByName' },
-  reportPrivateMessage: { id: 'keep' },
-  blockPlayer: { name: 'seatByName' },
-  unblockPlayer: { name: 'seatByName' },
-  privateMessageOptions: { friendsOnly: 'keep' },
-  olderPrivateMessages: { before: 'keep' },
-  openPrivateConversation: { name: 'seatByName' },
-  sentPrivateMessages: { before: 'keep' },
-  // The round archive.
-  roundArchive: {},
-  roundHistory: {},
-  roundParticipant: { round: 'keep', seat: 'keep' },
-  roundReport: { round: 'keep' },
-  roundRewind: { round: 'keep' },
-  // The admin.
-  settings: { settings: 'keep' },
-  botSettings: { settings: 'keep' },
-  reset: 'scalars',
-  endzeit: { minutes: 'keep' },
-  closeRound: {},
-  deleteRound: { round: 'keep' },
-};
+/**
+ * The input fields of every action, by action name; `{}` is an action
+ * without input. Each action declares its rule in its feature, next to its
+ * input (`input({ journal })`, core/action-input.ts, #582), so every action
+ * has one, checked by the compiler.
+ */
+export const INPUT: Readonly<Record<ActionName, Spec>> = Object.fromEntries(
+  Object.entries(DECLARED_ACTIONS).map(([name, { journal }]) => [
+    name,
+    journal,
+  ]),
+) as Record<ActionName, Spec>;
+
+/** The entries by any name a request may carry. */
+const SPECS: Readonly<Record<string, Spec>> = INPUT;
 
 const MAX_TEXT = 64;
 const MAX_JSON = 400;
@@ -171,9 +84,8 @@ function storedField(
 }
 
 const specOf = (type: string): Spec =>
-  Object.hasOwn(INPUT, type) ? INPUT[type]! : {};
+  Object.hasOwn(SPECS, type) ? SPECS[type]! : {};
 
-/** The input of an action as the journal keeps it; the field `type` is the cause and not part of it. */
 /**
  * The fields of a request body that are no input of the action: its type, and
  * the newest message of the open conversation the browser names in every
@@ -182,6 +94,7 @@ const specOf = (type: string): Spec =>
  */
 const NOT_INPUT: ReadonlySet<string> = new Set(['type', 'pmAfter']);
 
+/** The input of an action as the journal keeps it; the field `type` is the cause and not part of it. */
 export function inputOf(
   ctx: Ctx,
   seatOfAccount: (id: string) => number | null,

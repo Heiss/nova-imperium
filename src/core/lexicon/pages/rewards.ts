@@ -4,10 +4,11 @@
 // Claude for the owner to check ([V], #288).
 import {
   ACHIEVEMENTS,
+  achievementsOn,
   CATEGORIES,
+  dailyOn,
   LEVEL_REWARD,
   REWARD_CAP,
-  rewardsOn,
   UNIT_REWARD,
 } from '../../achievements.ts';
 import {
@@ -48,13 +49,20 @@ const targets = (category: keyof typeof CATEGORIES): string => {
 
 const yesNo = (on: boolean): string => (on ? 'ja' : 'nein');
 
-const dailySection = (): PageSection =>
+const dailySection = (weakest: number): PageSection =>
   section(
     'daily',
     'Tagesbelohnung',
     say(
-      'Einmal je Tag kannst du dir eine Belohnung abholen. Sie besteht aus den Rohstoffen, die ein mittlerer Spieler in einer bestimmten Zahl von Minuten fördert: Für jeden Rohstoff zählt die Stundenproduktion, die in der Mitte aller Spieler liegt (der Median), umgerechnet auf die Minuten dieses Tages. Die Minuten steigen mit dem Tag der Runde, zuerst schnell, dann immer langsamer, und bleiben ab Tag {last} gleich. Der Tag wechselt um Mitternacht UTC. Die Belohnung kommt auf deinen Heimatplaneten und darf das Lager überfüllen.',
-      { last: number(LAST_RISING_DAY) },
+      'Einmal je Tag kannst du dir eine Belohnung abholen. Sie besteht aus den Rohstoffen, die ein mittlerer Spieler in einer bestimmten Zahl von Minuten fördert: Für jeden Rohstoff zählt die Stundenproduktion, die in der Mitte aller Spieler liegt (der Median), umgerechnet auf die Minuten dieses Tages. Die Minuten steigen mit dem Tag der Runde, zuerst schnell, dann immer langsamer, und bleiben ab Tag {last} gleich. Der Tag wechselt um {time} UTC; dann wird der Median für den ganzen Tag festgelegt{without}. Die Belohnung kommt auf deinen Heimatplaneten und darf das Lager überfüllen.',
+      {
+        last: number(LAST_RISING_DAY),
+        time: '00:05',
+        // The weakest players of #479 (the words are [V]).
+        without: weakest
+          ? `, ohne die schwächsten ${number(weakest)} % der Spieler nach Gesamtpunkten, kaufmännisch gerundet; auch sie erhalten die Belohnung`
+          : '',
+      },
     ),
     formulas({
       text: 'Minuten = 30 + 60 · ln(Tag) ÷ ln({last}), gerundet, ab Tag {last} unverändert',
@@ -135,21 +143,25 @@ const roundSection = (s: LexState): PageSection =>
       'Der Admin legt je Runde fest, ob es Erfolge und Tagesbelohnungen gibt.',
     ),
     facts([
-      ['Erfolge', yesNo(s.round.achievements)],
-      ['Tagesbelohnungen', yesNo(s.round.daily)],
+      ['Erfolge', yesNo(achievementsOn(s.round))],
+      ['Tagesbelohnungen', yesNo(dailyOn(s.round))],
     ]),
   );
 
 const page: PageDef = {
   id: 'rule-rewards',
   // Hidden in a round without achievements and daily rewards, as its view (#404).
-  offered: rewardsOn,
+  switch: ['achievements', 'daily'],
   kind: 'rule',
   title: 'Tagesbelohnung und Erfolge',
   line: 'Wie die Tagesbelohnung wächst und was die Erfolge auszahlen.',
   keywords: ['Belohnung', 'täglich', 'Achievement', 'Erfolg', 'abholen'],
   seeAlso: ['rule-universe', 'faq-resources'],
-  sections: (s) => [dailySection(), achievementsSection(), roundSection(s)],
+  sections: (s) => [
+    dailySection(s.round.dailyWeakest),
+    achievementsSection(),
+    roundSection(s),
+  ],
 };
 
 // Its place on the start page of the Lexicanum (#426).

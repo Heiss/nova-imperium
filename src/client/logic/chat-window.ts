@@ -7,7 +7,7 @@
 import { chatWindowOpen } from '../../core/chat-window.ts';
 import type { V } from '../views/common.ts';
 import { chatBox, type ChatBoxModel } from './guilds.ts';
-import { counted, guildUnread } from './message-tabs.ts';
+import { counted, guildChat, guildUnread } from './message-tabs.ts';
 import { privatePage, type PrivatePage } from './private-messages.ts';
 
 export type ChatWindowTab = 'guild' | 'private';
@@ -45,7 +45,7 @@ export function chatWindowPage(
   view: string,
 ): ChatWindowPage | null {
   if (!chatWindowOpen(v.s.round) || view === 'messages') return null;
-  const chat = v.s.guilds?.chat ?? null;
+  const chat = guildChat(v.s);
   const mail = privatePage(v);
   const guildCount = guildUnread(v.s);
   const tabs: ChatWindowTabModel[] = [

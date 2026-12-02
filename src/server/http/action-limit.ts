@@ -16,7 +16,7 @@ import { record } from '../audit.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import type { User } from '../db/repos/players.ts';
 import { botSettings } from '../game/bot-settings.ts';
-import { type Ctx, fail } from '../game/context.ts';
+import { type Ctx, GameError } from '../game/context.ts';
 import { RateLimiter } from './rate-limit.ts';
 
 /**
@@ -27,6 +27,13 @@ import { RateLimiter } from './rate-limit.ts';
  * later.
  */
 export const ACTIONS_PER_MINUTE = 120;
+/**
+ * At most 120 reads per account and minute (#621) [V]: the state, the news,
+ * the list of passkeys, the push keys and the activity sample. Its own
+ * counter, so the poll of the page (every 4 s, 15 a minute per tab) does not
+ * use up the actions. The window is that of `RateLimiter`.
+ */
+export const READS_PER_MINUTE = 120;
 const WINDOW_MS = 60000;
 /** The audit log hears of a limited account at most once per hour (owner, 2026-11-19, #328). */
 const AUDIT_EVERY_MS = 3600000;
@@ -35,9 +42,18 @@ const LIMIT_AUDIT_ACTION = 'rateLimit';
 // [V] Wording of the issue.
 const REFUSAL = 'Zu viele Aktionen in kurzer Zeit. Bitte warte einen Moment.';
 
+/**
+ * The refusal of the limit of actions or of the brake (#328, #468): a refusal
+ * of the game, which the action keys keep in memory but never store (#551,
+ * review of #557: a flood of fresh keys must not write a row each).
+ */
+export class LimitRefusal extends GameError {}
+
 export interface ActionLimit {
   /** Counts one action or report of `u` and refuses it above the limit. */
   check(u: User, requestId: string): void;
+  /** Counts one read of `u` (#621) and refuses it above the limit of reads. */
+  read(u: User, requestId: string): void;
   /**
    * Counts one play action `type` of a braked `u` (#468) and refuses it above
    * the brake's limit per minute or within its minimum gap since the last
@@ -126,6 +142,7 @@ export function actionLimit(
   braked = brakeCounter(ctx.now),
 ): ActionLimit {
   const counts = new RateLimiter(ACTIONS_PER_MINUTE, WINDOW_MS, ctx.now);
+  const reads = new RateLimiter(READS_PER_MINUTE, WINDOW_MS, ctx.now);
   const limitNote = auditNote(ctx, LIMIT_AUDIT_ACTION);
   const brakeNote = auditNote(ctx, BRAKE_ACTION);
   return {
@@ -135,7 +152,15 @@ export function actionLimit(
         limit: ACTIONS_PER_MINUTE,
         windowSeconds: WINDOW_MS / 1000,
       });
-      fail(REFUSAL);
+      throw new LimitRefusal(REFUSAL);
+    },
+    read(u, requestId) {
+      if (!reads.limited(u.id)) return;
+      limitNote.note(u, requestId, {
+        limit: READS_PER_MINUTE,
+        windowSeconds: WINDOW_MS / 1000,
+      });
+      throw new LimitRefusal(REFUSAL);
     },
     brake(u, requestId, type) {
       if (!countsAsPlayAction(type)) return;
@@ -149,10 +174,11 @@ export function actionLimit(
         gapSeconds: b.gapMs / 1000,
       });
       // Only with „Nachricht bei Bremse“ does the refusal name the brake.
-      fail(brakeTold(values) ? BRAKE_REFUSAL : REFUSAL);
+      throw new LimitRefusal(brakeTold(values) ? BRAKE_REFUSAL : REFUSAL);
     },
     sweep() {
       counts.sweep();
+      reads.sweep();
       limitNote.sweep();
       brakeNote.sweep();
       braked.sweep();

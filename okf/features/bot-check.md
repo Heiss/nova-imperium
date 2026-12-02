@@ -100,6 +100,14 @@ description: „Automatisierung prüfen“ per player in the admin's player reco
   what the page sends by itself (`view`, `auto`) keep only the general
   limit: otherwise the page of a braked player would fail at its own calls,
   and the strong brake would cut the play time the check reads.
+  The actions of the admin (`ADMIN_ACTIONS`) are never braked, though they
+  count as play actions, so a braked admin keeps his admin functions (review
+  of #501, 2026-11-30).
+* The brake reads the stage and, for a checked player, the settings on each
+  play action, with no cache: measured at about 1 µs per action for an
+  unchecked player and about 5 µs for a checked one (in-memory test
+  database, 20,000 calls; 2026-11-30), against milliseconds for the action
+  itself. A cache would need an invalidation for every writer of `settings`.
 * A refusal is noted in the audit log at most once an hour per account, as
   the hits of the limit, under its own action `brake` (detail: limit and
   gap). The hints do not count it, neither as an action nor as a hit, so a
@@ -115,7 +123,10 @@ description: „Automatisierung prüfen“ per player in the admin's player reco
 * The tab „Automatisierung“ (`views/AdminAutomation.svelte`) shows each
   setting with what it does; „Automatisierung speichern“ is the admin action
   `botSettings`, audited with the values before and after; one value out of
-  its range refuses the whole save. The settings reach only the admin
+  its range refuses the whole save. A value is a whole number given as a
+  number or as digits (blanks around them allowed); an empty or blank field,
+  no value and any other text („1e1“, „0x1“, „1.5“) are refused with the
+  text of the range, so a cleared field no longer saves 0 (review of #501). The settings reach only the admin
   (`botSettings` in the state).
 
 ## Texts [V]

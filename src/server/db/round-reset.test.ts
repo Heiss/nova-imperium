@@ -15,8 +15,8 @@ import {
 } from './round-reset.ts';
 
 const modules: ListedResets = ROUND_RESETS;
-const on = { guilds: true } as RoundRules;
-const off = { guilds: false } as RoundRules;
+const on = { guilds: 1 } as RoundRules;
+const off = { guilds: 0 } as RoundRules;
 const schemaTables = (): string[] =>
   openDatabase(':memory:')
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -128,7 +128,7 @@ describe('the steps of a new round', () => {
   it('keeps a table for the rounds a step says, and lists the kept tables sorted', () => {
     const list = [
       one('b', { keeps: ['y'] }),
-      one('a', { keeps: ['z'], when: (rules) => rules.guilds }),
+      one('a', { keeps: ['z'], when: (rules) => rules.guilds === 1 }),
     ];
     expect(keptBy(list, on)).toEqual(['y', 'z']);
     expect(keptBy(list, off)).toEqual(['y']);

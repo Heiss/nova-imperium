@@ -17,6 +17,7 @@ import {
   nightAttackRefusal,
   roundSettings as nightSettings,
 } from '../../core/night-protection.ts';
+import { guildsOn as guildsSwitchOn } from '../../core/guild-chat.ts';
 
 export function roundRules(
   ctx: Ctx,
@@ -52,7 +53,7 @@ export const GUILDS_OFF = 'Gilden sind in dieser Runde abgeschaltet.';
  * one switch: the guild actions, the guild data of the state and the chat
  * all follow it.
  */
-export const guildsOn = (ctx: Ctx): boolean => roundRules(ctx).guilds;
+export const guildsOn = (ctx: Ctx): boolean => guildsSwitchOn(roundRules(ctx));
 
 /** Refuses with GUILDS_OFF while guilds are off (#191). */
 export function requireGuilds(ctx: Ctx): void {

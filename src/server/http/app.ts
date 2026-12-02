@@ -28,14 +28,16 @@ import {
   type ActionKeys,
   actionKeys,
   freshState,
+  KEEPS_DATA,
   keyOf,
+  type Seal,
 } from './action-keys.ts';
 import { actionLimit, type ActionLimit } from './action-limit.ts';
 import { RateLimiter } from './rate-limit.ts';
-import { clientIp, cookies, readJson } from './request.ts';
+import { BodyTooLarge, clientIp, cookies, readJson } from './request.ts';
 import { SECURITY_HEADERS } from './security.ts';
 import { adminRoutes } from './admin.ts';
-import { errorRoutes } from './errors.ts';
+import { CSP_REPORT_ROUTE, errorRoutes } from './errors.ts';
 import { playtimeRoutes } from './playtime.ts';
 import { loadStatic } from './static.ts';
 import { hasAuthenticator } from '../authenticator.ts';
@@ -70,6 +72,8 @@ export type Reply = {
   cookie?: string | string[];
   /** A download instead of JSON (the ZIP of the admin tab „Fehler“). */
   file?: { type: string; name: string; body: Uint8Array };
+  /** The action changed the game and its `data` is part of its outcome: the table of action keys keeps it too (#551, KEEPS_DATA). */
+  keepData?: boolean;
 };
 /** Refuses a request that exceeds the rate limit. */
 export type Guard = (req: IncomingMessage) => void;
@@ -215,11 +219,19 @@ const limitGuard =
   };
 
 /** Health check, invitations, registration, login and logout. */
-function accountRoutes(d: AppDeps, guard: Guard): Record<string, Handler> {
+function accountRoutes(
+  d: AppDeps,
+  guard: Guard,
+  actions: ActionLimit,
+): Record<string, Handler> {
   const { ctx, cfg } = d;
   const enter = (u: User, remember = true): Reply => ({
     json: { ok: true, state: stateFor(ctx, u) },
-    cookie: sessionCookie(cfg, auth.startSession(ctx, cfg, u.id), remember),
+    cookie: sessionCookie(
+      cfg,
+      auth.startSession(ctx, cfg, u.id, remember),
+      remember,
+    ),
   });
   return {
     // Whether Web Push is on decides if the options show the push kinds (#192).
@@ -237,21 +249,29 @@ function accountRoutes(d: AppDeps, guard: Guard): Record<string, Handler> {
     },
     ...loginRoutes(d, guard, enter),
     ...passwordRoutes(d, guard),
-    ...passkeyRoutes(d, guard, enter),
+    ...passkeyRoutes(d, guard, enter, actions),
     'POST /api/logout': (call) => logoutReply(ctx, cfg, call),
   };
 }
+
+/** The passkeys of the account: a read, counted against the limit of reads (#621). */
+const passkeyList =
+  (d: AppDeps, actions: ActionLimit): Handler =>
+  (call) => {
+    const user = sessionUserOf(d.ctx, call);
+    actions.read(user, call.requestId);
+    return { json: { keys: passkeys.passkeysOf(d.ctx, user) } };
+  };
 
 function passkeyRoutes(
   d: AppDeps,
   guard: Guard,
   enter: Enter,
+  actions: ActionLimit,
 ): Record<string, Handler> {
   const { ctx, cfg } = d;
   return {
-    'POST /api/passkeys/list': (call) => ({
-      json: { keys: passkeys.passkeysOf(ctx, sessionUserOf(ctx, call)) },
-    }),
+    'POST /api/passkeys/list': passkeyList(d, actions),
     'POST /api/passkeys/register/options': async (call) => {
       guard(call.req);
       const user = sessionUserOf(ctx, call);
@@ -272,7 +292,7 @@ function passkeyRoutes(
     },
     'POST /api/passkeys/remove': (call) => {
       const user = sessionUserOf(ctx, call);
-      passkeys.removePasskey(ctx, user, call.body.id);
+      passkeys.removePasskey(ctx, user, call.body.id, call.body.password);
       return { json: { ok: true } };
     },
     'POST /api/passkeys/login/options': async ({ req }) => {
@@ -365,9 +385,10 @@ function logoutReply(ctx: Ctx, cfg: Config, { token, requestId }: Call): Reply {
   return { json: { ok: true }, cookie: sessionCookie(cfg, null) };
 }
 
-function pushRoutes(d: AppDeps): Record<string, Handler> {
+function pushRoutes(d: AppDeps, actions: ActionLimit): Record<string, Handler> {
   const user = (call: Call): User => {
     const u = sessionUserOf(d.ctx, call);
+    actions.read(u, call.requestId);
     if (!d.cfg.webPush)
       throw new GameError(
         'Browser-Benachrichtigungen sind auf diesem Server deaktiviert. Die Serverkonfiguration benötigt NOVA_WEB_PUSH=1 und eine HTTPS-Adresse.',
@@ -384,11 +405,9 @@ function pushRoutes(d: AppDeps): Record<string, Handler> {
       return { json: { ok: true } };
     },
     'POST /api/push/unsubscribe': (call) => {
-      deletePushSubscription(
-        d.ctx,
-        sessionUserOf(d.ctx, call).id,
-        call.body.endpoint,
-      );
+      const user = sessionUserOf(d.ctx, call);
+      actions.read(user, call.requestId);
+      deletePushSubscription(d.ctx, user.id, call.body.endpoint);
       return { json: { ok: true } };
     },
   };
@@ -397,11 +416,29 @@ function pushRoutes(d: AppDeps): Record<string, Handler> {
 const DATABASE_BUSY =
   'Die Datenbank ist gerade beschäftigt. Bitte versuche es gleich noch einmal.';
 
-function actionReply(ctx: Ctx, u: User, call: Call): Reply {
+/** The body of the answer to an action, with the state given. */
+const answerBody = (answer: ReturnType<typeof answerOf>, state: unknown) => ({
+  ok: true,
+  msg: answer.msg,
+  ...(answer.data ? { data: answer.data } : {}),
+  state,
+});
+
+function actionReply(ctx: Ctx, u: User, call: Call, seal: Seal): Reply {
+  const keepData = KEEPS_DATA.includes(String(call.body.type));
   let answer: ReturnType<typeof answerOf>;
   try {
     recordActivity(ctx, u, 'action');
-    answer = answerOf(playerAction(ctx, u, call));
+    // The key of the action is written inside its transaction (#551): the
+    // answer without its state, which a repeat builds anew.
+    answer = answerOf(
+      playerAction(ctx, u, call, (result) =>
+        seal({
+          json: answerBody(answerOf(result), undefined),
+          keepData,
+        }),
+      ),
+    );
     // The end of a vacation records the activity from this action on (#223).
     if (u.vacation !== null)
       recordActivity(ctx, ctx.players.get(u.id)!, 'action');
@@ -413,14 +450,7 @@ function actionReply(ctx: Ctx, u: User, call: Call): Reply {
       json: { error: DATABASE_BUSY, code: 'ACTION_DB_BUSY' },
     };
   }
-  return {
-    json: {
-      ok: true,
-      msg: answer.msg,
-      ...(answer.data ? { data: answer.data } : {}),
-      state: actionState(ctx, u, call),
-    },
-  };
+  return { json: answerBody(answer, actionState(ctx, u, call)), keepData };
 }
 
 /** The state an action answers with, for the place the request shows. */
@@ -455,12 +485,14 @@ function actionRoute(
     return keys.once(
       user.id,
       keyOf(call.req),
-      () => {
+      (seal) => {
         // Per account; every action counts, refused ones too (#328); a
-        // braked account is braked on top (#468).
+        // braked account is braked on top (#468), but never in an action of
+        // the admin (review of #501).
         actions.check(user, call.requestId);
-        actions.brake(user, call.requestId, String(call.body.type));
-        return actionReply(ctx, user, call);
+        const type = String(call.body.type);
+        if (!ADMIN_ACTIONS.has(type)) actions.brake(user, call.requestId, type);
+        return actionReply(ctx, user, call, seal);
       },
       (reply) => freshState(reply, () => actionState(ctx, user, call)),
     );
@@ -475,14 +507,21 @@ function gameRoutes(
   keys: ActionKeys,
 ): Record<string, Handler> {
   const { ctx } = d;
+  /** The signed-in account of a read, counted against the limit of reads (#621). */
+  const read = (call: Call): User => {
+    const user = sessionUserOf(ctx, call);
+    actions.read(user, call.requestId);
+    return user;
+  };
   return {
     'GET /api/state': (call) => {
       const query = new URL(call.req.url ?? '/', 'http://localhost')
         .searchParams;
+      const user = read(call);
       return {
         json: stateFor(
           ctx,
-          sessionUserOf(ctx, call),
+          user,
           query.get('planet'),
           // The open conversation of the private messages (Q32).
           pmOpenOf({
@@ -495,13 +534,13 @@ function gameRoutes(
       };
     },
     'GET /api/news': (call) => {
-      sessionUserOf(ctx, call);
+      read(call);
       return { json: d.news ?? { version: null, versions: [] } };
     },
     // An interaction and an action are manual actions in the account (#229).
     // The play time of #232 has its own route (http/playtime.ts).
     'POST /api/activity': (call) => {
-      recordActivity(ctx, sessionUserOf(ctx, call), 'action');
+      recordActivity(ctx, read(call), 'action');
       return { json: { ok: true } };
     },
     'POST /api/action': actionRoute(ctx, guard, actions, keys),
@@ -518,6 +557,7 @@ function playerAction(
   ctx: Ctx,
   u: User,
   call: Call,
+  beforeCommit: (result: ReturnType<typeof runAction>) => void = () => {},
 ): ReturnType<typeof runAction> {
   const name = String(call.body.type);
   const action = Object.hasOwn(ACTIONS, name) ? name : 'unknown';
@@ -540,6 +580,7 @@ function playerAction(
       action === 'settings' && u.admin ? ctx.admin.universe() : null;
     const msg = runAction(ctx, u.id, call.body, entry);
     if (before) entry.detail = { before, after: ctx.admin.universe() };
+    beforeCommit(msg);
     return msg;
   });
 }
@@ -595,7 +636,7 @@ async function handleApi(
   const route = `${req.method} ${path}`;
   const handler = table.find(([registered]) => registered === route)?.[1];
   if (!handler) return json(res, 404, { error: 'Nicht gefunden.' });
-  if (crossSite(req, d.cfg))
+  if (route !== CSP_REPORT_ROUTE && crossSite(req, d.cfg))
     return json(res, 403, { error: 'Anfrage abgelehnt.' });
   const body = req.method === 'POST' ? await readJson(req) : {};
   const reply = await handler({
@@ -613,6 +654,28 @@ async function handleApi(
   json(res, reply.status ?? 200, reply.json, reply.cookie);
 }
 
+/**
+ * 413, and the connection is closed once the answer is out: the rest of the
+ * body is not read, so no client holds the socket until the timeout (#621).
+ */
+function tooLarge(
+  req: IncomingMessage,
+  res: ServerResponse,
+  e: BodyTooLarge,
+): void {
+  send(
+    res,
+    413,
+    'application/json; charset=utf-8',
+    JSON.stringify({ error: e.message }),
+    {
+      'cache-control': 'no-store',
+      connection: 'close',
+    },
+  );
+  res.once('finish', () => req.socket.destroy());
+}
+
 function fault(
   d: AppDeps,
   req: IncomingMessage,
@@ -620,6 +683,7 @@ function fault(
   e: unknown,
   { requestId, path }: { requestId: string; path: string },
 ): void {
+  if (e instanceof BodyTooLarge) return tooLarge(req, res, e);
   if (e instanceof GameError) return json(res, 400, { error: e.message });
   if (e instanceof Unauthorized)
     return json(res, 401, { error: 'Bitte einloggen.' });
@@ -709,13 +773,14 @@ export function createApp(d: AppDeps): {
   );
   const guard = limitGuard(limiter, d.cfg);
   const actions = actionLimit(d.ctx);
-  const keys = actionKeys(d.ctx.now);
+  // The keys are stored, so a restart keeps them (#551).
+  const keys = actionKeys(d.ctx.now, d.ctx.actionKeys, d.log);
   const errors = errorRoutes(d, (call) => sessionUserOf(d.ctx, call));
   const table = Object.entries({
-    ...accountRoutes(d, guard),
+    ...accountRoutes(d, guard, actions),
     ...authenticatorRoutes(d, guard, (call) => sessionUserOf(d.ctx, call)),
     ...gameRoutes(d, guard, actions, keys),
-    ...pushRoutes(d),
+    ...pushRoutes(d, actions),
     ...errors.routes,
     ...countedPlaytime(d, actions),
   });
@@ -724,6 +789,7 @@ export function createApp(d: AppDeps): {
     sweep: () => {
       limiter.sweep();
       actions.sweep();
+      keys.sweep();
       errors.sweep();
       security.purgeAccountTokens(d.ctx);
       passkeys.purgePasskeyChallenges(d.ctx);

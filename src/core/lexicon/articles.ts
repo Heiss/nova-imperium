@@ -58,11 +58,13 @@ export interface ArticleMeta {
   /** The page of a rule, a question or a guide, which has no entry (#288, #289). */
   page?: PageDef;
   /**
-   * Whether the round offers the article (#404): the rule of its page, or of
-   * its mission (#440: „Wache stellen“ off hides its article). Missing:
-   * always.
+   * Whether the round offers the article of a mission (#440: „Wache
+   * stellen“ off hides its article; #579: the switch of the mission). A page
+   * follows its `switch`. Missing both: always.
    */
   offered?: (round: RoundRules) => boolean;
+  /** The switches of its page (#579): offered while one of them is on. */
+  switch?: string | readonly string[];
 }
 
 type Index = readonly (readonly [string, { lexicon: EntryLexicon }])[];
@@ -105,14 +107,15 @@ export const ARTICLES: readonly ArticleMeta[] = [
     Object.keys(defs).map((key) => entryArticle(kind, key)),
   ),
   ...Object.keys(MISSION).map((m): ArticleMeta => {
-    const offered = missionRules(m)!.offered;
+    const own = missionRules(m)!.switch;
     return {
       id: missionArticle(m),
       kind: 'mission',
       title: missionText(m)!.n,
       key: m,
       lexicon: MISSION_PARTS.get(m) ?? {},
-      ...(offered && { offered: offered.open }),
+      // The article of a mission behind a switch follows it (#440, #579).
+      ...(own && { offered: own.isOn }),
     };
   }),
   ...PAGES.map((p): ArticleMeta => ({
@@ -126,7 +129,7 @@ export const ARTICLES: readonly ArticleMeta[] = [
       ...(p.seeAlso ? { seeAlso: p.seeAlso } : {}),
     },
     page: p,
-    ...(p.offered && { offered: p.offered }),
+    ...(p.switch && { switch: p.switch }),
   })),
 ];
 

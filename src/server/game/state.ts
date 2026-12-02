@@ -153,6 +153,8 @@ const meOf = (ctx: Ctx, u: User) => ({
   vacation: u.vacation,
   // Whether an authenticator app is set up (#401): yes or no, never more.
   totp: hasAuthenticator(ctx, u.id),
+  // The deletion of the account dissolves the guild it founded (#597).
+  leadsGuild: ctx.guilds.all().some((g) => g.founder === u.id),
 });
 
 /** Wirtschaft and Militär of a player in their modes: the number, or the points of the resources (#422). */

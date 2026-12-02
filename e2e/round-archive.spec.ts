@@ -15,6 +15,8 @@ import {
   type Browser,
   type Locator,
   type Page,
+  type Request,
+  type Response,
 } from '@playwright/test';
 import {
   lastToast,
@@ -24,6 +26,7 @@ import {
   optionsSection,
   registerByMail,
   uniqueName,
+  wallClock,
   watch,
 } from './helpers.ts';
 
@@ -215,18 +218,45 @@ test.describe('the provisional report of the admin, view H (#235)', () => {
     // The new player changes the state of the admin, and the poll draws it:
     // the spec waits for the first state that names the player, however late
     // the poll comes under load, not for a fixed window (#495).
-    const named = page.waitForResponse(async (r) => {
-      if (!r.url().includes('/api/state') || !r.ok()) return false;
+    // Every state the admin page receives is noted with its evidence, so a
+    // wait that fails says what the page got instead of a silent timeout
+    // (#644: the poll named the player in no state within 90 s in one CI run).
+    const states: string[] = [];
+    let named = false;
+    const note = async (r: Response): Promise<void> => {
+      if (!r.url().includes('/api/state')) return;
+      let seen = `${r.status()}`;
       try {
-        return (await r.text()).includes(late);
-      } catch {
-        return false;
+        const body = await r.text();
+        if (r.ok() && body.includes(late)) named = true;
+        seen += body.includes(late) ? ' names' : ' not named';
+      } catch (error) {
+        seen += ` body error: ${String(error)}`;
       }
-    });
+      states.push(
+        `${new Date(wallClock()).toISOString().slice(11, 23)} ${seen}`,
+      );
+    };
+    const failed = (r: Request): void => {
+      if (r.url().includes('/api/state'))
+        states.push(`request failed: ${r.failure()?.errorText ?? '?'}`);
+    };
+    page.on('response', note);
+    page.on('requestfailed', failed);
     await registerByMail(other, late);
     const refresh = box.getByRole('button', { name: 'Vorschau aktualisieren' });
     await expect(refresh).toHaveCount(1);
-    await named;
+    try {
+      await expect.poll(() => named, { timeout: 45_000 }).toBe(true);
+    } catch (error) {
+      throw new Error(
+        `No /api/state named ${late} (${states.length} states, hidden=${await page.evaluate(() => document.hidden)}):\n${states.join('\n') || '(none)'}`,
+        { cause: error },
+      );
+    } finally {
+      page.off('response', note);
+      page.off('requestfailed', failed);
+    }
     // The player choice of the event log names the new player (#361; the page
     // keeps its nodes over that render). The preview still does not show the
     // player until the admin asks.

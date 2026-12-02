@@ -19,3 +19,5 @@ export const holds = false;
 export const launch: Launch = 'missiles';
 /** Never sent as a fleet: the launch checks its missiles itself. */
 export const canSend = (): SendError | undefined => undefined;
+/** An attack on its way: the card „Achtung“ warns of it (#189). */
+export const hostile = true;

@@ -210,6 +210,28 @@ export const PRODUCTION = ALL.flatMap(([key, e]) =>
     : [],
 ).sort((a, b) => a.produces.order - b.produces.order);
 
+/** The place of every entry in the order of the game (#556, 4). */
+const PLACE = new Map(ALL.map(([key], i) => [key, i]));
+
+/**
+ * The entries of a set of levels or counts in the order of the game, not in
+ * the order the object was built in (a database row, a JSON text): what
+ * draws a random number per entry or builds the units of a battle draws and
+ * builds the same way on every run (#556, 4). A key the catalog does not
+ * know comes last, by its name.
+ */
+export const inGameOrder = <T>(
+  levels: Readonly<Record<string, T>>,
+): [string, T][] =>
+  // By name first; the sort by place is stable, so unknown keys stay so.
+  Object.keys(levels)
+    .sort()
+    .sort((a, b) => rankOf(a) - rankOf(b))
+    .map((key) => [key, levels[key]!]);
+
+/** The place of a key in the order of the game; an unknown one after all. */
+const rankOf = (key: string): number => PLACE.get(key) ?? PLACE.size;
+
 /**
  * The entries with the components `unit` and `combat` (ships, defense) that
  * fight in a battle, by key: every one but a missile (#54).

@@ -158,7 +158,8 @@ const viewArb = fc
     const s = {
       cfg: U,
       me: { id: 'u1', readAt: o.readAt },
-      round: { achievements: o.achievementsOn, daily: true },
+      // Changed on purpose since #579: the switches are 1 or 0.
+      round: { achievements: o.achievementsOn ? 1 : 0, daily: 1 },
       planet: {},
       galaxy: o.galaxy.map((id) => {
         const [g, sys, p] = id.slice(1).split('_').map(Number);

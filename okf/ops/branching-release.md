@@ -22,6 +22,64 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   tag (see below), and a GitHub release is created. "Run workflow" by hand is
   a dry run.
 
+## Merge queue of main (#553)
+
+* **[E]** `main` gets a merge queue (owner, 2026-12-01, #553). Reason: the
+  rule „up to date before merging“ (O9) made every merge force the other
+  pull requests to take `main` in and run the CI again, and a red `main`
+  (#539) stopped every branch.
+* **[V]** `.github/workflows/ci.yml` also runs on `merge_group`
+  (`checks_requested`); the CI Gate of the group is the required check, as
+  in the pull request. „Detect changes“ decides for a group as for a pull
+  request into `main`, against the base of the group
+  (`github.event.merge_group.base_sha`), so the expensive jobs follow the
+  same change detection. Only in the pull request: the changelog fragments
+  and the check of a release head. A group takes over no mutation result
+  of #167 (it is a tree of its own), and the gate refuses a proof of #342
+  there. Trivy blocks on the Critical holes the group brings in against
+  its base, gitleaks scans the commits of the group beyond its base, the
+  migration check compares with the base of the group. A release pull
+  request has no release head in the queue: its group runs the code checks
+  (`VERSION` is not documentation).
+* **[E]** „Require branches to be up to date before merging“ stays on, and
+  the check of the head of #431 in „Detect changes“ stays until the owner
+  has switched the queue on (owner, 2026-12-01); a follow-up then removes
+  it, so that a branch takes `main` in only on a conflict or when it needs
+  code from `main`.
+* **[V]** The push to `main` that the queue lands takes its proofs (#342)
+  from the green run of its group, which tested that very commit
+  ([Proofs of a push run](/ops/testing/push-proofs.md)); the run of the
+  pull request still counts when its head has the pushed tree.
+* **[V]** Where a decision of this page or of the
+  [Release loop](/ops/loop.md) asks for a head up to date with `main`
+  before a merge (O4, Renovate's minor updates), the queue does that part
+  once it is on: the pull request goes into the queue when its CI Gate is
+  green and no finding is open, and is not updated for the merge.
+* **[V]** The owner switches the queue on in the ruleset of `main` (O33);
+  the repository cannot do it itself. Settings → Rules → Rulesets → the
+  ruleset of `main`:
+  1. Tick „Require merge queue“ and set: Merge method „Squash and merge“
+     (the squash merge of O4); Build concurrency 5 (the default);
+     Minimum group size 1; Maximum group size 1, so each pull request is
+     tested alone and a red group throws out exactly one; Wait time to
+     meet minimum group size 5 (the default; no effect at size 1);
+     „Require all queue entries to pass required checks“ on (the
+     default); Status check timeout 360 minutes, the maximum: the longest
+     of the last 30 green CI runs of pull requests took 228 minutes with
+     the wait for runners (2026-12-01).
+  2. Under „Require status checks to pass“: keep „CI Gate“ and CodeQL as
+     the required checks, and „Require branches to be up to date before
+     merging“ on (owner, 2026-12-01).
+  3. Save. Then the acceptance of #553: one test pull request goes through
+     the queue with a green CI Gate of its group and lands on `main`
+     without an update.
+* **[E]** Confirmed by the owner (2026-12-01): the release loop puts a pull
+  request into the queue through the auto-merge of the REST API; CodeQL and
+  the CI Gate of the merge group are the required checks; Renovate merges
+  by itself only security updates of high or critical severity, through the
+  same queue (#572). The owner switches the queue on right after this pull
+  request (#565) is merged.
+
 ## Release pull request (owner, 2026-11-12)
 
 ![Release flow](release-flow.svg)
@@ -98,6 +156,19 @@ bullets they replace below are marked.
   (`src/server/news.ts` keeps only a CalVer version). A late run of an
   older push does not move `next` back. `docs/operations.md` names `next`
   for a test server [V].
+* **[E]** Decided for #486, not built yet (owner, 2026-11-28): the tag `next`
+  goes away; in its place `nightly`, built and published only when the
+  three night workflows (`ci.yml` on its schedule, `mutation.yml`,
+  `migrations-nightly.yml`) are green for the same commit of `main`, every
+  night, also when `main` is unchanged, so the staging server gets the
+  security updates of the base (Debian's today, Alpine's apk updates once
+  #484 is built) (replacing „not built again while `main` is unchanged“
+  of the same day); only the moving tag, no dated tags.
+  The tags are then `<version>`, `latest` and `stable` from a release and
+  `nightly` every night. The owner's staging server pulls `nightly` by
+  itself; the repository only describes it in `docs/operations.md`. The
+  rest of #486 is proposals [V]. This replaces the bullet above once #486
+  is built.
 * **[E]** Every night a complete test run on `main` (#387 part 3, owner,
   2026-11-23; its contents accepted 2026-11-24, 77a): `ci.yml` runs on a
   schedule with the unit suite, the E2E suite, the image with the Compose
@@ -699,6 +770,8 @@ and one CI run (26.11.24; #347 for 26.11.25).
 
 * Make "CI Gate" a required check of `main` (Settings → Branches), so
   Renovate's auto-merge waits for it.
+* Switch the merge queue of `main` on (O33, #553), with the settings of
+  [Merge queue of main](#merge-queue-of-main-553).
 * Release App (#572): grant the repository permission „Dependabot alerts:
   Read“ in addition to „Contents“ and „Pull requests: Read and write“, and
   accept the new permission on the installation of the repository; until

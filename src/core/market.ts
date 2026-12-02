@@ -22,8 +22,10 @@
 // its base and a fee is never negative, so a chain of exchanges returns at
 // most what it started with unless the admin's ratios themselves gain on a
 // round trip (`gainingTrips` names those, the panel warns).
+import { switchSetting } from './live-switch.ts';
 import type { RoundGroup, RoundSetting, SettingExplain } from './round.ts';
 import type { Planet, Resources, Universe } from './types.ts';
+import { MARKET_NAME } from './feature-names.ts';
 
 /** A resource: Adamant `m`, Psikristall `c`, Promethium `d`; energy is no resource here. */
 export type Res = keyof Resources;
@@ -179,7 +181,7 @@ const ratioRows = (pair: Pair): SettingExplain['rows'] => [
 ];
 
 /** The group of the settings in the dialog „Neue Runde“ and in the universe settings. */
-const MARKET_GROUP: RoundGroup = { name: 'market', legend: 'Marktplatz' };
+const MARKET_GROUP: RoundGroup = { name: 'market', legend: MARKET_NAME };
 
 /** What the nine numbers have in common as settings of the round. */
 const number = {
@@ -210,7 +212,19 @@ const ratio = (pair: Pair) =>
  * The heading of these settings in the admin panel (#357), the name the game
  * uses for the feature: the menu, the Lexicanum page and the changelog entry „Marktplatz“ [V].
  */
-export const roundHeading = 'Marktplatz';
+export const roundHeading = MARKET_NAME;
+
+/** The switch of the marketplace (#404; switchSetting, #579): „An“/„Aus“, before „Ja“/„Nein“ [V]. */
+const marketSwitch = switchSetting({
+  group: MARKET_GROUP,
+  key: 'roundMarketOn',
+  explain: {
+    text: 'Schaltet den Marktplatz für die Runde ein oder aus. Aus: Niemand kann tauschen, die Seite ist verborgen, und der Handelsposten bekommt keine neue Stufe; gebaute Stufen bleiben.',
+  },
+  name: 'marketOn',
+  label: 'Marktplatz aktiv',
+  order: 320,
+});
 
 /**
  * The marketplace as settings of the round (#171, #283, #310): number
@@ -220,23 +234,7 @@ export const roundHeading = 'Marktplatz';
  * The export under this name registers them (src/core/round.ts).
  */
 export const roundSettings = [
-  {
-    ...number,
-    key: 'roundMarketOn',
-    explain: {
-      text: 'Schaltet den Marktplatz für die Runde ein oder aus. Aus: Niemand kann tauschen, die Seite ist verborgen, und der Handelsposten bekommt keine neue Stufe; gebaute Stufen bleiben.',
-    },
-    name: 'marketOn',
-    label: 'Marktplatz aktiv',
-    order: 320,
-    min: 0,
-    max: 1,
-    def: 1,
-    choices: [
-      { value: 1, label: 'Ja' },
-      { value: 0, label: 'Nein' },
-    ],
-  },
+  marketSwitch.setting,
   {
     ...ratio('mc'),
     key: 'roundMarketMc',
@@ -372,7 +370,7 @@ export interface MarketRound {
 
 /** Whether the marketplace is on in the round. */
 export const marketOpen = (round: Pick<MarketRound, 'marketOn'>): boolean =>
-  round.marketOn === 1;
+  marketSwitch.isOn(round);
 
 /** The key of the Handelsposten in the catalog (#171). */
 export const TRADING_POST = 'market';

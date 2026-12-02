@@ -1,6 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests"
+  ],
   "minimumReleaseAge": "3 days",
   "timezone": "UTC",
   "automerge": false,
@@ -33,6 +37,15 @@
       "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
       "matchStrings": [
         "(?<depName>zricethezav/gitleaks|aquasec/trivy|rhysd/actionlint):(?<currentValue>v?[0-9][0-9.]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "The alpine of the backup and restore commands in the operations guide, pinned to its digest (#622).",
+      "customType": "regex",
+      "managerFilePatterns": ["/^docs\\/operations\\.md$/"],
+      "matchStrings": [
+        "(?<depName>alpine):(?<currentValue>[0-9][0-9.]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
     },

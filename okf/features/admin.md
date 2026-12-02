@@ -201,7 +201,7 @@ universe settings) and their ranges are not decided yet.
   fields. That are the legends „Aktivität“, „Fremde Flotten erkennen“,
   „Expeditionen“, „Marktplatz“ and „Planetengrenze“ („Aktivität“ was not in
   the owner's list of four but repeats its heading, so the rule covers it
-  [V]); „Belohnungen für die neue Runde“ (heading „Tagesbelohnung und
+  [V]); „Belohnungen“ (since #579, before „Belohnungen für die neue Runde“ [V]; heading „Tagesbelohnung und
   Erfolge“) and „Rückbau“ (heading „Zurückbauen“) stay.
 
 ## An explanation per setting behind a „?“ (#358, part 1)
@@ -511,9 +511,38 @@ universe settings) and their ranges are not decided yet.
   resource bar); then the median of those sums over the players is taken, for
   each resource. The minutes are round(30 + 60 · ln(d) / ln(30)) on day d = 1
   to 30 of the round and 90 from then on: 30, 42, 49, 54, 58, 62, 64 … 89, 90.
-  It is computed at the time of the claim and credited on the home planet,
-  above the storage too (no cap, as before). Achievements keep their fixed
-  rewards.
+  It was computed at the time of the claim until #479 and is credited on the
+  home planet, above the storage too (no cap, as before). Achievements keep
+  their fixed rewards.
+* **[E]** The median is fixed once a day at 00:05 UTC and holds until the
+  next day of the reward, independent of the highscore passes (owner,
+  2026-11-28, time 00:05 confirmed 2026-11-30, #479). The day of the daily
+  reward (the change of the day, the streak, the claim and the day of the
+  round) changes at 00:05 UTC. The weakest share of the players by total
+  points (Gesamt) is left out of the median, rounded half up (9 → 1, 4 → 0,
+  20 → 2 at 10 %); the share is a round setting, 10 % by default.
+* **[V]** As built (#479): the setting „Schwächste Spieler ohne Einfluss auf
+  die Tagesbelohnung (%)“ (`roundDailyWeakest`, 0 to 50, live, in the
+  rewards after the two switches); a change applies from the next fixed day
+  on. The fixed value is the table `daily_reward_days` (migration
+  `20261201T0700-daily-reward-days`, repository `rewardDays`: the day, the
+  median per resource, when, how many players counted and were left out,
+  the share), emptied by every new round, so a restart keeps it. The first
+  caller of a day fixes it, the clock at its first beat at or after 00:05
+  UTC or the first reader, whichever comes first; a later fix changes
+  nothing. A universe in which no account owns a planet fixes nothing, so
+  the first players of a new server do not get a median of nothing for the
+  whole day; the clock then tries again at most once a minute, a reader at
+  once. A beat of a fixed day reads one row. The points are the exact points of a fresh pass at that moment,
+  not the stored highscore pass; equal points at the cut are ordered by the
+  account id; counted are the accounts that own a planet; players left out
+  still get the reward. The state reads the fixed value and no longer
+  settles every planet of the universe at each call. The view: „Anmeldeserie:
+  … Tage (Tageswechsel um 00:05 UTC)“ and „Tag … der Runde: … Minuten der
+  mittleren Stundenproduktion, festgelegt um 00:05 UTC, ohne die schwächsten
+  … % der Spieler“ (at 0 %: „aller Spieler“); the Lexicanum page
+  „Tagesbelohnung und Erfolge“ says the same. A round that starts between
+  00:00 and 00:05 UTC has a short first day.
 * **[E]** The streak stays, but only as a display: a missed UTC day starts
   the shown „Anmeldeserie“ at 1 again and does not change the reward (#220
   D3).
@@ -525,8 +554,8 @@ universe settings) and their ranges are not decided yet.
   account without one produces nothing in the round; there is no activity
   rule yet, #229); the median of an
   even count is the mean of the two middle values; the day of the round
-  changes at 00:00 UTC like the streak and the claim, and a time before the
-  start counts as day 1; the view shows the day of the round with its
+  changes with the streak and the claim (at 00:05 UTC since #479), and a
+  time before the start counts as day 1; the view shows the day of the round with its
   minutes, today's reward and tomorrow's at the same production.
 * **[V]** The start of the round is the setting `roundStart` (#220): every
   new round sets it to its start. The migration `20261116T2137-round-start`

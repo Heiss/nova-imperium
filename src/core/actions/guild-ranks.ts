@@ -2,12 +2,36 @@
 import { type Attr, input } from '../action-input.ts';
 
 export const actionInputs = {
-  createGuildRank: input<{ name: string }>(),
-  renameGuildRank: input<{ rank: Attr; name: string }>(),
-  setGuildRankRights: input<{ rank: Attr; rights: string[] }>(),
-  moveGuildRank: input<{ rank: Attr; up: boolean }>(),
-  deleteGuildRank: input<{ rank: Attr }>(),
-  setGuildDefaultRank: input<{ rank: Attr }>(),
-  assignGuildRank: input<{ uid: Attr; rank: string }>(),
-  dissolveGuild: input<{ tag: string }>(),
+  createGuildRank: input<{ name: string }>({
+    kind: 'change',
+    journal: { name: 'length' },
+  }),
+  renameGuildRank: input<{ rank: Attr; name: string }>({
+    kind: 'change',
+    journal: { rank: 'keep', name: 'length' },
+  }),
+  setGuildRankRights: input<{ rank: Attr; rights: string[] }>({
+    kind: 'change',
+    journal: { rank: 'keep', rights: 'keep' },
+  }),
+  moveGuildRank: input<{ rank: Attr; up: boolean }>({
+    kind: 'change',
+    journal: { rank: 'keep', up: 'keep' },
+  }),
+  deleteGuildRank: input<{ rank: Attr }>({
+    kind: 'change',
+    journal: { rank: 'keep' },
+  }),
+  setGuildDefaultRank: input<{ rank: Attr }>({
+    kind: 'change',
+    journal: { rank: 'keep' },
+  }),
+  assignGuildRank: input<{ uid: Attr; rank: string }>({
+    kind: 'change',
+    journal: { uid: 'seat', rank: 'keep' },
+  }),
+  dissolveGuild: input<{ tag: string }>({
+    kind: 'change',
+    journal: { tag: 'length' },
+  }),
 };

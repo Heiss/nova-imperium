@@ -45,7 +45,7 @@ export const lockHTML = (s: GameState, ui: Ui, now: number): string =>
  ${passwordBox(ui)}
  ${passkeysBox()}
  ${notificationBoxes(s, ui)}
- ${deleteAccountBox(s.round)}`;
+ ${deleteAccountBox(s.round, s.me.leadsGuild)}`;
 
 /** „Nachrichten“ of the lock screen: mounted once, so the open conversation and what is typed stay over a render. */
 let messages: {
@@ -128,7 +128,7 @@ export function renderGate(
   view.innerHTML = lockHTML(s, ui, client.now());
   showMessages(view, s);
   // A reply being typed keeps the focus over the render.
-  if (focus) document.getElementById(focus)?.focus();
+  if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   if (lockLeft(s, client.now()) > 0)
     timer = setInterval(() => tick(view, s), 1000);
   return true;

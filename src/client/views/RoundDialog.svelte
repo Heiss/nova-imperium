@@ -40,7 +40,11 @@
     <label for={f.id}>{f.label}</label>{#if f.mark}<span
         class="mark mark-{f.mark.kind}">{f.mark.label}</span
       >{/if}
-    <select id={f.id} aria-invalid={isInvalid(f.id) || undefined}>
+    <select
+      id={f.id}
+      aria-describedby={f.note ? `${f.id}-note` : undefined}
+      aria-invalid={isInvalid(f.id) || undefined}
+    >
       {#each f.choices as choice (choice.value)}
         <option value={choice.value} selected={choice.selected}
           >{choice.label}</option
@@ -82,9 +86,8 @@
       <p>
         {@render field(
           row.field,
-        )}{#if row.field.kind === 'switch' && row.field.note}<br /><span
-            id="{row.field.id}-note">{row.field.note}</span
-          >{/if}
+        )}{#if (row.field.kind === 'switch' || row.field.kind === 'choice') && row.field.note}<br
+          /><span id="{row.field.id}-note">{row.field.note}</span>{/if}
       </p>
     {:else}
       <fieldset aria-labelledby={row.labelledBy}>

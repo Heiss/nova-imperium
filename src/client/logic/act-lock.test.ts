@@ -32,7 +32,7 @@ describe('runLocked', () => {
     expect(run).toHaveBeenCalledTimes(1);
     p.resolve(true);
     await expect(first).resolves.toBe(true);
-    runLocked(el, run);
+    void runLocked(el, run);
     expect(run).toHaveBeenCalledTimes(2);
   });
 
@@ -52,9 +52,9 @@ describe('runLocked', () => {
   it('frees the element after a refused action (false)', async () => {
     const el = {};
     const run = vi.fn(() => Promise.resolve(false));
-    runLocked(el, run);
+    void runLocked(el, run);
     await settle();
-    runLocked(el, run);
+    void runLocked(el, run);
     expect(run).toHaveBeenCalledTimes(2);
   });
 
@@ -68,10 +68,10 @@ describe('runLocked', () => {
   it('does not block another element, nor a node that replaced the locked one', async () => {
     const locked = {};
     const p = pending();
-    runLocked(locked, () => p.promise);
+    void runLocked(locked, () => p.promise);
     const other = vi.fn(() => pending().promise);
-    runLocked({}, other);
-    runLocked({}, other);
+    void runLocked({}, other);
+    void runLocked({}, other);
     expect(other).toHaveBeenCalledTimes(2);
     p.resolve(true);
     await settle();
@@ -109,7 +109,7 @@ describe('submitLocked (#428, 284a)', () => {
     expect(second.preventDefault).toHaveBeenCalledTimes(1);
     p.resolve(true);
     await expect(done).resolves.toBe(true);
-    submitLocked(submit(form), { guildchatform: send });
+    void submitLocked(submit(form), { guildchatform: send });
     expect(send).toHaveBeenCalledTimes(2);
   });
 
@@ -122,7 +122,7 @@ describe('submitLocked (#428, 284a)', () => {
     await expect(done).rejects.toThrow('Netzwerkfehler');
     await settle();
     const again = vi.fn(() => undefined);
-    submitLocked(submit(form), { f: again });
+    void submitLocked(submit(form), { f: again });
     expect(again).toHaveBeenCalledTimes(1);
   });
 
@@ -131,8 +131,8 @@ describe('submitLocked (#428, 284a)', () => {
     const b = { id: 'b' };
     const p = pending();
     const forms = { a: vi.fn(() => p.promise), b: vi.fn(() => p.promise) };
-    submitLocked(submit(a), forms);
-    submitLocked(submit(b), forms);
+    void submitLocked(submit(a), forms);
+    void submitLocked(submit(b), forms);
     expect(forms.a).toHaveBeenCalledTimes(1);
     expect(forms.b).toHaveBeenCalledTimes(1);
   });
@@ -141,7 +141,7 @@ describe('submitLocked (#428, 284a)', () => {
     const form = { id: 'f' };
     const run = vi.fn(() => undefined);
     expect(submitLocked(submit(form), { f: run })).toBeUndefined();
-    submitLocked(submit(form), { f: run });
+    void submitLocked(submit(form), { f: run });
     expect(run).toHaveBeenCalledTimes(2);
   });
 

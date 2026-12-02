@@ -2,5 +2,8 @@
 import { type Attr, input } from '../action-input.ts';
 
 export const actionInputs = {
-  scan: input<{ target: Attr }>(),
+  scan: input<{ target: Attr }>({
+    kind: 'click',
+    journal: { planet: 'keep', target: 'keep' },
+  }),
 };

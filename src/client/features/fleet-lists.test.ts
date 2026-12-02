@@ -86,18 +86,13 @@ beforeEach(() => {
     fleets: [],
     debris: [],
     players: {},
+    round: {},
   } as unknown as GameState;
   client.view = {
     P: { id: 'p1_1_5', ships: {} },
     ui: client.ui,
   } as unknown as V;
-  clientFeature.listen(
-    fakeCtx({
-      setInput: (sel, v) => {
-        fields[sel]!.value = String(v);
-      },
-    }),
-  );
+  clientFeature.listen();
 });
 afterEach(() => {
   vi.unstubAllGlobals();

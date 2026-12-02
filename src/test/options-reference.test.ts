@@ -16,7 +16,11 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HOLD_OPTION_TITLE } from '../core/hold-texts.ts';
 import { EXPLAIN_MODES } from '../core/explain.ts';
-import { LEVEL_MODES, type LevelMode } from '../core/level-overview.ts';
+import {
+  LEVEL_MODES,
+  levelMode,
+  type LevelMode,
+} from '../core/level-overview.ts';
 import { mainLocked } from '../core/main-planet.ts';
 import {
   GUILD_PUSH_TOPICS,
@@ -29,7 +33,6 @@ import { reportFormHTML } from '../client/logic/error-report.ts';
 import { explainMode } from '../client/logic/explain.ts';
 import { coords, esc } from '../client/logic/format.ts';
 import { lockEnd } from '../client/logic/main-planet.ts';
-import { levelMode } from '../core/level-overview.ts';
 import {
   archive,
   forgetArchive,
@@ -170,7 +173,8 @@ const pushKindsBox = (s: Pick<GameState, 'me' | 'round'>, ui: Ui): string => {
   const kinds = pushKindsHTML(
     ui.webPush,
     shownPushOff(ui, s.me.pushOff),
-    s.round.guilds,
+    // Changed on purpose since #579: the switch of the guilds is 0 or 1.
+    s.round.guilds === 1,
   );
   return kinds ? sbox('device', 'Benachrichtigungen', kinds) : '';
 };
@@ -372,7 +376,7 @@ const base = (over: Record<string, unknown> = {}): V =>
       levelTable: 'always',
       pushOff: ['news'],
     },
-    round: { mainLock: 7, vacationHours: 24, guilds: true },
+    round: { mainLock: 7, vacationHours: 24, guilds: 1 },
     ui: {
       animations: true,
       webPush: true,
@@ -402,7 +406,7 @@ const HAND_BUILT: [string, () => V][] = [
     'no push, no guilds',
     () =>
       base({
-        round: { mainLock: 1, vacationHours: 1, guilds: false },
+        round: { mainLock: 1, vacationHours: 1, guilds: 0 },
         ui: { view: 'help', webPush: false, animations: false },
       }),
   ],
@@ -410,7 +414,7 @@ const HAND_BUILT: [string, () => V][] = [
     'push with a pending choice and no guilds',
     () =>
       base({
-        round: { mainLock: 3, vacationHours: 2, guilds: false },
+        round: { mainLock: 3, vacationHours: 2, guilds: 0 },
         ui: {
           view: 'help',
           webPush: true,

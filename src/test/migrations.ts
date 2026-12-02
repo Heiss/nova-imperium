@@ -387,7 +387,7 @@ export type MigrationFile = { issue: string; ids: readonly string[] };
 
 /** Whether an import clause brings a value, not types only. */
 function importsValue(clause: ts.ImportClause | undefined): boolean {
-  if (!clause) return true; // import '../x.ts': the module is loaded.
+  if (!clause) return true; // an import without a clause: the module is loaded.
   if (clause.phaseModifier === ts.SyntaxKind.TypeKeyword) return false;
   const bindings = clause.namedBindings;
   if (clause.name || (bindings && ts.isNamespaceImport(bindings))) return true;
@@ -445,3 +445,15 @@ export function upgradeTestViolations(
     }
   return violations;
 }
+
+/**
+ * The clock of SQLite in milliseconds, whole seconds, as a migration reads it
+ * (`strftime('%s', 'now')`): the clock of the database, not of the test, which
+ * the run of #552 fixes to another date.
+ */
+export const sqliteNow = (db: Db): number =>
+  (
+    db
+      .prepare("SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000 AS t")
+      .get() as { t: number }
+  ).t;

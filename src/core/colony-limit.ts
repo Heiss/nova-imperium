@@ -5,6 +5,7 @@
 // a number of planets per level. The rules are pure: the server asks them
 // when a Landnahme is sent and when it arrives, the browser shows them (the
 // browser is only a preview).
+import { switchSetting } from './live-switch.ts';
 import type { RoundGroup, RoundSetting, SettingExplain } from './round.ts';
 import type { Levels, Universe } from './types.ts';
 
@@ -37,14 +38,14 @@ const COLONIES: RoundGroup = {
   preview: (v) =>
     colonyPreview({
       base: v.colonyBase!,
-      research: v.colonyResearch === 1,
+      research: colonySwitch.isOn(v),
       perLevel: v.colonyPerLevel!,
       maxLevel: v.colonyMaxLevel!,
     }),
   confirm: (v) =>
     colonyConfirm({
       base: v.colonyBase!,
-      research: v.colonyResearch === 1,
+      research: colonySwitch.isOn(v),
       perLevel: v.colonyPerLevel!,
       maxLevel: v.colonyMaxLevel!,
     }),
@@ -68,6 +69,26 @@ const LIMIT_ROWS: SettingExplain['rows'] = LIMIT_LEVELS.map((level) => ({
   label: (name) => `${name(RESEARCH)} Stufe ${level}`,
   cell: ({ u }) => planetLimit(colonyRules(u), level) ?? 'unbegrenzt',
 }));
+
+/** The switch of the research Kolonialverwaltung (#237; switchSetting, #579): „An“/„Aus“, before „Ja“/„Nein“ [V]. */
+const colonySwitch = switchSetting({
+  group: COLONIES,
+  key: 'roundColonyResearch',
+  explain: {
+    text: 'An: Die Forschung Kolonialverwaltung erhöht die Grenze mit jeder Stufe. Aus: Es gibt sie in der Runde nicht, und ihre Stufen zählen nicht.',
+    rows: LIMIT_ROWS,
+  },
+  name: 'colonyResearch',
+  label: 'Kolonieforschung aktivieren',
+  order: 450,
+  def: 0,
+  blocks: [
+    { in: 'action:research', part: 'the research Kolonialverwaltung' },
+    { in: 'view:research', part: 'the entry Kolonialverwaltung' },
+  ],
+  refusal: NEEDS_BASE,
+  agrees: (value, round) => value === 0 || round.roundColonyBase! > 0,
+});
 
 /**
  * The four settings of the limit as entries of the registry (#283, #310): one
@@ -98,28 +119,7 @@ export const roundSettings = [
     def: COLONY_RANGE.base.def,
     unstored: COLONY_RANGE.base.unstored,
   },
-  {
-    kind: 'number',
-    group: COLONIES,
-    live: true,
-    key: 'roundColonyResearch',
-    explain: {
-      text: 'Ja: Die Forschung Kolonialverwaltung erhöht die Grenze mit jeder Stufe. Nein: Es gibt sie in der Runde nicht, und ihre Stufen zählen nicht.',
-      rows: LIMIT_ROWS,
-    },
-    name: 'colonyResearch',
-    label: 'Kolonieforschung aktivieren',
-    order: 450,
-    min: 0,
-    max: 1,
-    def: 0,
-    choices: [
-      { value: 0, label: 'Nein' },
-      { value: 1, label: 'Ja' },
-    ],
-    refusal: NEEDS_BASE,
-    agrees: (value, round) => value === 0 || round.roundColonyBase! > 0,
-  },
+  colonySwitch.setting,
   {
     kind: 'number',
     group: COLONIES,

@@ -4,7 +4,7 @@
 // setting of the round (Q2); at most four players and 15 fleets hold at one
 // planet (classic).
 import { HOLD_OFF_REFUSAL } from '../../../core/hold-texts.ts';
-import { holdLimitError, holdOpen } from '../../../core/holding.ts';
+import { holdLimitError, holdSwitch } from '../../../core/holding.ts';
 import type {
   SendError,
   SendFleet,
@@ -19,8 +19,13 @@ export const returns = true;
 export const silent = false;
 export const alertsGuild = false;
 export const holds = true;
-/** Offered while „Wache stellen“ is on in the round (#440, 240a). */
-export const offered = { open: holdOpen, refusal: HOLD_OFF_REFUSAL };
+/** Offered while „Wache stellen“ is on in the round (#440, 240a; #579). */
+const missionSwitch = {
+  name: holdSwitch.setting.name,
+  off: HOLD_OFF_REFUSAL,
+  isOn: holdSwitch.isOn,
+} as const;
+export { missionSwitch as switch };
 /**
  * The owner of the planet must be an ally, and the planet must have room:
  * the limits of players and fleets that hold there.

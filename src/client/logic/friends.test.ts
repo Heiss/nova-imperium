@@ -31,6 +31,7 @@ const galaxy = [at('u_Bert', 'moon', 4), at('u_Bert', 'planet', 4)];
 function state(over: Partial<GameState> = {}): GameState {
   return {
     me: { id: 'u_Anna' },
+    round: { guilds: 1 },
     players: {
       u_Anna: { name: 'Anna', points: 1 },
       u_Bert: { name: 'Bert', points: 2 },
@@ -74,8 +75,11 @@ describe('the buddy list', () => {
     });
   });
 
-  it('shows no guild tag while guilds are off', () => {
+  it('shows no guild tag while guilds are off, though the state keeps them (#579)', () => {
     expect(buddyList(state({ guilds: null })).list[0]!.tag).toBeNull();
+    const off = state({ round: { guilds: 0 } as GameState['round'] });
+    expect(buddyList(off).list[0]!.tag).toBeNull();
+    expect(buddyList(state()).list[0]!.tag).toBe('ABC');
   });
 
   it('is empty without the buddy list in the state', () => {

@@ -10,6 +10,8 @@ export default defineConfig({
   plugins: [svelte()],
   test: {
     include: ['src/**/*.test.ts'],
+    // A fixed date for the run of #552 (NOVA_TEST_NOW); without it, nothing.
+    setupFiles: ['src/test/fixed-clock.ts'],
     coverage: {
       provider: 'v8',
       include: [

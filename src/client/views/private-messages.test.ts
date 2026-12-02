@@ -70,6 +70,7 @@ const state = (privateMessages?: GameState['privateMessages']): V =>
   ({
     s: {
       me: { id: 'u_Anna', readAt: 0 },
+      round: { guilds: 1 },
       players: {
         u_Anna: { name: 'Anna', points: 1 },
         u_Bert: { name: 'Bert', points: 1 },
@@ -184,6 +185,7 @@ describe('the tabs on the lock screen of the vacation mode (owner, 2026-11-21, Q
     ({
       s: {
         me: { id: 'u_Anna', vacation: 1 },
+        round: { guilds: 1 },
         players: {},
         reports: [],
         privateMessages: {

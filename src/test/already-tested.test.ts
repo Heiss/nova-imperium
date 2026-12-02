@@ -10,6 +10,7 @@ import {
   mergedPull,
   outputLines,
   type Pull,
+  queueRuns,
   WORKFLOW,
   type WorkflowRun,
 } from '../../scripts/already-tested.ts';
@@ -84,7 +85,19 @@ interface World {
   changed?: (string | { filename: string; previous_filename: string })[];
   /** The push runs of the parent. */
   parentRuns?: unknown;
+  /** The runs of the merge queue on the pushed commit (#553). */
+  queued?: unknown;
 }
+
+/** A green run of a group of the merge queue of main on the pushed commit (#553). */
+const queueRun = (fields: Partial<WorkflowRun> = {}): WorkflowRun =>
+  ciRun({
+    id: 300,
+    event: 'merge_group',
+    head_sha: PUSHED,
+    head_branch: 'gh-readonly-queue/main/pr-7-b2',
+    ...fields,
+  });
 
 /** The parent of the pushed commit (#387). */
 const PARENT = 'p0';
@@ -94,12 +107,21 @@ const CODE_CHANGE = `the push changes more than VERSION, CHANGELOG.md, changes/ 
 /** The id of „Detect changes“ in the recorded jobs. */
 const DETECT_ID = 'Detect changes'.length;
 
-/** The answers about the parent of the pushed commit (#387), or undefined. */
+/**
+ * The answers about the parent of the pushed commit (#387) and the runs of
+ * the merge queue on it (#553), or undefined.
+ */
 function parentAnswer(
   path: string,
   changed: World['changed'] & object,
   parentRuns: unknown,
+  queued: unknown,
 ): unknown {
+  if (
+    path ===
+    `repos/${REPO}/actions/workflows/ci.yml/runs?event=merge_group&head_sha=${PUSHED}&per_page=100`
+  )
+    return queued;
   if (path === `repos/${REPO}/commits/${PUSHED}`)
     return { parents: [{ sha: PARENT }] };
   if (path === `repos/${REPO}/compare/${PARENT}...${PUSHED}`)
@@ -124,10 +146,12 @@ const api =
     notes = {},
     changed = ['src/core/x.ts'],
     parentRuns = { workflow_runs: [] },
+    queued = { workflow_runs: [] },
   }: World = {}): Api =>
   (path) => {
-    const fromParent = parentAnswer(path, changed, parentRuns);
+    const fromParent = parentAnswer(path, changed, parentRuns, queued);
     if (fromParent !== undefined) return fromParent;
+
     if (path === `repos/${REPO}/commits/${PUSHED}/pulls?per_page=100`)
       return pulls;
     if (
@@ -290,6 +314,85 @@ describe('a push that merged one pull request (#342)', () => {
     expect(reasons[0]).toBe(
       `the head ${HEAD} of run 100 has the tree tree-other, the pushed commit the tree ${TREE}`,
     );
+  });
+});
+
+describe('a push that the merge queue landed (#553)', () => {
+  /** The pull request was tested on an older main: another tree. */
+  const older = { [PUSHED]: TREE, [HEAD]: 'tree-older' };
+
+  it('skips every expensive job that succeeded in the green run of the group, which tested the pushed commit itself', () => {
+    const world: World = {
+      trees: older,
+      queued: { workflow_runs: [queueRun()] },
+      jobs: { 100: { jobs: FULL }, 300: { jobs: PARTIAL } },
+    };
+    const { proofs, reasons } = decide(PUSHED, 'main', REPO, api(world));
+    expect(
+      Object.values(proofs).every((p) => p.startsWith('CI run 300, job')),
+    ).toBe(true);
+    expect(proofs.mutation).toContain('"Mutation tests (changed files)"');
+    expect(proofs.check).toContain(`head ${PUSHED}, tree ${TREE}`);
+    // The run of the pull request saw another tree and proves nothing.
+    expect(reasons).toContain(
+      `the head ${HEAD} of run 100 has the tree tree-older, the pushed commit the tree ${TREE}`,
+    );
+  });
+
+  it('proves without a pull request found for the commit, and names why the pull request proves nothing', () => {
+    const world: World = {
+      pulls: [],
+      queued: { workflow_runs: [queueRun()] },
+      jobs: { 300: { jobs: FULL } },
+    };
+    const { proofs, reasons } = decide(PUSHED, 'main', REPO, api(world));
+    expect(proofs.e2e).toMatch(/^CI run 300, job "E2E tests \(browser\)"/);
+    expect(reasons[0]).toBe(
+      `${PUSHED} is the merge of no pull request into main`,
+    );
+  });
+
+  it('takes a job of the group first, and the pull request where the group lacks it', () => {
+    const noSite = FULL.map((j) =>
+      j.name === JOBS.site ? { ...j, conclusion: 'skipped' } : j,
+    );
+    const world: World = {
+      queued: { workflow_runs: [queueRun()] },
+      jobs: { 100: { jobs: FULL }, 300: { jobs: noSite } },
+    };
+    const { proofs } = decide(PUSHED, 'main', REPO, api(world));
+    expect(proofs.check).toMatch(/^CI run 300, /);
+    expect(proofs.site).toMatch(/^CI run 100, /);
+  });
+
+  it('takes no run of another queue, another commit, another event, a fork or a red run', () => {
+    for (const other of [
+      queueRun({ head_branch: 'gh-readonly-queue/hotfix/26.11/pr-7-b2' }),
+      queueRun({ head_branch: 'main' }),
+      queueRun({ head_branch: null }),
+      queueRun({ head_branch: undefined }),
+      queueRun({ head_sha: HEAD }),
+      queueRun({ event: 'pull_request' }),
+      queueRun({ head_repository: { full_name: 'fork/game' } }),
+      queueRun({ conclusion: 'failure' }),
+    ]) {
+      expect(queueRuns(PUSHED, 'main', REPO, [other])).toEqual([]);
+      const world: World = {
+        trees: older,
+        queued: { workflow_runs: [other] },
+        jobs: { 100: { jobs: FULL }, 300: { jobs: FULL } },
+      };
+      expect(proven(world)).toEqual([]);
+    }
+    expect(queueRuns(PUSHED, 'main', REPO, [queueRun()])).toHaveLength(1);
+  });
+
+  it('runs everything when the runs of the queue cannot be looked up', () => {
+    const world: World = { queued: { message: 'Not Found' } };
+    expect(decide(PUSHED, 'main', REPO, api(world)).reasons).toEqual([
+      'cannot look up an earlier run: no list of workflow runs in the answer',
+    ]);
+    expect(proven(world)).toEqual([]);
   });
 });
 

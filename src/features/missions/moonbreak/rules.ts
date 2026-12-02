@@ -19,3 +19,5 @@ export const holds = false;
 /** A Mondbruch needs a Weltenbrecher in the fleet. */
 export const canSend = (fleet: SendFleet): SendError | undefined =>
   fleet.ships.dstar ? undefined : 'noWorldbreaker';
+/** An attack on its way: the card „Achtung“ warns of it (#189). */
+export const hostile = true;
