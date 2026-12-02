@@ -20,7 +20,7 @@ afterEach(() => {
 describe('saving the options', () => {
   it('sends the probes, the „?“ and the level overview (#187)', () => {
     const ctx = fakeCtx();
-    clientFeature.acts(ctx).saveopt();
+    void clientFeature.acts(ctx).saveopt();
     expect(ctx.act).toHaveBeenCalledWith('options', {
       probes: 3,
       explain: 'hidden',
@@ -31,7 +31,7 @@ describe('saving the options', () => {
   it('keeps the probes in their bounds', () => {
     fields['#o_probes'] = { value: '-4' };
     const ctx = fakeCtx();
-    clientFeature.acts(ctx).saveopt();
+    void clientFeature.acts(ctx).saveopt();
     expect(vi.mocked(ctx.act).mock.calls[0]![1]).toMatchObject({ probes: 1 });
   });
 });

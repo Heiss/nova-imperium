@@ -7,6 +7,7 @@
 import { LIVE_SWITCH } from './live-switch.ts';
 import type { RoundSetting, SettingExplain } from './round.ts';
 import type { Fleet, Levels, Mission } from './types.ts';
+import { HOLD_NAME } from './feature-names.ts';
 
 /** One hour in milliseconds; the holding time runs in real time [V]. */
 export const HOUR_MS = 3_600_000;
@@ -61,7 +62,7 @@ const HELD_SPY_LABEL = 'Gehaltene Flotten im Auspex-Bericht ab Auspex-Lehre';
  * The heading of these settings in the admin panel (#357), the name the game
  * uses for the feature: the changelog entry „Wache stellen“ [V].
  */
-export const roundHeading = 'Wache stellen';
+export const roundHeading = HOLD_NAME;
 
 /** The Auspex levels of the spy that the table of the explanations shows (#358). */
 const HELD_LEVELS = [0, 2, 5, 10, 20];
@@ -131,7 +132,7 @@ export const roundSettings = [
       text: 'Schaltet Wache stellen für die Runde ein oder aus. Aus: Der Auftrag wird nicht angeboten, ein Start wird abgelehnt, und alle laufenden Wachen kehren sofort um, mit einem Bericht an ihre Besitzer.',
     },
     name: 'holdOn',
-    label: 'Wache stellen',
+    label: HOLD_NAME,
     order: 105,
     ...LIVE_SWITCH,
   },

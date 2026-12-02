@@ -17,26 +17,20 @@ ok() { echo "ok    $1"; }
 bad() { echo "FAIL  $1"; fail=1; }
 status() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" || true; }
 . "$(dirname "$0")/signin.sh"
+# The last release still has a shell and node -e; the image under test has
+# neither (#594): `nova stats` and `nova migrations status` serve there.
 schema() {
   docker compose exec -T app node -e \
     "const D=require('better-sqlite3');const d=new D('/data/nova.sqlite',{readonly:true});console.log(d.pragma('user_version',{simple:true}))"
 }
-# The schema version the image under test migrates to.
+# The schema version of the database in the image under test.
+schema_now() {
+  docker compose exec -T app nova stats | sed -n 's/^schema: //p'
+}
+# How many migrations the image under test has, none of them pending.
 expected() {
-  docker compose exec -T app node -e \
-    "import('/app/src/server/db/schema.ts').then((m) => console.log(m.MIGRATIONS.length))"
+  docker compose exec -T app nova migrations status | sed -n 's/^\([0-9]*\) applied, 0 pending$/\1/p'
 }
-# The IDs of the migrations the database recorded as run (#213), and the IDs
-# of the image under test, in order.
-ran() {
-  docker compose exec -T app node -e \
-    "const D=require('better-sqlite3');const d=new D('/data/nova.sqlite',{readonly:true});console.log(d.prepare('SELECT id FROM schema_migrations ORDER BY id').pluck().all().join(' '))"
-}
-known() {
-  docker compose exec -T app node -e \
-    "import('/app/src/server/db/schema.ts').then((m) => console.log(m.MIGRATIONS.map((x) => x.id).join(' ')))"
-}
-
 i=0
 until [ "$(status "$GAME/healthz")" = "200" ] || [ $i -ge 60 ]; do i=$((i+1)); sleep 2; done
 [ "$(status "$GAME/healthz")" = "200" ] && ok "game answers" || bad "game does not answer"
@@ -52,7 +46,7 @@ if [ "$step" = before ]; then
   echo "schema version of the last release: $(cat "$state")"
 else
   from="$(cat "$state")"
-  to="$(schema)"
+  to="$(schema_now)"
   want="$(expected || true)"
   echo "schema version: $from -> $to (image: $want)"
   login="$(signin "$who" "$pass" "$GAME" "$MAIL")"
@@ -62,16 +56,18 @@ else
   elif [ "$to" -lt "$from" ]; then
     bad "schema version went down"
   elif [ "$to" -gt "$from" ]; then
-    docker compose exec -T app test -s "/data/nova.sqlite.v$from.bak" &&
+    # The image has no `test`: the file comes out as a tar stream.
+    docker compose cp "app:/data/nova.sqlite.v$from.bak" - 2> /dev/null | tar -t | grep -q "nova.sqlite.v$from.bak" &&
       ok "backup of schema version $from kept" || bad "no backup of schema version $from"
   else
     ok "same schema version, nothing to migrate"
   fi
-  ids="$(known || true)"
-  if [ -n "$ids" ] && [ "$(ran || true)" = "$ids" ]; then
+  # `expected` answers only while no migration is pending: the database
+  # recorded every migration of the image as run (#213).
+  if [ -n "$want" ] && [ "$want" -eq "$to" ]; then
     ok "every migration of the image recorded as run"
   else
-    bad "recorded migrations differ from the image: $(ran || true)"
+    bad "migrations pending or unknown: $(docker compose exec -T app nova migrations status || true)"
   fi
 fi
 exit $fail
