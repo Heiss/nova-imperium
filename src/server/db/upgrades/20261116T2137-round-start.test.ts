@@ -3,7 +3,11 @@
 // starts at the creation of its first planet, a universe without a planet
 // at the time of the migration ([V]); everything else stays.
 import { describe, expect, it } from 'vitest';
-import { databaseAt, migrationsThrough } from '../../../test/migrations.ts';
+import {
+  databaseAt,
+  migrationsThrough,
+  sqliteNow,
+} from '../../../test/migrations.ts';
 import { migrate, type Db } from '../database.ts';
 import migrations from '../migrations/220/migrations.ts';
 
@@ -63,9 +67,10 @@ describe(`upgrade to migration ${ID}`, () => {
     db.exec(
       "INSERT INTO users (id, name, salt, pw_hash, created) VALUES ('u_Anna', 'Anna', 's', 'h', 5)",
     );
-    const from = Math.floor(Date.now() / 1000) * 1000;
+    // The migration dates the start by the clock of SQLite (#552).
+    const from = sqliteNow(db);
     expect(migrate(db, through)).toBe(1);
-    const to = Date.now();
+    const to = sqliteNow(db);
     const start = roundStart(db) as number;
     expect(Number.isInteger(start)).toBe(true);
     expect(start).toBeGreaterThanOrEqual(from);

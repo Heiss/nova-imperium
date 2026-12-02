@@ -10,6 +10,7 @@ import {
   seed,
   stock,
   uniqueName,
+  wallClock,
   watch,
 } from './helpers.ts';
 
@@ -250,7 +251,7 @@ test.describe('playing', () => {
       }),
     ).not.toContainText('Scholarien zusammen');
     expect(await time(/^\s*Warp-Antrieb/)).toBe(hdrive);
-    const before = Date.now();
+    const before = wallClock();
     await item(/^\s*Refraktionsfelder/)
       .locator('[data-act=research]')
       .click();
@@ -260,7 +261,7 @@ test.describe('playing', () => {
         .textContent())!,
     );
     expect(Math.abs(left - (shield * 11) / 17)).toBeLessThanOrEqual(
-      2 + (Date.now() - before) / 1000,
+      2 + (wallClock() - before) / 1000,
     );
     expect(w.problems).toEqual([]);
   });
