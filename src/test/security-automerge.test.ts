@@ -110,6 +110,83 @@ describe('the packages come from what the pull request changes (review of #573)'
   });
 });
 
+describe('verified() on the real format of this repository (review of #573)', () => {
+  // Lines of the real pnpm-lock.yaml (lockfileVersion 9.0) and package.json,
+  // as a Renovate pull request adds them: the lines are read from the files.
+  const lock = readFileSync('pnpm-lock.yaml', 'utf8').split('\n');
+  const manifest = readFileSync('package.json', 'utf8').split('\n');
+  const find = (lines: string[], pattern: RegExp): string => {
+    const line = lines.find((l) => pattern.test(l));
+    if (line === undefined) throw new Error(`no line like ${pattern}`);
+    return line;
+  };
+  const patchOf = (filename: string, ...lines: string[]) => ({
+    filename,
+    patch: ['@@ -1,1 +1,1 @@', ...lines.map((l) => `+${l}`)].join('\n'),
+  });
+
+  it('confirms an unscoped package by its entry of the packages and of the snapshots', () => {
+    expect(lock[0]).toBe('---');
+    expect(lock[1]).toBe("lockfileVersion: '9.0'");
+    const entry = find(lock, /^ {2}vite@\d+\.\d+\.\d+:$/);
+    const snapshot = find(lock, /^ {2}vite@\d+\.\d+\.\d+\(.+\):$/);
+    const to = /^ {2}vite@([\d.]+)/.exec(entry)![1]!;
+    for (const line of [entry, snapshot])
+      expect(
+        verified([{ name: 'vite', to }], [patchOf('pnpm-lock.yaml', line)]),
+      ).toEqual([{ name: 'vite', to }]);
+    // Another version, or another package that starts with the name: none.
+    expect(
+      verified(
+        [{ name: 'vite', to: '99.0.0' }],
+        [patchOf('pnpm-lock.yaml', entry)],
+      ),
+    ).toEqual([]);
+    expect(
+      verified([{ name: 'vit', to }], [patchOf('pnpm-lock.yaml', entry)]),
+    ).toEqual([]);
+  });
+
+  it('confirms a scoped package by its quoted entry', () => {
+    const entry = find(lock, /^ {2}'@types\/node@\d+\.\d+\.\d+':$/);
+    const to = /@types\/node@([\d.]+)/.exec(entry)![1]!;
+    expect(
+      verified(
+        [{ name: '@types/node', to }],
+        [patchOf('pnpm-lock.yaml', entry)],
+      ),
+    ).toEqual([{ name: '@types/node', to }]);
+    expect(
+      verified([{ name: 'node', to }], [patchOf('pnpm-lock.yaml', entry)]),
+    ).toEqual([]);
+  });
+
+  it('confirms a package.json line with a range prefix and with none', () => {
+    const ranged = find(manifest, /^ {4}"@types\/node": "\^[\d.]+",?$/);
+    const exact = find(manifest, /^ {4}"vite": "[\d.]+",?$/);
+    const rangedTo = /\^([\d.]+)"/.exec(ranged)![1]!;
+    const exactTo = /: "([\d.]+)"/.exec(exact)![1]!;
+    expect(
+      verified(
+        [{ name: '@types/node', to: rangedTo }],
+        [patchOf('package.json', ranged)],
+      ),
+    ).toHaveLength(1);
+    expect(
+      verified(
+        [{ name: 'vite', to: exactTo }],
+        [patchOf('package.json', exact)],
+      ),
+    ).toHaveLength(1);
+    expect(
+      verified(
+        [{ name: 'vite', to: '99.0.0' }],
+        [patchOf('package.json', exact)],
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe('the decision (#572)', () => {
   const updates = [{ name: 'vite', to: '8.3.8' }];
 

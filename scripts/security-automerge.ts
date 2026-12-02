@@ -88,7 +88,7 @@ const escape = (text: string): string =>
 function adds(line: string, update: Update): boolean {
   const name = escape(update.name);
   const to = escape(update.to);
-  const edge = `(?:^|[\\s'"/])`;
+  const edge = `(?:^|[\\s'"])`;
   // pnpm-lock.yaml: „  vite@8.3.8:“, also quoted and with a peer suffix.
   if (new RegExp(`${edge}${name}@${to}(?:[\\s'":(]|$)`).test(line)) return true;
   // package.json: „"vite": "^8.3.8"“.
