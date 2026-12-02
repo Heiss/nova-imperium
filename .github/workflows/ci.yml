@@ -494,9 +494,11 @@ jobs:
         run: |
           tests=$(node scripts/ci-scope.ts unit "$BASE") || tests=ALL
           if [ -z "$tests" ]; then tests=ALL; fi
-          echo "tests<<EOF" >> "$GITHUB_OUTPUT"
-          echo "$tests" >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "tests<<EOF"
+            echo "$tests"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
           echo "$tests" | head -n 400
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
       - run: pnpm test:coverage
