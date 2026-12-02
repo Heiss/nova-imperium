@@ -277,6 +277,23 @@ describe('the too long names at the registration (#581)', () => {
     expect(context.toast).toHaveBeenNthCalledWith(2, PLANET_NAME_ERROR.long);
   });
 
+  it('counts grapheme clusters as the server does: 11 emoji go, 21 do not (#581)', async () => {
+    Object.assign(client.ui, {
+      auth: 'register',
+      invite: { token: 'tok', email: 'a@b.de', galaxies: 1 },
+    });
+    const smile = '\u{1F600}';
+    fields['#a_name'] = { value: smile.repeat(21) };
+    const context = fakeCtx();
+    await forms(context).authform!();
+    expect(context.api).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenCalledWith(PLAYER_NAME_ERROR.long);
+    fields['#a_name'] = { value: smile.repeat(11) };
+    fields['#a_planet'] = { value: 'e\u0301'.repeat(20) };
+    await forms(context).authform!();
+    expect(context.api).toHaveBeenCalled();
+  });
+
   it('takes an empty planet name as the default one', async () => {
     Object.assign(client.ui, {
       auth: 'register',

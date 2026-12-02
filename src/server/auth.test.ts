@@ -134,6 +134,24 @@ describe('registration', () => {
     expect(context.planets.home(account.id)!.name).toBe('y'.repeat(20));
   });
 
+  it('counts a name in grapheme clusters: 11 emoji are 11 characters, 21 are too many (#581)', () => {
+    const { ctx: context, token } = invited();
+    const smile = '\u{1F600}';
+    expect(() =>
+      auth.register(context, reg(token, { name: smile.repeat(21) })),
+    ).toThrow(PLAYER_NAME_ERROR.long);
+    expect(() =>
+      auth.register(context, reg(token, { planet: smile.repeat(21) })),
+    ).toThrow(PLANET_NAME_ERROR.long);
+    const family = '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}';
+    const account = auth.register(
+      context,
+      reg(token, { name: smile.repeat(11), planet: family.repeat(20) }),
+    );
+    expect(account.name).toBe(smile.repeat(11));
+    expect(context.planets.home(account.id)!.name).toBe(family.repeat(20));
+  });
+
   it('uses defaults for planet name and galaxy', () => {
     const { ctx, token } = invited();
     const u = auth.register(ctx, reg(token, { planet: '', gal: 99 }));

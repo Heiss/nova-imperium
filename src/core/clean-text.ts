@@ -18,8 +18,25 @@ const CONTROL = new RegExp(`[\\u0000-\\u001f${UNSEEN_CLASS}]`, 'g');
  * `g` makes `test` and `exec` carry `lastIndex` from one call to the next.
  */
 export const UNSEEN = new RegExp(`[${UNSEEN_CLASS}]`, 'g');
-/** A text without control, bidirectional and invisible characters, trimmed. */
+// The zero-width joiner is the one exception (#581): between two pictographs
+// (a skin tone or the variation selector may stand before it) it makes one
+// emoji of them, a family or a person with a profession, and cutting it would
+// split that emoji into several characters. Anywhere else it is removed.
+const JOINER = '\u200d';
+const PICTOGRAPH_BEFORE =
+  /(?:\p{Extended_Pictographic}|\p{Emoji_Modifier})\ufe0f?$/u;
+const PICTOGRAPH_AFTER = /^\p{Extended_Pictographic}/u;
+/** Whether the joiner at `offset` of the text sits between two pictographs. */
+const joinsEmoji = (text: string, offset: number): boolean =>
+  PICTOGRAPH_BEFORE.test(text.slice(Math.max(0, offset - 4), offset)) &&
+  PICTOGRAPH_AFTER.test(text.slice(offset + 1, offset + 3));
+/**
+ * A text without control, bidirectional and invisible characters, trimmed;
+ * the joiner inside an emoji sequence stays. The limits count after this.
+ */
 export const clean = (value: unknown): string =>
   String(value ?? '')
-    .replace(CONTROL, '')
+    .replace(CONTROL, (match, offset: number, text: string) =>
+      match === JOINER && joinsEmoji(text, offset) ? match : '',
+    )
     .trim();

@@ -15,6 +15,17 @@ describe('a cleaned text', () => {
     expect(clean('a\u200db')).toBe('ab');
   });
 
+  it('keeps the joiner inside an emoji sequence, so a family stays one grapheme (#581)', () => {
+    const family = '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}';
+    expect(clean(family)).toBe(family);
+    const worker = '\u{1F468}\u{1F3FD}\u200d\u{1F4BB}';
+    expect(clean(worker)).toBe(worker);
+    const flag = '\u{1F3F3}\uFE0F\u200d\u{1F308}';
+    expect(clean(flag)).toBe(flag);
+    expect(clean('\u200d\u{1F468}\u200d')).toBe('\u{1F468}');
+    expect(clean('\u{1F468}\u200d\u200d\u{1F469}')).toBe('\u{1F468}\u{1F469}');
+  });
+
   it('offers the unseen characters for a text that treats the controls itself', () => {
     expect('x\u200by\n'.replace(UNSEEN, '')).toBe('xy\n');
   });

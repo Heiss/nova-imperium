@@ -70,7 +70,7 @@ function unionBox(v: V): string {
   const list = rows.map((u) => {
     const id = esc(u.id);
     const invite = u.leads
-      ? `<div class="mt"><input type="text" id="un_name_${id}" maxlength="20" placeholder="Spielername" aria-label="Spieler zum Angriffsverband einladen"> <button class="small" data-act="inviteUnion" data-id="${id}">Einladen</button></div>`
+      ? `<div class="mt"><input type="text" id="un_name_${id}" placeholder="Spielername" aria-label="Spieler zum Angriffsverband einladen"> <button class="small" data-act="inviteUnion" data-id="${id}">Einladen</button></div>`
       : '';
     const invited = u.invited
       ? `<div class="dim">Eingeladen: ${esc(u.invited)}</div>`

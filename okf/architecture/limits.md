@@ -30,8 +30,19 @@ sends.
   `PLAYER_NAME_ERROR`. A shorter or longer name is refused with a message,
   by the registration form before it sends and by the server, never cut
   (owner, 2026-12-01). A lookup by name (login, friends, private messages,
-  the attack union) takes the name uncut, so a longer one names nobody;
-  every name field takes `maxlength` from the constant.
+  the attack union) takes the name uncut, so a longer one names nobody.
+* **[E]** Names count grapheme clusters, not UTF-16 units (#581 option 2,
+  owner, 2026-12-02): `graphemeCount` in `src/core/graphemes.ts`
+  (`Intl.Segmenter`) is used by `playerNameError` and `planetNameError`, on
+  server and client, after `clean()` in both (clean, then count). 11 emoji
+  are 11 characters; a letter with combining marks, a flag and a joined emoji
+  are one. The fields of player and planet names have no `maxlength` (it
+  counts UTF-16 units and would refuse a valid name); the core check refuses.
+  `clean()` keeps U+200D only between two pictographs (a skin tone or U+FE0F
+  may stand before it), so a family stays one grapheme; anywhere else it is
+  removed as before (#618). [V]: that exception. The other text limits
+  (messages, guild texts) keep `maxlength` and UTF-16 units; not trivial
+  to change, left alone.
 * **[V]** The name of a planet or moon follows the same rule (owner,
   2026-12-01, as a proposal): `planetNameError` refuses an empty and a too
   long name with `PLANET_NAME_ERROR`, in the dialog „umbenennen“, at the

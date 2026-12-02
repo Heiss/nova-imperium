@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { MAX_PLAYER_NAME } from '../../core/player-name.ts';
   // The settings of the private messages (#226): the switch „only friends may
   // write to me“ and the block list. The server checks everything; the
   // component owns the name to block and the busy state.
@@ -59,7 +58,6 @@
       <label for="pm-block-name">{PM_LABELS.player}</label>
       <input
         id="pm-block-name"
-        maxlength={MAX_PLAYER_NAME}
         required
         autocomplete="off"
         value={name}

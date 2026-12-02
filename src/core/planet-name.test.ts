@@ -14,6 +14,13 @@ describe('the name of a planet or moon (#581)', () => {
     expect(planetNameError('x'.repeat(MAX_PLANET_NAME + 1))).toBe('long');
   });
 
+  it('counts grapheme clusters, not UTF-16 units (#581, owner option 2)', () => {
+    const smile = '\u{1F600}';
+    expect(planetNameError(smile.repeat(MAX_PLANET_NAME))).toBeNull();
+    expect(planetNameError(smile.repeat(MAX_PLANET_NAME + 1))).toBe('long');
+    expect(planetNameError('e\u0301'.repeat(MAX_PLANET_NAME))).toBeNull();
+  });
+
   it('takes every name of 1 to 20 characters, refuses every longer one', () => {
     fc.assert(
       fc.property(

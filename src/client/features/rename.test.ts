@@ -62,6 +62,17 @@ describe('renaming a planet or a moon', () => {
     expect(context.toast).toHaveBeenCalledWith(PLANET_NAME_ERROR.empty);
   });
 
+  it('counts grapheme clusters as the server does (#581)', () => {
+    const context = fakeCtx();
+    field.value = '\u{1F600}'.repeat(21);
+    clientFeature.acts(context).doRename();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenCalledWith(PLANET_NAME_ERROR.long);
+    field.value = '\u{1F600}'.repeat(20);
+    clientFeature.acts(context).doRename();
+    expect(context.act).toHaveBeenCalled();
+  });
+
   it('names the refusal of the server before sending: empty or too long (#581)', () => {
     const context = fakeCtx();
     field.value = '   ';
