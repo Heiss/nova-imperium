@@ -14,7 +14,7 @@ import { requireAdmin } from '../game/admin.ts';
 import { STALE_BUILD, STALE_TEXT, staleBuild } from './build.ts';
 import { contracts as activity } from './contracts/activity.ts';
 import { route } from './route.ts';
-import { clean, type Ctx, GameError, str } from '../game/context.ts';
+import { clean, type Ctx, GameError } from '../game/context.ts';
 import { answerOf } from '../game/actions.ts';
 import { ACTIONS, ADMIN_ACTIONS, runAction } from '../game/dispatch.ts';
 import { recordActivity } from '../game/activity.ts';
