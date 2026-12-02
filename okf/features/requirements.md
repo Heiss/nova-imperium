@@ -20,7 +20,7 @@ generated: { by: claude-code/web, at: 2026-11-10T21:00:00Z }
   value of `--orange`, owner decision D5) with a border, the others in the error colour with the
   reason („braucht …“, „zu wenig …“). The line below a startable one shows
   the cost of the next level.
-* **[E]** „Jetzt bauen“ / „Jetzt forschen“ start only the next level (D3);
+* **[E]** „Jetzt bauen“ / „Jetzt forschen“ start only the next level (D3, owner, #64);
   the view stays. While the queue is used the button is disabled and the
   reason is shown („Bauschleife belegt“, „Schiffsschmiede arbeitet gerade“,
   „Scholarium forscht gerade“, „Es wird bereits geforscht“, „Scholarium wird

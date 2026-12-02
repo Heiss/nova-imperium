@@ -17,9 +17,11 @@ sends.
   server and client call the same check function (`*Error`) and show the
   same message.
 * **[E]** No numeric literal as a bound in `str()`/`int()` and in the Svelte
-  attributes `maxlength`, `minlength`, `min`, `max`.
+  attributes `maxlength`, `minlength`, `min`, `max` (#581, owner,
+  2026-12-01).
 * **[E]** The client asks every server check that has a core function before
-  it sends (a ratchet from 32 missing pre-checks; a later part).
+  it sends (a ratchet from 32 missing pre-checks; a later part; #581, owner,
+  2026-12-01).
 
 # Part 1
 
@@ -35,7 +37,7 @@ sends.
   long name with `PLANET_NAME_ERROR`, in the dialog „umbenennen“, at the
   registration and on the server. The words „Der Name darf höchstens …
   Zeichen haben.“ are [V].
-* **[E]** The profile of a guild: the words of its refusals
+* **[V]** The profile of a guild (the rule of #581 applied to it): the words of its refusals
   (`PROFILE_ERROR`) and the profile as typed (`typedProfile`) are in
   `src/core/guild-checks.ts`, next to its limits; the words take the numbers
   from the constants. The server no longer cuts tag and name before the
