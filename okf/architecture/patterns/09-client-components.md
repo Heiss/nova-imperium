@@ -248,7 +248,15 @@ description: 'The client as generic Svelte components with a state module, the c
   player (**[E]** owner, 2026-11-21, #337 Q41; noted next to the code): the
   server renders the guild description with markdown-it (`html: false`,
   `linkify: false`, images disabled), so a tag a player types comes out as
-  text; no conversion is planned.
+  text; no conversion is planned. A link stays allowed (**[E]** owner,
+  2026-12-01, #623) and is rendered with `rel="nofollow noopener noreferrer
+  ugc"`, `target="_blank"` and the class `external` (a „↗“ after it)
+  (`src/server/game/profile-markdown.ts`). Every other place that writes
+  HTML into the page is listed in `html-sinks.json` with its reason;
+  `src/test/html-sinks.test.ts` keeps the list exact (a new sink or a gone one
+  fails it) and ESLint refuses `innerHTML`, `outerHTML`, `insertAdjacentHTML`,
+  `createContextualFragment` and `document.write` elsewhere, so the list can
+  only shrink **[V]**.
 * **[E]** Bundle 5 after bundle 4 (owner, 2026-11-15 and 2026-11-16: the
   order of the bundles of #118 „Geklärt, Nachtrag 3“, unchanged by
   „Nachtrag 4“): Highscore, Achievements, and Hilfe & Optionen.
