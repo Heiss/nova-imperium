@@ -413,3 +413,12 @@ only.
   stay („What counts“). The browser of the fleet keeps its hints; F11, F13
   and F14 stay. Pinned before the move by `src/server/game/rename.test.ts`,
   `rewards-order.test.ts` and `fleet-order.test.ts`.
+
+## Length of names
+
+* **[E]** Player and planet names count characters as the player sees
+  them (grapheme clusters), on the server and in the client, not UTF-16
+  units (owner, 2026-12-02, #581): a name of 11 emoji has 11 characters.
+  The core check replaces the browser's `maxlength`, which counts units.
+  **[V]** The other text limits count the same way; the guild chat already
+  counts characters (`okf/features/guild-chat.md`).
