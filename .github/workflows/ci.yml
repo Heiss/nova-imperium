@@ -110,6 +110,10 @@ jobs:
       proof-mutation: ${{ steps.proof.outputs.proof-mutation }}
       proof-compose: ${{ steps.proof.outputs.proof-compose }}
       proof-site: ${{ steps.proof.outputs.proof-site }}
+      proof-security: ${{ steps.proof.outputs.proof-security }}
+      proof-migrations: ${{ steps.proof.outputs.proof-migrations }}
+      proof-workflows: ${{ steps.proof.outputs.proof-workflows }}
+      proof-redos: ${{ steps.proof.outputs.proof-redos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
@@ -152,7 +156,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if proofs=$(node scripts/already-tested.ts decide "$HEAD_SHA" "$BRANCH"); then
-            grep -E '^proof-(check|e2e|mutation|compose|site)=' <<< "$proofs" >> "$GITHUB_OUTPUT" || true
+            grep -E '^proof-(check|e2e|mutation|compose|site|security|migrations|workflows|redos)=' <<< "$proofs" >> "$GITHUB_OUTPUT" || true
           else
             echo "::warning::No lookup of an earlier run: this push runs everything."
           fi
@@ -206,13 +210,22 @@ jobs:
             # A push to main runs none (#627); a push to hotfix/** keeps its
             # complete run unless proven.
             mutation=true
-            if [ "$EVENT" = "push" ] && [ "$BRANCH" = main ]; then mutation=nightly; fi
+            scope=full
+            # A push to main without the proofs of its pull request (a
+            # direct push) runs the set of a pull request, measured
+            # against the commit before the push; the proven jobs are
+            # skipped (owner, 2026-12-02, #655). A hotfix branch runs
+            # everything.
+            if [ "$EVENT" = "push" ] && [ "$BRANCH" = main ]; then
+              mutation=nightly
+              scope=selected
+            fi
             {
               echo "code=true"
               echo "image=true"
               echo "mutation=$mutation"
               echo "site=true"
-              echo "scope=full"
+              echo "scope=$scope"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -391,7 +404,7 @@ jobs:
         id: scope
         if: needs.changes.outputs.scope == 'selected'
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           tests=$(node scripts/ci-scope.ts unit "$BASE") || tests=ALL
           if [ -z "$tests" ]; then tests=ALL; fi
@@ -506,7 +519,7 @@ jobs:
       - run: pnpm build
       - name: The spec files of this change
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           specs=$(node scripts/ci-scope.ts e2e "$BASE") || specs=ALL
           if [ -z "$specs" ]; then specs=ALL; fi
@@ -1018,7 +1031,8 @@ jobs:
   security:
     name: Secrets and dependencies
     # Not for a draft (#606).
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-security == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1084,7 +1098,8 @@ jobs:
   migrations:
     name: Migrations append-only
     # Not for a draft (#606).
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-migrations == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1143,7 +1158,8 @@ jobs:
   workflows:
     name: Workflow lint
     # Not for a draft (#606).
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-workflows == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1166,7 +1182,8 @@ jobs:
   redos:
     name: ReDoS lint
     # Not for a draft (#606).
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-redos == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1318,6 +1335,10 @@ jobs:
           PROOF_MUTATION: ${{ needs.changes.outputs.proof-mutation }}
           PROOF_COMPOSE: ${{ needs.changes.outputs.proof-compose }}
           PROOF_SITE: ${{ needs.changes.outputs.proof-site }}
+          PROOF_SECURITY: ${{ needs.changes.outputs.proof-security }}
+          PROOF_MIGRATIONS: ${{ needs.changes.outputs.proof-migrations }}
+          PROOF_WORKFLOWS: ${{ needs.changes.outputs.proof-workflows }}
+          PROOF_REDOS: ${{ needs.changes.outputs.proof-redos }}
           EVENT: ${{ github.event_name }}
           BRANCH: ${{ github.ref_name }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
@@ -1353,10 +1374,13 @@ jobs:
           }
 
           require_success "Detect changes" "$CHANGES"
-          require_success "Secrets and dependencies" "$SECURITY"
-          require_success "Migrations append-only" "$MIGRATIONS"
-          require_success "Workflow lint" "$WORKFLOWS"
-          require_success "ReDoS lint" "$REDOS"
+          # The cheap jobs too: a push skips them with the proof of the pull
+          # request that ran them on the identical tree (owner, 2026-12-02,
+          # #655); CodeQL has its own rules.
+          require_success_or_proof "Secrets and dependencies" "$SECURITY" "$PROOF_SECURITY"
+          require_success_or_proof "Migrations append-only" "$MIGRATIONS" "$PROOF_MIGRATIONS"
+          require_success_or_proof "Workflow lint" "$WORKFLOWS" "$PROOF_WORKFLOWS"
+          require_success_or_proof "ReDoS lint" "$REDOS" "$PROOF_REDOS"
           require_success "CodeQL" "$CODEQL"
 
           # A push to main runs no mutation job ("nightly", #370, 200a); a

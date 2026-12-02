@@ -119,7 +119,7 @@ describe('Detect changes', () => {
         BRANCH,
       }).written;
     expect(push('main')).toBe(
-      'code=true\nimage=true\nmutation=nightly\nsite=true\nscope=full\n',
+      'code=true\nimage=true\nmutation=nightly\nsite=true\nscope=selected\n',
     );
     for (const branch of ['hotfix/26.11.28', 'mainline'])
       expect(push(branch)).toBe(
@@ -719,6 +719,46 @@ describe('CI Gate', () => {
     };
     expect(evaluate(push).code).toBe(0);
     expect(evaluate({ ...skipped, ...push }).code).toBe(1);
+  });
+
+  it('lets a push skip the cheap jobs with the proof of the pull request, and nothing else (#655, owner, 2026-12-02)', () => {
+    const push = {
+      EVENT: 'push',
+      BRANCH: 'main',
+      HEAD_REF: '',
+      BASE_REF: '',
+      FRAGMENTS: 'skipped',
+      MUTATED: 'nightly',
+      MUTATION_PLAN: 'skipped',
+      MUTATION_SHARDS: 'skipped',
+      MUTATION: 'skipped',
+    };
+    const cheap = [
+      ['SECURITY', 'PROOF_SECURITY', 'Secrets and dependencies'],
+      ['MIGRATIONS', 'PROOF_MIGRATIONS', 'Migrations append-only'],
+      ['WORKFLOWS', 'PROOF_WORKFLOWS', 'Workflow lint'],
+      ['REDOS', 'PROOF_REDOS', 'ReDoS lint'],
+    ] as const;
+    for (const [job, proof, name] of cheap) {
+      // Proven and skipped: green.
+      const proven = evaluate({ ...push, [job]: 'skipped', [proof]: 'run 9' });
+      expect(proven.code, proven.out).toBe(0);
+      expect(proven.out).toContain(
+        `${name}: skipped, it succeeded on the identical tree: run 9`,
+      );
+      // Skipped without a proof, and a proof on a job that ran: red.
+      expect(evaluate({ ...push, [job]: 'skipped' }).code).toBe(1);
+      expect(evaluate({ ...push, [proof]: 'run 9' }).code).toBe(1);
+      // A proof counts only on a push.
+      expect(
+        evaluate({
+          ...push,
+          EVENT: 'pull_request',
+          [job]: 'skipped',
+          [proof]: 'x',
+        }).code,
+      ).toBe(1);
+    }
   });
 
   describe('a push to main runs no mutation job (#370, 195a, 200a)', () => {

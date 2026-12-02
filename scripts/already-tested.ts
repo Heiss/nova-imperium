@@ -53,6 +53,12 @@ export const JOBS = {
   mutation: 'Mutation tests',
   compose: 'Docker image and Compose stack',
   site: 'Documentation website',
+  // The cheap jobs too: after a merge nothing runs again that the pull
+  // request ran on the identical tree (owner, 2026-12-02, #655).
+  security: 'Secrets and dependencies',
+  migrations: 'Migrations append-only',
+  workflows: 'Workflow lint',
+  redos: 'ReDoS lint',
 } as const;
 
 export type JobKey = keyof typeof JOBS;
@@ -70,6 +76,10 @@ export const PROVEN_BY: Readonly<Record<JobKey, readonly string[]>> = {
   mutation: [JOBS.mutation, 'Mutation tests (changed files)'],
   compose: [JOBS.compose],
   site: [JOBS.site],
+  security: [JOBS.security],
+  migrations: [JOBS.migrations],
+  workflows: [JOBS.workflows],
+  redos: [JOBS.redos],
 };
 
 /** The fields of a pull request of `GET /commits/{sha}/pulls` the decision reads. */
