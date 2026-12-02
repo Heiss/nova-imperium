@@ -34,8 +34,8 @@ describe('the buttons of the list of reports', () => {
   it('deletes one report or all of them', () => {
     const ctx = fakeCtx();
     const { delrep, delall } = clientFeature.acts(ctx);
-    delrep({ id: 'r1' });
-    delall();
+    void delrep({ id: 'r1' });
+    void delall();
     expect(ctx.act).toHaveBeenNthCalledWith(1, 'delrep', { id: 'r1' });
     expect(ctx.act).toHaveBeenNthCalledWith(2, 'delall');
   });

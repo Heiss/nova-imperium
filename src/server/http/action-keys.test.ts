@@ -66,23 +66,23 @@ describe('a kept key (#450)', () => {
   it('runs two keys twice, and every request without a key', () => {
     const { keys } = setup();
     const run = vi.fn(() => ok(1));
-    keys.once('u1', 'a', run);
-    keys.once('u1', 'b', run);
-    keys.once('u1', null, run);
-    keys.once('u1', null, run);
+    void keys.once('u1', 'a', run);
+    void keys.once('u1', 'b', run);
+    void keys.once('u1', null, run);
+    void keys.once('u1', null, run);
     expect(run).toHaveBeenCalledTimes(4);
   });
 
   it('keeps the keys of each player apart', () => {
     const { keys } = setup();
-    keys.once('u1', 'k', () => ok(1));
+    void keys.once('u1', 'k', () => ok(1));
     expect(keys.once('u2', 'k', () => ok(2))).toEqual(ok(2));
     expect(keys.once('u1', 'k', () => ok(3))).toEqual(ok(1));
   });
 
   it('forgets a key after its time', () => {
     const { keys, later } = setup();
-    keys.once('u1', 'k', () => ok(1));
+    void keys.once('u1', 'k', () => ok(1));
     later(KEPT_MS - 1);
     expect(keys.once('u1', 'k', () => ok(2))).toEqual(ok(1));
     later(1);
@@ -94,7 +94,7 @@ describe('a kept key (#450)', () => {
     const { keys } = setup();
     expect(KEYS_PER_PLAYER).toBe(2 * ACTIONS_PER_MINUTE);
     for (let i = 0; i <= KEYS_PER_PLAYER; i++)
-      keys.once('u1', `k${i}`, () => ok(i));
+      void keys.once('u1', `k${i}`, () => ok(i));
     // k0 is gone, k1 to k240 stay.
     expect(keys.once('u1', 'k0', () => ok(-1))).toEqual(ok(-1));
     expect(keys.once('u1', 'k2', () => ok(-2))).toEqual(ok(2));
@@ -114,7 +114,7 @@ describe('a kept key (#450)', () => {
     );
     const first = keys.once('u1', 'slow', slow);
     for (let i = 0; i < KEYS_PER_PLAYER; i++)
-      keys.once('u1', `k${i}`, () => ok(i));
+      void keys.once('u1', `k${i}`, () => ok(i));
     // The finished k0 went instead of the slow run.
     expect(keys.once('u1', 'k0', () => ok(-1))).toEqual(ok(-1));
     expect(keys.size().keys).toBe(KEYS_PER_PLAYER);
@@ -150,16 +150,16 @@ describe('a kept key (#450)', () => {
 
   it('drops the keys past their time and the players without keys, of every player', () => {
     const { keys, later } = setup();
-    keys.once('u1', 'a', () => ok(1));
-    keys.once('u1', 'b', () => ok(1));
-    keys.once('u2', 'a', () => ok(2));
+    void keys.once('u1', 'a', () => ok(1));
+    void keys.once('u1', 'b', () => ok(1));
+    void keys.once('u2', 'a', () => ok(2));
     expect(keys.size()).toEqual({ players: 2, keys: 3 });
     later(KEPT_MS);
-    keys.once('u3', 'a', () => ok(3));
+    void keys.once('u3', 'a', () => ok(3));
     expect(keys.size()).toEqual({ players: 1, keys: 1 });
     // A request without a key does not touch the memory.
     later(KEPT_MS);
-    keys.once('u3', null, () => ok(4));
+    void keys.once('u3', null, () => ok(4));
     expect(keys.size()).toEqual({ players: 1, keys: 1 });
   });
 
@@ -204,8 +204,8 @@ describe('a kept key (#450)', () => {
   it('forgets an outcome that is not final, so a resend runs again', () => {
     const { keys } = setup();
     const busy = vi.fn((): Reply => ({ status: 503, json: { code: 'x' } }));
-    keys.once('u1', 'busy', busy);
-    keys.once('u1', 'busy', busy);
+    void keys.once('u1', 'busy', busy);
+    void keys.once('u1', 'busy', busy);
     expect(busy).toHaveBeenCalledTimes(2);
     const crash = vi.fn((): Reply => {
       throw new Error('disk full');
@@ -215,12 +215,12 @@ describe('a kept key (#450)', () => {
     expect(crash).toHaveBeenCalledTimes(2);
     // A refusal below 500 is final: an answer of 400 is kept.
     const refused = vi.fn((): Reply => ({ status: 499, json: {} }));
-    keys.once('u1', 'refused', refused);
-    keys.once('u1', 'refused', refused);
+    void keys.once('u1', 'refused', refused);
+    void keys.once('u1', 'refused', refused);
     expect(refused).toHaveBeenCalledTimes(1);
     const server = vi.fn((): Reply => ({ status: 500, json: {} }));
-    keys.once('u1', 'server', server);
-    keys.once('u1', 'server', server);
+    void keys.once('u1', 'server', server);
+    void keys.once('u1', 'server', server);
     expect(server).toHaveBeenCalledTimes(2);
   });
 
@@ -268,8 +268,8 @@ describe('a kept key (#450)', () => {
 
   it('forgets the keys past their time on access, of every player', () => {
     const { keys, later } = setup();
-    keys.once('u1', 'k', () => ok(1));
-    keys.once('u2', 'k', () => ok(2));
+    void keys.once('u1', 'k', () => ok(1));
+    void keys.once('u2', 'k', () => ok(2));
     later(KEPT_MS);
     expect(keys.once('u1', 'k', () => ok(3))).toEqual(ok(3));
     expect(keys.once('u2', 'k', () => ok(4))).toEqual(ok(4));

@@ -250,7 +250,11 @@ function totpReset(ctx: Ctx, admin: Admin): Handler {
       requestId: call.requestId,
     };
     return audited(ctx, entry, () => {
-      if (!ctx.players.get(target)) fail('Spieler nicht gefunden.');
+      const player = ctx.players.get(target) ?? fail('Spieler nicht gefunden.');
+      // An admin's app is reset on the server only, as moderation refuses
+      // an admin (#619).
+      if (player.admin || player.id === u.id)
+        fail('Dieses Konto kann nur auf dem Server verwaltet werden.');
       resetAuthenticator(ctx, target);
       return sealed(seal, { json: { ok: true } });
     });
