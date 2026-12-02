@@ -113,7 +113,9 @@ description: 'When a push to main or a hotfix branch skips a job that succeeded 
   (`tag.yml`), the documentation website, the image „next“. A push without a
   proof (a direct push) runs the set of a pull request, measured against the
   commit before the push.
-* **[V]** The proofs cover the cheap jobs too since #655: „Secrets and
-  dependencies“, „Migrations append-only“, „Workflow lint“ and „ReDoS lint“
-  are skipped with their proof, and the CI Gate names it. CodeQL runs as
-  before.
+* **[V]** The proofs cover the cheap jobs too since #655: „Secrets,
+  dependencies, workflows and ReDoS“ (one job since #610: secrets, the audit
+  of the dependencies, actionlint with zizmor, and the ReDoS lint) and
+  „Migrations append-only“ are skipped with their proof, and the CI Gate
+  names it. CodeQL runs as before; the website stays its own job, since its
+  proof must say that it was built.
