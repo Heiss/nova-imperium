@@ -2,7 +2,11 @@
 // and chat (#169). The rules of the ranks are in
 // src/server/game/guild-ranks.ts, those of the chat in
 // src/server/game/guild-chat.ts.
-import { CHAT_HISTORY, type ChatEventKind } from '../../../core/guild-chat.ts';
+import {
+  CHAT_HISTORY,
+  type ChatEventKind,
+  guildsOn,
+} from '../../../core/guild-chat.ts';
 import {
   GUILD_RIGHTS,
   MEMBER_RIGHTS,
@@ -12,7 +16,6 @@ import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { RoundRules } from '../../../core/round.ts';
 import type { RoundReset } from '../round-reset.ts';
-import { guildsOn } from '../../../core/guild-chat.ts';
 
 export interface Guild {
   id: string;

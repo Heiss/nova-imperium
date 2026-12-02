@@ -232,8 +232,6 @@ describe('the row „Nachtruhe“ (#579)', () => {
     const v = seen();
     expect(choose(v).night).toBeNull();
     v.s.round.nightProtectionOn = 1;
-    expect(choose(v).night).toBe(
-      'von 00:00 bis 07:00 Uhr (Europe/Berlin)',
-    );
+    expect(choose(v).night).toBe('von 00:00 bis 07:00 Uhr (Europe/Berlin)');
   });
 });
