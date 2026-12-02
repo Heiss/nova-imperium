@@ -66,6 +66,7 @@ export const clientFeature = {
     closeModal: () => ctx.modal(''),
     selectPlanet: (d) => {
       if (d.id) return selectPlanet(ctx, d.id);
+      return undefined;
     },
   }),
 } satisfies ClientFeature;

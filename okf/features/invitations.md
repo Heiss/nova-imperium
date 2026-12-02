@@ -37,6 +37,28 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   invitation of a fresh instance (there is no admin yet who could invite).
 * **[V]** The check of a token and the registration are rate-limited like
   the login.
+* **[V]** A name never holds a bidirectional override, isolate or mark
+  (U+202A–202E, U+2066–2069, U+200E, U+200F), a zero-width or invisible
+  character (U+200B–200D, U+2060, U+FEFF), a soft hyphen (U+00AD), a line or
+  paragraph separator (U+2028, U+2029) or a C1 control (U+0080–009F):
+  `clean()` drops them from every single-line text, `cleanLines()` from the
+  text of a message (it keeps the zero-width joiner and non-joiner for emoji
+  and some scripts, and turns a separator into a line break). A name that
+  is empty after that is refused as too short. Two names are one name when
+  their key is the same (`name-key.ts`: NFKC, invisible characters removed,
+  full case folding), so „Émile“ and „émile“, „Straße“ and „STRASSE“ or a name
+  in full-width letters is taken; the check reads all names and needs no
+  schema change (#618). A look-alike of another script (Cyrillic „а“) is still
+  a new name: that needs a table of confusables and is a proposal, not built.
+  `nova names` lists the names that exist and hold a hidden character or are one
+  name; it changes nothing. The name of a guild is checked the same way
+  (`nameKey` against the names of the other guilds, also when a guild is
+  renamed), and `nova names` lists guild names with „guild“ in front; a tag is
+  ASCII letters and digits by its rule, so the unique index of the tag is
+  enough (#626). A look-alike of another script stays a proposal: refuse a name
+  that mixes Latin with Cyrillic or Greek letters (no data, a few lines), and
+  a small table of look-alikes folded into the key (catches a name wholly in
+  one script too); owner decision open **[V]**.
 
 # Tests
 

@@ -139,9 +139,10 @@ describe('http', () => {
     expect((await call('POST', '/api/login', '[1]')).json).toEqual({
       error: 'Ungültige Anfrage.',
     });
-    expect((await call('POST', '/api/login', 'x'.repeat(70000))).json).toEqual({
-      error: 'Anfrage zu groß.',
-    });
+    // Over the limit: 413 and the connection is closed (#621).
+    const large = await call('POST', '/api/login', 'x'.repeat(70000));
+    expect(large.status).toBe(413);
+    expect(large.json).toEqual({ error: 'Anfrage zu groß.' });
     expect(
       (
         await call(

@@ -7,7 +7,7 @@ import type { AccountDeletion } from './db/account-deletion.ts';
 import { CLIENT_ERROR_KINDS, ERROR_FIELDS as MAX } from '../core/error-log.ts';
 import { DAY, pageWindow } from './audit.ts';
 import type { User } from './db/repos/players.ts';
-import { type Ctx, fail, int } from './game/context.ts';
+import { type Ctx, fail, int, UNSEEN } from './game/context.ts';
 import type { RoundReset } from './db/round-reset.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -52,7 +52,11 @@ export function scrub(text: string): string {
  */
 export function clean(value: unknown, max: number, lines = false): string {
   const raw = typeof value === 'string' ? value : '';
+  // The characters of `UNSEEN` go first and on the whole input: a secret cut in
+  // two by one would not be recognised, and padding with them would push a
+  // secret out of the margin.
   const text = raw
+    .replace(UNSEEN, '')
     .slice(0, max + 256)
     .replace(lines ? CONTROL_BUT_LINES : CONTROL, lines ? '' : ' ');
   return scrub(text).trim().slice(0, max);
@@ -171,6 +175,11 @@ export function recordClientError(
     detail: clean(body.detail, MAX.detail, true),
     report: '',
   };
+  mergeOrInsert(ctx, row);
+}
+
+/** The same error of the same player on the same page and version, in one day, is one entry with a count. */
+function mergeOrInsert(ctx: Ctx, row: Row): void {
   const now = ctx.now();
   const merged = ctx.db
     .prepare(
@@ -178,7 +187,7 @@ export function recordClientError(
     UPDATE error_events SET count = count + 1, time = @now
     WHERE id = (
       SELECT id FROM error_events
-      WHERE kind = 'client' AND player = @player AND action = @action
+      WHERE kind = 'client' AND player IS @player AND action = @action
         AND message = @message AND page = @page AND version = @version
         AND time >= @today
       ORDER BY id DESC LIMIT 1
@@ -187,6 +196,83 @@ export function recordClientError(
     )
     .run({ ...row, now, today: Math.floor(now / DAY) * DAY });
   if (merged.changes === 0) insert(ctx, row);
+}
+
+/** `value` as an address without query and fragment; what is no address stays as it is (`inline`, `eval`). */
+function withoutQuery(value: string): string {
+  try {
+    const url = new URL(value);
+    return url.origin === 'null' ? value : url.origin + url.pathname;
+  } catch {
+    return value;
+  }
+}
+
+/** The path of an address, or an empty text. */
+function pathOf(value: string): string {
+  try {
+    return new URL(value).pathname;
+  } catch {
+    return '';
+  }
+}
+
+const text = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+
+/**
+ * A violation of the content security policy as the browser reports it
+ * (`report-uri`, #623): who was blocked from what, without a query or a
+ * fragment, which can hold a token. A body that is not such a report is
+ * refused.
+ */
+export function readCspReport(
+  body: Record<string, unknown>,
+): Pick<Row, 'page' | 'message' | 'detail'> {
+  const r = body['csp-report'];
+  if (typeof r !== 'object' || r === null || Array.isArray(r))
+    return fail('Ungültige Anfrage.');
+  const report = r as Record<string, unknown>;
+  const directive =
+    text(report['effective-directive']) || text(report['violated-directive']);
+  if (!directive) return fail('Ungültige Anfrage.');
+  const place = [report['line-number'], report['column-number']]
+    .filter((n) => typeof n === 'number')
+    .map((n) => `:${n}`)
+    .join('');
+  const source = pathOf(text(report['source-file']));
+  const sample = text(report['script-sample']);
+  const lines = [
+    ...(source ? [`source: ${source}${place}`] : []),
+    ...(sample ? [`sample: ${sample}`] : []),
+  ];
+  return {
+    page: clean(pathOf(text(report['document-uri'])), MAX.page),
+    message: clean(
+      `${directive}: ${withoutQuery(text(report['blocked-uri']))}`,
+      MAX.message,
+    ),
+    detail: clean(lines.join('\n'), MAX.detail, true),
+  };
+}
+
+/** Records a violation of the content security policy as an entry without a player. */
+export function recordCspReport(
+  ctx: Ctx,
+  report: Pick<Row, 'page' | 'message' | 'detail'>,
+  browser: string | undefined,
+  version: string,
+): void {
+  mergeOrInsert(ctx, {
+    kind: 'client',
+    player: null,
+    requestId: null,
+    action: 'csp',
+    version: clean(version, MAX.version),
+    browser: clean(browser, MAX.browser),
+    report: '',
+    ...report,
+  });
 }
 
 export type Report = Omit<Row, 'kind' | 'player'>;

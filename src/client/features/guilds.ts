@@ -48,6 +48,7 @@ const guildActs = ({ act, go, modal }: ClientCtx): Record<string, Handler> => ({
   guildApply: (d) => act('applyToGuild', { id: d.id }),
   guildLeave: (d) => {
     if (!d.confirm || window.confirm(d.confirm)) return act('leaveGuild');
+    return undefined;
   },
   guildReview: (d) =>
     act('reviewGuildApplication', { uid: d.uid, accept: d.accept === '1' }),
@@ -96,6 +97,7 @@ const rankActs = (ctx: ClientCtx): Record<string, Handler> => {
         )
       )
         return act('deleteGuildRank', { rank: d.rank });
+      return undefined;
     },
     rankDefault: (d) => act('setGuildDefaultRank', { rank: d.rank }),
     guildChatAdmin: (d) => openAdminChat(ctx, d.id ?? ''),

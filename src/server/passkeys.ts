@@ -183,7 +183,15 @@ export async function verifyPasskeyLogin(
   return ctx.players.get(key.user_id) ?? fail(INVALID);
 }
 
-export function removePasskey(ctx: Ctx, user: User, id: unknown): void {
+export function removePasskey(
+  ctx: Ctx,
+  user: User,
+  id: unknown,
+  password: unknown,
+): void {
+  // As adding one, removing one asks for the password (#619).
+  if (typeof password !== 'string' || !passwordMatches(user, password))
+    fail('Das bisherige Passwort ist falsch.');
   if (typeof id !== 'string') return fail('Passkey nicht gefunden.');
   if (
     !ctx.db

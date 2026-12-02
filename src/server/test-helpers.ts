@@ -1,3 +1,4 @@
+import { createVault } from './data-key.ts';
 // Test setup for the server: a real SQLite database in memory, a clock the
 // test moves, a seeded random generator and readable ids.
 import Database from 'better-sqlite3';
@@ -93,6 +94,10 @@ export function caseDatabase(): CaseDb {
 export const loose = <K extends ActionName>(input: object): Wire<K> =>
   input as Wire<K>;
 
+/** The key of the tests: fixed, never a key of a real server (#620). */
+const testDataKey = Buffer.alloc(32, 7);
+const testVault = createVault(testDataKey);
+
 /** A name as a whole word, its letters escaped. */
 const wholeWord = (name: string): RegExp =>
   new RegExp(
@@ -152,6 +157,7 @@ export function testCtx(start = 1_000_000, seed = 42, db?: Db): TestCtx {
       now: () => clock.t,
       rng: seeded(seed),
       id: () => `id${++n}`,
+      vault: testVault,
     }),
     store,
     clock,
@@ -174,6 +180,7 @@ export const testConfig = (over: Partial<Config> = {}): Config => ({
   emailLoginCodes: false,
   webPush: false,
   smtp: null,
+  dataKey: testDataKey,
   ...over,
 });
 

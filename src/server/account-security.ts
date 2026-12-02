@@ -15,13 +15,69 @@ import {
 import { RESEND_AFTER } from '../core/login-code.ts';
 import { NUMBERS } from './config.ts';
 import type { User } from './db/repos/players.ts';
-import { fail, type Ctx } from './game/context.ts';
+import { fail, GameError, type Ctx } from './game/context.ts';
 import type { RoundReset } from './db/round-reset.ts';
 
 const RESET_LIFE = 30 * 60_000;
 const CODE_LIFE = 10 * 60_000;
 const CODE_ATTEMPTS = 5;
 const RESET_COOLDOWN = 60_000;
+/** Wrong codes of one account, over all its sign-ins, that lock the code login (#619). */
+const CODE_FAILURES = 10;
+/** How long the code login of an account stays locked [V]. */
+const CODE_LOCK = 15 * 60_000;
+/** Failures older than this count no more [V]. */
+const FAILURE_LIFE = 24 * 3_600_000;
+
+/** The code login of the account is locked after too many wrong codes (#619). */
+export const CODE_LOCKED =
+  'Zu viele falsche Codes – die Anmeldung mit Code ist für 15 Minuten gesperrt.';
+
+/** The tenth wrong code: the lock begins now, and the owner is to be told (#619). */
+export class CodeLocked extends GameError {
+  readonly user: User;
+  constructor(user: User) {
+    super(CODE_LOCKED);
+    this.user = user;
+  }
+}
+
+/** Whether the code login of the account is locked: no new code, no code taken. */
+function codeLocked(ctx: Ctx, uid: string): boolean {
+  return (
+    ctx.db
+      .prepare(
+        'SELECT 1 FROM login_failures WHERE user_id = ? AND locked_until > ?',
+      )
+      .get(uid, ctx.now()) !== undefined
+  );
+}
+
+const refuseWhileLocked = (ctx: Ctx, uid: string): void => {
+  if (codeLocked(ctx, uid)) fail(CODE_LOCKED);
+};
+
+/**
+ * Counts a wrong code against the account, not against the sign-in: a new
+ * login with the password does not reset it (#619). The tenth within a day
+ * locks the code login for a quarter of an hour; true when it locks now.
+ */
+function countFailure(ctx: Ctx, uid: string): boolean {
+  const now = ctx.now();
+  const row = ctx.db
+    .prepare('SELECT failures, at FROM login_failures WHERE user_id = ?')
+    .get(uid) as { failures: number; at: number } | undefined;
+  const failures = (row && row.at + FAILURE_LIFE > now ? row.failures : 0) + 1;
+  const locks = failures >= CODE_FAILURES;
+  ctx.db
+    .prepare(
+      `INSERT INTO login_failures (user_id, failures, at, locked_until) VALUES (?, ?, ?, ?)
+       ON CONFLICT (user_id) DO UPDATE SET failures = excluded.failures,
+         at = excluded.at, locked_until = excluded.locked_until`,
+    )
+    .run(uid, locks ? 0 : failures, now, locks ? now + CODE_LOCK : 0);
+  return locks;
+}
 
 interface AccountToken {
   token_hash: string;
@@ -163,6 +219,7 @@ const newCode = (): string => String(randomInt(1_000_000)).padStart(6, '0');
  * `code_hash` is empty), so the code of the app is the only way in.
  */
 export function issueAppLogin(ctx: Ctx, uid: string): string {
+  refuseWhileLocked(ctx, uid);
   const challenge = newToken();
   saveToken(ctx, uid, 'login', challenge, CODE_LIFE, null);
   return challenge;
@@ -172,6 +229,7 @@ export function issueLoginCode(
   ctx: Ctx,
   uid: string,
 ): { challenge: string; code: string } {
+  refuseWhileLocked(ctx, uid);
   const challenge = newToken();
   const code = newCode();
   // The high-entropy challenge is sent to the client but not stored in the DB.
@@ -186,20 +244,34 @@ export function issueLoginCode(
   return { challenge, code };
 }
 
-function verifyCode(ctx: Ctx, challenge: string, code: string): User | null {
+/** What the check of a code found: the account that signed in, or why not. */
+interface Verdict {
+  user?: User;
+  /** The wrong code was the one that locked the account just now. */
+  locked?: User;
+  /** The account was locked before. */
+  refused?: boolean;
+}
+
+function verifyCode(ctx: Ctx, challenge: string, code: string): Verdict {
   const hash = hashToken(challenge);
   const record = liveLogin(ctx, challenge);
-  if (!record) return null;
+  if (!record) return {};
+  if (codeLocked(ctx, record.user_id)) return { refused: true };
   if (!codeFits(ctx, record, challenge, code)) {
     ctx.db
       .prepare(
         'UPDATE account_tokens SET attempts = attempts + 1 WHERE token_hash = ?',
       )
       .run(hash);
-    return null;
+    const user = ctx.players.get(record.user_id);
+    return countFailure(ctx, record.user_id) && user ? { locked: user } : {};
   }
   ctx.db.prepare('DELETE FROM account_tokens WHERE token_hash = ?').run(hash);
-  return ctx.players.get(record.user_id);
+  ctx.db
+    .prepare('DELETE FROM login_failures WHERE user_id = ?')
+    .run(record.user_id);
+  return { user: ctx.players.get(record.user_id) ?? undefined };
 }
 
 /** The code of the mail, or of the app for a sign-in without a mail code. */
@@ -274,6 +346,7 @@ export function resendLoginCode(
     hasAuthenticator(ctx, user.id)
   )
     return fail('Der Anmeldecode ist ungültig oder abgelaufen.');
+  refuseWhileLocked(ctx, user.id);
   // The code was sent when its ten minutes began.
   if (now < record.expires - CODE_LIFE + RESEND_AFTER) return null;
   const code = newCode();
@@ -290,10 +363,12 @@ export function completeLogin(
   challenge: unknown,
   code: unknown,
 ): User {
-  const user = ctx.tx(() =>
+  const verdict = ctx.tx(() =>
     verifyCode(ctx, String(challenge ?? ''), String(code ?? '').trim()),
   );
-  if (user) return user;
+  if (verdict.user) return verdict.user;
+  if (verdict.locked) throw new CodeLocked(verdict.locked);
+  if (verdict.refused) return fail(CODE_LOCKED);
   // A sign-in with the app has the text of the app, also once its attempts
   // are used up (owner, 2026-11-25, 137a).
   return fail(
@@ -318,10 +393,15 @@ export function purgeAccountTokens(ctx: Ctx): void {
   ctx.db
     .prepare('DELETE FROM account_tokens WHERE expires <= ?')
     .run(ctx.now());
+  ctx.db
+    .prepare(
+      'DELETE FROM login_failures WHERE at + ? <= ? AND locked_until <= ?',
+    )
+    .run(FAILURE_LIFE, ctx.now(), ctx.now());
 }
 
 export const roundReset = [
-  { keeps: ['account_tokens'] },
+  { keeps: ['account_tokens', 'login_failures'] },
 ] satisfies readonly RoundReset[];
 
 /** What the deletion of an account does to the tables of this module (#578). */
