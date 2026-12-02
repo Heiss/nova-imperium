@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { RateLimiter } from './rate-limit.ts';
 import { PassThrough } from 'node:stream';
@@ -107,5 +109,18 @@ describe('static files', () => {
       body: 'Verboten',
     });
     expect(await loadStatic(root, '/nope.html')).toMatchObject({ status: 404 });
+  });
+  it('never serve a source map, also where one lies in the folder (#622)', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'nova-static-'));
+    try {
+      writeFileSync(path.join(dir, 'app.js.map'), '{"version":3}');
+      writeFileSync(path.join(dir, 'app.js'), 'x');
+      expect(await loadStatic(dir, '/app.js')).toMatchObject({ status: 200 });
+      expect(await loadStatic(dir, '/app.js.map')).toMatchObject({
+        status: 404,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

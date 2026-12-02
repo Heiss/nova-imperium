@@ -86,8 +86,8 @@ The database is the file `nova.sqlite` (with `-wal` and `-shm`) in the volume
 
 ```bash
 docker compose stop app
-docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/nova-data-$(date +%F).tgz -C /data .
+docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f \
+  sh -c 'umask 077 && tar czf /backup/nova-data-$(date +%F).tgz -C /data .'
 docker compose start app
 ```
 
@@ -95,10 +95,14 @@ Restore into the same volume:
 
 ```bash
 docker compose stop app
-docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine \
+docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f \
   sh -c 'rm -rf /data/* && tar xzf /backup/nova-data-YYYY-MM-DD.tgz -C /data && chown -R 1000:1000 /data'
 docker compose start app
 ```
+
+The backup is a copy of the database: `umask 077` makes the tarball readable
+for you only, and the image is pinned by its digest (Renovate keeps it current).
+The server itself runs with `umask 077`, so its database files are `0600`.
 
 Keep `.env` and `secrets/` in your own backup as well; they are not in Git.
 
@@ -187,7 +191,7 @@ stop the app, put the backup in place and start the previous tag:
 
 ```bash
 docker compose stop app
-docker run --rm -v nova-imperium_data:/data alpine sh -c \
+docker run --rm -v nova-imperium_data:/data alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f sh -c \
   'cp /data/nova.sqlite.v8.bak /data/nova.sqlite && rm -f /data/nova.sqlite-wal /data/nova.sqlite-shm && chown 1000:1000 /data/nova.sqlite'
 # NOVA_VERSION=<previous tag> in .env
 docker compose up -d
