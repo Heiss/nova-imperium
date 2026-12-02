@@ -26,6 +26,7 @@ import {
   optionsSection,
   registerByMail,
   uniqueName,
+  wallClock,
   watch,
 } from './helpers.ts';
 
@@ -232,7 +233,9 @@ test.describe('the provisional report of the admin, view H (#235)', () => {
       } catch (error) {
         seen += ` body error: ${String(error)}`;
       }
-      states.push(`${new Date().toISOString().slice(11, 23)} ${seen}`);
+      states.push(
+        `${new Date(wallClock()).toISOString().slice(11, 23)} ${seen}`,
+      );
     };
     const failed = (r: Request): void => {
       if (r.url().includes('/api/state'))

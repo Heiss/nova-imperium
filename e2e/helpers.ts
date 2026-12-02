@@ -464,3 +464,19 @@ export async function holdActions(page: Page, type: string) {
     },
   };
 }
+
+/**
+ * The clock of the machine that runs the E2E server, in milliseconds. The
+ * server and the browser run on the real clock, so an E2E test that waits a
+ * gap or compares a time the page shows reads it here, the one place the lint
+ * rule of #552 allows (the unit tests take the injected clock or a fixed
+ * value instead).
+ */
+export const wallClock = (): number =>
+  // eslint-disable-next-line no-restricted-syntax -- the E2E server runs on the real clock (#552)
+  Date.now();
+
+/** The clock of the browser of `page`, in milliseconds (#552, as `wallClock`). */
+export const browserClock = (page: Page): Promise<number> =>
+  // eslint-disable-next-line no-restricted-syntax -- the browser runs on the real clock (#552)
+  page.evaluate(() => Date.now());

@@ -4,7 +4,11 @@
 // has, a universe without a planet starts „complete“; every other table keeps
 // its rows; a deleted account is cut from the archive under its pseudonym.
 import { describe, expect, it } from 'vitest';
-import { databaseAt, migrationsThrough } from '../../../test/migrations.ts';
+import {
+  databaseAt,
+  migrationsThrough,
+  sqliteNow,
+} from '../../../test/migrations.ts';
 import { DELETED_PLAYER } from '../../../core/round-report.ts';
 import { migrate, type Db } from '../database.ts';
 import migrations from '../migrations/235/migrations.ts';
@@ -78,7 +82,8 @@ describe(`upgrade to migration ${ID}`, () => {
   it('starts a universe without a planet with a complete round 1 dated now', () => {
     const db = before();
     db.exec('DELETE FROM settings');
-    const at = Date.now();
+    // The migration dates the round by the clock of SQLite (#552).
+    const at = sqliteNow(db);
     migrate(db, through);
     const [round] = all(db, 'rounds') as {
       started: number;
