@@ -178,8 +178,11 @@ or the newest base image; its pull request and its release pull request
 merge themselves when the CI Gate is green, so `stable` gets the fix without
 the unreleased work of `main`. An issue „Sicherheits-Hotfix sec-<id>“
 reports it; merge the pull request `hotfix/sec-<id>` → `main` afterwards.
-The image installs Debian's security updates at build time, so a fix in
-Debian does not wait for a new official Node image.
+The image installs Debian's security updates in its build stage and copies
+Node with the libraries it needs into an image without a shell (`FROM
+scratch`), so a fix in Debian does not wait for a new official Node image. There
+is no shell and no other program in the container: use `nova <command>` and
+`docker compose cp`.
 Setup: Dependabot alerts on, Dependabot security updates off (Renovate
 opens those pull requests), „Allow auto-merge“ on, and the release App as
 bypass in the ruleset that restricts creating `hotfix/**`.

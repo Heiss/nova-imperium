@@ -56,7 +56,7 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   are in no layer; [V] the libraries `libstdc++` and `libgcc`, and the
   security hotfix and Renovate watch both digests); the CI records the size of the image and of the changed layers.
   One pull request. This replaces the bullets above once #484 is built.
-* **[E]** Replaced on 2026-12-01 (owner, #594, not built yet): the runtime
+* **[E]** Replaced on 2026-12-01 (owner, #594; built in part 4b1, 2026-12-02, checked by the CI job only: no Docker daemon where it was written): the runtime
   image is `scratch`. Node, its glibc libraries and the loader are copied
   from a Debian build stage (`node:26-slim` with `apt-get full-upgrade`), not
   from Alpine; the rest of the bullet above stays (arm64 dropped, a stage of
@@ -103,3 +103,4 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   `X-Forwarded-For` is believed.
 * **[V]** Health checks: `app` asks `/healthz` (database included), `web`
   answers on an internal port `:2020`.
+* **[V]** The image as built (#594 part 4b1): the stages `base`, `deps`, `prod-deps` (production dependencies, one prebuild `linux-x64.node`, no `deps/`, no sources), `build`, `app-files` (the application without tests, `nova`, `/tmp` 1777, `/data` owned by 1000) and `node-files` (Node, and the libraries and loader that `ldd` names for Node and for the addon, after Debian's updates; the `OS_UPDATES` argument of the security hotfix stays there), then `FROM scratch AS app` with three `COPY` layers, `USER 1000:1000`, `LD_LIBRARY_PATH=/lib/x86_64-linux-gnu`, a health check with `node -e` by its absolute path and `ENTRYPOINT` on node. `nova` is a file with the shebang `#!/usr/local/bin/node` that imports `cli.ts`. The CI checks the image from outside (`docker export | tar -t`, `nova whoami`, `nova health --cmdline`); `docker/upgrade.sh` and `docker/smoke.sh` use `nova` commands where the image has no shell. arm64 is dropped (`release.yml`, `next-image.yml`). Not yet: the SBOM of the build stage with the Trivy gate on it, the measurements and the size ratchet (part 4b2); the Trivy scan of the runtime image sees only `node_modules` until then.

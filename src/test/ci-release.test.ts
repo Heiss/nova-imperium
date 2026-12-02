@@ -1157,14 +1157,15 @@ describe('the image „next“ (#387, owner, 2026-11-23)', () => {
     );
   });
 
-  it('runs after a green push run on main only, for amd64 and arm64, with the revision label, and moves only „next“', () => {
+  it('runs after a green push run on main only, for amd64 only (#594: arm64 is dropped), with the revision label, and moves only „next“', () => {
     expect(NEXT).toContain("github.event.workflow_run.conclusion == 'success'");
     expect(NEXT).toContain("github.event.workflow_run.event == 'push'");
     expect(NEXT).toContain("github.event.workflow_run.head_branch == 'main'");
     expect(NEXT).toContain(
       'github.event.workflow_run.head_repository.full_name == github.repository',
     );
-    expect(NEXT).toContain('platforms: linux/amd64,linux/arm64');
+    expect(NEXT).toContain('platforms: linux/amd64');
+    expect(NEXT).not.toContain('arm64,');
     expect(NEXT).toContain(
       'labels: org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}',
     );
@@ -1194,7 +1195,8 @@ describe('the scan of the release image (owner, 2026-11-24, 79a)', () => {
     expect(scan).toContain('"$IMAGE:$TAG"');
     // Every published platform on its own (CodeRabbit on #395).
     const platforms = /platforms: (\S+)/.exec(job('image'))![1]!.split(',');
-    expect(platforms.length).toBeGreaterThan(1);
+    // One platform since #594 (arm64 is dropped); the scan follows the build.
+    expect(platforms).toEqual(['linux/amd64']);
     expect(scan).toContain(`        platform: [${platforms.join(', ')}]\n`);
     expect(scan).toContain('      fail-fast: false\n');
     // Trivy reads the image of the platform from the registry, not from the

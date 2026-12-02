@@ -802,9 +802,15 @@ jobs:
           else
             node scripts/trivy-gate.ts trivy-image.json
           fi
-      - name: The image holds no compiler, package manager or tests
+      # The image has no shell (#594): its files are listed from outside, and
+      # `nova whoami` names the user it runs as.
+      - name: The image holds no shell, compiler, package manager or tests
         run: |
-          docker compose exec -T app sh -c '! command -v npm && ! command -v pnpm && ! command -v gcc && [ -z "$(find /app/src -name "*.test.ts")" ]'
+          docker export "$(docker compose ps -q app)" | tar -t > image-files.txt
+          if grep -E '(^|/)(sh|bash|dash|busybox|npm|npx|pnpm|corepack|gcc|cc|apt|apt-get|dpkg)$|\.test\.ts$' image-files.txt; then
+            echo '::error::The image holds a shell, a compiler, a package manager or a test.'; exit 1
+          fi
+          test "$(docker compose exec -T app nova whoami)" = 1000
       - name: A wrong setting stops the start with a message
         run: |
           if docker compose run --rm --no-deps -e NOVA_SESSION_DAYS=0 app > wrong.txt 2>&1; then
@@ -833,7 +839,7 @@ jobs:
           export NOVA_QEMU
           docker compose down --volumes
           docker compose up --detach --no-build --wait
-          docker compose exec -T app sh -c 'tr "\0" " " < /proc/1/cmdline' | grep -q 'qemu-x86_64-static -cpu Denverton'
+          docker compose exec -T app nova health --cmdline | grep -q 'qemu-x86_64-static -cpu Denverton'
           docker/smoke.sh
       - name: Logs
         if: failure()
