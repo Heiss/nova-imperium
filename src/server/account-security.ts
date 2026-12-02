@@ -320,5 +320,5 @@ export function purgeAccountTokens(ctx: Ctx): void {
 }
 
 export const roundReset = [
-  { keeps: ['account_tokens'] },
+  { keeps: ['account_tokens', 'login_failures'] },
 ] satisfies readonly RoundReset[];
