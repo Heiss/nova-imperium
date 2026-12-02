@@ -78,7 +78,8 @@ RUN apt-get update --error-on=any \
  && if ! printf '%s\n' "$out" | grep -qx '0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.'; then printf '%s\n' "$out" >&2; echo 'Debian updates were held back.' >&2; exit 1; fi \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=prod-deps /app/node_modules /app/node_modules
-RUN set -e; \
+RUN --mount=type=bind,source=docker/os-owners.sh,target=/os-owners.sh \
+    set -e; \
     addon="$(find -L /app/node_modules/better-sqlite3/prebuilds -name 'linux-x64.node')"; \
     test -n "$addon"; \
     for file in /usr/local/bin/node "$addon"; do \
@@ -87,9 +88,20 @@ RUN set -e; \
     mkdir -p /out/usr/local/bin; \
     cp /usr/local/bin/node /out/usr/local/bin/node; \
     for file in /usr/local/bin/node "$addon"; do ldd "$file"; done \
-      | awk '$3 ~ /^\// {print $3} $1 ~ /ld-linux/ {print $1}' | sort -u \
-      | while read -r lib; do cp --parents -L "$lib" /out; done; \
-    test -f /out/lib64/ld-linux-x86-64.so.2
+      | awk '$3 ~ /^\// {print $3} $1 ~ /ld-linux/ {print $1}' | sort -u > /tmp/libs.txt; \
+    while read -r lib; do cp --parents -L "$lib" /out; done < /tmp/libs.txt; \
+    test -f /out/lib64/ld-linux-x86-64.so.2; \
+    sh /os-owners.sh /tmp/libs.txt /sbom
+
+# The packages of layer 1 for Trivy (#594 part 4b2): the image is `scratch`,
+# so it has no package database and Trivy would see none of the libraries
+# above. This stage is no part of the image; it holds the dpkg entries of
+# exactly the packages that own the copied libraries, /etc/os-release and
+# the list of which file belongs to which package. CI builds it as a target,
+# makes the SBOM of it with Trivy, scans the SBOM and checks it against the
+# files of the image (scripts/os-coverage.ts).
+FROM scratch AS sbom
+COPY --from=node-files /sbom/ /
 
 FROM scratch AS app
 # Layer 1: Node, its libraries and the loader.
