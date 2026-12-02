@@ -440,26 +440,26 @@ describe('the order of the refusals of the chat actions (#214)', () => {
 
   it('sending: the actor, the right, the text, then the pause', () => {
     const s = setup();
-    const say = (who: string, text: unknown): Data => ({
+    const say = (text: unknown): Data => ({
       type: 'sendGuildChat',
       text,
     });
-    refused(s, 'Free', say('Free', 'x'), OUTSIDE);
+    refused(s, 'Free', say('x'), OUTSIDE);
     s.run('Lea', {
       type: 'setGuildRankRights',
       rank: s.rank('Mitglied'),
       rights: ['chat-read'],
     });
-    refused(s, 'Bo', say('Bo', ''), NO_RIGHT);
+    refused(s, 'Bo', say(''), NO_RIGHT);
     s.ctx.clock.t += 3000;
-    s.run('Lea', say('Lea', 'eins'));
+    s.run('Lea', say('eins'));
     // The pause is asked last: a refused text names its own fault.
-    refused(s, 'Lea', say('Lea', ''), EMPTY);
-    refused(s, 'Lea', say('Lea', undefined), EMPTY);
-    refused(s, 'Lea', say('Lea', 'x'.repeat(1001)), LONG);
-    refused(s, 'Lea', say('Lea', 'zwei'), WAIT);
+    refused(s, 'Lea', say(''), EMPTY);
+    refused(s, 'Lea', say(undefined), EMPTY);
+    refused(s, 'Lea', say('x'.repeat(1001)), LONG);
+    refused(s, 'Lea', say('zwei'), WAIT);
     s.ctx.clock.t += 2000;
-    expect(s.run('Lea', say('Lea', 'zwei'))).toBeNull();
+    expect(s.run('Lea', say('zwei'))).toBeNull();
   });
 
   it('deleting: the right, then the message, then its kind, then its place', () => {

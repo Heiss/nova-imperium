@@ -298,6 +298,13 @@ CREATE TABLE last_targets (
       PRIMARY KEY (user_id, place)
     ) STRICT;
 
+CREATE TABLE login_failures (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      failures INTEGER NOT NULL,
+      at INTEGER NOT NULL,
+      locked_until INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+
 CREATE TABLE mail_queue (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       recipient TEXT NOT NULL,

@@ -163,6 +163,93 @@ describe('guild rules (#117: the logic left in guilds.ts)', () => {
     expect(html).toBe('<p>Treffpunkt https://example.org heute</p>\n');
   });
 
+  it.each([
+    ['non-ASCII case', 'éclat blanc', 'ÉCLAT BLANC'],
+    ['full-width letters', 'Outer Rim', 'ＯＵＴＥＲ ＲＩＭ'],
+    ['a letter that folds to two', 'Straße', 'STRASSE'],
+    ['a ligature', 'Office', 'Oﬃce'],
+  ])(
+    'refuses a guild name that differs only by %s as taken (#626)',
+    (_what, first, second) => {
+      const ctx = testCtx();
+      const a = addUser(ctx, 'Anna');
+      const b = addUser(ctx, 'Ben');
+      found(ctx, a.id, { tag: 'AA', name: first });
+      expect(() => found(ctx, b.id, { tag: 'BB', name: second })).toThrow(
+        'Das Kürzel oder der Name ist schon vergeben.',
+      );
+      expect(ctx.guilds.all()).toHaveLength(1);
+    },
+  );
+
+  it('refuses the rename of a guild to the look-alike of another, and allows its own spelling (#626)', () => {
+    const ctx = testCtx();
+    const a = addUser(ctx, 'Anna');
+    const b = addUser(ctx, 'Ben');
+    found(ctx, a.id, { tag: 'AA', name: 'Outer Rim' });
+    found(ctx, b.id, { tag: 'BB', name: 'Beta Gilde' });
+    const rename = (name: string) =>
+      runAction(ctx, b.id, {
+        type: 'updateGuild',
+        tag: 'BB',
+        name,
+        description: '',
+      });
+    expect(() => rename('ＯＵＴＥＲ ＲＩＭ')).toThrow('schon vergeben');
+    expect(() => rename('OUTER RIM')).toThrow('schon vergeben');
+    expect(rename('BETA GILDE')).toBeTruthy();
+    expect(rename('Ｂｅｔａ Ｇｉｌｄｅ')).toBeTruthy();
+  });
+
+  const EXTERNAL = 'rel="nofollow noopener noreferrer ugc"';
+
+  it.each([
+    ['an inline link', '[x](https://a.example)'],
+    ['a link with a title', '[x](https://a.example "t")'],
+    ['a reference link', '[x]\n\n[x]: https://a.example'],
+    ['an address in angle brackets', '<https://a.example>'],
+    ['a mail address', '[x](mailto:a@b.example)'],
+    ['a link of the same scheme', '[x](//a.example/p)'],
+    [
+      'a link in emphasis',
+      '*[x](https://a.example)* and **[y](http://b.example)**',
+    ],
+  ])(
+    'marks %s as an external, unendorsed link (#623)',
+    (_what, description) => {
+      const ctx = testCtx();
+      const a = addUser(ctx, 'Anna');
+      found(ctx, a.id, { description });
+      const html = guildState(ctx, a.id, {}).directory[0]!.html;
+      const anchors = html.match(/<a [^>]*>/g) ?? [];
+      expect(anchors.length).toBeGreaterThan(0);
+      for (const anchor of anchors) {
+        expect(anchor).toContain(EXTERNAL);
+        expect(anchor).toContain('target="_blank"');
+        expect(anchor).toContain('class="external"');
+      }
+    },
+  );
+
+  it('gives no link to a scheme markdown refuses (#623)', () => {
+    const ctx = testCtx();
+    const a = addUser(ctx, 'Anna');
+    found(ctx, a.id, {
+      description:
+        '[a](javascript:alert(1)) [b](data:text/html,x) [c](vbscript:x)',
+    });
+    expect(guildState(ctx, a.id, {}).directory[0]!.html).not.toContain('<a');
+  });
+
+  it('keeps the title of a link and its text escaped (#623)', () => {
+    const ctx = testCtx();
+    const a = addUser(ctx, 'Anna');
+    found(ctx, a.id, { description: '[<b>x</b>](https://a.example "a&b")' });
+    const html = guildState(ctx, a.id, {}).directory[0]!.html;
+    expect(html).toContain('title="a&amp;b"');
+    expect(html).toContain('&lt;b&gt;x&lt;/b&gt;</a>');
+  });
+
   it('checks the tag, the name and the text of a profile', () => {
     const ctx = testCtx();
     const a = addUser(ctx, 'Anna');

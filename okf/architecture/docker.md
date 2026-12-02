@@ -15,7 +15,10 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
 * **[E]** Settings from `.env` (`docker/init-env.sh` creates it from
   `.env.example`), secrets from files in `secrets/` as Compose secrets.
 * **[E]** The SMTP password reaches the game only through the secret file;
-  `compose.yaml` passes no `SMTP_PASSWORD` variable.
+  `compose.yaml` passes no `SMTP_PASSWORD` variable. **[E]** The key of the
+  data (`secrets/data_key`, `NOVA_DATA_KEY_FILE`, #620) is a secret file too,
+  made once by `docker/init-env.sh`, never overwritten, never in `/data`.
+* **[E]** Every image of the Compose files and the Dockerfile is pinned by its digest (#622, owner, 2026-12-01), the game itself excepted (the operator picks its version by tag); `src/test/image-pins.test.ts` is the gate and Renovate (`docker:pinDigests`) keeps the digests current, also the alpine of the backup commands in `docs/operations.md`.
 * **[E]** The database lives in the volume `data` and survives restarts,
   updates and reboots. The CI restarts the stack and logs in again to check it.
 * **[E]** `compose.demo.yaml` adds Mailpit for the demo and the CI;
@@ -56,7 +59,7 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   are in no layer; [V] the libraries `libstdc++` and `libgcc`, and the
   security hotfix and Renovate watch both digests); the CI records the size of the image and of the changed layers.
   One pull request. This replaces the bullets above once #484 is built.
-* **[E]** Replaced on 2026-12-01 (owner, #594, not built yet): the runtime
+* **[E]** Replaced on 2026-12-01 (owner, #594; built in part 4b1, 2026-12-02, checked by the CI job only: no Docker daemon where it was written): the runtime
   image is `scratch`. Node, its glibc libraries and the loader are copied
   from a Debian build stage (`node:26-slim` with `apt-get full-upgrade`), not
   from Alpine; the rest of the bullet above stays (arm64 dropped, a stage of
@@ -103,3 +106,4 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   `X-Forwarded-For` is believed.
 * **[V]** Health checks: `app` asks `/healthz` (database included), `web`
   answers on an internal port `:2020`.
+* **[V]** The image as built (#594 part 4b1): the stages `base`, `deps`, `prod-deps` (production dependencies, one prebuild `linux-x64.node`, no `deps/`, no sources), `build`, `app-files` (the application without tests, `nova`, `/tmp` 1777, `/data` owned by 1000) and `node-files` (Node, and the libraries and loader that `ldd` names for Node and for the addon, after Debian's updates; the `OS_UPDATES` argument of the security hotfix stays there), then `FROM scratch AS app` with three `COPY` layers, `USER 1000:1000`, `LD_LIBRARY_PATH=/lib/x86_64-linux-gnu`, a health check with `node -e` by its absolute path and `ENTRYPOINT` on node. `nova` is a file with the shebang `#!/usr/local/bin/node` that imports `cli.ts`. The CI checks the image from outside (`docker export | tar -t`, `nova whoami`, `nova health --cmdline`); `docker/upgrade.sh` and `docker/smoke.sh` use `nova` commands where the image has no shell. arm64 is dropped (`release.yml`, `next-image.yml`). Part 4b2 (2026-12-02, written without a Docker daemon, checked by the CI job only): the Trivy scan of the runtime image sees only `node_modules`, because a `scratch` image has no dpkg database. So `node-files` records the Debian package of every library it copies (`docker/os-owners.sh`: `shipped-files.txt`, a dpkg `status` of exactly these packages, `/etc/os-release`) into the stage `sbom` (`FROM scratch`, not part of the image). The CI job builds it as a target, makes the CycloneDX SBOM with Trivy, checks it against the files of the image (`scripts/os-coverage.ts`: a library without an owner, an owner missing from the SBOM, an SBOM without an operating system all fail) and scans the SBOM with the Trivy gate (the severity of the gate above, holes with a fix, no comparison with the base branch: the build fails when a Debian update is held back). `release.yml` builds the same stage with the build arguments and the cache of the image, and its scan job gates the SBOM on High and Critical. Not covered: the Node binary itself (no Debian package; a Node release comes with the base image digest). Measurements: the CI writes the size, the layers, the files and the SBOM packages of the image to its summary and the artifact `image-sbom`; there is no measured value yet, so the ratchet of #587 limits nothing until the first runs have written one down.

@@ -61,6 +61,7 @@
     const values = Object.fromEntries(new FormData(form));
     if (values.action === 'delete') return deleteAccountOf(values);
     if (window.confirm('Diesen Eingriff ausführen?')) return moderate(values);
+    return undefined;
   }
 </script>
 

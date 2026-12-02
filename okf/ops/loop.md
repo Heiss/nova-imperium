@@ -445,3 +445,43 @@ tasks).
 * **[E]** Labels are set with the GitHub tools of the session (issue
   update with the full list of labels, so the other labels stay); a label
   that does not exist yet is created by GitHub on first use.
+
+* **[E]** Work while waiting on CI (owner, 2026-12-01): the loop uses the
+  time for reviews with the code-review skill, cleanup and structure,
+  new design patterns that raise quality, technical debt to pay off,
+  ideas for the performance of the software,
+  gaps and new questions, ideas that fit the features, research on
+  technologies for the game and the loop, and the preparation of the next
+  issues. It produces only issues (`idea`, `frage-owner`, `ready` after
+  clarification), no extra pull requests; superfluous tests are only
+  proposed, never removed by the loop; security findings go into normal
+  issues (`bug`, `ready`) that the loop fixes with priority, gate first
+  (owner, 2026-12-01: no private advisories for this project).
+* **[E]** The loop's main goals (owner, 2026-12-01): a shorter time
+  between releases, fewer tokens, higher code quality and a test pipeline
+  that lets ever fewer errors through, measured with the DORA metrics
+  (deployment frequency, lead time for changes, change failure rate, time
+  to restore) and the loop's own metrics, reported weekly. The waiting time
+  also covers these metrics, OKF hygiene, surviving mutants, recurring
+  causes of red runs, the slowest tests, the Lexicanum and the operator
+  docs against the code, a balance simulation (values stay the owner's),
+  the backlog and the updates waiting for the owner.
+* **[E]** Bundling (owner, 2026-12-01): before the loop starts an issue it
+  looks for other `ready` issues on the same files or area and builds them
+  in one pull request when that is cheaper (e.g. #594 with #484 and the
+  pinning of #622). A migration stays alone (#606); issues waiting for the
+  owner and parts that make the pull request hard to review are not
+  bundled; the pull request closes every issue it finishes.
+* **[E]** Domains (owner, 2026-12-01): every open issue carries one or more
+  of the labels `domain:delivery` (loop, CI, tests, release, image, docs,
+  metrics), `domain:architecture` (structure, registries, typed access,
+  data model, determinism), `domain:security`, `domain:performance`,
+  `domain:gameplay`, `domain:social` and `domain:ui`. The loop looks up the
+  bundles of a pull request by them and decides itself what it takes in;
+  a bundle saves CI runs; every new issue gets at least one domain.
+* **[E]** Pilot „Map the fog“ (owner, 2026-12-01): the next five larger
+  features (label `pilot-fog`) are mapped before „Geklärt“, cut into parts
+  by verifiable behaviour and audited for the decisions made while
+  building; the result is compared with the five features before, in
+  tokens, questions after „Geklärt“, review findings, red runs and rework
+  ([Pilot "Map the fog"](/ops/fog-pilot.md)).

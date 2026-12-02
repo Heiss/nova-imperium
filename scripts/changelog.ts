@@ -303,6 +303,7 @@ function main(): number {
       return release(arg);
     case 'notes':
       return notes(arg);
+    case undefined:
     default:
       console.error(
         'Usage: changelog.ts check <base> | next-version [branch] | release <version> | notes <version>',
