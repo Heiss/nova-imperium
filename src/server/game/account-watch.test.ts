@@ -402,12 +402,10 @@ describe('multiple accounts', () => {
       { sender: 'u_A', receiver: 'u_B', kind: 'transport', at: 2 },
       { sender: 'u_A', receiver: 'u_C', kind: 'attack', at: 3 },
     ];
-    expect(byPair(contacts)).toEqual(
-      new Map([
-        ['u_A u_B', contacts.slice(0, 2)],
-        ['u_A u_C', [contacts[2]]],
-      ]),
-    );
+    expect(byPair(contacts)).toEqual([
+      { members: ['u_A', 'u_B'], contacts: contacts.slice(0, 2) },
+      { members: ['u_A', 'u_C'], contacts: [contacts[2]] },
+    ]);
   });
 });
 

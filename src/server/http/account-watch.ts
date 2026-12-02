@@ -108,7 +108,7 @@ function drop(window: ShareWindow, old: WindowAction): boolean {
   window.total--;
   if (old.hidden) window.hidden--;
   if (old.address === null) return false;
-  const left = window.addresses.get(old.address)! - 1;
+  const left = (window.addresses.get(old.address) ?? 1) - 1;
   if (left) window.addresses.set(old.address, left);
   else window.addresses.delete(old.address);
   return left + 1 === window.top;
@@ -118,11 +118,14 @@ function drop(window: ShareWindow, old: WindowAction): boolean {
 export function slide(window: ShareWindow, now: number): void {
   const { actions } = window;
   let recount = false;
-  while (
-    window.head < actions.length &&
-    actions[window.head]!.at <= now - SHARE_SPAN
-  )
-    recount = drop(window, actions[window.head++]!) || recount;
+  for (
+    let old = actions[window.head];
+    old && old.at <= now - SHARE_SPAN;
+    old = actions[window.head]
+  ) {
+    window.head++;
+    recount = drop(window, old) || recount;
+  }
   if (recount) window.top = topOf(window.addresses);
   // The dropped actions go once they are half the list.
   if (window.head * 2 > actions.length) {

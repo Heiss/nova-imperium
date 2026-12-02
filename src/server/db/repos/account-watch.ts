@@ -5,6 +5,14 @@
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { RoundReset } from '../round-reset.ts';
+import {
+  isPlain,
+  parsePlain,
+  readOne,
+  readRow,
+  readRows,
+  type Typed,
+} from '../typed-rows.ts';
 
 /** The hashes of one action of a player in one minute. */
 export interface Mark {
@@ -23,6 +31,9 @@ export interface Contact {
   at: number;
 }
 
+/** A contact as stored: it has its row. */
+export type StoredContact = Contact & { id: number };
+
 /** The kinds of a case. */
 export type CaseKind = 'sharing' | 'multiple';
 
@@ -39,6 +50,9 @@ interface AccountCase {
   detail: Record<string, unknown>;
   closed: number | null;
 }
+
+/** A connection one of the two agreed to: it has the time. */
+export type AgreedConnection = SharedConnection & { agreed: number };
 
 /** Two players who share a connection; `low` sorts before `high`. */
 export interface SharedConnection {
@@ -67,7 +81,7 @@ export interface AccountWatch {
    * The contacts not yet in a case, since <since>, between two players who
    * used one address since then, in any order of the two facts.
    */
-  sharedContacts(since: number): Contact[];
+  sharedContacts(since: number): StoredContact[];
   /** Marks the contacts as held by a case. */
   reported(ids: readonly number[], at: number): void;
   /**
@@ -89,7 +103,7 @@ export interface AccountWatch {
   /** The shared connections of a player. */
   connectionsOf(player: string): SharedConnection[];
   /** Every shared connection that both players agreed to. */
-  agreedConnections(): SharedConnection[];
+  agreedConnections(): AgreedConnection[];
   /** Asks for a shared connection; false when the two already have one. */
   ask(asker: string, other: string, at: number): boolean;
   /** Sets a time of a shared connection: `agreed` or `confirmed`. */
@@ -126,16 +140,49 @@ const DAY_MS = 86_400_000;
 const pair = (one: string, other: string): [string, string] =>
   one < other ? [one, other] : [other, one];
 
-interface CaseRow {
-  id: number;
-  kind: CaseKind;
-  members: string;
-  first: number;
-  last: number;
-  times: number;
-  detail: string;
-  closed: number | null;
-}
+/** The columns of a mark, a contact, a case and a shared connection, as the queries read them. */
+const MARK = {
+  session: 'string',
+  address: 'string',
+  device: 'string',
+} as const;
+const CONTACT = {
+  id: 'number',
+  sender: 'string',
+  receiver: 'string',
+  kind: 'string',
+  at: 'number',
+} as const;
+const CASE_OPEN = {
+  id: 'number',
+  kind: ['sharing', 'multiple'],
+  members: 'string',
+  first: 'number',
+  last: 'number',
+  times: 'number',
+  detail: 'string',
+} as const;
+const CASE = { ...CASE_OPEN, closed: 'number?' } as const;
+const TWIN = {
+  id: 'number',
+  first: 'number',
+  last: 'number',
+  times: 'number',
+  detail: 'string',
+} as const;
+const CONNECTION = {
+  low: 'string',
+  high: 'string',
+  asker: 'string',
+  asked: 'number',
+  agreed: 'number?',
+  confirmed: 'number?',
+  refused: 'number?',
+} as const;
+
+const AGREED = { ...CONNECTION, agreed: 'number' } as const;
+
+type CaseRow = Typed<typeof CASE_OPEN>;
 
 /**
  * The detail of an open case after another report: a list (the contacts) is
@@ -143,7 +190,7 @@ interface CaseRow {
  * of #574: the earlier contacts must not vanish).
  */
 function joined(saved: string, added: object): Record<string, unknown> {
-  const before = JSON.parse(saved) as Record<string, unknown>;
+  const before = parsePlain(saved);
   const out: Record<string, unknown> = { ...before };
   for (const [name, value] of Object.entries(added)) {
     const old = before[name];
@@ -155,10 +202,13 @@ function joined(saved: string, added: object): Record<string, unknown> {
 
 /** The detail of a case with the senders of one account replaced. */
 function withoutSender(saved: string, player: string): string {
-  const detail = JSON.parse(saved) as { contacts?: { sender: string }[] };
-  if (Array.isArray(detail.contacts))
-    detail.contacts = detail.contacts.map((contact) =>
-      contact.sender === player ? { ...contact, sender: GONE } : contact,
+  const detail = parsePlain(saved);
+  const contacts: unknown = detail.contacts;
+  if (Array.isArray(contacts))
+    detail.contacts = contacts.map((contact: unknown) =>
+      isPlain(contact) && contact.sender === player
+        ? { ...contact, sender: GONE }
+        : contact,
     );
   return JSON.stringify(detail);
 }
@@ -177,12 +227,15 @@ class SqliteAccountWatch implements AccountWatch {
   }
 
   marksAt(player: string, minute: number): Mark[] {
-    return this.db
-      .prepare(
-        `SELECT session, address, device FROM access_marks
+    return readRows(
+      this.db
+        .prepare(
+          `SELECT session, address, device FROM access_marks
          WHERE player = ? AND minute = ? ORDER BY session, address, device`,
-      )
-      .all(player, minute) as Mark[];
+        )
+        .all(player, minute),
+      MARK,
+    );
   }
 
   knows(
@@ -201,12 +254,15 @@ class SqliteAccountWatch implements AccountWatch {
   }
 
   daysBefore(player: string, before: number): number {
-    const row = this.db
-      .prepare(
-        `SELECT COUNT(DISTINCT minute / ${DAY_MS}) AS days FROM access_marks
+    const row = readOne(
+      this.db
+        .prepare(
+          `SELECT COUNT(DISTINCT minute / ${DAY_MS}) AS days FROM access_marks
          WHERE player = ? AND minute < ?`,
-      )
-      .get(player, before) as { days: number };
+        )
+        .get(player, before),
+      { days: 'number' },
+    );
     return row.days;
   }
 
@@ -218,18 +274,21 @@ class SqliteAccountWatch implements AccountWatch {
       .run(contact.sender, contact.receiver, contact.kind, contact.at);
   }
 
-  sharedContacts(since: number): Contact[] {
-    return this.db
-      .prepare(
-        `SELECT rowid AS id, sender, receiver, kind, at FROM account_contacts AS contact
+  sharedContacts(since: number): StoredContact[] {
+    return readRows(
+      this.db
+        .prepare(
+          `SELECT rowid AS id, sender, receiver, kind, at FROM account_contacts AS contact
          WHERE reported IS NULL AND at >= ? AND EXISTS (
            SELECT 1 FROM access_marks AS one
            JOIN access_marks AS other ON other.address = one.address
            WHERE one.player = contact.sender AND other.player = contact.receiver
              AND one.minute >= ? AND other.minute >= ?)
          ORDER BY at, sender, receiver, kind`,
-      )
-      .all(since, since, since) as Contact[];
+        )
+        .all(since, since, since),
+      CONTACT,
+    );
   }
 
   reported(ids: readonly number[], at: number): void {
@@ -247,11 +306,14 @@ class SqliteAccountWatch implements AccountWatch {
   ): boolean {
     const key = [...members].sort().join(' ');
     const text = JSON.stringify(detail);
-    const open = this.db
-      .prepare(
-        'SELECT id, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL',
-      )
-      .get(kind, key) as { id: number; detail: string } | undefined;
+    const open = readRow(
+      this.db
+        .prepare(
+          'SELECT id, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL',
+        )
+        .get(kind, key),
+      { id: 'number', detail: 'string' },
+    );
     if (open) {
       this.db
         .prepare(
@@ -269,15 +331,18 @@ class SqliteAccountWatch implements AccountWatch {
   }
 
   cases(): AccountCase[] {
-    const rows = this.db
-      .prepare(
-        'SELECT * FROM account_cases ORDER BY closed IS NOT NULL, last DESC, id DESC',
-      )
-      .all() as CaseRow[];
+    const rows = readRows(
+      this.db
+        .prepare(
+          'SELECT * FROM account_cases ORDER BY closed IS NOT NULL, last DESC, id DESC',
+        )
+        .all(),
+      CASE,
+    );
     return rows.map((row) => ({
       ...row,
       members: row.members.split(' '),
-      detail: JSON.parse(row.detail) as Record<string, unknown>,
+      detail: parsePlain(row.detail),
     }));
   }
 
@@ -292,25 +357,34 @@ class SqliteAccountWatch implements AccountWatch {
   }
 
   connection(one: string, other: string): SharedConnection | undefined {
-    return this.db
-      .prepare('SELECT * FROM shared_connections WHERE low = ? AND high = ?')
-      .get(...pair(one, other)) as SharedConnection | undefined;
+    return readRow(
+      this.db
+        .prepare('SELECT * FROM shared_connections WHERE low = ? AND high = ?')
+        .get(...pair(one, other)),
+      CONNECTION,
+    );
   }
 
   connectionsOf(player: string): SharedConnection[] {
-    return this.db
-      .prepare(
-        'SELECT * FROM shared_connections WHERE (low = ? OR high = ?) AND refused IS NULL ORDER BY asked, low, high',
-      )
-      .all(player, player) as SharedConnection[];
+    return readRows(
+      this.db
+        .prepare(
+          'SELECT * FROM shared_connections WHERE (low = ? OR high = ?) AND refused IS NULL ORDER BY asked, low, high',
+        )
+        .all(player, player),
+      CONNECTION,
+    );
   }
 
-  agreedConnections(): SharedConnection[] {
-    return this.db
-      .prepare(
-        'SELECT * FROM shared_connections WHERE agreed IS NOT NULL AND refused IS NULL ORDER BY confirmed IS NOT NULL, agreed, low, high',
-      )
-      .all() as SharedConnection[];
+  agreedConnections(): AgreedConnection[] {
+    return readRows(
+      this.db
+        .prepare(
+          'SELECT * FROM shared_connections WHERE agreed IS NOT NULL AND refused IS NULL ORDER BY confirmed IS NOT NULL, agreed, low, high',
+        )
+        .all(),
+      AGREED,
+    );
   }
 
   ask(asker: string, other: string, at: number): boolean {
@@ -355,37 +429,46 @@ class SqliteAccountWatch implements AccountWatch {
   }
 
   openAsks(player: string): number {
-    const row = this.db
-      .prepare(
-        `SELECT COUNT(*) AS open FROM shared_connections
+    const row = readOne(
+      this.db
+        .prepare(
+          `SELECT COUNT(*) AS open FROM shared_connections
          WHERE asker = ? AND agreed IS NULL AND refused IS NULL`,
-      )
-      .get(player) as { open: number };
+        )
+        .get(player),
+      { open: 'number' },
+    );
     return row.open;
   }
 
   forget(player: string, at: number): void {
-    const open = this.db
-      .prepare(
-        'SELECT id, kind, members, first, last, times, detail FROM account_cases WHERE closed IS NULL ORDER BY id',
-      )
-      .all() as CaseRow[];
+    const open: CaseRow[] = readRows(
+      this.db
+        .prepare(
+          'SELECT id, kind, members, first, last, times, detail FROM account_cases WHERE closed IS NULL ORDER BY id',
+        )
+        .all(),
+      CASE_OPEN,
+    );
     for (const row of open) {
       const members = row.members.split(' ');
       if (!members.includes(player)) continue;
       const rest = members.map((m) => (m === player ? GONE : m)).sort();
       const living = rest.filter((m) => m !== GONE).length;
       const detail = withoutSender(row.detail, player);
-      const twin = this.db
-        .prepare(
-          'SELECT id, first, last, times, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL AND id <> ?',
-        )
-        .get(row.kind, rest.join(' '), row.id) as CaseRow | undefined;
+      const twin = readRow(
+        this.db
+          .prepare(
+            'SELECT id, first, last, times, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL AND id <> ?',
+          )
+          .get(row.kind, rest.join(' '), row.id),
+        TWIN,
+      );
       if (twin && living >= 2) {
         // Two cases that became one: the counts and the contacts add up.
         const first = Math.min(twin.first, row.first);
         const last = Math.max(twin.last, row.last);
-        const merged = joined(twin.detail, JSON.parse(detail) as object);
+        const merged = joined(twin.detail, parsePlain(detail));
         this.db
           .prepare(
             'UPDATE account_cases SET first = ?, last = ?, times = ?, detail = ? WHERE id = ?',

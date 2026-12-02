@@ -28,6 +28,7 @@ import {
   type Mark,
 } from '../db/repos/account-watch.ts';
 import type { User } from '../db/repos/players.ts';
+import { parsePlain, readRows } from '../db/typed-rows.ts';
 import type { Ctx } from './context.ts';
 
 export const MINUTE = 60_000;
@@ -131,14 +132,26 @@ export function noteContact(
   ctx.accountWatch.contact({ sender, receiver, kind: mission, at: ctx.now() });
 }
 
-/** The contacts by pair of accounts, the pair sorted. */
-export function byPair(contacts: readonly Contact[]): Map<string, Contact[]> {
-  const pairs = new Map<string, Contact[]>();
+/** Two accounts, sorted, and the contacts between them. */
+export interface Pair<C extends Contact = Contact> {
+  members: [string, string];
+  contacts: C[];
+}
+
+/** The contacts by pair of accounts, the pair sorted, in the order of the first contact. */
+export function byPair<C extends Contact>(contacts: readonly C[]): Pair<C>[] {
+  const pairs = new Map<string, Pair<C>>();
   for (const contact of contacts) {
-    const key = [contact.sender, contact.receiver].sort().join(' ');
-    pairs.set(key, [...(pairs.get(key) ?? []), contact]);
+    const members: [string, string] =
+      contact.sender < contact.receiver
+        ? [contact.sender, contact.receiver]
+        : [contact.receiver, contact.sender];
+    const key = members.join(' ');
+    const pair = pairs.get(key) ?? { members, contacts: [] };
+    pair.contacts.push(contact);
+    pairs.set(key, pair);
   }
-  return pairs;
+  return [...pairs.values()];
 }
 
 /** Whether the admin confirmed that the two share a connection. */
@@ -155,15 +168,14 @@ export function sweepWatch(ctx: Ctx): void {
   const now = ctx.now();
   if (watchSwitches(ctx).detect) {
     const contacts = ctx.accountWatch.sharedContacts(now - KEEP);
-    for (const [key, found] of byPair(contacts)) {
-      const members = key.split(' ');
-      if (confirmedPair(ctx, members[0]!, members[1]!)) continue;
+    for (const { members, contacts: found } of byPair(contacts)) {
+      if (confirmedPair(ctx, ...members)) continue;
       reportCase(ctx, 'multiple', members, {
         contacts: found.map(({ sender, kind, at }) => ({ sender, kind, at })),
       });
     }
     ctx.accountWatch.reported(
-      contacts.map((contact) => contact.id!),
+      contacts.map((contact) => contact.id),
       now,
     );
   }
@@ -184,6 +196,10 @@ export const WARNINGS: Readonly<Record<WarningCode, string>> = {
   3: 'Aktionen tragen X-Forwarded-For oder X-Real-IP, aber NOVA_TRUST_PROXY ist aus: Der Server sieht nur die Adresse des Proxys.',
 };
 
+/** Whether a stored setting is the code of a warning. */
+const isWarningCode = (value: number | undefined): value is WarningCode =>
+  value === 1 || value === 2 || value === 3;
+
 /** A warning stands this long after it was last seen ([V]). */
 export const WARNING_HOLD = DAY;
 
@@ -191,9 +207,9 @@ export const WARNING_HOLD = DAY;
 export function proxyWarning(
   ctx: Ctx,
 ): { code: WarningCode; text: string; at: number } | null {
-  const code = ctx.admin.setting(WARNING) as WarningCode | undefined;
+  const code = ctx.admin.setting(WARNING);
   const at = ctx.admin.setting(WARNING_AT) ?? 0;
-  if (!code || !WARNINGS[code] || at < ctx.now() - WARNING_HOLD) return null;
+  if (!isWarningCode(code) || at < ctx.now() - WARNING_HOLD) return null;
   return { code, text: WARNINGS[code], at };
 }
 
@@ -229,17 +245,22 @@ export function raiseWarning(
  */
 export function forgetAccount(ctx: Ctx, id: string): void {
   ctx.accountWatch.forget(id, ctx.now());
-  const rows = ctx.db
-    .prepare(
-      "SELECT id, target, detail FROM audit_events WHERE action = 'accountCase' AND (target = ? OR detail LIKE ?)",
-    )
-    .all(id, `%${id}%`) as { id: number; target: string; detail: string }[];
+  const rows = readRows(
+    ctx.db
+      .prepare(
+        "SELECT id, target, detail FROM audit_events WHERE action = 'accountCase' AND (target = ? OR detail LIKE ?)",
+      )
+      .all(id, `%${id}%`),
+    { id: 'number', target: 'string', detail: 'string' },
+  );
   const update = ctx.db.prepare(
     'UPDATE audit_events SET target = ?, detail = ? WHERE id = ?',
   );
   for (const row of rows) {
-    const detail = JSON.parse(row.detail) as { members?: string[] };
-    detail.members = detail.members?.map((m) => (m === id ? GONE : m));
+    const detail = parsePlain(row.detail);
+    const members: unknown = detail.members;
+    if (Array.isArray(members))
+      detail.members = members.map((m: unknown) => (m === id ? GONE : m));
     update.run(
       row.target === id ? GONE : row.target,
       JSON.stringify(detail),

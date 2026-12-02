@@ -35,7 +35,8 @@ export function createSalt(dataDir: string, file: string): void {
   try {
     linkSync(draft, file);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST'))
+      throw error;
   } finally {
     rmSync(draft);
   }

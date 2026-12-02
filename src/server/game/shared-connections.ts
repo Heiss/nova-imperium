@@ -21,6 +21,7 @@ import type {
 } from '../../core/state/shared-connections.ts';
 import type { SharedConnection } from '../db/repos/account-watch.ts';
 import type { User } from '../db/repos/players.ts';
+import { readRows } from '../db/typed-rows.ts';
 import { proxyWarning } from './account-watch.ts';
 import type { Handler } from './actions.ts';
 import { requireAdmin } from './admin.ts';
@@ -60,12 +61,11 @@ function check(
   me: string,
   other: User | undefined,
 ): User {
-  const link = other
-    ? linkOf(ctx.accountWatch.connection(me, other.id), ctx.now())
-    : null;
+  if (!other) return fail(CONNECTION_ERROR.unknown);
+  const link = linkOf(ctx.accountWatch.connection(me, other.id), ctx.now());
   const open = ctx.accountWatch.openAsks(me);
-  const error = connectionError(action, me, other?.id ?? null, link, open);
-  return error ? fail(CONNECTION_ERROR[error]) : other!;
+  const error = connectionError(action, me, other.id, link, open);
+  return error ? fail(CONNECTION_ERROR[error]) : other;
 }
 
 const byId = (ctx: Ctx, uid: unknown): User | undefined =>
@@ -159,12 +159,9 @@ export function watchView(ctx: Ctx): AccountWatchView {
       first: found.first,
       last: found.last,
       times: found.times,
-      contacts: (
-        (found.detail.contacts ?? []) as {
-          sender: string;
-          kind: string;
-          at: number;
-        }[]
+      contacts: readRows(
+        Array.isArray(found.detail.contacts) ? found.detail.contacts : [],
+        { sender: 'string', kind: 'string', at: 'number' },
       ).map((contact) => ({
         ...contact,
         sender: account(contact.sender).name,
@@ -174,7 +171,7 @@ export function watchView(ctx: Ctx): AccountWatchView {
     connections: ctx.accountWatch.agreedConnections().map((row) => ({
       one: account(row.low),
       other: account(row.high),
-      agreed: row.agreed!,
+      agreed: row.agreed,
       confirmed: row.confirmed,
     })),
     warning: warning && { text: warning.text, at: warning.at },
