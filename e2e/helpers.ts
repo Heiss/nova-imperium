@@ -158,9 +158,16 @@ export async function registerByMail(
   mailCli('invite', emailOf(name));
   const [link] = await mail(emailOf(name), /^http:\S+#invite=[\w-]+$/m);
   await page.goto(link);
+  // In a page that is open already the link only changes the hash: the form
+  // of the registration comes after the check of the invitation, and the
+  // login form of that page has the same fields. Fill in nothing before it
+  // is there, and wait for the login form after it (the toast of an earlier
+  // registration in the page is no sign of this one, #644).
+  await expect(page.locator('.auth .hd')).toHaveText('Neues Imperium gründen');
   await page.fill('#a_name', name);
   await page.fill('#a_pw', password);
   await page.click('button[type=submit]');
+  await expect(page.locator('.auth .hd')).toHaveText('Login');
   await expect(page.locator('.toast').last()).toContainText(
     'Konto erstellt. Melde dich jetzt an.',
   );
