@@ -148,7 +148,7 @@ scripts/okf-log.ts 18
 scripts/os-coverage.ts 17
 scripts/planet-textures.ts 37
 scripts/power-table.ts 3
-scripts/ratchet.ts 4
+scripts/ratchet.ts 2
 scripts/security-hotfix.ts 49
 scripts/size-ratchet.ts 8
 scripts/source-check.ts 44

@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runCli } from './cli.ts';
-import { baseOf } from './size-ratchet.ts';
+import { baseOf, git } from './size-ratchet.ts';
 
 /** The findings per key. */
 export type Counts = ReadonlyMap<string, number>;
@@ -132,18 +132,9 @@ export function lowered(
   return result;
 }
 
-/** Runs git in <root>: its exit code and its output. */
-export function runGit(
-  root: string,
-  args: readonly string[],
-): { status: number; out: string } {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  return { status: result.status ?? 1, out: result.stdout ?? '' };
-}
-
 /** The files moved since <base> (git's rename detection): new path to old. */
 export function movedSince(root: string, base: string): Map<string, string> {
-  const diff = runGit(root, ['diff', '-M', '--name-status', base]);
+  const diff = git(root, ['diff', '-M', '--name-status', base]);
   if (diff.status) throw new Error(`git diff against ${base} failed`);
   const moved = new Map<string, string>();
   for (const line of diff.out.split('\n')) {
@@ -160,7 +151,7 @@ export function textAt(
   base: string,
   file: string,
 ): string | undefined {
-  const shown = runGit(root, ['cat-file', 'blob', `${base}:${file}`]);
+  const shown = git(root, ['cat-file', 'blob', `${base}:${file}`]);
   return shown.status === 0 ? shown.out : undefined;
 }
 
