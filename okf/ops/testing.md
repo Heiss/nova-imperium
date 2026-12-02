@@ -38,6 +38,7 @@ The test strategy is split by topic into the notes below.
 * [Workflow lint](/ops/testing/workflow-lint.md) - The job that checks the workflows and the tests of the shell of the release detection.
 * [Security gates](/ops/testing/security-gates.md) - gitleaks, pnpm audit and the other security gates, and what to do with a finding that is no secret.
 * [Append-only migrations and the size ratchet](/ops/testing/migrations-and-ratchet.md) - The job that keeps migrations append-only and the ratchet that keeps src/client/main.ts from growing.
+* [Budgets of speed and size](/ops/testing/budgets.md) - The ratchets of the cost of a state build and of the size of the client bundle (budgets.json).
 * [Scope of coverage and mutation, level at the introduction](/ops/testing/scope-and-level.md) - Which folders coverage and mutation measure and the test level at the introduction of the strategy.
 
 ## Risks

@@ -83,3 +83,7 @@ description: 'A repository exports repository, the tables a new round empties or
   „Gelöschter Spieler“ in every report titled „Servernachricht“ and in every
   push of one still waiting (`src/server/announcements.ts`). The guard of the
   tests lets a server message name a player.
+
+## Checked by
+
+* `src/server/db/repos/index.test.ts`, `src/server/db/round-reset.test.ts` and `src/server/game/round-reset.test.ts`: the repositories and the round reset.

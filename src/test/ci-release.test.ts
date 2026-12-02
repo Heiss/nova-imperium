@@ -442,6 +442,7 @@ describe('CI Gate', () => {
     REDOS: 'success',
     CODEQL: 'success',
     FRAGMENTS: 'success',
+    SOURCES: 'success',
     CHECK: 'success',
     E2E: 'success',
     MUTATION_PLAN: 'success',
@@ -499,6 +500,7 @@ describe('CI Gate', () => {
       ['CHANGES', 'Detect changes'],
       ['CODEQL', 'CodeQL'],
       ['FRAGMENTS', 'Changelog fragments'],
+      ['SOURCES', 'Sources of decisions'],
       ['WORKFLOWS', 'Workflow lint'],
       ['REDOS', 'ReDoS lint'],
     ] as const) {

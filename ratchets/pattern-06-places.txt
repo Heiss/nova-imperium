@@ -1,0 +1,2 @@
+# Pattern 6 (okf/architecture/patterns/): the place ids built or read by hand per file (#546).
+# The list may only shrink; only the owner raises a line. Lower it with: node scripts/pattern-checks.ts --write
