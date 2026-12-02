@@ -84,6 +84,22 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
 
 ![Release flow](release-flow.svg)
 
+### The complete run of a release (#655, owner, 2026-12-02)
+
+* **[E]** The release pull request runs everything, completely, but only when
+  `main` changed since the last complete night run: if the three night
+  workflows (`ci.yml`, `mutation.yml`, `migrations-nightly.yml`) succeeded
+  on exactly the commit of `main` it is built on, their result counts and
+  nothing runs twice. This replaces „a release pull request runs no
+  expensive job“ of #387 for the case without a night run.
+* **[V]** `scripts/night-proof.ts <main-sha>` reads the runs through the API
+  (fails closed: only a completed successful `schedule` run of `main` of this
+  repository on that commit counts). „Detect changes“ prints `scope=reuse` (no
+  job runs, the notice names the runs) or `scope=full` (the complete set,
+  mutation included, runs in the pull request). The allow-list of the release
+  files is the rule that already refuses any file but `VERSION`,
+  `CHANGELOG.md` and `changes/`.
+
 ### Metadata only, created on the owner's word (#387, owner, 2026-11-23 and 2026-11-24)
 
 These rules replace the draft, the cheap and the full run, „Ready for

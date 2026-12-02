@@ -1,0 +1,36 @@
+name: CI time
+
+# The median wall time of the last green pull request runs of ci.yml against
+# its budget (scripts/ci-timing.ts, #655; owner, 2026-12-02): a pull request
+# run that grows back over six minutes turns this run red; the numbers of the
+# last run are in its log. A workflow of its own, so the night run of ci.yml
+# (which a release pull request relies on) is not red because of it.
+on:
+  schedule:
+    - cron: '53 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  budget:
+    name: Pull request CI within its time budget
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            .node-version
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node scripts/ci-timing.ts check

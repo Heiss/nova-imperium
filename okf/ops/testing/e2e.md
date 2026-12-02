@@ -133,3 +133,25 @@ description: 'Playwright E2E tests: the acceptance criteria of a pull request, s
   then passed alone with the whole part [U: a load-dependent wait, to watch
   in CI].  A failed part keeps its report as
   the artifact `playwright-report-part-<N>`.
+
+# The E2E suite of a pull request (#655)
+
+* **[E]** Owner, 2026-12-02: a pull request runs an E2E smoke test and the
+  specs of the touched features; the whole suite runs at night and in the
+  release pull request without a complete night run.
+* **[V]** The smoke set (`e2e/areas.json`): `accounts` (sign-in),
+  `buildings` (build), `fleet-send` (send a fleet), `guilds` (guild) and
+  `admin` (admin). `scripts/ci-scope.ts e2e <base>` adds the specs of every
+  area whose paths a change touches (the paths are name patterns such as
+  `src/**/*guild*`, and the folders of the features), and a changed spec runs
+  itself. A change of the shared code (`shared`: the client and server
+  base, `src/core`, the HTTP layer, the generated files) runs the smoke set
+  and the unit tests only (owner's wording: „E2E smoke + specs of the touched
+  features“); a change of the test setup or the server start
+  (`everything`: `e2e/helpers.ts`, `e2e/env.ts`, the server, the database,
+  `package.json`) runs every spec. `src/test/ci-scope.test.ts` fails when a
+  spec has no area and is not in the smoke set, when a source file is neither
+  claimed by an area nor listed as shared, and when an entry names nothing.
+  One job „E2E tests (smoke and touched areas)“ runs them with a built client;
+  the four parts of the whole suite run for the scope `full` (night, push
+  without a proof, hotfix branch, release pull request without a night run).

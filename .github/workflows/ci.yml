@@ -104,11 +104,16 @@ jobs:
       mutation-parts: ${{ steps.diff.outputs.mutation-parts }}
       mutation-nightly: ${{ steps.diff.outputs.mutation-nightly }}
       site: ${{ steps.diff.outputs.site }}
+      scope: ${{ steps.diff.outputs.scope }}
       proof-check: ${{ steps.proof.outputs.proof-check }}
       proof-e2e: ${{ steps.proof.outputs.proof-e2e }}
       proof-mutation: ${{ steps.proof.outputs.proof-mutation }}
       proof-compose: ${{ steps.proof.outputs.proof-compose }}
       proof-site: ${{ steps.proof.outputs.proof-site }}
+      proof-security: ${{ steps.proof.outputs.proof-security }}
+      proof-migrations: ${{ steps.proof.outputs.proof-migrations }}
+      proof-workflows: ${{ steps.proof.outputs.proof-workflows }}
+      proof-redos: ${{ steps.proof.outputs.proof-redos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
@@ -151,7 +156,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if proofs=$(node scripts/already-tested.ts decide "$HEAD_SHA" "$BRANCH"); then
-            grep -E '^proof-(check|e2e|mutation|compose|site)=' <<< "$proofs" >> "$GITHUB_OUTPUT" || true
+            grep -E '^proof-(check|e2e|mutation|compose|site|security|migrations|workflows|redos)=' <<< "$proofs" >> "$GITHUB_OUTPUT" || true
           else
             echo "::warning::No lookup of an earlier run: this push runs everything."
           fi
@@ -192,6 +197,7 @@ jobs:
               echo "image=true"
               echo "mutation=false"
               echo "site=true"
+              echo "scope=full"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -204,12 +210,22 @@ jobs:
             # A push to main runs none (#627); a push to hotfix/** keeps its
             # complete run unless proven.
             mutation=true
-            if [ "$EVENT" = "push" ] && [ "$BRANCH" = main ]; then mutation=nightly; fi
+            scope=full
+            # A push to main without the proofs of its pull request (a
+            # direct push) runs the set of a pull request, measured
+            # against the commit before the push; the proven jobs are
+            # skipped (owner, 2026-12-02, #655). A hotfix branch runs
+            # everything.
+            if [ "$EVENT" = "push" ] && [ "$BRANCH" = main ]; then
+              mutation=nightly
+              scope=selected
+            fi
             {
               echo "code=true"
               echo "image=true"
               echo "mutation=$mutation"
               echo "site=true"
+              echo "scope=$scope"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -253,12 +269,31 @@ jobs:
                 echo "::error::A release pull request changes only VERSION, CHANGELOG.md and changes/, not: $(tr '\n' ' ' <<< "$other")"
                 exit 1
               fi
-              echo "Release pull request: metadata only, no expensive job (#387)."
+              # The complete run only when no complete night run exists for
+              # the commit of main it is built on: if the three night
+              # workflows succeeded on exactly that commit, their result
+              # counts and nothing runs twice (owner, 2026-12-02, #655;
+              # scripts/night-proof.ts). The files above are the allow-list
+              # of the release; any other file failed the pull request.
+              reuse=$(node scripts/night-proof.ts "$PR_BASE" | sed -n 's/^reuse=//p') || reuse=
+              if [ -n "$reuse" ]; then
+                echo "::notice title=Release pull request::Metadata only; no job runs, it relies on $reuse (#655)."
+                {
+                  echo "code=false"
+                  echo "image=false"
+                  echo "mutation=false"
+                  echo "site=false"
+                  echo "scope=reuse"
+                } >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "::notice title=Release pull request::No complete night run for main $PR_BASE: the complete set runs here (#655)."
               {
-                echo "code=false"
-                echo "image=false"
-                echo "mutation=false"
-                echo "site=false"
+                echo "code=true"
+                echo "image=true"
+                echo "mutation=true"
+                echo "site=true"
+                echo "scope=full"
               } >> "$GITHUB_OUTPUT"
               exit 0
               ;;
@@ -266,9 +301,14 @@ jobs:
           code=false
           image=false
           site=false
+          # A pull request tests what its changes reach: the unit tests by the
+          # import graph, the E2E smoke test and the specs of the touched
+          # areas (scripts/ci-scope.ts, owner, 2026-12-02, #655); everything
+          # runs at night and in the release pull request.
+          scope=selected
           # Every pull request into a hotfix branch runs everything: it leads
           # straight to a release.
-          case "$PR_BASE_REF" in hotfix/*) code=true; image=true; site=true ;; esac
+          case "$PR_BASE_REF" in hotfix/*) code=true; image=true; site=true; scope=full ;; esac
           while IFS= read -r file; do
             # The website (website/) is documentation: it has its own job.
             case "$file" in
@@ -310,6 +350,7 @@ jobs:
             echo "mutation-parts=$mutation_parts"
             echo "mutation-nightly=$mutation_nightly"
             echo "site=$site"
+            echo "scope=$scope"
           } >> "$GITHUB_OUTPUT"
           # The push after the merge reads this note: "false" (nothing to
           # mutate) proves its mutation jobs, any other value does not
@@ -439,17 +480,63 @@ jobs:
       - run: pnpm lint:escapes HEAD^1
       - run: pnpm format:check
       - run: pnpm typecheck
+      # A pull request runs the unit tests its changes reach by the import
+      # graph, the tests that read the tree, and everything when a change
+      # is in the table "everything" or the base is unknown, without
+      # coverage; the whole suite with coverage runs at night, on a push
+      # and into a hotfix branch (scripts/ci-scope.ts, ci-scope.json,
+      # owner, 2026-12-02, #655).
+      - name: The unit tests of this change
+        id: scope
+        if: needs.changes.outputs.scope == 'selected'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          tests=$(node scripts/ci-scope.ts unit "$BASE") || tests=ALL
+          if [ -z "$tests" ]; then tests=ALL; fi
+          {
+            echo "tests<<EOF"
+            echo "$tests"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "$tests" | head -n 400
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
       - run: pnpm test:coverage
+        if: needs.changes.outputs.scope != 'selected'
+      - name: Unit tests, the selected files or all of them
+        if: needs.changes.outputs.scope == 'selected'
+        env:
+          TESTS: ${{ steps.scope.outputs.tests }}
+        run: |
+          if [ "$TESTS" = ALL ]; then
+            pnpm test
+          else
+            mapfile -t files <<< "$TESTS"
+            pnpm exec vitest run "${files[@]}"
+          fi
       # The unit suite once more in a time zone far from UTC and at the end of
       # a year (owner, 2026-12-01, #552): src/test/fixed-clock.ts fixes the
       # date of every test to NOVA_TEST_NOW, so a test that reads the real
       # clock or the time zone fails here and not on the first day of a
       # month (#539). In Berlin it is already 1 January then.
       - run: pnpm test
+        if: needs.changes.outputs.scope != 'selected'
         env:
           TZ: Pacific/Kiritimati
           NOVA_TEST_NOW: '2026-12-31T23:59:00Z'
+      - name: The same tests in the other time zone
+        if: needs.changes.outputs.scope == 'selected'
+        env:
+          TESTS: ${{ steps.scope.outputs.tests }}
+          TZ: Pacific/Kiritimati
+          NOVA_TEST_NOW: '2026-12-31T23:59:00Z'
+        run: |
+          if [ "$TESTS" = ALL ]; then
+            pnpm test
+          else
+            mapfile -t files <<< "$TESTS"
+            pnpm exec vitest run "${files[@]}"
+          fi
       - run: pnpm build
       # The budgets of speed and size (#555, scripts/budgets.ts, budgets.json):
       # the cost of a state build is checked by the unit test
@@ -473,7 +560,7 @@ jobs:
   e2e-part:
     name: E2E tests (part ${{ matrix.part }})
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == ''
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == '' && needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -506,18 +593,103 @@ jobs:
           path: playwright-report
           retention-days: 7
 
+  # A pull request into main: the smoke test and the specs of the areas its
+  # changes touch, in one job (scripts/ci-scope.ts, e2e/areas.json, owner,
+  # 2026-12-02, #655); the whole suite runs in the parts above at night, on
+  # a push and into a hotfix branch.
+  # How many parallel jobs the selection gets: one for the smoke set and a
+  # few specs, the four parts of the whole suite for a larger selection, so
+  # a big selection is no slower than the old parts (scripts/ci-scope.ts).
+  e2e-plan:
+    name: E2E plan of this change
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == '' && needs.changes.outputs.scope == 'selected'
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Two commits: HEAD^1 is the base of a pull request.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          parts=$(node scripts/ci-scope.ts e2e-parts "$BASE") || parts='[1,2,3,4]'
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+          echo "E2E parts: $parts"
+
+  e2e-selected:
+    name: E2E tests (smoke and touched areas, part ${{ matrix.part }})
+    needs: [changes, e2e-plan]
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == '' && needs.changes.outputs.scope == 'selected'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.e2e-plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Two commits: HEAD^1 is the base of a pull request.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - name: The spec files of this part
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          mapfile -t files < <(node scripts/ci-scope.ts e2e-part "$BASE" "$PART" "$PARTS")
+          if [ "${#files[@]}" -eq 0 ] || [ -z "${files[0]}" ]; then
+            echo "Part $PART of $PARTS has no spec file of this change."
+            exit 0
+          fi
+          printf '%s\n' "${files[@]}"
+          pnpm test:e2e "${files[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-selected-${{ matrix.part }}
+          path: playwright-report
+          retention-days: 7
+
   e2e:
     name: E2E tests (browser)
-    needs: [changes, e2e-part]
+    needs: [changes, e2e-part, e2e-plan, e2e-selected]
     if: always() && needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == ''
     runs-on: ubuntu-latest
     steps:
       - name: Every part succeeded
         env:
           PARTS: ${{ needs.e2e-part.result }}
+          PLAN: ${{ needs.e2e-plan.result }}
+          SELECTED: ${{ needs.e2e-selected.result }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
         run: |
-          if [ "$PARTS" != "success" ]; then
-            echo "::error::A part of the E2E suite did not succeed (result: $PARTS); its report is the artifact playwright-report-part-<N>."
+          # The parts run the whole suite, the one job the selection of a
+          # pull request; the other is skipped, never both.
+          if [ "$SCOPE" = selected ]; then
+            if [ "$PLAN" != "success" ] || [ "$SELECTED" != "success" ] || [ "$PARTS" != "skipped" ]; then
+              echo "::error::The E2E tests of this change did not succeed (plan: $PLAN, selected: $SELECTED, parts: $PARTS); the report is the artifact playwright-report-selected-<N>."
+              exit 1
+            fi
+          elif [ "$PARTS" != "success" ] || [ "$SELECTED" != "skipped" ] || [ "$PLAN" != "skipped" ]; then
+            echo "::error::A part of the E2E suite did not succeed (parts: $PARTS, selected: $SELECTED); its report is the artifact playwright-report-part-<N>."
             exit 1
           fi
 
@@ -991,7 +1163,8 @@ jobs:
   security:
     name: Secrets and dependencies
     # Not for a draft (#606).
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-security == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1057,7 +1230,8 @@ jobs:
   migrations:
     name: Migrations append-only
     # Not for a draft (#606).
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-migrations == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1116,7 +1290,8 @@ jobs:
   workflows:
     name: Workflow lint
     # Not for a draft (#606).
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-workflows == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1139,7 +1314,8 @@ jobs:
   redos:
     name: ReDoS lint
     # Not for a draft (#606).
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.proof-redos == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1271,6 +1447,7 @@ jobs:
           MIGRATIONS: ${{ needs.migrations.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
           REDOS: ${{ needs.redos.result }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
           CODE: ${{ needs.changes.outputs.code }}
           IMAGE: ${{ needs.changes.outputs.image }}
           MUTATED: ${{ needs.changes.outputs.mutation }}
@@ -1293,6 +1470,10 @@ jobs:
           PROOF_MUTATION: ${{ needs.changes.outputs.proof-mutation }}
           PROOF_COMPOSE: ${{ needs.changes.outputs.proof-compose }}
           PROOF_SITE: ${{ needs.changes.outputs.proof-site }}
+          PROOF_SECURITY: ${{ needs.changes.outputs.proof-security }}
+          PROOF_MIGRATIONS: ${{ needs.changes.outputs.proof-migrations }}
+          PROOF_WORKFLOWS: ${{ needs.changes.outputs.proof-workflows }}
+          PROOF_REDOS: ${{ needs.changes.outputs.proof-redos }}
           EVENT: ${{ github.event_name }}
           BRANCH: ${{ github.ref_name }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
@@ -1328,10 +1509,13 @@ jobs:
           }
 
           require_success "Detect changes" "$CHANGES"
-          require_success "Secrets and dependencies" "$SECURITY"
-          require_success "Migrations append-only" "$MIGRATIONS"
-          require_success "Workflow lint" "$WORKFLOWS"
-          require_success "ReDoS lint" "$REDOS"
+          # The cheap jobs too: a push skips them with the proof of the pull
+          # request that ran them on the identical tree (owner, 2026-12-02,
+          # #655); CodeQL has its own rules.
+          require_success_or_proof "Secrets and dependencies" "$SECURITY" "$PROOF_SECURITY"
+          require_success_or_proof "Migrations append-only" "$MIGRATIONS" "$PROOF_MIGRATIONS"
+          require_success_or_proof "Workflow lint" "$WORKFLOWS" "$PROOF_WORKFLOWS"
+          require_success_or_proof "ReDoS lint" "$REDOS" "$PROOF_REDOS"
           require_success "CodeQL" "$CODEQL"
 
           # A push to main runs no mutation job ("nightly", #370, 200a); a
@@ -1353,17 +1537,26 @@ jobs:
           fi
 
           # A release pull request changes only the metadata files ("Detect
-          # changes" refused any other) and runs no expensive job: it relies
-          # on the results of its base (owner, 2026-11-23 and 2026-11-24,
-          # #387).
+          # changes" refused any other). With a complete night run of the
+          # commit it is built on, no expensive job runs: it relies on that
+          # run; without one the complete set runs here (owner, 2026-12-02,
+          # #655).
           if [ "$EVENT" = "pull_request" ]; then
             case "$HEAD_REF" in
               release/*)
-                if [ "$CODE" != "false" ] || [ "$IMAGE" != "false" ] || [ "$MUTATED" != "false" ] || [ "$SITE_SOURCES" != "false" ]; then
-                  echo "::error::A release pull request runs no expensive job (detection: code=$CODE image=$IMAGE mutation=$MUTATED site=$SITE_SOURCES)."
-                  exit 1
+                if [ "$SCOPE" = reuse ]; then
+                  if [ "$CODE" != "false" ] || [ "$IMAGE" != "false" ] || [ "$MUTATED" != "false" ] || [ "$SITE_SOURCES" != "false" ]; then
+                    echo "::error::A release pull request that relies on a complete night run runs no expensive job (detection: code=$CODE image=$IMAGE mutation=$MUTATED site=$SITE_SOURCES)."
+                    exit 1
+                  fi
+                  echo "Release pull request: metadata only, it relies on the complete night run of its base (#655)."
+                else
+                  if [ "$SCOPE" != full ] || [ "$CODE" != "true" ] || [ "$IMAGE" != "true" ] || [ "$MUTATED" != "true" ] || [ "$SITE_SOURCES" != "true" ]; then
+                    echo "::error::A release pull request without a complete night run of its base runs the complete set (detection: scope=$SCOPE code=$CODE image=$IMAGE mutation=$MUTATED site=$SITE_SOURCES)."
+                    exit 1
+                  fi
+                  echo "Release pull request: no complete night run of its base, the complete set ran here (#655)."
                 fi
-                echo "Release pull request: metadata only (#387)."
                 ;;
             esac
           fi
