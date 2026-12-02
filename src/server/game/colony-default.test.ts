@@ -34,7 +34,7 @@ function upgraded() {
   return createCtx(new Store(db), { now: () => NOW });
 }
 
-const colonies = (ctx: ReturnType<typeof testCtx>, over = {}) => ({
+const colonies = (over = {}) => ({
   colonies: {
     colonyBase: 6,
     colonyResearch: 0,
@@ -116,7 +116,7 @@ describe('a new round starts with 6 and 2 more per level', () => {
 
   it('takes what the admin sends, 0 for unlimited included', () => {
     const ctx = world();
-    start(ctx, colonies(ctx, { colonyBase: 0 }));
+    start(ctx, colonies({ colonyBase: 0 }));
     expect(roundRules(ctx).colonyBase).toBe(0);
     expect(planetLimit(colonyRules(universe(ctx)), 3)).toBeNull();
   });
@@ -126,7 +126,7 @@ describe('a new round starts with 6 and 2 more per level', () => {
     start(ctx);
     start(ctx);
     expect(roundRules(ctx).colonyBase).toBe(6);
-    start(ctx, colonies(ctx, { colonyBase: 9 }));
+    start(ctx, colonies({ colonyBase: 9 }));
     start(ctx);
     expect(roundRules(ctx).colonyBase).toBe(9);
     expect(roundRules(ctx).number).toBe(5);
@@ -144,20 +144,20 @@ describe('a new round starts with 6 and 2 more per level', () => {
     const wording =
       'Mit Kolonieforschung muss die Grundgrenze größer als 0 sein.';
     expect(() =>
-      start(ctx, colonies(ctx, { colonyBase: 0, colonyResearch: 1 })),
+      start(ctx, colonies({ colonyBase: 0, colonyResearch: 1 })),
     ).toThrow(wording);
     // Nothing was stored, the round still runs.
     expect(roundRules(ctx)).toMatchObject({ number: 1, colonyBase: 0 });
     // A running round with the explicit 0 and no base sent: the group is sent whole, 0 stays 0.
     ctx.admin.putSettings([['roundColonyBase', 0]]);
     expect(() =>
-      start(ctx, colonies(ctx, { colonyBase: 0, colonyResearch: 1 })),
+      start(ctx, colonies({ colonyBase: 0, colonyResearch: 1 })),
     ).toThrow(wording);
   });
 
   it('accepts the research on top of the default 6 and lists the limits 6, 8, 10, 12, 14', () => {
     const ctx = world();
-    start(ctx, colonies(ctx, { colonyResearch: 1 }));
+    start(ctx, colonies({ colonyResearch: 1 }));
     const rules = colonyRules(universe(ctx));
     expect([0, 1, 2, 3, 4].map((level) => planetLimit(rules, level))).toEqual([
       6, 8, 10, 12, 14,

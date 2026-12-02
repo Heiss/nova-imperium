@@ -95,8 +95,8 @@ export const SECRETS = [
 
 class Collector {
   errors: string[] = [];
-  private env: Env;
-  private readFile: ReadFile;
+  private readonly env: Env;
+  private readonly readFile: ReadFile;
   constructor(env: Env, readFile: ReadFile) {
     this.env = env;
     this.readFile = readFile;

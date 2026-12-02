@@ -55,5 +55,28 @@ export default defineConfig(
     files: ['**/*.test.ts', 'e2e/**'],
     rules: { 'max-lines-per-function': 'off' },
   },
+  // Type-aware rules (#580, owner, 2026-12-01): the rules with few findings,
+  // each fixed. `pnpm lint` generates the .gen.ts files first, so the types
+  // are read from the current ones.
+  {
+    files: ['**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      // Every case of a union is listed; a `default` does not cover the rest
+      // (owner, 2026-12-01, #580).
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: false },
+      ],
+      '@typescript-eslint/prefer-readonly': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+    },
+  },
   prettier,
 );
