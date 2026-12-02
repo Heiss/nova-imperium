@@ -1,11 +1,11 @@
 // A simple fixed window per client address for login, registration and
 // invitation checks.
 export class RateLimiter {
-  private hits = new Map<string, { n: number; until: number }>();
-  private attempts: number;
-  private windowMs: number;
-  private now: () => number;
-  private maxKeys: number;
+  private readonly hits = new Map<string, { n: number; until: number }>();
+  private readonly attempts: number;
+  private readonly windowMs: number;
+  private readonly now: () => number;
+  private readonly maxKeys: number;
 
   /** `maxKeys`: the addresses kept at most; the oldest go first (#619) [V]. */
   constructor(
