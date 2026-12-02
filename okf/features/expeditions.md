@@ -115,7 +115,13 @@ catalog).
 * **Stay.** The player chooses whole hours from 1 to level times the hours
   per level of the round (`MissionRules.maxStay(research, hoursPerLevel)`);
   the server refuses more with „Die Haltezeit beträgt höchstens N Stunden.“,
-  N being hours, whatever the speed does to them. The real stay is
+  N being hours, whatever the speed does to them. **[E]** (owner,
+  2026-12-01, #558) The field names „höchstens N Stunden“ beside it, and the
+  fleet form checks with the same `stayError` before it sends and shows the
+  same message; nothing is sent above N. **[V]** As built: `stayRefusal` and
+  `stayHint` of `src/core/fleet-checks.ts` (one hour in the singular),
+  `stayHint` of `fleetChoice`, `#t_stay_most` in `Fleet.svelte`, the check in
+  `send` of `src/client/features/fleet.ts`. The real stay is
   `stayDuration(hours, universe)`: the hours in milliseconds, or divided by
   the universe speed, rounded to a millisecond, when the switch of the round
   is on. The fleet arrives when the stay ends: `arr = start + flight + stay`,

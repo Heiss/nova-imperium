@@ -248,6 +248,7 @@
                   aria-label="Haltezeit in Stunden"
                 />
                 Stunden am Ziel
+                <span id="t_stay_most" class="dim">{choice.stayHint}</span>
                 <span id="t_real" class="dim">{choice.real}</span></td
               >
             </tr>
