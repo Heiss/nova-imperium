@@ -34,6 +34,9 @@ const READERS: Record<string, string> = {
   'src/server/http/app.ts': 'a comment: the news route',
   'src/server/news.test.ts': 'the news parser on fixed texts',
   'src/server/news.ts': 'reads CHANGELOG.md and VERSION at the start',
+  'src/server/operator.test.ts': '`nova version` on a fixed VERSION file',
+  'src/server/operator.ts':
+    '`nova version` reads VERSION when the operator runs it (#594)',
   'src/server/server.ts': 'a comment: the files of the image',
   'src/test/already-tested.test.ts': 'the takeover of the parent',
   'src/test/changelog.test.ts': 'the fragment and release commands',

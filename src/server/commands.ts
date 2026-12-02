@@ -12,7 +12,16 @@ export const USAGE = `Usage: nova <command>
   admins            list the admins
   invite <email>    create an invitation (prints the link, sends a mail if SMTP is set)
   maintenance on|off|status
-                    keep players out with „Wartung“ (works without the database)`;
+                    keep players out with „Wartung“ (works without the database)
+  version           the version of the image
+  whoami            the numeric user id the server runs as
+  config check      the effective settings, secrets only as set or unset
+  health [--cmdline]
+                    ask /healthz of this server (exit 0 = ok); --cmdline: the command line of process 1
+  backup            a verified copy of the database in /data/backups
+  db check          integrity_check and foreign_key_check of the database
+  migrations status the migrations applied and pending (runs none)
+  stats             players, planets, fleets, schema and size of the database`;
 
 export interface Output {
   out: (line: string) => void;
