@@ -3,12 +3,21 @@
 // the server only (0600), whatever umask the process was started with. The
 // real processes run, as the umask belongs to a process.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase } from './db/database.ts';
 import { MIGRATIONS } from './db/schema.ts';
+import { SALT_FILE } from './address-salt.ts';
+import { tightenDataFiles } from './private-files.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -34,6 +43,28 @@ const modes = (): Record<string, string> =>
       (statSync(path.join(dir, name)).mode & 0o777).toString(8),
     ]),
   );
+
+describe('the files of an earlier version (review of #574)', () => {
+  it('are tightened: the database and its backups, and the salt of the account watch', () => {
+    for (const name of [
+      'nova.sqlite',
+      'nova.sqlite-wal',
+      SALT_FILE,
+      'other.txt',
+    ]) {
+      writeFileSync(path.join(dir, name), 'x');
+      chmodSync(path.join(dir, name), 0o644);
+    }
+    expect(tightenDataFiles(dir)).toBe(3);
+    expect(modes()).toEqual({
+      'nova.sqlite': '600',
+      'nova.sqlite-wal': '600',
+      [SALT_FILE]: '600',
+      'other.txt': '644',
+    });
+    expect(tightenDataFiles(dir)).toBe(3);
+  });
+});
 
 describe('the files of the data folder', () => {
   it('are 0600 after a start of the server with a permissive umask, the backup of a migration too', async () => {
