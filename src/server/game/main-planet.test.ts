@@ -128,6 +128,38 @@ describe('choosing the main planet', () => {
     expect(mainPlanet(ctx, ctx.players.get('u_Bert')!)?.id).toBe('p1_2_5');
   });
 
+  it('publishes the effective main planet for every player in the highscore', () => {
+    const ctx = world();
+    // These colonies are listed before the older planets on the galaxy map.
+    ctx.clock.t += 1;
+    addPlanet(ctx, 'u_Anna', { g: 1, s: 1, p: 1 });
+    // A later colony with an ID that sorts before the original planet's.
+    addPlanet(ctx, 'u_Anna', { g: 1, s: 10, p: 2 });
+    addPlanet(ctx, 'u_Bert', { g: 1, s: 1, p: 3 });
+    const cleo = addUser(ctx, 'Cleo');
+    const dora = addUser(ctx, 'Dora');
+    // Match the repository's ID ordering when creation times are equal.
+    addPlanet(ctx, dora.id, { g: 1, s: 4, p: 5 });
+    addPlanet(ctx, dora.id, { g: 1, s: 10, p: 5 });
+    addPlanet(ctx, dora.id, { g: 1, s: 11, p: 5 });
+    const bert = ctx.players.get('u_Bert')!;
+    const expected = {
+      u_Anna: { mainPlanet: 'p1_1_5' },
+      u_Bert: { mainPlanet: 'p1_2_5' },
+      [cleo.id]: { mainPlanet: null },
+      [dora.id]: { mainPlanet: 'p1_10_5' },
+    };
+    expect(stateFor(ctx, bert, 'p1_1_3').players).toMatchObject(expected);
+    choose(ctx, 'p2_3_7');
+    expect(stateFor(ctx, bert, 'p1_1_3').players).toMatchObject({
+      ...expected,
+      u_Anna: { mainPlanet: 'p2_3_7' },
+    });
+    // An invalid saved choice uses the same fallback as the options.
+    ctx.players.save({ ...anna(ctx), mainPlanet: 'm1_1_5' });
+    expect(stateFor(ctx, bert).players).toMatchObject(expected);
+  });
+
   it('refuses another switch while locked with the time it is possible again, back to the first planet too (D4)', () => {
     const ctx = world();
     choose(ctx, 'p2_3_7');

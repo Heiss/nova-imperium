@@ -25,6 +25,17 @@ Issue #221, part of the Classic features (#222). The owner's request of
     field rule stay with the first planet (`planets.home()`).
 * **[E]** D2, name (owner, 2026-11-16): „Hauptplanet“ for the chosen
   planet; „Heimatplanet“ stays the name of the first planet.
+* **[E]** #521 changes D1 and D2 (owner, 2026-11-30): the highscore shows
+  every player's chosen main planet to every player, with a link to its
+  system, in the column „Hauptplanet“ (until then „Heimatplanet“, the first
+  planet). D1 gains this public display; D2's „Heimatplanet“ is replaced
+  there by „Hauptplanet“.
+* **[V]** (#521) Without a saved choice the highscore shows the oldest
+  planet, as before.
+* **[E]** Nachtrag (owner, 2026-11-30, #160): with the fog of war of #160
+  switched on, the main planet in the highscore shows only when its system
+  is visible to the reader, else „?“; without the fog, as above. Not built
+  here: it comes with #160.
 * **[E]** D3, lock (owner, 2026-11-16): set by the admin per round, 7 days
   by default, like the other round values (see
   [Admin](/features/admin.md#settings-per-round-from-the-classic-features-222)).
@@ -44,6 +55,22 @@ Issue #221, part of the Classic features (#222). The owner's request of
   issue).
 
 # Built
+
+* **[E]** #550 (owner, 2026-11-30): the main planet everywhere, consistent
+  with #521: the own row of the highscore shows the player's own main
+  planet, and the buddy list each friend's main planet.
+* **[V]** The highscore (#513, #521) and the buddy list (#550): the server
+  sends with a player the id of the effective main planet
+  (`players[id].mainPlanet`, `mainOf`: the valid choice, else the oldest
+  planet, D6; null without a planet) to everyone while the round shows the
+  highscore, and always for the player himself and for his friends, also
+  while „Highscore zeigt“ shows nothing. The client finds that planet in the
+  Sternenkarte's list by id (`mainPlanetOf`) and links its system; without
+  the id it names no planet. The old fallback, the player's first planet in
+  that list, which is sorted by coordinates and so the planet with the
+  lowest coordinates, is gone (`homePlanetOf`, #550).
+* **[E]** The column of the buddy list is headed „Hauptplanet“, like the
+  highscore of #521 (#550, owner, 2026-12-01).
 
 * **[V]** What „research“ of D1 covers: the two places where research used
   the home planet: research started before #49 has no planet, so its

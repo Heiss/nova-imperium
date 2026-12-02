@@ -73,6 +73,8 @@ export interface GalaxyPlanet extends Coords {
 export interface Players {
   [id: string]: {
     name: string;
+    /** The effective main planet, or null without a planet. Sent while the highscore is visible. */
+    mainPlanet?: string | null;
     /**
      * The total. None for another player while the highscore shows nothing
      * (#422, 176a, 182a); the own points are always there.

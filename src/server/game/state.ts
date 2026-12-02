@@ -3,7 +3,7 @@
 // observer can see: of the ships what the observer's Auspex-Lehre
 // recognizes (#228). The keys of a feature are a part of its own module
 // (`serverFeature`, feature.ts), put in order by their numbers.
-import { type ActivityLimits, activityLimits } from '../../core/activity.ts';
+import { activityLimits } from '../../core/activity.ts';
 import { hasAuthenticator } from '../authenticator.ts';
 import {
   type Recognition,
@@ -17,7 +17,8 @@ import {
   shownSystemOf,
 } from '../../core/galaxy-shown.ts';
 import type { PmOpen } from '../../core/private-messages.ts';
-import type { Fleet } from '../../core/types.ts';
+import { mainOf } from '../../core/main-planet.ts';
+import type { Fleet, Planet } from '../../core/types.ts';
 import { SERVER_FEATURES } from '../features.gen.ts';
 import type { User } from '../db/repos/players.ts';
 import { pushOff } from '../push-options.ts';
@@ -28,16 +29,10 @@ import { mainPlanetOf } from './main-planet.ts';
 import { heldByOthers } from './holding.ts';
 import { isProtected } from './points.ts';
 import { roundRules } from './round.ts';
-import {
-  type CategoryScores,
-  exactPoints,
-  type ScorePass,
-  storedScores,
-} from './scores.ts';
+import { type CategoryScores, exactPoints, storedScores } from './scores.ts';
 import {
   type CategoryModes,
   categoryModes,
-  type HighscoreShows,
   highscoreShows,
   SHOWS,
 } from '../../core/highscore-categories.ts';
@@ -94,9 +89,9 @@ const atPlanet = (f: Fleet, p: { id: string } | null): boolean =>
  * Every planet and moon (#53) of the universe, for every player, with its
  * public activity marker (#229) while it shows one.
  */
-function galaxyOf(ctx: Ctx, limits: ActivityLimits) {
-  const shown = planetActivities(ctx, limits);
-  return ctx.planets.all().map((x) => ({
+const galaxyOf: Build<'galaxy'> = (ctx, _u, view) => {
+  const shown = planetActivities(ctx, view.limits);
+  return view.places.map((x) => ({
     id: x.id,
     kind: x.kind,
     name: x.name,
@@ -107,7 +102,7 @@ function galaxyOf(ctx: Ctx, limits: ActivityLimits) {
     owner: x.owner,
     ...(shown[x.id] ? { activity: shown[x.id] } : {}),
   }));
-}
+};
 
 /**
  * The owners of the shown system that the noob protection covers against
@@ -165,24 +160,58 @@ const shownScores = (
     military: modes.military ? c.military.points : c.military.count,
   };
 
-/**
- * Every player with name and points, whether he is in vacation mode (#223),
- * and the inactivity of the account (#229) while it shows one.
- */
-function playersOf(
-  ctx: Ctx,
-  me: string,
-  pass: ScorePass,
-  limits: ActivityLimits,
-  modes: CategoryModes,
-  shows: HighscoreShows,
-) {
+/** The original planet per player, ordered as in planets.home(). */
+function oldestPlanets(places: readonly Planet[]): Map<string, Planet> {
+  const oldest = new Map<string, Planet>();
+  for (const place of places) {
+    if (place.kind !== 'planet') continue;
+    const first = oldest.get(place.owner);
+    if (
+      !first ||
+      place.created < first.created ||
+      (place.created === first.created &&
+        [place.id, first.id].sort()[0] === place.id)
+    ) {
+      oldest.set(place.owner, place);
+    }
+  }
+  return oldest;
+}
+
+/** The player directory, with ranking data according to the round's visibility. */
+const playersOf: Build<'players'> = (ctx, u, view) => {
+  const { limits, places, round, scores: pass } = view;
+  const modes = categoryModes(round);
+  const shows = highscoreShows(round);
+  const showHighscore = shows !== SHOWS.none;
+  const byId = new Map<string | null, Planet>(
+    places.map((place) => [place.id, place]),
+  );
+  const oldest = oldestPlanets(places);
+  const mainPlanetId = (player: User): string | null =>
+    mainOf(
+      byId.get(player.mainPlanet),
+      player.id,
+      player.mainLockEnd,
+      () => oldest.get(player.id) ?? null,
+    ).planet?.id ?? null;
   // The points and the categories of the highscore, for every player (#78
   // D4), of the one pass of this state (#405); Wirtschaft and Militär only
   // in the mode the round sets now (#422).
   const pts = pass.total;
   const scores = pass.categories;
   const idle = inactivities(ctx, limits);
+  // The main planet is shown everywhere (#521, #550; owner, 2026-11-30):
+  // to everyone while the highscore shows something, and always the own one
+  // and those of the friends, for the own row and the buddy list.
+  const friends = new Set(
+    ctx.friends
+      .links(u.id)
+      .filter((l) => l.status === 'friend')
+      .map((l) => (l.from === u.id ? l.to : l.from)),
+  );
+  const mainShown = (id: string): boolean =>
+    showHighscore || id === u.id || friends.has(id);
   return Object.fromEntries(
     ctx.players.all().map((x) => [
       x.id,
@@ -191,9 +220,8 @@ function playersOf(
         // What „Highscore zeigt“ lets through (#422, 175a to 177a, 182a):
         // the own points always, another's only while the highscore shows
         // something, Wirtschaft and Militär only with every category.
-        ...(x.id === me || shows !== SHOWS.none
-          ? { points: pts[x.id] ?? 0 }
-          : {}),
+        ...(mainShown(x.id) && { mainPlanet: mainPlanetId(x) }),
+        ...(x.id === u.id || showHighscore ? { points: pts[x.id] ?? 0 } : {}),
         ...(shows === SHOWS.all
           ? { scores: shownScores(scores[x.id], modes) }
           : {}),
@@ -203,7 +231,7 @@ function playersOf(
       },
     ]),
   );
-}
+};
 
 /**
  * What a player in vacation mode sees (#223, owner, 2026-11-18): a lock
@@ -284,19 +312,10 @@ const FRAME: readonly StatePart[] = [
   keyed(70, 'labs', (ctx, u) => ownLabs(ctx, u.id)),
   keyed(90, 'fleets', fleetsOf),
   keyed(100, 'reports', (ctx, u) => ctx.reports.ofPlayer(u.id)),
-  keyed(140, 'players', (ctx, u, view) =>
-    playersOf(
-      ctx,
-      u.id,
-      view.scores,
-      view.limits,
-      categoryModes(view.round),
-      highscoreShows(view.round),
-    ),
-  ),
+  keyed(140, 'players', playersOf),
   // „Stand“ of the highscore: when the stored pass was made (#405).
   keyed(145, 'scoresAt', (_ctx, _u, view) => view.scores.at),
-  keyed(150, 'galaxy', (ctx, _u, view) => galaxyOf(ctx, view.limits)),
+  keyed(150, 'galaxy', galaxyOf),
   // Only while the Sternenkarte names its system (151a); else no key.
   keyed(155, 'protectedOwners', (ctx, u, view) =>
     view.shown ? protectedIn(ctx, u.id, view.shown) : undefined,
@@ -327,6 +346,7 @@ export function stateFor(
     round,
     main,
     planet: requested?.owner === u.id ? requested : main.planet,
+    places: ctx.planets.all(),
     // The stored pass, N times a day (#405), read once for the whole state.
     pts: scores.total,
     scores,

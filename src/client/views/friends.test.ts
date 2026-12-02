@@ -15,7 +15,8 @@ function view(friendState: GameState['friends']): string {
     me: { id: 'u_Anna' },
     players: {
       u_Anna: { name: 'Anna', points: 1 },
-      u_Bert: { name: 'Bert', points: 2 },
+      // The main planet the state gives (#550).
+      u_Bert: { name: 'Bert', points: 2, mainPlanet: 'p1_2_4' },
       u_Cora: { name: 'Cora', points: 3 },
       u_Dora: { name: '<i>Dora</i>', points: 4 },
     },
@@ -45,7 +46,7 @@ describe('the view „Freunde“', () => {
       outgoing: [],
     });
     expect(html).toContain(
-      '<table class="friends"><tr><th>Spieler</th><th>Gilde</th><th>Heimatplanet</th><th>Status</th><th></th>',
+      '<table class="friends"><tr><th>Spieler</th><th>Gilde</th><th>Hauptplanet</th><th>Status</th><th></th>',
     );
     expect(html).toContain(
       '<tr><td>Bert</td><td>[&lt;A>]</td><td><span class="home">&lt;b>Bertheim&lt;/b></span> <span class="lnk" data-act="gto" data-g="1" data-s="2">[1:2:4]</span></td>',

@@ -22,6 +22,8 @@ export interface StateView {
   main: Main<Planet>;
   /** The shown planet: the selected own planet, else the main planet. */
   planet: Planet | null;
+  /** The planets and moons of the universe, shared by the ranking and the galaxy view. */
+  places: readonly Planet[];
   /** The points of every player: the total of `scores`. */
   pts: Readonly<Record<string, number>>;
   /**

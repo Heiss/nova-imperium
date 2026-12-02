@@ -11,7 +11,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { coords, esc, fmt } from '../client/logic/format.ts';
-import { homePlanetOf } from '../client/logic/friends.ts';
+import { mainPlanetOf } from '../client/logic/friends.ts';
 import {
   categoryModes,
   HIGHSCORE_CATEGORIES,
@@ -62,10 +62,10 @@ function highscore(v: V): string {
   const cat = highscoreCategory(v.ui.highscore);
   const list = highscoreRanking(v.s.players, cat);
   const rows = list.map(([id, x], i) => {
-    const home = homeCell(homePlanetOf(v.s.galaxy, id));
+    const home = homeCell(mainPlanetOf(v.s, id));
     return `<tr class="${id === v.s.me.id ? 'me' : ''}"><td class="n">${i + 1}</td><td>${esc(x.name)}</td><td>${home}</td><td class="n">${fmt(x.points)}</td></tr>`;
   });
-  return `<h2 id="highscore-h">Highscore</h2>${highscoreButtonsHTML(cat)}<div class="scores-wrap"><div class="box"><table class="scores"><tr><th class="n">Platz</th><th>Spieler</th><th>Heimatplanet</th><th class="n">Punkte</th></tr>${rows.join('')}</table></div>${stand(v)}</div><div class="dim">${highscoreNote(cat, categoryModes(v.s.round))}</div>`;
+  return `<h2 id="highscore-h">Highscore</h2>${highscoreButtonsHTML(cat)}<div class="scores-wrap"><div class="box"><table class="scores"><tr><th class="n">Platz</th><th>Spieler</th><th>Hauptplanet</th><th class="n">Punkte</th></tr>${rows.join('')}</table></div>${stand(v)}</div><div class="dim">${highscoreNote(cat, categoryModes(v.s.round))}</div>`;
 }
 
 // ----- the comparison -----
@@ -134,8 +134,8 @@ function viewOf(
       me: { id: me },
       players: Object.fromEntries(players),
       galaxy: places.map((p, i) => ({
-        ...p,
         id: `x${i}`,
+        ...p,
         temp: 0,
       })),
     },
@@ -155,7 +155,7 @@ const HAND_BUILT: [string, V][] = [
   ],
   [
     'a planet after its moon',
-    viewOf([['u_a', { name: 'Anna', points: 7 }]], 'u_b', [
+    viewOf([['u_a', { name: 'Anna', points: 7, mainPlanet: 'x1' }]], 'u_b', [
       { ...at, owner: 'u_a', kind: 'moon', name: 'Mond' },
       { ...at, owner: 'u_a', kind: 'planet', name: 'Heimat' },
     ]),
@@ -221,6 +221,36 @@ describe('Highscore against the view before #118, bundle 5', () => {
   it('renders the hand-built cases as before', () => {
     for (const [name, v] of HAND_BUILT)
       expect(normalize(highscoreView(v)), name).toBe(normalize(highscore(v)));
+  });
+
+  it('links another player’s chosen main planet in the highscore', () => {
+    const html = highscoreView(
+      viewOf(
+        [
+          ['u_a', { name: 'Anna', points: 7, mainPlanet: 'p_colony' }],
+          ['u_b', { name: 'Bert', points: 5, mainPlanet: null }],
+        ],
+        'u_b',
+        [
+          // Two ids of their own (#521 [V]): the choice finds its planet,
+          // not one that only shares an id.
+          { ...at, id: 'p_home', owner: 'u_a', kind: 'planet', name: 'Heimat' },
+          {
+            ...at,
+            id: 'p_colony',
+            g: 2,
+            s: 8,
+            owner: 'u_a',
+            kind: 'planet',
+            name: 'Kolonie',
+          },
+        ],
+      ),
+    );
+    expect(html).toContain('<th>Hauptplanet</th>');
+    expect(html).toContain('<span class="home">Kolonie</span>');
+    expect(html).toContain('data-g="2" data-s="8">[2:8:5]');
+    expect(html).not.toContain('Heimat');
   });
 
   it('keeps the classes and cells the phone layout of style.css reads', () => {
