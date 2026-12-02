@@ -87,8 +87,8 @@ export const SECRETS = ['SMTP_USERNAME', 'SMTP_PASSWORD'] as const;
 
 class Collector {
   errors: string[] = [];
-  private env: Env;
-  private readFile: ReadFile;
+  private readonly env: Env;
+  private readonly readFile: ReadFile;
   constructor(env: Env, readFile: ReadFile) {
     this.env = env;
     this.readFile = readFile;
