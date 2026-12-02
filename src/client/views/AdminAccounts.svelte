@@ -10,6 +10,9 @@
 
   let { watch }: { watch: AccountWatchView | null } = $props();
 
+  // The German texts of this tab (the kind names below, the intro paragraph,
+  // the warning, the headings and the empty lists) are proposed, not owner
+  // wording [V] (review of #574).
   const KINDS = { sharing: 'Geteiltes Konto', multiple: 'Mehrfachkonten' };
   // The name of a contact is the game's name of its mission (#540).
   const contactName = (kind: string): string => missionText(kind)?.n ?? kind;

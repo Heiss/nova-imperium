@@ -1,7 +1,9 @@
 <script lang="ts">
   // „Optionen“, the box „Gemeinsamer Internetanschluss“ (#540,
   // views/options/shared-connections.ts): a player names another with whom
-  // he shares a connection; the other agrees, the admin confirms.
+  // he shares a connection; the other agrees, the admin confirms. The texts of
+  // the box, the intro paragraph first, are proposed, not owner wording [V]
+  // (review of #574).
   import Box from '../Box.svelte';
   import type { BoxProps } from './contract.ts';
   import type { SharedConnectionPart } from '../../logic/options/shared-connections.ts';
