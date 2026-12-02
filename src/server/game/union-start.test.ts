@@ -576,7 +576,8 @@ describe('the planned start in the tick (#478)', () => {
         throw new Database.SqliteError('database is locked', 'SQLITE_BUSY');
       return ctx.tx(fn);
     };
-    expect(tick({ ...ctx, tx })).toBe(2);
+    // It counts the events that ran (#556, 2): the first start.
+    expect(tick({ ...ctx, tx })).toBe(1);
     expect(ctx.fleets.get(first.id)).toMatchObject({ state: 'out' });
     expect(ctx.unions.get(second.id)!.start).toBeDefined();
     expect(ctx.fleets.get('late')!.state).toBe('back');
@@ -658,7 +659,8 @@ describe('the planned start in the tick (#478)', () => {
         throw new Database.SqliteError('database is locked', 'SQLITE_BUSY');
       return ctx.tx(fn);
     };
-    expect(tick({ ...ctx, tx })).toBe(1);
+    // Nothing ran (#556, 2).
+    expect(tick({ ...ctx, tx })).toBe(0);
     expect(ctx.fleets.get('early')!.state).toBe('back');
     expect(ctx.unions.get(id)!.start).toBeDefined();
     expect(ctx.fleets.get(id)).toBeNull();
@@ -677,9 +679,13 @@ describe('the planned start in the tick (#478)', () => {
     expect(bert.dep).toBe(start + 5000);
     ctx.planets.save({ ...alpha(ctx), ships: { lf: 20 } });
     tick(ctx);
-    const back = ctx.fleets.get(bert.id)!;
-    expect(back.state).toBe('back');
-    expect(back.ret).toBe(bert.dep);
+    // Turned back at its departure, so its return is due at once and runs
+    // in the same tick (#556, 2): home at its own departure, not before.
+    expect(ctx.fleets.get(bert.id)).toBeNull();
+    const home = ctx.reports
+      .ofPlayer('u_Bert')
+      .find((r) => r.title.startsWith('Rückkehr'))!;
+    expect(home.time).toBe(bert.dep);
   });
 
   it('skips a start that is gone, or whose row starts later, by the time it runs', () => {
@@ -738,6 +744,31 @@ describe('the planned start in the tick (#478)', () => {
         .ofPlayer('u_Anna')
         .some((r) => String(r.text).includes('kaputt')),
     ).toBe(false);
+  });
+});
+
+describe('the order at the same second (#556, 3)', () => {
+  it('runs a planned start after the fleets of the same second', () => {
+    const ctx = setup();
+    const { id, start } = planned(ctx);
+    homecoming(ctx, 'same', start);
+    ctx.clock.t = start;
+    const order: string[] = [];
+    const fleets = Object.create(ctx.fleets, {
+      get: {
+        value: (f: string) => (order.push(f), ctx.fleets.get(f)),
+      },
+    });
+    const unions = Object.create(ctx.unions, {
+      get: {
+        value: (u: string) => (order.push(u), ctx.unions.get(u)),
+      },
+    });
+    tick({ ...ctx, fleets, unions });
+    expect(order.indexOf('same')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('same')).toBeLessThan(order.indexOf(id));
+    expect(ctx.fleets.get('same')).toBeNull();
+    expect(ctx.fleets.get(id)).toMatchObject({ state: 'out' });
   });
 });
 

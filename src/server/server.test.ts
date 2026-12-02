@@ -14,7 +14,8 @@ import {
   startServer,
 } from './server.ts';
 import { storedScores } from './game/scores.ts';
-import { addUser, testConfig, testCtx } from './test-helpers.ts';
+import { addPlanet, addUser, testConfig, testCtx } from './test-helpers.ts';
+import { rewardDayOf } from '../core/daily-reward.ts';
 
 const PUBLIC = path.resolve(import.meta.dirname, '../test/public');
 
@@ -149,7 +150,7 @@ describe('server', () => {
     ctx.db
       .prepare(
         `INSERT INTO fleets VALUES ('f1', 'u_Anna', 'p1', 1, 1, 1, 'p2', 1, 1, 2,
-          'transport', 0, 0, 0, 0, 1, 2, 'out', 0, 0, 0, 0, NULL, NULL)`,
+          'transport', 0, 0, 0, 0, 1, 2, 'out', 0, 0, 0, 0, NULL, NULL, 0)`,
       )
       .run();
     const broken = {
@@ -188,7 +189,7 @@ describe('background jobs', () => {
     ctx.db
       .prepare(
         `INSERT INTO fleets VALUES ('f1', 'u_Anna', 'p1', 1, 1, 1, 'p2', 1, 1, 2,
-          'transport', 0, 0, 0, 0, 1, 2, ?, 0, 0, 0, 0, NULL, NULL)`,
+          'transport', 0, 0, 0, 0, 1, 2, ?, 0, 0, 0, 0, NULL, NULL, 0)`,
       )
       .run(state);
 
@@ -218,7 +219,7 @@ describe('background jobs', () => {
     });
     clockBeat(ctx, log, '26.11.21');
     const broken = new Error('no fleets');
-    vi.spyOn(ctx.fleets, 'due').mockImplementation(() => {
+    vi.spyOn(ctx.fleets, 'nextDue').mockImplementation(() => {
       throw broken;
     });
     clockBeat(ctx, log, null);
@@ -260,6 +261,29 @@ describe('background jobs', () => {
         action: 'scores',
         version: '26.11.25',
         message: 'Highscore pass failed: Error: no players',
+      },
+    ]);
+  });
+
+  it('a clock beat fixes the median of the daily reward and records a failed one (#479)', () => {
+    const at = Date.UTC(2026, 10, 25, 0, 5);
+    const ctx = testCtx(at);
+    const anna = addUser(ctx, 'Anna');
+    addPlanet(ctx, anna.id);
+    const log = vi.fn();
+    clockBeat(ctx, log, null);
+    expect(ctx.rewardDays.get(rewardDayOf(at))?.at).toBe(at);
+    const broken = new Error('no median');
+    vi.spyOn(ctx.rewardDays, 'get').mockImplementation(() => {
+      throw broken;
+    });
+    clockBeat(ctx, log, '26.11.25');
+    expect(log.mock.calls).toEqual([['Daily reward median failed', broken]]);
+    expect(errors(ctx)).toEqual([
+      {
+        action: 'daily',
+        version: '26.11.25',
+        message: 'Daily reward median failed: Error: no median',
       },
     ]);
   });
@@ -364,7 +388,8 @@ describe('background jobs', () => {
       log: (...args) => logs.push(args),
     });
     const ctx = s.ctx!;
-    const due = vi.spyOn(ctx.fleets, 'due');
+    // The tick reads the next due fleet (#556, 2).
+    const due = vi.spyOn(ctx.fleets, 'nextDue');
     const purge = vi.spyOn(ctx.players, 'purgeSessions');
     vi.advanceTimersByTime(999);
     expect(due).not.toHaveBeenCalled();

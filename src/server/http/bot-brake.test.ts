@@ -158,6 +158,31 @@ describe('the brake of the game actions (#468, decisions 5 and 6)', () => {
     expect((await act()).status).toBe(200);
   });
 
+  it('never brakes an action of the admin, even for a braked admin (review of #501)', async () => {
+    const s = await world();
+    s.ctx.admin.setBotCheck('u_Boss', { since: s.ctx.clock.t, stage: 3 });
+    const save = () =>
+      s.call('POST', '/api/action', {
+        type: 'botSettings',
+        settings: {
+          botLightPerMinute: '30',
+          botLightGap: '1',
+          botStrongPerMinute: '10',
+          botStrongGap: '5',
+          botBrakeMessage: '0',
+        },
+      });
+    for (let i = 0; i < 3; i++)
+      expect((await save()).json?.msg).toBe('Automatisierung gespeichert.');
+    // A play action of the same admin is braked.
+    const rename = () =>
+      s.call('POST', '/api/action', { type: 'rename', name: 'Heim' });
+    // (The admin of the test has no planet to rename: the first passes the
+    // brake and is refused by the game; the second within 5 s by the brake.)
+    expect((await rename()).json?.error).not.toBe(TEXT);
+    expect((await rename()).json).toEqual({ error: TEXT });
+  });
+
   it('does not brake what the page sends by itself', async () => {
     const { act, auto } = await braked(3);
     expect((await act()).status).toBe(200);
@@ -305,6 +330,26 @@ describe('the settings of the tab „Automatisierung“ (#468, B1)', () => {
     expect(() =>
       runAction(s.ctx, 'u_Lea', { type: 'botSettings', settings: values }),
     ).toThrow('Nur der Admin darf das.');
+  });
+
+  it('refuse a cleared field and keep the stored value (review of #501)', async () => {
+    const s = await world();
+    runAction(s.ctx, 'u_Boss', { type: 'botSettings', settings: values });
+    for (const [key, label] of [
+      [
+        'botStrongGap',
+        'Starke Bremse: Mindestabstand (s): ganze Zahl von 0 bis 60.',
+      ],
+      ['botBrakeMessage', 'Nachricht bei Bremse: ganze Zahl von 0 bis 1.'],
+    ] as const) {
+      const r = await s.call('POST', '/api/action', {
+        type: 'botSettings',
+        settings: { ...values, [key]: '' },
+      });
+      expect(r.json).toEqual({ error: label });
+    }
+    expect(s.ctx.admin.setting('botStrongGap')).toBe(10);
+    expect(s.ctx.admin.setting('botBrakeMessage')).toBe(1);
   });
 
   it('hold over a new round', async () => {

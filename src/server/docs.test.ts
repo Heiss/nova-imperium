@@ -43,6 +43,7 @@ describe('documentation', () => {
       'NOVA_DATA_DIR',
       'NOVA_TRUST_PROXY',
       'SMTP_PASSWORD',
+      'NOVA_DATA_KEY',
     ];
     for (const name of SETTINGS) {
       if (local.includes(name)) continue;
@@ -51,6 +52,9 @@ describe('documentation', () => {
     }
     expect(compose).toContain("NOVA_TRUST_PROXY: '1'");
     expect(compose).toContain('SMTP_PASSWORD_FILE: /run/secrets/smtp_password');
+    // The key of the data comes only from its secret file (#620).
+    expect(compose).toContain('NOVA_DATA_KEY_FILE: /run/secrets/data_key');
+    expect(example).not.toMatch(/^NOVA_DATA_KEY=/m);
     expect(example).not.toMatch(/^SMTP_PASSWORD=/m);
     for (const s of SECRETS) expect(table).toContain(`\`${s}_FILE\``);
   });

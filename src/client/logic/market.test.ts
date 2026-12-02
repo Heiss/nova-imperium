@@ -4,8 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RATIOS, type Market } from '../../core/market.ts';
 import { DEFAULT_UNIVERSE } from '../../core/universe.ts';
-import { planet } from '../../test/fixtures.ts';
-import { roundDefaults } from '../../test/fixtures.ts';
+import { planet, roundDefaults } from '../../test/fixtures.ts';
 import {
   amountOf,
   fixed,

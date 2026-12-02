@@ -10,6 +10,13 @@ export function ensureActive(ctx: Ctx, uid: string): void {
   if (suspension(ctx, uid)) fail('Dieses Konto ist gesperrt.');
 }
 
+/**
+ * The reason of a suspension as it is stored and shown: control, bidirectional
+ * and invisible characters gone, trimmed, at most 200 characters. The admin
+ * panel and the operator command `nova user suspend` take it from here (#636).
+ */
+export const cleanReason = (reason: unknown): string => str(reason, 200);
+
 export function moderate(
   ctx: Ctx,
   admin: User,
@@ -20,7 +27,7 @@ export function moderate(
     ctx.players.get(str(body.player, 40)) ?? fail('Spieler nicht gefunden.');
   if (target.id === admin.id || target.admin)
     fail('Dieses Konto kann nur auf dem Server verwaltet werden.');
-  const reason = str(body.reason, 200);
+  const reason = cleanReason(body.reason);
   if (!reason) fail('Bitte einen Grund angeben.');
   const before = suspension(ctx, target.id) ?? null;
   const sessions = updateAccess(
