@@ -269,12 +269,30 @@ jobs:
                 echo "::error::A release pull request changes only VERSION, CHANGELOG.md and changes/, not: $(tr '\n' ' ' <<< "$other")"
                 exit 1
               fi
-              echo "Release pull request: metadata only, no expensive job (#387)."
+              # The complete run only when no complete night run exists for
+              # the commit of main it is built on: if the three night
+              # workflows succeeded on exactly that commit, their result
+              # counts and nothing runs twice (owner, 2026-12-02, #655;
+              # scripts/night-proof.ts). The files above are the allow-list
+              # of the release; any other file failed the pull request.
+              reuse=$(node scripts/night-proof.ts "$PR_BASE" | sed -n 's/^reuse=//p') || reuse=
+              if [ -n "$reuse" ]; then
+                echo "::notice title=Release pull request::Metadata only; no job runs, it relies on $reuse (#655)."
+                {
+                  echo "code=false"
+                  echo "image=false"
+                  echo "mutation=false"
+                  echo "site=false"
+                  echo "scope=reuse"
+                } >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "::notice title=Release pull request::No complete night run for main $PR_BASE: the complete set runs here (#655)."
               {
-                echo "code=false"
-                echo "image=false"
-                echo "mutation=false"
-                echo "site=false"
+                echo "code=true"
+                echo "image=true"
+                echo "mutation=true"
+                echo "site=true"
                 echo "scope=full"
               } >> "$GITHUB_OUTPUT"
               exit 0
@@ -1314,6 +1332,7 @@ jobs:
           MIGRATIONS: ${{ needs.migrations.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
           REDOS: ${{ needs.redos.result }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
           CODE: ${{ needs.changes.outputs.code }}
           IMAGE: ${{ needs.changes.outputs.image }}
           MUTATED: ${{ needs.changes.outputs.mutation }}
@@ -1401,17 +1420,26 @@ jobs:
           fi
 
           # A release pull request changes only the metadata files ("Detect
-          # changes" refused any other) and runs no expensive job: it relies
-          # on the results of its base (owner, 2026-11-23 and 2026-11-24,
-          # #387).
+          # changes" refused any other). With a complete night run of the
+          # commit it is built on, no expensive job runs: it relies on that
+          # run; without one the complete set runs here (owner, 2026-12-02,
+          # #655).
           if [ "$EVENT" = "pull_request" ]; then
             case "$HEAD_REF" in
               release/*)
-                if [ "$CODE" != "false" ] || [ "$IMAGE" != "false" ] || [ "$MUTATED" != "false" ] || [ "$SITE_SOURCES" != "false" ]; then
-                  echo "::error::A release pull request runs no expensive job (detection: code=$CODE image=$IMAGE mutation=$MUTATED site=$SITE_SOURCES)."
-                  exit 1
+                if [ "$SCOPE" = reuse ]; then
+                  if [ "$CODE" != "false" ] || [ "$IMAGE" != "false" ] || [ "$MUTATED" != "false" ] || [ "$SITE_SOURCES" != "false" ]; then
+                    echo "::error::A release pull request that relies on a complete night run runs no expensive job (detection: code=$CODE image=$IMAGE mutation=$MUTATED site=$SITE_SOURCES)."
+                    exit 1
+                  fi
+                  echo "Release pull request: metadata only, it relies on the complete night run of its base (#655)."
+                else
+                  if [ "$SCOPE" != full ] || [ "$CODE" != "true" ] || [ "$IMAGE" != "true" ] || [ "$MUTATED" != "true" ] || [ "$SITE_SOURCES" != "true" ]; then
+                    echo "::error::A release pull request without a complete night run of its base runs the complete set (detection: scope=$SCOPE code=$CODE image=$IMAGE mutation=$MUTATED site=$SITE_SOURCES)."
+                    exit 1
+                  fi
+                  echo "Release pull request: no complete night run of its base, the complete set ran here (#655)."
                 fi
-                echo "Release pull request: metadata only (#387)."
                 ;;
             esac
           fi
