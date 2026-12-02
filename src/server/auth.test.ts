@@ -239,12 +239,27 @@ describe('login and sessions', () => {
     expect(auth.sessionUser(ctx, token)?.name).toBe('Anna');
     expect(auth.sessionUser(ctx, undefined)).toBeNull();
     expect(auth.sessionUser(ctx, 'forged')).toBeNull();
-    ctx.clock.t += 30 * DAY;
+    // Remembering is the default: the session lasts the days, not hours.
+    ctx.clock.t += 30 * DAY - 1;
+    expect(auth.sessionUser(ctx, token)?.name).toBe('Anna');
+    ctx.clock.t += 1;
     expect(auth.sessionUser(ctx, token)).toBeNull();
     const t2 = auth.startSession(ctx, cfg, 'u_Anna');
     auth.endSession(ctx, t2);
     auth.endSession(ctx, undefined);
     expect(auth.sessionUser(ctx, t2)).toBeNull();
+  });
+});
+
+describe('a session without „angemeldet bleiben“ (#619)', () => {
+  it('ends after twelve hours', () => {
+    const ctx = testCtx();
+    addUser(ctx, 'Anna');
+    const token = auth.startSession(ctx, cfg, 'u_Anna', false);
+    ctx.clock.t += 12 * 3_600_000 - 1;
+    expect(auth.sessionUser(ctx, token)?.name).toBe('Anna');
+    ctx.clock.t += 1;
+    expect(auth.sessionUser(ctx, token)).toBeNull();
   });
 });
 

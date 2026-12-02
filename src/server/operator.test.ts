@@ -13,10 +13,12 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { spawn } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase } from './db/database.ts';
 import { MIGRATIONS } from './db/schema.ts';
 import { operatorCommand, type Host } from './operator.ts';
+import { SECRETS, SETTINGS } from './config.ts';
 import { testConfig } from './test-helpers.ts';
 
 let dir: string;
@@ -167,14 +169,15 @@ describe('commands that need no database', () => {
       { out: (l) => out.push(l), err: () => undefined },
       host(),
     );
+    // The order of SETTINGS in config.ts (review of #635).
     expect(out).toEqual([
       'NOVA_PUBLIC_URL=https://game.example.org',
       'NOVA_HOST=0.0.0.0',
-      'NOVA_PORT=8123',
       'NOVA_DATA_DIR=/data',
       'NOVA_TRUST_PROXY=1',
       'NOVA_EMAIL_LOGIN_CODES=1',
       'NOVA_WEB_PUSH=1',
+      'NOVA_PORT=8123',
       'NOVA_SESSION_DAYS=11',
       'NOVA_PASSWORD_MIN_LENGTH=12',
       'NOVA_INVITE_DAYS=5',
@@ -186,18 +189,20 @@ describe('commands that need no database', () => {
       'SMTP_USERNAME=set',
       'SMTP_PASSWORD=set',
       'MAIL_FROM=game@example.org',
+      'NOVA_DATA_KEY=set',
     ]);
   });
 
   it('`nova config check` without a mail server names the mail settings empty', async () => {
     const r = await run(['config', 'check']);
-    expect(r.out.slice(-6)).toEqual([
+    expect(r.out.slice(-7)).toEqual([
       'SMTP_HOST=',
       'SMTP_PORT=',
       'SMTP_TLS=',
       'SMTP_USERNAME=unset',
       'SMTP_PASSWORD=unset',
       'MAIL_FROM=',
+      'NOVA_DATA_KEY=set',
     ]);
     expect(r.out).toContain('NOVA_TRUST_PROXY=0');
     expect(r.out).toContain('NOVA_WEB_PUSH=0');
@@ -272,6 +277,96 @@ describe('commands that need no database', () => {
       ],
       err: [],
     });
+  });
+});
+
+describe('`nova config check` lists the settings of config.ts (review of #635)', () => {
+  const lines = async (over: Parameters<typeof testConfig>[0] = {}) => {
+    const out: string[] = [];
+    await operatorCommand(
+      testConfig({ dataDir: dir, ...over }),
+      ['config', 'check'],
+      { out: (l) => out.push(l), err: () => undefined },
+      host(),
+    );
+    return out;
+  };
+  const name = (line: string): string => line.slice(0, line.indexOf('='));
+
+  it('prints exactly the names of SETTINGS, in their order, so a new setting is never missing', async () => {
+    expect((await lines()).map(name)).toEqual([...SETTINGS]);
+  });
+
+  it('prints a secret only as set or unset, and never the key or a password', async () => {
+    const full = await lines({
+      smtp: {
+        host: 'mail.example.org',
+        port: 587,
+        tls: 'starttls',
+        username: 'login',
+        password: 'geheim',
+        from: 'game@example.org',
+      },
+    });
+    const bare = await lines();
+    for (const secret of SECRETS) {
+      const shown = (all: string[]) =>
+        all.find((l) => name(l) === secret)!.slice(secret.length + 1);
+      expect(['set', 'unset'], secret).toContain(shown(full));
+      expect(['set', 'unset'], secret).toContain(shown(bare));
+    }
+    expect(full.find((l) => l.startsWith('NOVA_DATA_KEY='))).toBe(
+      'NOVA_DATA_KEY=set',
+    );
+    const text = full.join('\n');
+    expect(text).not.toContain('geheim');
+    expect(text).not.toContain(Buffer.alloc(32, 7).toString('base64'));
+    expect(text).not.toContain('login');
+    expect(
+      (await lines({ dataKey: Buffer.alloc(0) })).find((l) =>
+        l.startsWith('NOVA_DATA_KEY='),
+      ),
+    ).toBe('NOVA_DATA_KEY=unset');
+  });
+});
+
+describe('the audit entry of a command while the server holds the database (review of #635)', () => {
+  /** Holds the write lock of the database in another process for `ms`. */
+  async function holdLock(ms: number): Promise<() => Promise<void>> {
+    const child = spawn(
+      process.execPath,
+      [
+        '-e',
+        `const D = require('better-sqlite3'); const d = new D(${JSON.stringify(file)}); d.exec('BEGIN IMMEDIATE'); console.log('locked'); setTimeout(() => { d.exec('COMMIT'); d.close(); }, ${ms});`,
+      ],
+      { stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    await new Promise<void>((resolve) =>
+      child.stdout.once('data', () => resolve()),
+    );
+    return () => new Promise((resolve) => child.once('exit', () => resolve()));
+  }
+
+  it('waits for the lock and then writes the entry', async () => {
+    seed();
+    const released = await holdLock(400);
+    const r = await run(['stats'], { busyMs: 5000 });
+    await released();
+    expect(r.code).toBe(0);
+    expect(r.err).toEqual([]);
+    expect(auditActions().map((a) => a.action)).toEqual(['operatorStats']);
+  });
+
+  it('names the real cause when the lock does not go in time, not a missing table', async () => {
+    seed();
+    const released = await holdLock(1500);
+    const r = await run(['stats'], { busyMs: 50 });
+    await released();
+    expect(r.code).toBe(0);
+    const text = r.err.join(' ');
+    expect(text).toContain('not audited');
+    expect(text).toMatch(/database is locked/i);
+    expect(text).not.toContain('no audit table');
   });
 });
 
