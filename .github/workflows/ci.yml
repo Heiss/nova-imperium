@@ -201,6 +201,8 @@ jobs:
           # 195a and 200a; output "nightly"). A push to hotfix/** runs the
           # complete run unless proven.
           if [ "$EVENT" = "push" ] || [ -z "$PR_BASE" ]; then
+            # A push to main runs none (#627); a push to hotfix/** keeps its
+            # complete run unless proven.
             mutation=true
             if [ "$EVENT" = "push" ] && [ "$BRANCH" = main ]; then mutation=nightly; fi
             {
@@ -287,65 +289,18 @@ jobs:
               okf/*|docs/*|website/*|scripts/okf-log.ts|.github/workflows/ci.yml|.github/workflows/pages.yml) site=true ;;
             esac
           done <<< "$files"
-          # The mutation jobs run when the changes touch a file of the mutate
-          # globs of stryker.config.json, a test file, the mutation
-          # configuration or the versions of Stryker, Vitest or TypeScript in
-          # the lockfile (scripts/mutation-changes.ts, owner, 2026-11-13,
-          # #146). A release pull request ran no mutation job above (#387).
-          # Every other pull request, one into a hotfix branch excepted, runs
-          # them for the changed files only, at any size (output "partial",
-          # scripts/mutation-partial.ts, owner, 2026-11-18, #309, and
-          # 2026-11-26, #370, 189a): the files of the mutate globs it changes
-          # and the source of each test file it changes, plus every file whose
-          # floor in mutation-floors.txt it adds, changes or removes, split
-          # into parts of about 12 files by the weights of the last complete
-          # run (190a). A change of the mutation configuration
-          # (stryker.config.json, vitest.config.ts, tsconfig.json,
-          # scripts/mutation-*.ts, mutation-standard.json) or of the test tool
-          # chain still runs everything ("true"); no such file means no
-          # mutation job ("false"). While the last nightly complete run on
-          # main (mutation.yml) is red or missing, a pull request into main
-          # that would run the partial run runs the complete run instead,
-          # until a nightly run is green again (194a via 197b,
-          # scripts/mutation-nightly.ts; every error of the lookup counts as
-          # missing).
+          # A pull request runs no mutation job (owner, 2026-12-01, #627):
+          # mutation runs only at night on main, complete (mutation.yml); a
+          # missed floor opens the issue „Mutation floor missed on main“,
+          # fixed first the next morning. This replaces the partial run of
+          # #309 and the complete run for a change of the mutation
+          # configuration; a pull request into a hotfix branch runs none
+          # either [V].
+          mutation=false
           mutation_files=
           mutation_plan=
           mutation_parts=
           mutation_nightly=
-          case "$PR_BASE_REF" in
-            hotfix/*) mutation=$(node scripts/mutation-changes.ts "$PR_BASE" "$HEAD_SHA") ;;
-            *)
-              partial=$(node scripts/mutation-partial.ts plan "$PR_BASE" "$HEAD_SHA")
-              case "$partial" in
-                true) mutation=true ;;
-                '[]') mutation=false ;;
-                *) mutation=partial; mutation_files=$partial ;;
-              esac
-              ;;
-          esac
-          if [ "$mutation" = partial ] && [ "$PR_BASE_REF" = main ]; then
-            nightly=$(node scripts/mutation-nightly.ts check)
-            mutation_nightly=$(sed -n 2p <<< "$nightly")
-            if [ "$(sed -n 1p <<< "$nightly")" != green ]; then
-              mutation=true
-              mutation_files=
-            fi
-          fi
-          if [ "$mutation" = partial ]; then
-            mutation_plan=$(MUTATION_FILES="$mutation_files" node scripts/mutation-partial.ts parts)
-            mutation_parts=$(MUTATION_PLAN="$mutation_plan" node scripts/mutation-shards.ts numbers)
-          fi
-          # A pull request into main whose newest head only merged main takes
-          # over the green mutation result of the head before (output
-          # "reuse", scripts/mutation-reuse.ts, owner, 2026-11-13, #167).
-          # $HEAD_SHA is the merge commit the CI tests, $PR_HEAD the head
-          # commit of the branch, on which the check runs are. A group of
-          # the merge queue takes over nothing: it is a tree of its own
-          # (#553).
-          if [ "$mutation" = true ] && [ "$PR_BASE_REF" = main ] && [ "$EVENT" = pull_request ]; then
-            mutation=$(node scripts/mutation-reuse.ts decide "$PR_BASE" "$HEAD_SHA" "$PR_HEAD")
-          fi
           {
             echo "code=$code"
             echo "image=$image"
