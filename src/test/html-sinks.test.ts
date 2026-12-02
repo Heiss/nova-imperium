@@ -45,6 +45,38 @@ describe('the sinks of HTML (#623)', () => {
     ).toEqual(['{@html page.html}', '{@html GLYPH[k]}', 'innerHTML']);
   });
 
+  it('take the code of a component from its syntax tree, so a script tag the regular expression missed is read (CodeQL, #634)', () => {
+    // A closing tag with a space is a script to the compiler; a pattern for
+    // `</script>` missed it and with it the sink.
+    expect(
+      svelteSinks(
+        '<script lang="ts">\n  el.innerHTML = a;\n</script >\n<p>x</p>',
+      ),
+    ).toEqual(['innerHTML']);
+    // Both scripts of a component, the one of the module too.
+    expect(
+      svelteSinks(
+        '<script module>\n  const a = document.createElement("i"); a.outerHTML = "x";\n</script>\n<script>\n  y.innerHTML = 2;\n</script>',
+      ).sort(),
+    ).toEqual(['innerHTML', 'outerHTML']);
+    // No script tag in the text of a comment or a string counts.
+    expect(
+      svelteSinks(
+        '<!-- <script>el.innerHTML = a;</script> --><p>{"<script>x.innerHTML = 1</script>"}</p>',
+      ),
+    ).toEqual([]);
+  });
+
+  it('read `<SCRIPT>` as the compiler does: no script of the component, so no code sink, but its {@html} stays seen', () => {
+    // Svelte takes the upper-case tag for an element, not for a script: no
+    // code runs from it, and the tags of the template inside it still count.
+    expect(
+      svelteSinks(
+        '<SCRIPT lang="ts">el.innerHTML = a;</SCRIPT><p>{@html page.html}</p>',
+      ),
+    ).toEqual(['{@html page.html}']);
+  });
+
   it('are exactly the ones html-sinks.json lists, with a reason each', () => {
     const found = sinksByFile(ROOT);
     const listed = Object.fromEntries(
