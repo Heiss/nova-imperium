@@ -98,7 +98,7 @@ class SqliteMailQueue implements MailQueueRows {
 
 /** The mail queue on `Ctx`. */
 export const repository = {
-  ['key']: 'mailQueue',
+  key: 'mailQueue',
   make: (database: Db): MailQueueRows => new SqliteMailQueue(database),
 } as const satisfies RepositoryModule;
 

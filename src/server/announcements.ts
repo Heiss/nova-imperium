@@ -35,8 +35,8 @@ export function withoutName(text: string, name: string): string {
   if (!label) return text;
   const clusters = [...text.matchAll(CLUSTER)].map((member) => ({
     from: member.index,
-    ['to']: member.index + member[0].length,
-    ['key']: nameKey(member[0]),
+    until: member.index + member[0].length,
+    letters: nameKey(member[0]),
   }));
   const startsAt = new Map<number, (typeof clusters)[number]>();
   const endsAt = new Map<number, (typeof clusters)[number]>();
@@ -45,10 +45,10 @@ export function withoutName(text: string, name: string): string {
     // A cluster that folds to nothing (a hidden character) starts where the
     // next one does, which takes the place in the map.
     startsAt.set(length, entry);
-    length += entry.key.length;
-    if (entry.key) endsAt.set(length, entry);
+    length += entry.letters.length;
+    if (entry.letters) endsAt.set(length, entry);
   }
-  const folded = clusters.map((entry) => entry.key).join('');
+  const folded = clusters.map((entry) => entry.letters).join('');
   let result = '';
   let from = 0;
   for (
@@ -59,7 +59,7 @@ export function withoutName(text: string, name: string): string {
     const first = startsAt.get(moment);
     const last = endsAt.get(moment + label.length);
     if (first === undefined || last === undefined) continue;
-    const [start, finish] = [first.from, last.to];
+    const [start, finish] = [first.from, last.until];
     if (start < from || joins(text[start - 1]) || joins(text[finish])) continue;
     result += text.slice(from, start) + DELETED_PLAYER;
     from = finish;

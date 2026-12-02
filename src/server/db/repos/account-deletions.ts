@@ -41,7 +41,7 @@ export interface AccountDeletions {
 
 /** The deletion of an account on `Ctx`. */
 export const repository = {
-  ['key']: 'accountDeletions',
+  key: 'accountDeletions',
   make: (database: Db): AccountDeletions => ({
     execute: (modules, actor) => runDeletion(database, modules, actor),
   }),

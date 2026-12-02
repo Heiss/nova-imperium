@@ -71,6 +71,6 @@ class SqliteAnnouncements implements Announcements {
 
 /** The server messages as the deletion reads them, on `Ctx`. */
 export const repository = {
-  ['key']: 'announcements',
+  key: 'announcements',
   make: (database: Db): Announcements => new SqliteAnnouncements(database),
 } as const satisfies RepositoryModule;

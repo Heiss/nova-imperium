@@ -49,7 +49,7 @@ const BY_TEXT = (title: string, marker: string): string => `
 const migrations: Migration[] = [
   {
     id: '20261201T0800-report-participants',
-    ['sql']: `
+    sql: `
     UPDATE reports AS r SET body = json_set(body, '$.participants', json((
       SELECT json_group_array(DISTINCT id) FROM (
         SELECT r.user_id AS id
