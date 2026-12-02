@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { svelteScripts } from './svelte-scripts.ts';
 
 const SRC = path.resolve(import.meta.dirname, '..');
 
@@ -29,9 +30,7 @@ function doubled(code: string): number[] {
 
 /** The code of a file: a component's script blocks, else the whole file. */
 const scriptsOf = (file: string, code: string): string[] =>
-  file.endsWith('.svelte')
-    ? [...code.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]!)
-    : [code];
+  file.endsWith('.svelte') ? svelteScripts(code) : [code];
 
 describe('the doc comments of the code (#602)', () => {
   it('finds a doc block directly after another, not after a line comment or code', () => {
