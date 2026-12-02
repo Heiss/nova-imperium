@@ -231,7 +231,7 @@ describe('the tables of the views', () => {
 
 /**
  * The Svelte files a view module mounts, with every component they import,
- * read from the sources (#361): a component imported as `./X.svelte`.
+ * read from the sources (#361): a component imported by a relative path.
  */
 function componentsOf(module: string): string[] {
   const dir = 'src/client/views';

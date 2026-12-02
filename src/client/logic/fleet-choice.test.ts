@@ -184,6 +184,7 @@ describe('the time at the target', () => {
       holds: true,
       hold: '2',
       stayMost: 0,
+      stayHint: '',
       real: '',
     });
   });
@@ -200,11 +201,14 @@ describe('the time at the target', () => {
       holds: false,
       stay: '1',
       stayMost: 4,
+      // Beside the field (#558).
+      stayHint: 'höchstens 4 Stunden',
     });
     // At least one hour, also without the research.
     const bare = seen({ ...atExpedition, fm: 'expedition' });
     bare.R = { research: {}, rq: null };
     expect(choose(bare).stayMost).toBe(1);
+    expect(choose(bare).stayHint).toBe('höchstens 1 Stunde');
   });
 
   it('follows what was chosen and typed', () => {
