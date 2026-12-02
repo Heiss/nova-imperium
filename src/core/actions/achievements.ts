@@ -2,6 +2,9 @@
 import { type Attr, input, type None } from '../action-input.ts';
 
 export const actionInputs = {
-  claimAchievement: input<{ id: Attr }>(),
-  claimDailyReward: input<None>(),
+  claimAchievement: input<{ id: Attr }>({
+    kind: 'change',
+    journal: { id: 'keep' },
+  }),
+  claimDailyReward: input<None>({ kind: 'change', journal: {} }),
 };

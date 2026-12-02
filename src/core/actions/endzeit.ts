@@ -2,5 +2,8 @@
 import { input } from '../action-input.ts';
 
 export const actionInputs = {
-  endzeit: input<{ minutes: string | number }>(),
+  endzeit: input<{ minutes: string | number }>({
+    kind: 'change',
+    journal: { minutes: 'keep' },
+  }),
 };

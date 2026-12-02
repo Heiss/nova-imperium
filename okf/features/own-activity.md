@@ -174,8 +174,9 @@ are [Activity indicators](/features/activity-indicators.md).
   its class counts. „Spielaktionen“ are the actions that change something,
   plus the reads the player starts on purpose by a click; a read a view makes
   by itself does not count (the old [V] „reads count too“ is replaced). The
-  table is `ACTION_KIND` in `src/core/action-kind.ts`, typed
-  `Record<ActionName, ActionKind>`, so a new action without a class is a type
+  table is `ACTION_KIND` in `src/core/action-kind.ts`, made from what each
+  action declares in its feature next to its input (`input({ kind, journal })`
+  in `src/core/actions/`, #582 [V]), so a new action without a class is a type
   error, and `src/core/action-kind.test.ts` checks it against the declared
   actions. The classes: **change** (counted): every action not named below;
   **click** (counted, a deliberate read): `roundReport`, `roundRewind`,

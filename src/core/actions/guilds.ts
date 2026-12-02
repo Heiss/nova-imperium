@@ -9,10 +9,25 @@ interface GuildProfile {
 }
 
 export const actionInputs = {
-  createGuild: input<GuildProfile>(),
-  updateGuild: input<GuildProfile>(),
-  applyToGuild: input<{ id: Attr }>(),
-  reviewGuildApplication: input<{ uid: Attr; accept: boolean }>(),
-  leaveGuild: input<None>(),
-  manageGuildMember: input<{ uid: Attr; transfer: boolean; rank?: string }>(),
+  createGuild: input<GuildProfile>({
+    kind: 'change',
+    journal: { tag: 'length', name: 'length', description: 'length' },
+  }),
+  updateGuild: input<GuildProfile>({
+    kind: 'change',
+    journal: { tag: 'length', name: 'length', description: 'length' },
+  }),
+  applyToGuild: input<{ id: Attr }>({
+    kind: 'change',
+    journal: { id: 'keep' },
+  }),
+  reviewGuildApplication: input<{ uid: Attr; accept: boolean }>({
+    kind: 'change',
+    journal: { uid: 'seat', accept: 'keep' },
+  }),
+  leaveGuild: input<None>({ kind: 'change', journal: {} }),
+  manageGuildMember: input<{ uid: Attr; transfer: boolean; rank?: string }>({
+    kind: 'change',
+    journal: { uid: 'seat', transfer: 'keep', rank: 'keep' },
+  }),
 };
