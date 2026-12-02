@@ -95,7 +95,10 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
   * 2, texts (`ratchets/pattern-02-texts.txt`, 992 in 210 files): a string
     or template part with a German letter or a German function word
     (`der`, `die`, `und`, `nicht`, `ist`, `ein`, `mit`, …, lower case,
-    whole words) outside `*.de.ts`, `*-texts.ts` and `src/core/lexicon/`.
+    whole words) outside `*.de.ts`, `*-texts.ts`, `src/core/lexicon/` and
+    the migrations `src/server/db/migrations/`. **[E]** Migrations are
+    exempt like in pattern 8: they are frozen and match stored data as it
+    was written, e.g. the report titles of #578 (owner, 2026-12-02).
     A capitalised German word alone is not recognised. **[E]** The Svelte
     files count too (owner, 2026-12-01, #546 question 6): their texts,
     attribute values and the strings of their scripts, parsed with
