@@ -218,10 +218,10 @@ const playersOf: Build<'players'> = (context, account, view) => {
       found.id,
       {
         name: found.name,
+        ...(mainShown(found.id) && { mainPlanet: mainPlanetId(found) }),
         // What „Highscore zeigt“ lets through (#422, 175a to 177a, 182a):
         // the own points always, another's only while the highscore shows
         // something, Wirtschaft and Militär only with every category.
-        ...(mainShown(found.id) && { mainPlanet: mainPlanetId(found) }),
         ...(found.id === account.id || showHighscore
           ? { points: pts[found.id] ?? 0 }
           : {}),
