@@ -119,6 +119,15 @@ describe('the deletion of an account over the whole schema (#578)', () => {
     },
   );
 
+  it('says why of every declaration, in words', () => {
+    // The text is what a reader of the module learns of the deletion: a
+    // declaration with an empty one, or only a word, tells nothing.
+    const thin = [...declared().values()]
+      .filter((d) => d.why.trim().split(/\s+/).length < 2)
+      .map((d) => d.table);
+    expect(thin).toEqual([]);
+  });
+
   it('keeps the rows of the other player', () => {
     const { ctx, gone, stay } = world();
     deleteAccount(ctx, gone, 'secret1');
