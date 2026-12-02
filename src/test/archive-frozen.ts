@@ -1,8 +1,9 @@
 // The round archive as HTML before #118, bundle 7 (the admin), frozen for the
-// reference tests of the component RoundArchive (src/test/round-archive-
-// reference.test.ts) and of Options (options-reference.test.ts): archiveHTML()
-// and adminArchiveHTML() of logic/round-archive.ts with the HTML of the list,
-// the report and the history, as the logic left them. The rules of what a
+// reference tests of the component RoundArchive
+// (src/test/round-archive-reference.test.ts) and of Options
+// (options-reference.test.ts): archiveHTML() and adminArchiveHTML() of
+// logic/round-archive.ts with the HTML of the list, the report and the
+// history, as the logic left them. The rules of what a
 // setting differs by (`rulesDiff`) and the state stay in the logic.
 import {
   type HistoryEntry,
