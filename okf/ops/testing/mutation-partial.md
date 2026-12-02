@@ -6,6 +6,17 @@ description: 'A pull request mutates only what it changes: when the jobs start, 
 
 # Mutation runs of a pull request
 
+* **[E]** Since 2026-12-01 (owner, #627) a pull request runs **no**
+  mutation job: only the fast checks, the unit suite with coverage and the
+  E2E suite (and the image where its filter says so). Mutation runs only at
+  night on `main`, complete (`mutation.yml`); a missed floor opens or updates
+  the issue „Mutation floor missed on main“, which the loop fixes first the
+  next morning. This replaces the partial run of #309 and the complete run
+  for a change of the mutation configuration described below; the scripts
+  stay for local runs. **[V]** A pull request into a hotfix branch runs none
+  either; a push to `hotfix/**` keeps its complete run unless proven. The
+  rest of this page records the rules before #627.
+
 * **[E]** A pull request runs the mutation jobs only when it changes what
   they test (owner, 2026-11-13, #146): a file of the `mutate` globs of
   `stryker.config.json`, a test file, or one of `stryker.config.json`,

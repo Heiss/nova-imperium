@@ -54,6 +54,19 @@ their own.
 * **[E]** Kept up to date by Claude: a pull request that changes a rule or
   adds a catalog entry or a mission updates its article
   ([Release loop](/ops/loop.md)).
+* **[E]** The texts are rewritten for reading (owner, 2026-11-30, #545):
+  every article follows one structure, „Was ist das?“, „So funktioniert
+  es“ (the mechanic in prose, as the code does it), „Zusammenspiel“ (what
+  it affects and what affects it, with links) and „Zahlen“ (computed as
+  today), „Tipps“ only where it helps; the tone is loose, „du“, short
+  active sentences, no officialese, the grimdark names stay as names. The
+  loop rewrites by area in several pull requests; a merged pull request
+  confirms its texts [E]. A pull request that changes a mechanic (a rule, a
+  check, a formula, a connection between systems) changes its article and
+  every article whose „Zusammenspiel“ names it; a CI check reports a pull
+  request that changes a feature's rules or checks without its Lexicanum
+  page, and an exception carries the label `lexicon-unchanged` with a
+  reason. Not built yet.
 
 # Code
 

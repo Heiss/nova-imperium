@@ -172,7 +172,8 @@ async function exchangeFlow(
     .getByRole('button', { name: new RegExp(`^${anna}`) })
     .click();
   await expect(thread(other)).toContainText(first);
-  await expect(thread(other).getByText('neu')).toBeVisible();
+  // Exact: a random name can contain „neu“ (src/test/e2e-short-text.test.ts).
+  await expect(thread(other).getByText('neu', { exact: true })).toBeVisible();
   await expect(inboxTab(other)).toHaveText('Posteingang');
   expect(await violations(other)).toEqual([]);
 

@@ -19,7 +19,12 @@ import {
   populate,
   snapshot,
 } from '../../test/migrations.ts';
-import { BACKUPS_KEPT, openDatabase, verifyBackup } from './database.ts';
+import {
+  BACKUPS_KEPT,
+  openDatabase,
+  openExisting,
+  verifyBackup,
+} from './database.ts';
 import { MIGRATIONS, type Migration } from './schema.ts';
 
 const step = (n: number, sql: string): Migration => ({
@@ -314,4 +319,19 @@ describe('upgrade of real data with backup and restore', () => {
       }
     },
   );
+});
+
+describe('an existing database for the operator commands (#594)', () => {
+  it('is never created, and read-only unless asked to write', () => {
+    expect(() => openExisting(file, true)).toThrow();
+    expect(() => openExisting(file, false)).toThrow();
+    openDatabase(file, STEPS.slice(0, 1)).close();
+    const reading = openExisting(file, true);
+    expect(() => reading.exec('INSERT INTO a VALUES (9)')).toThrow(/readonly/);
+    reading.close();
+    const writing = openExisting(file, false);
+    writing.exec('INSERT INTO a VALUES (9)');
+    writing.close();
+    expect(rows(file)).toEqual([9]);
+  });
 });

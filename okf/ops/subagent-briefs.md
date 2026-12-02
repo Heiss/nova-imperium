@@ -13,6 +13,13 @@ brief, so the brief decides how well it works.
 * **[E]** Subagents run on Sonnet with high effort while the weekly limit of
   the larger model is used up; the main agent prepares each task so that
   this model can do it well (owner, 2026-11-18).
+* **[E]** Replaced on 2026-12-01 (owner): every building subagent runs on
+  Sonnet with high effort, always; the main agent (Opus) plans, supervises
+  the subagents and keeps the quality. Every pull request names in its
+  description the model and effort of the subagent that built it and
+  whether its issue is a `pilot-fog` one, so that the metrics of #612 can
+  tell the two experiments apart. If red runs, review findings or rework
+  per pull request rise against the weeks before, the owner turns it back.
 * **[E]** The main agent learns from the results, changes the next briefs
   and records the experience here (owner, 2026-11-18).
 
@@ -36,6 +43,9 @@ task. These parts were needed every time:
 6. **The rules that are easy to break,** stated every time (see below).
 7. **The report.** The fields the main agent needs: head commit, what was
    done, every [V], the checks with their results, open questions.
+8. **For a `pilot-fog` issue** ([Pilot "Map the fog"](/ops/fog-pilot.md)):
+   the part to build with its visible result, dependencies and acceptance,
+   and in the report every assumption that tipped, with its evidence.
 
 One brief holds one task on one branch. Two tasks in one brief worked only
 when the second built on the first.
