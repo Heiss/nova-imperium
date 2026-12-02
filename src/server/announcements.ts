@@ -20,8 +20,8 @@ const WORD = /[\p{L}\p{N}_]/u;
 const joins = (char: string | undefined): boolean =>
   char !== undefined && WORD.test(char);
 
-/** A letter with the marks that belong to it, or marks alone at the start. */
-const CLUSTER = /\P{M}\p{M}*|\p{M}+/gu;
+/** A letter with the marks that belong to it (marks with no letter before them belong to no name). */
+const CLUSTER = /\P{M}\p{M}*/gu;
 
 /**
  * `text` with every whole-word `name` replaced by „Gelöschter Spieler“ [V]:
@@ -39,14 +39,17 @@ export function withoutName(text: string, name: string): string {
     to: m.index + m[0].length,
     key: nameKey(m[0]),
   }));
-  let folded = '';
   const startsAt = new Map<number, number>();
   const endsAt = new Map<number, number>();
+  let length = 0;
   clusters.forEach((c, i) => {
-    if (c.key) startsAt.set(folded.length, i);
-    folded += c.key;
-    if (c.key) endsAt.set(folded.length, i);
+    // A cluster that folds to nothing (a hidden character) starts where the
+    // next one does, which takes the place in the map.
+    startsAt.set(length, i);
+    length += c.key.length;
+    if (c.key) endsAt.set(length, i);
   });
+  const folded = clusters.map((c) => c.key).join('');
   let out = '';
   let from = 0;
   for (
@@ -95,7 +98,6 @@ export function forgetNameInAnnouncements(db: Db, name: string): void {
     .all(ANNOUNCEMENT_TOPIC) as { row: number; body: string }[];
   const job = db.prepare('UPDATE push_jobs SET body = ? WHERE rowid = ?');
   for (const row of jobs) {
-    if (!mentions(row.body)) continue;
     const body = withoutName(row.body, name);
     if (body !== row.body) job.run(body, row.row);
   }

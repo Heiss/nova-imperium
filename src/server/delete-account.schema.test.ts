@@ -119,6 +119,27 @@ describe('the deletion of an account over the whole schema (#578)', () => {
     },
   );
 
+  it('declares the columns that hold a player, as pinned', () => {
+    // The columns a table holds a player in without a foreign key are what
+    // the schema-wide test seeds a marker in; one declaration lost leaves the
+    // column unchecked and nothing else notices, so the list is pinned by hand.
+    const HOLDS: Record<string, Record<string, string>> = {
+      audit_events: { actor: 'id', target: 'id' },
+      invitations: { email: 'email' },
+      last_targets: { owner: 'id' },
+      mail_queue: { recipient: 'email' },
+      reports: { body: 'participants' },
+      round_participants: { player: 'id', name: 'name' },
+      score_pass: { pass: 'id' },
+    };
+    const found = Object.fromEntries(
+      [...declared().values()]
+        .filter((d) => d.holds !== undefined)
+        .map((d) => [d.table, d.holds]),
+    );
+    expect(found).toEqual(HOLDS);
+  });
+
   it('names a known way for every declaration', () => {
     // The five ways are pinned by hand: a way a typo or a change turned into
     // another word would still run (a cascade by the foreign key deletes the

@@ -109,12 +109,16 @@ export function declarationsOf(
   return all;
 }
 
+/** The columns a step sets to NULL: only a `setNull` step declares any. */
+const columnsOf = (step: AccountDeletion): readonly string[] =>
+  (step as { columns?: readonly string[] }).columns ?? [];
+
 /** Throws for a table or column name of `step` that is none. */
 function checkNames(step: AccountDeletion, file: string): void {
   const names = [
     step.table,
     ...Object.keys(step.holds ?? {}),
-    ...(step.how === 'setNull' ? (step.columns ?? []) : []),
+    ...columnsOf(step),
   ];
   for (const one of names)
     if (!NAME.test(one))
@@ -134,9 +138,8 @@ export function runDeletion(
   for (const step of deletes)
     db.prepare(`DELETE FROM ${step.table} WHERE ${step.where}`).run(who);
   for (const step of steps)
-    if (step.how === 'setNull')
-      for (const column of step.columns ?? [])
-        db.prepare(
-          `UPDATE ${step.table} SET ${column} = NULL WHERE ${column} = ?`,
-        ).run(who.id);
+    for (const column of columnsOf(step))
+      db.prepare(
+        `UPDATE ${step.table} SET ${column} = NULL WHERE ${column} = ?`,
+      ).run(who.id);
 }

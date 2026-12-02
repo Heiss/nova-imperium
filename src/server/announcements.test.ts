@@ -59,6 +59,25 @@ describe('withoutName (#590)', () => {
     );
   });
 
+  it('reads letters with their marks, a hidden character, and a match inside a letter', () => {
+    // A letter and its combining mark are one: „É“ is „E“ and the acute.
+    expect(withoutName('Hallo E\u0301mile!', 'Émile')).toBe(
+      `Hallo ${DELETED_PLAYER}!`,
+    );
+    // A hidden character in or before the name goes with the name or stays
+    // before it, one after it stays after it.
+    expect(withoutName('An\u200Bna und Bert', 'Anna')).toBe(
+      `${DELETED_PLAYER} und Bert`,
+    );
+    expect(withoutName('\u200BAnna', 'Anna')).toBe(`\u200B${DELETED_PLAYER}`);
+    expect(withoutName('Anna\u200B und Bert', 'Anna')).toBe(
+      `${DELETED_PLAYER}\u200B und Bert`,
+    );
+    // The key of „ß“ is „SS“: a name that ends or starts inside it is no match.
+    expect(withoutName('ß ist ein Zeichen', 's')).toBe('ß ist ein Zeichen');
+    expect(withoutName('Straße', 'Stras')).toBe('Straße');
+  });
+
   it('replaces a match once when the name overlaps itself', () => {
     // „a-a“ stands twice in „a-a-a“, sharing the middle „a“: the second match
     // starts inside the replaced one and is left alone.
