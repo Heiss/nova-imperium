@@ -155,10 +155,10 @@ describe('problem reports', () => {
     const sweep = vi.spyOn(RateLimiter.prototype, 'sweep');
     const { app } = await player();
     app.sweep();
-    // The login limit, the limit of actions per account (#328), the three
-    // windows of the error log and the two of the reports of the content
-    // security policy (#623).
-    expect(sweep).toHaveBeenCalledTimes(7);
+    // The login limit, the limits of actions (#328) and of reads (#621) per
+    // account, the three windows of the error log and the two of the reports
+    // of the content security policy (#623).
+    expect(sweep).toHaveBeenCalledTimes(8);
     sweep.mockRestore();
   });
 

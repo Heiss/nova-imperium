@@ -50,7 +50,6 @@ describe('security headers', () => {
       '.webmanifest': 'application/manifest+json',
       '.woff2': 'font/woff2',
       '.txt': 'text/plain; charset=utf-8',
-      '.map': 'application/json; charset=utf-8',
     });
   });
   it('know a type for every kind of file of the client', () => {
