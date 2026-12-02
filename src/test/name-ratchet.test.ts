@@ -280,7 +280,6 @@ describe('the migrations and the names fixed from outside (owner, 2026-12-02)', 
         's',
         'sql',
         'to',
-        'toC',
       ].sort(),
     );
   });
