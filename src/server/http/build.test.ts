@@ -45,7 +45,9 @@ describe('the build check (#560)', () => {
   it('finds a call of another build stale, and none without a build', () => {
     expect(staleBuild('b1', request({ [BUILD_HEADER]: 'b1' }))).toBe(false);
     expect(staleBuild('b1', request({ [BUILD_HEADER]: 'b0' }))).toBe(true);
-    expect(staleBuild('b1', request({}))).toBe(true);
+    // A tab of before this deploy sends no header and has no way to recover:
+    // only another build id is stale ([V], review of #592).
+    expect(staleBuild('b1', request({}))).toBe(false);
     expect(staleBuild(null, request({}))).toBe(false);
     expect(BUILD_HEADER).toBe('x-nova-build');
   });
@@ -54,19 +56,47 @@ describe('the build check (#560)', () => {
     const { ctx, call } = await start({ build: 'b1' });
     addUser(ctx, 'Anna');
     const login = { name: 'Anna', password: 'secret1' };
-    for (const headers of [{}, { [BUILD_HEADER]: 'b0' }] as Record<
-      string,
-      string
-    >[]) {
-      const r = await call('POST', '/api/login', login, headers);
-      expect(r.status).toBe(409);
-      expect(r.json).toEqual({ error: STALE_TEXT, code: STALE_BUILD });
-    }
+    const r = await call('POST', '/api/login', login, {
+      [BUILD_HEADER]: 'b0',
+    });
+    expect(r.status).toBe(409);
+    expect(r.json).toEqual({ error: STALE_TEXT, code: STALE_BUILD });
     const ok = await call('POST', '/api/login', login, {
       [BUILD_HEADER]: 'b1',
     });
     expect(ok.status).toBe(200);
     expect(STALE_TEXT).toBe('Eine neue Version ist da.');
+  });
+
+  it('lets a call without the header pass: a tab of before the deploy, and a browser that reports on its own', async () => {
+    const { ctx, call } = await start({ build: 'b1' });
+    addUser(ctx, 'Anna');
+    const login = await call('POST', '/api/login', {
+      name: 'Anna',
+      password: 'secret1',
+    });
+    expect(login.status).toBe(200);
+    // The browser sends a report of the content security policy by itself,
+    // without the header of our client (#623): it is recorded, not a 409.
+    const report = await call(
+      'POST',
+      '/api/csp-report',
+      {
+        'csp-report': {
+          'document-uri': 'https://nova.example/',
+          'violated-directive': 'script-src-elem',
+          'blocked-uri': 'inline',
+        },
+      },
+      { 'user-agent': 'TestBrowser/1', origin: null },
+    );
+    expect(report).toMatchObject({ status: 200, json: { ok: true } });
+    expect(
+      ctx.db
+        .prepare("SELECT COUNT(*) FROM error_events WHERE action = 'csp'")
+        .pluck()
+        .get(),
+    ).toBe(1);
   });
 
   it('checks no /healthz, no unknown path and no foreign call first', async () => {

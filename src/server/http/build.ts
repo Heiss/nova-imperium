@@ -1,7 +1,10 @@
 // The build check (#560; owner, 2026-12-01): the client sends the id of its
 // build (`x-nova-build`, vite.config.ts) with every call; the server answers
-// a call to /api/* without the id of the build it serves with 409, and the
-// page loads again. It is a check of correctness, not of security: any
+// a call to /api/* that names another build than the served one with 409, and
+// the page loads again. A call without the header passes: a tab of before this
+// deploy sends none and could not recover from a 409, and a browser that
+// reports on its own (the content security policy, #623) sends none either
+// ([V], review of #592). It is a check of correctness, not of security: any
 // header can be forged. Without a build (tests, a server without dist) there
 // is nothing to check. /healthz is no /api/* path: the health check of
 // Docker sends no header.
@@ -28,8 +31,11 @@ export function readBuild(root: string): string | null {
   }
 }
 
-/** Whether a call to the API comes from another build than the served one. */
+/** Whether a call to the API names another build than the served one; none named is not stale. */
 export const staleBuild = (
   build: string | null,
   req: IncomingMessage,
-): boolean => build !== null && req.headers[BUILD_HEADER] !== build;
+): boolean => {
+  const sent = req.headers[BUILD_HEADER];
+  return build !== null && sent !== undefined && sent !== build;
+};
