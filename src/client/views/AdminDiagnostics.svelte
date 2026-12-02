@@ -55,6 +55,7 @@
     const form = event.currentTarget as HTMLFormElement;
     const values = Object.fromEntries(new FormData(form));
     if (window.confirm('Diesen Eingriff ausführen?')) return moderate(values);
+    return undefined;
   }
 </script>
 
