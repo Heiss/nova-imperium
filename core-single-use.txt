@@ -4,6 +4,7 @@ src/core/activity.ts
 src/core/battle.ts
 src/core/colony-limit.ts
 src/core/expedition-ships.ts
+src/core/feature-names.ts
 src/core/hold-texts.ts
 src/core/holding.ts
 src/core/jump-gate.ts
