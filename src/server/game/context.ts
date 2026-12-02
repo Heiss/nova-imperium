@@ -1,6 +1,7 @@
 // What the game logic needs from outside: the repositories with their unit of
 // work, the clock, chance and ids. Tests pass a fixed clock and a seeded
 // generator.
+import { noVault, type Vault } from '../data-key.ts';
 import { randomBytes } from 'node:crypto';
 import type { Rng } from '../../core/battle.ts';
 import type { Coords, Resources, Universe } from '../../core/types.ts';
@@ -19,13 +20,15 @@ export interface Ctx extends Repositories {
   now: () => number;
   rng: Rng;
   id: () => string;
+  /** Seals the secrets of the database (#620). */
+  vault: Vault;
 }
 
 const randomId = (): string => randomBytes(9).toString('base64url');
 
 export function createCtx(
   store: Store,
-  over: Partial<Pick<Ctx, 'now' | 'rng' | 'id'>> = {},
+  over: Partial<Pick<Ctx, 'now' | 'rng' | 'id' | 'vault'>> = {},
 ): Ctx {
   const ctx: Ctx = {
     ...store.repos,
@@ -34,6 +37,7 @@ export function createCtx(
     now: Date.now,
     rng: Math.random,
     id: randomId,
+    vault: noVault,
     ...over,
   };
   // The places and reports note what they commit for the journal of the round (#235).
