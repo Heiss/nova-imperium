@@ -56,15 +56,17 @@ einer runde (de-)aktivieren“.
 # Proposals
 
 * **[V]** The red mark for pending guild applications is not shown while
-  guilds are off (issue #191); it follows from the server sending no guild
-  data then.
+  guilds are off (issue #191); since #579 it follows from the switch of the
+  round in the client: the server keeps the guild data while guilds are off
+  [V].
 * **[V]** The menu entry is „Gilden“ (the issue says „Gilde“, the game has
   always named the entry „Gilden“); it is hidden on a desktop and under
   „Mehr“ on a phone. An address `?view=guilds` opens the overview instead,
   as the achievements do when both rewards are off.
-* **[V]** The checkbox stands in its own paragraph below the box
-  „Belohnungen für die neue Runde“, so the legend of the rewards stays
-  true (O14 d: stays as built, as recommended, without an owner answer).
+* **[V]** Since #579 the switch is a selection „An“/„Aus“ (live, also a
+  row of the universe settings), and the legend of the rewards reads
+  „Belohnungen“ (before: a checkbox in its own paragraph below the box
+  „Belohnungen für die neue Runde“, O14 d, as recommended).
 * **[V]** The warning reads „Eine neue Runde leert alle Gilden-Chats. Ohne
   Gilden werden alle Gilden mit Mitgliedern, Bewerbungen, Rängen und Chat
   gelöscht.“, in the same paragraph below the box; the box names it with
@@ -73,13 +75,15 @@ einer runde (de-)aktivieren“.
   (#169 D6), with guilds on as well.
 * **[V]** A new round without a guild choice (an older client) keeps the
   current one, as a reset without reward choices does; a choice that is
-  not yes or no is refused with „Bitte auswählen, ob Gilden in der neuen
-  Runde an sind.“ and changes nothing.
-* **[V]** The universe settings cannot change the switch: they take only
-  their own keys.
-* **[V]** Turning guilds on again starts the round without the old
-  guilds (they were deleted with the round that turned them off); players
-  found new ones.
+  not yes or no is refused with „Bitte auswählen, ob Gilden an sind.“
+  (before #579: „… in der neuen Runde an sind.“) and changes nothing [V].
+* **[V]** Since #579 the universe settings change the switch during the
+  round (before: only a new round set it).
+* **[V]** Since #579 switching guilds off during the round keeps the
+  guilds with members, ranks and chat, and turning them on again brings
+  them back; a new round with guilds off still deletes them, so players
+  found new ones. While they are off no guild event and no guild push is
+  written, also not by an attack or the deletion of an account (#597).
 
 # Rules as built
 
@@ -99,15 +103,16 @@ einer runde (de-)aktivieren“.
   `startRoundRules` stores it with the round, and `newRound` calls
   `guilds.deleteAll()` when it is off. The cascades of the schema delete
   the members, applications, ranks and rights with each guild.
-* `stateFor` sends `guilds: null` while off, and `round.guilds` always.
+* `stateFor` keeps the guild data while off since #579, and sends `round.guilds` always [V].
 * Client: `menu()` adds „Gilden“ only when `round.guilds`; `gameView`
   turns the guild view into the overview (the rule `guildsOn` of the view,
   #373); the Lexicanum page „Gilden“ (`rule-guilds`) is hidden by the same
   rule while guilds are off, a link to it is plain text (#404); `roundDialog` has the checkbox
   `round-guilds` with the warning `round-guilds-note`; `doReset` sends it.
-  `deleteAccountBox(round)` and `deleteAccountDialog(round)` in
-  `src/client/views/misc.ts` add the sentence about a led guild only when
-  `round.guilds`.
+  `deleteAccountBox(round, member)` and the dialog text in
+  `src/client/logic/delete-account.ts` add the sentence about a led guild
+  when `round.guilds` or the player is a member of a guild, as the server
+  dissolves the guild of a founder whatever the switch says (#597) [V].
 
 # Tests
 
@@ -116,10 +121,13 @@ einer runde (de-)aktivieren“.
   message; a round with guilds off deletes every guild, keeps the
   accounts and puts the choice into the audit entry; a round with guilds
   on keeps them; no choice keeps the current one; a wrong choice and a
-  non-admin are refused and change nothing; the universe settings cannot
-  switch it; every guild action refused for every player while off, also
+  non-admin are refused and change nothing; the universe settings switch
+  it live and keep every guild (#579) [V]; every guild action refused for every player while off, also
   with guild data present, and nothing changes; actions work again when
-  on; other actions still work; no guild data in the state while off.
+  on; other actions still work; the guild data stay in the state while off
+  since #579 [V]; `guild-switch-effects.test.ts`: no guild event and no
+  guild push while off, and a led guild is dissolved with the account
+  (#597) [V].
 * `src/server/db/repos/guilds.test.ts`: `deleteAll` with its cascades.
 * `src/client/views/index.test.ts`, `src/client/views/misc.test.ts`,
   `src/client/logic/menu-hints.test.ts`: no „Gilden“ in the menu and under
