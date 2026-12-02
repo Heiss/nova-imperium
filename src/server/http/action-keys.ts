@@ -9,16 +9,40 @@
 // kept: an answer, or a refusal of the game. A busy database, a server
 // error, a missing session and every other failure are forgotten, so a
 // resend runs again.
+// Stored (owner, 2026-12-01, #551): a final outcome is also written to the
+// table `action_keys` and kept there 10 minutes, so a restart between an
+// action and its repetition does not run it twice; the memory stays as a
+// cache in front of it. What the table keeps is only what a repeat needs
+// (review of #557): an answer whose body has nothing but `ok`, `msg`,
+// `error`, `code`, `recipients` and the mark of its `state`, or the message of a refusal
+// of the game. Never stored are an answer with a body of its own (an
+// invitation link, a page of messages, a report: what an action read or a
+// token), a cookie or a file, the refusals of the limit of actions and of
+// the brake, and an outcome above MAX_OUTCOME characters; those stay in
+// memory only, as before #551. At most KEYS_PER_PLAYER rows per player.
+// The answer of a game action is written inside the action's own
+// transaction (owner, 2026-12-01, #551): the run gets a `seal` and calls it
+// right before its commit, so the action and its key commit together or not
+// at all. A refusal rolls the action back; it is written after the run, as
+// before, and so is an outcome of a run that does not seal (an
+// invitation, which awaits its mail); a failure to write one of those is
+// logged and the answer goes out as it is. The admin writes seal like a
+// game action (owner, 2026-12-01, #551 Q3): their key commits with the
+// write and its audit entry (`audited`).
 import type { IncomingMessage } from 'node:http';
+import type { ActionKeyRows } from '../db/repos/action-keys.ts';
 import { GameError } from '../game/context.ts';
-import { ACTIONS_PER_MINUTE } from './action-limit.ts';
+import { ACTIONS_PER_MINUTE, LimitRefusal } from './action-limit.ts';
 import type { Reply } from './app.ts';
 
 /** The header of the key; Node gives header names in lower case. */
 const KEY_HEADER = 'idempotency-key';
 
-/** How long a key is kept after its run ended, in milliseconds (60 s, [V]). */
+/** How long a key is kept in memory after its run ended, in milliseconds (60 s, [V]). */
 export const KEPT_MS = 60_000;
+
+/** How long a key is kept in the database after its run ended (10 minutes, #551 [V]). */
+export const STORED_MS = 10 * 60_000;
 
 /**
  * The keys kept per player at most, the oldest finished one goes first
@@ -81,6 +105,13 @@ export function freshState(reply: Reply, state: () => unknown): Reply {
     : reply;
 }
 
+/**
+ * Writes the answer of a run to the table, called by the run inside its own
+ * transaction right before the commit (#551); a failure throws and rolls
+ * the action back.
+ */
+export type Seal = (reply: Reply) => void;
+
 export interface ActionKeys {
   /**
    * Runs `run` for the player's key once: a repeat of a kept key gets the
@@ -90,17 +121,132 @@ export interface ActionKeys {
   once(
     player: string,
     key: string | null,
-    run: () => Reply | Promise<Reply>,
+    run: (seal: Seal) => Reply | Promise<Reply>,
     fresh?: (reply: Reply) => Reply,
   ): Reply | Promise<Reply>;
   /** How many players and keys are kept now (for the tests of the memory). */
   size(): { players: number; keys: number };
+  /** Drops the stored keys past their time (the hourly sweep, #551). */
+  sweep(): void;
 }
 
-/** The kept keys of every player, with the clock. */
+/** The kept keys of every player, with the clock and the table. */
 interface Store {
   players: Map<string, Map<string, Kept>>;
   now: () => number;
+  stored?: ActionKeyRows;
+  log: (message: string) => void;
+}
+
+/** The route and the key of a kept key (`keyOf`: the path, a space, the key). */
+function split(routeKey: string): { route: string; key: string } {
+  const at = routeKey.lastIndexOf(' ');
+  return { route: routeKey.slice(0, at), key: routeKey.slice(at + 1) };
+}
+
+/** The fields of an answer the table keeps: the outcome of an action, never what it read (review of #557). */
+export const STORED_FIELDS: ReadonlySet<string> = new Set([
+  'ok',
+  'msg',
+  'state',
+  'error',
+  'code',
+  // How many players a server message reached: the outcome of the admin
+  // write „Servernachricht“, which a repeat must not send again (#551 Q3) [V].
+  'recipients',
+  // The new state of the check of a player the admin switched: the outcome of
+  // the admin write „Automatisierung prüfen“, which a repeat must not switch
+  // and audit again (#551 Q3, review of #557) [V].
+  'botCheck',
+]);
+
+/**
+ * The actions that change the game and answer `data`: it is part of their
+ * outcome, so the table keeps it (within MAX_OUTCOME; longer, the answer is
+ * kept without it, and a repeat still runs nothing twice). The other actions
+ * that answer `data` only read, and what they read is never stored (review of
+ * #557); `action-keys.answers.test.ts` makes every action with `data` take a
+ * side [V].
+ */
+export const KEEPS_DATA: readonly string[] = ['scan'];
+
+/** The longest outcome the table keeps, in characters ([V]). */
+export const MAX_OUTCOME = 2000;
+
+/** Whether the body of an answer has only the fields the table keeps (none is such a body too); `data` too for an action that keeps it. */
+const thin = (json: unknown, keepData = false): boolean =>
+  Object.keys(json ?? {}).every(
+    (k) => STORED_FIELDS.has(k) || (keepData && k === 'data'),
+  );
+
+/** The text of an outcome, or null above MAX_OUTCOME. */
+const sized = (text: string): string | null =>
+  text.length <= MAX_OUTCOME ? text : null;
+
+/**
+ * An outcome as the table stores it, or null for one it does not: a refusal
+ * of the limit or the brake, an answer with a body of its own, a cookie or a
+ * file. The empty `state` of a slim answer is stored as null, so the mark
+ * for `freshState` survives JSON. The `data` of an action that keeps it
+ * stays while it is short enough; else the answer is kept without it.
+ */
+function encode(o: Outcome): string | null {
+  if ('error' in o)
+    return o.error instanceof LimitRefusal
+      ? null
+      : sized(JSON.stringify({ refused: (o.error as Error).message }));
+  const { file, cookie, json, keepData, ...rest } = o.reply;
+  if (file || cookie || !thin(json, keepData)) return null;
+  const body = json as Record<string, unknown> | undefined;
+  const stored = (answer: Record<string, unknown> | undefined) => ({
+    ...rest,
+    json: answer && 'state' in answer ? { ...answer, state: null } : answer,
+  });
+  const whole = sized(JSON.stringify({ reply: stored(body) }));
+  if (whole !== null || !keepData || !body) return whole;
+  const without = { ...body };
+  delete without.data;
+  return sized(JSON.stringify({ reply: stored(without) }));
+}
+
+/** An outcome of the table, or null for a row that cannot be read. */
+function decode(text: string): Outcome | null {
+  try {
+    const o = JSON.parse(text) as { reply?: Reply; refused?: unknown };
+    if (typeof o.refused === 'string')
+      return { error: new GameError(o.refused) };
+    return o.reply && typeof o.reply === 'object' ? { reply: o.reply } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes a final outcome to the table, at most KEYS_PER_PLAYER rows per
+ * player. Best effort: the action has run and committed, so a failure here
+ * is logged and its answer goes out as it is (review of #557).
+ */
+function persist(s: Store, player: string, routeKey: string, o: Outcome): void {
+  const text = encode(o);
+  if (!s.stored || text === null) return;
+  const { route, key } = split(routeKey);
+  try {
+    s.stored.put(player, route, key, text, s.now(), KEYS_PER_PLAYER);
+  } catch (error) {
+    s.log(`Action key not stored: ${(error as Error).message}`);
+  }
+}
+
+/** The outcome the table keeps of a key after a restart, or null. */
+function storedOutcome(
+  s: Store,
+  player: string,
+  routeKey: string,
+): Outcome | null {
+  if (!s.stored) return null;
+  const { route, key } = split(routeKey);
+  const text = s.stored.get(player, route, key, s.now() - STORED_MS);
+  return text === null ? null : decode(text);
 }
 
 const inProgress = (kept: Kept): boolean => kept.outcome instanceof Promise;
@@ -142,9 +288,40 @@ function replay(
   return fresh(unwrap(outcome));
 }
 
-/** Keeps an outcome that is final. */
-function settle(store: Store, player: string, key: string, o: Outcome): void {
-  if (final(o)) keep(store, player, key, { at: store.now(), outcome: slim(o) });
+/**
+ * Keeps an outcome that is final, in memory and, unless the run sealed it
+ * inside its transaction, in the table.
+ */
+function settle(
+  s: Store,
+  player: string,
+  key: string,
+  o: Outcome,
+  sealed: boolean,
+): void {
+  if (!final(o)) return;
+  const kept = slim(o);
+  keep(s, player, key, { at: s.now(), outcome: kept });
+  if (!sealed) persist(s, player, key, kept);
+}
+
+/**
+ * The seal of a run: writes its answer as the table keeps it, inside the
+ * run's transaction; nothing for an answer the table does not keep.
+ */
+function sealOf(
+  s: Store,
+  player: string,
+  routeKey: string,
+  sealed: () => void,
+): Seal {
+  return (reply) => {
+    const text = encode(slim({ reply }));
+    if (!s.stored || text === null) return;
+    const { route, key } = split(routeKey);
+    s.stored.put(player, route, key, text, s.now(), KEYS_PER_PLAYER);
+    sealed();
+  };
 }
 
 /** The first run of a key: its outcome is kept when it is final. */
@@ -152,17 +329,19 @@ function first(
   store: Store,
   player: string,
   key: string,
-  run: () => Reply | Promise<Reply>,
+  run: (seal: Seal) => Reply | Promise<Reply>,
 ): Reply | Promise<Reply> {
+  let sealed = false;
   let result: Reply | Promise<Reply>;
   try {
-    result = run();
+    result = run(sealOf(store, player, key, () => (sealed = true)));
   } catch (error) {
-    settle(store, player, key, { error });
+    // A thrown run rolled back, its seal too.
+    settle(store, player, key, { error }, false);
     throw error;
   }
   if (!(result instanceof Promise)) {
-    settle(store, player, key, { reply: result });
+    settle(store, player, key, { reply: result }, sealed);
     return result;
   }
   // A run that awaits (the mail of an invitation): a repeat meanwhile waits
@@ -178,21 +357,36 @@ function first(
     if (final(o)) {
       kept.at = store.now();
       kept.outcome = slim(o);
+      if (!sealed) persist(store, player, key, kept.outcome);
     } else forget(store, player, key, kept);
     return unwrap(o);
   });
 }
 
-export function actionKeys(now: () => number): ActionKeys {
-  const store: Store = { players: new Map(), now };
+/**
+ * The keys of the players, in memory and, given the table, stored (#551).
+ * After a restart a key the memory no longer has is read from the table.
+ */
+export function actionKeys(
+  now: () => number,
+  stored?: ActionKeyRows,
+  log: (message: string) => void = () => {},
+): ActionKeys {
+  const store: Store = { players: new Map(), now, stored, log };
   return {
     once(player, key, run, fresh = (reply) => reply) {
-      if (key === null) return run();
+      // Without a key there is nothing to keep, and nothing to seal.
+      if (key === null) return run(() => {});
       sweep(store);
       const kept = store.players.get(player)?.get(key);
-      return kept
-        ? replay(kept.outcome, fresh)
-        : first(store, player, key, run);
+      if (kept) return replay(kept.outcome, fresh);
+      const found = storedOutcome(store, player, key);
+      if (!found) return first(store, player, key, run);
+      keep(store, player, key, { at: now(), outcome: found });
+      return replay(found, fresh);
+    },
+    sweep() {
+      store.stored?.purge(now() - STORED_MS);
     },
     size() {
       let keys = 0;
