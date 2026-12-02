@@ -10,8 +10,8 @@
 //                  one of no check and eslint-disable, wherever they stand
 //                  (SWITCHED_OFF below)
 //
-// Tests are not counted (`*.test.ts`, src/test/, test-helpers.ts, generated
-// files). A file with fewer escapes than on its base lowers its own limit
+// Tests are not counted (`*.test.ts`, src/test/, src/server/test-helpers.ts).
+// Generated files are ignored by git, so no change holds one. A file with fewer escapes than on its base lowers its own limit
 // once it is on main; a new file starts at none. A .svelte file is counted
 // whole, its scripts and the expressions of its markup (owner, 2026-12-01),
 // through the parser of Svelte.
@@ -32,15 +32,22 @@ export const ROOTS = ['src/client/', 'src/server/', 'src/core/'];
 /** The words of a switched-off check. */
 const SWITCHED_OFF = /@ts-(?:ignore|expect-error|nocheck)|eslint-disable/g;
 
-/** Whether a file of the repository is counted: code of the roots, no test. */
+/** The one helper of the tests in the roots. */
+const TEST_HELPERS = 'src/server/test-helpers.ts';
+
+/**
+ * Whether a file of the repository is counted: code of the roots, no test.
+ * No name makes a file exempt but the one of the test helper: a generated file
+ * is ignored by git and never part of a change, and a committed file renamed to
+ * `*.gen.ts` is code like any other (#591, review).
+ */
 export function counted(file: string): boolean {
   return (
     ROOTS.some((root) => file.startsWith(root)) &&
     (file.endsWith('.ts') || file.endsWith('.svelte')) &&
     !file.endsWith('.test.ts') &&
-    !file.endsWith('.gen.ts') &&
     !file.startsWith('src/test/') &&
-    !file.endsWith('/test-helpers.ts')
+    file !== TEST_HELPERS
   );
 }
 
