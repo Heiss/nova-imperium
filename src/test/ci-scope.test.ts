@@ -10,8 +10,11 @@ import {
   changedFiles,
   cruise,
   dependentsOf,
+  e2eParts,
+  e2ePartFiles,
   e2eSpecs,
   matches,
+  SMALL_SELECTION,
   reaching,
   type Scope,
   trackedFiles,
@@ -145,6 +148,43 @@ describe('the selection of the E2E specs', () => {
   });
 });
 
+describe('the parts of the E2E jobs of a selection (#655)', () => {
+  const names = Array.from(
+    { length: 40 },
+    (_unused, index) => `e2e/s${index}.spec.ts`,
+  );
+  const plan = { parts: 4, files: {} as Record<string, number> };
+  const picked = (count: number) => ({
+    complete: false as const,
+    files: names.slice(0, count),
+  });
+
+  it('gives the smoke set and a few specs one job, a larger selection and everything the four parts of the whole suite', () => {
+    expect(e2eParts(picked(5))).toBe(1);
+    expect(e2eParts(picked(SMALL_SELECTION))).toBe(1);
+    expect(e2eParts(picked(SMALL_SELECTION + 1))).toBe(4);
+    expect(e2eParts({ complete: true, reason: 'x' })).toBe(4);
+  });
+
+  it('shares a selection out so that every spec runs in exactly one part, and everything runs all specs', () => {
+    for (const selection of [
+      picked(20),
+      { complete: true as const, reason: 'x' },
+    ]) {
+      const parts = [1, 2, 3, 4].map((part) =>
+        e2ePartFiles(selection, names, plan, part, 4),
+      );
+      const together = parts.flat();
+      const expected = selection.complete ? names : selection.files;
+      expect([...together].sort()).toEqual([...expected].sort());
+      expect(new Set(together).size).toBe(together.length);
+    }
+    expect(e2ePartFiles(picked(5), names, plan, 1, 1)).toEqual(
+      names.slice(0, 5),
+    );
+  });
+});
+
 describe('the tables reach everything', () => {
   it('give every E2E spec an area or a place in the smoke set, and name only specs that exist', () => {
     const claimed = [
@@ -269,21 +309,28 @@ describe('every unit test is reached by a rule', () => {
 });
 
 describe('the workflow uses the selection (#655)', () => {
-  const ciTime = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const workflowText = readFileSync('.github/workflows/ci.yml', 'utf8');
 
   it('runs the selected unit tests and the selected E2E specs in a pull request, the whole suite when the scope is full', () => {
-    expect(ciTime).toContain('node scripts/ci-scope.ts unit "$BASE"');
-    expect(ciTime).toContain('node scripts/ci-scope.ts e2e "$BASE"');
+    expect(workflowText).toContain('node scripts/ci-scope.ts unit "$BASE"');
     // The parts of the whole suite run only for the scope "full", the one
     // job of the selection only for "selected".
-    expect(ciTime).toMatch(
+    expect(workflowText).toMatch(
       /e2e-part:[\s\S]*?needs\.changes\.outputs\.scope == 'full'/,
     );
-    expect(ciTime).toMatch(
+    expect(workflowText).toMatch(
       /e2e-selected:[\s\S]*?needs\.changes\.outputs\.scope == 'selected'/,
     );
+    // The selection is shared out over the parallel jobs of the plan.
+    expect(workflowText).toContain(
+      'node scripts/ci-scope.ts e2e-parts "$BASE"',
+    );
+    expect(workflowText).toContain('e2e-part "$BASE" "$PART" "$PARTS"');
+    expect(workflowText).toMatch(
+      /e2e-selected:[\s\S]*?matrix:\s+part: \$\{\{ fromJSON\(needs\.e2e-plan\.outputs\.parts\) \}\}/,
+    );
     // The coverage of the whole suite stays where the whole suite runs.
-    expect(ciTime).toMatch(
+    expect(workflowText).toMatch(
       /- run: pnpm test:coverage\n\s+if: needs\.changes\.outputs\.scope != 'selected'/,
     );
   });

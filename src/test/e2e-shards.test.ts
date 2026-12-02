@@ -185,7 +185,7 @@ describe('the parts of the E2E suite (#372)', () => {
     );
     expect(CI).toContain('node scripts/e2e-shards.ts files "$PART"');
     expect(CI).toMatch(
-      /\n {2}e2e:\n {4}name: E2E tests \(browser\)\n {4}needs: \[changes, e2e-part, e2e-selected\]\n/,
+      /\n {2}e2e:\n {4}name: E2E tests \(browser\)\n {4}needs: \[changes, e2e-part, e2e-plan, e2e-selected\]\n/,
     );
     expect(existsSync(PLAN_FILE)).toBe(true);
   });

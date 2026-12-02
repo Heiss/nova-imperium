@@ -597,11 +597,43 @@ jobs:
   # changes touch, in one job (scripts/ci-scope.ts, e2e/areas.json, owner,
   # 2026-12-02, #655); the whole suite runs in the parts above at night, on
   # a push and into a hotfix branch.
-  e2e-selected:
-    name: E2E tests (smoke and touched areas)
+  # How many parallel jobs the selection gets: one for the smoke set and a
+  # few specs, the four parts of the whole suite for a larger selection, so
+  # a big selection is no slower than the old parts (scripts/ci-scope.ts).
+  e2e-plan:
+    name: E2E plan of this change
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == '' && needs.changes.outputs.scope == 'selected'
     runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Two commits: HEAD^1 is the base of a pull request.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          parts=$(node scripts/ci-scope.ts e2e-parts "$BASE") || parts='[1,2,3,4]'
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+          echo "E2E parts: $parts"
+
+  e2e-selected:
+    name: E2E tests (smoke and touched areas, part ${{ matrix.part }})
+    needs: [changes, e2e-plan]
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == '' && needs.changes.outputs.scope == 'selected'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.e2e-plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -616,46 +648,47 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
-      - name: The spec files of this change
+      - name: The spec files of this part
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
         run: |
-          specs=$(node scripts/ci-scope.ts e2e "$BASE") || specs=ALL
-          if [ -z "$specs" ]; then specs=ALL; fi
-          if [ "$specs" = ALL ]; then
-            files=()
-          else
-            mapfile -t files <<< "$specs"
-            printf '%s\n' "${files[@]}"
+          mapfile -t files < <(node scripts/ci-scope.ts e2e-part "$BASE" "$PART" "$PARTS")
+          if [ "${#files[@]}" -eq 0 ] || [ -z "${files[0]}" ]; then
+            echo "Part $PART of $PARTS has no spec file of this change."
+            exit 0
           fi
+          printf '%s\n' "${files[@]}"
           pnpm test:e2e "${files[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report-selected
+          name: playwright-report-selected-${{ matrix.part }}
           path: playwright-report
           retention-days: 7
 
   e2e:
     name: E2E tests (browser)
-    needs: [changes, e2e-part, e2e-selected]
+    needs: [changes, e2e-part, e2e-plan, e2e-selected]
     if: always() && needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == ''
     runs-on: ubuntu-latest
     steps:
       - name: Every part succeeded
         env:
           PARTS: ${{ needs.e2e-part.result }}
+          PLAN: ${{ needs.e2e-plan.result }}
           SELECTED: ${{ needs.e2e-selected.result }}
           SCOPE: ${{ needs.changes.outputs.scope }}
         run: |
           # The parts run the whole suite, the one job the selection of a
           # pull request; the other is skipped, never both.
           if [ "$SCOPE" = selected ]; then
-            if [ "$SELECTED" != "success" ] || [ "$PARTS" != "skipped" ]; then
-              echo "::error::The E2E tests of this change did not succeed (selected: $SELECTED, parts: $PARTS); the report is the artifact playwright-report-selected."
+            if [ "$PLAN" != "success" ] || [ "$SELECTED" != "success" ] || [ "$PARTS" != "skipped" ]; then
+              echo "::error::The E2E tests of this change did not succeed (plan: $PLAN, selected: $SELECTED, parts: $PARTS); the report is the artifact playwright-report-selected-<N>."
               exit 1
             fi
-          elif [ "$PARTS" != "success" ] || [ "$SELECTED" != "skipped" ]; then
+          elif [ "$PARTS" != "success" ] || [ "$SELECTED" != "skipped" ] || [ "$PLAN" != "skipped" ]; then
             echo "::error::A part of the E2E suite did not succeed (parts: $PARTS, selected: $SELECTED); its report is the artifact playwright-report-part-<N>."
             exit 1
           fi

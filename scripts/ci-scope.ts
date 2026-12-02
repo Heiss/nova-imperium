@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runCli } from './cli.ts';
+import { PARTS, partOf, type Plan, PLAN_FILE } from './e2e-shards.ts';
 
 /** The tables of ci-scope.json. */
 export interface Scope {
@@ -155,6 +156,39 @@ export function e2eSpecs(
   };
 }
 
+/** A selection of at most this many specs runs in one job; a larger one in the parts of the whole suite [V]. */
+export const SMALL_SELECTION = 8;
+
+/**
+ * How many parallel E2E jobs a selection gets: one for the smoke set and a
+ * few specs, the parts of the whole suite (PARTS) for a larger one and for
+ * everything, so a big selection is no slower than the old four parts.
+ */
+export function e2eParts(selection: Selection): number {
+  return !selection.complete && selection.files.length <= SMALL_SELECTION
+    ? 1
+    : PARTS;
+}
+
+/**
+ * The specs of part <part> of <parts>: the selection shared out by the plan
+ * of the whole suite (e2e/shards.json, the measured time of every spec; a
+ * spec the plan does not know goes to the part its name hashes to), or all
+ * of it when there is one part.
+ */
+export function e2ePartFiles(
+  selection: Selection,
+  specs: readonly string[],
+  plan: Plan,
+  part: number,
+  parts: number,
+): string[] {
+  const chosen = selection.complete ? [...specs] : selection.files;
+  return parts <= 1
+    ? chosen
+    : chosen.filter((spec) => partOf(spec, plan) === part);
+}
+
 /** The tables, read from the repository. */
 export function readTables(root = '.'): { scope: Scope; areas: Areas } {
   const read = <T>(file: string): T =>
@@ -206,14 +240,18 @@ export function cruise(): Cruise {
 }
 
 function main(): number {
-  const [what, base] = process.argv.slice(2);
-  if (what !== 'unit' && what !== 'e2e') {
-    console.error('Usage: ci-scope.ts unit|e2e [<base>]');
+  const [what, base, part, parts] = process.argv.slice(2);
+  const kinds = ['unit', 'e2e', 'e2e-parts', 'e2e-part'];
+  if (!what || !kinds.includes(what)) {
+    console.error(
+      'Usage: ci-scope.ts unit|e2e|e2e-parts [<base>] | e2e-part <base> <part> <parts>',
+    );
     return 1;
   }
   const { scope, areas } = readTables();
   const changed = changedFiles(base);
   const files = trackedFiles();
+  const specs = files.filter((file) => file.endsWith('.spec.ts'));
   const selection =
     what === 'unit'
       ? changed === null
@@ -224,11 +262,27 @@ function main(): number {
             dependentsOf(cruise()),
             files.filter((file) => isTest(file) && file.startsWith('src/')),
           )
-      : e2eSpecs(
-          changed,
-          areas,
-          files.filter((file) => file.endsWith('.spec.ts')),
-        );
+      : e2eSpecs(changed, areas, specs);
+  if (what === 'e2e-parts') {
+    console.log(
+      JSON.stringify(
+        Array.from(
+          { length: e2eParts(selection) },
+          (_unused, index) => index + 1,
+        ),
+      ),
+    );
+    return 0;
+  }
+  if (what === 'e2e-part') {
+    const plan = JSON.parse(readFileSync(PLAN_FILE, 'utf8')) as Plan;
+    console.log(
+      e2ePartFiles(selection, specs, plan, Number(part), Number(parts)).join(
+        '\n',
+      ),
+    );
+    return 0;
+  }
   if (selection.complete) {
     console.error(`Everything runs: ${selection.reason}.`);
     console.log('ALL');
