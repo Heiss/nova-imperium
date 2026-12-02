@@ -73,11 +73,34 @@ function filesOf(dir: string, under = ''): string[] {
 /** The gzip size of every script and style below `dir`, by its name without the hash. */
 export function measureBundle(dir: string): Record<string, number> {
   const sizes: Record<string, number> = {};
-  for (const file of filesOf(dir).sort())
-    sizes[chunkName(file)] = gzipSync(
-      readFileSync(path.join(dir, file)),
-    ).length;
+  const seen = new Map<string, string>();
+  for (const file of filesOf(dir).sort()) {
+    const name = chunkName(file);
+    // Two files with one name would hide one of them from the budget.
+    const other = seen.get(name);
+    if (other)
+      throw new Error(
+        `Two files of the build are called ${name}: ${other}, ${file}.`,
+      );
+    seen.set(name, file);
+    sizes[name] = gzipSync(readFileSync(path.join(dir, file))).length;
+  }
   return sizes;
+}
+
+/** The state costs below their budget: the counts are exact, so any drop fails (review of #652). */
+export function stateLoose(
+  measured: Readonly<Record<'plain' | 'shown' | 'heavy', StateCost>>,
+  budget: Budgets['state'],
+): string[] {
+  const out: string[] = [];
+  for (const kind of ['plain', 'shown', 'heavy'] as const)
+    for (const key of ['prepares', 'statements', 'settles'] as const)
+      if (measured[kind][key] < budget[kind][key])
+        out.push(
+          `state.${kind}.${key}: ${measured[kind][key]}, below its budget of ${budget[kind][key]}: copy the numbers state-budget.test.ts logs into ${BUDGET_FILE}.`,
+        );
+  return out;
 }
 
 /** The files of the build above their budget or without one. */
@@ -95,6 +118,12 @@ export function bundleFailures(
     else if (size > Math.floor(most * (1 + TOLERANCE)))
       out.push(
         `${file}: ${size} bytes gzip, above its budget of ${most} (+2 %).`,
+      );
+    // A budget only falls, like a ratchet: one far above the build must be
+    // lowered, or it would let the file grow back unseen (review of #652).
+    else if (size < Math.ceil(most * (1 - TOLERANCE)))
+      out.push(
+        `${file}: ${size} bytes gzip, below its budget of ${most} by more than 2 %: lower it with \`node scripts/budgets.ts measure\`.`,
       );
   }
   return out;

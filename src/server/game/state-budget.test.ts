@@ -9,7 +9,11 @@
 // 10 with 200 chat messages, 5 fleets of every player in flight to the next
 // one, 50 reports of the first player and 100 private messages of his.
 import { describe, expect, it, vi } from 'vitest';
-import { readBudgets, type StateCost } from '../../../scripts/budgets.ts';
+import {
+  readBudgets,
+  type StateCost,
+  stateLoose,
+} from '../../../scripts/budgets.ts';
 import type { Fleet } from '../../core/types.ts';
 import type { User } from '../db/repos/players.ts';
 import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
@@ -176,6 +180,9 @@ describe('the budget of a state build (#555)', () => {
     expect(heavy.prepares).toBeLessThanOrEqual(budget.heavy.prepares);
     expect(heavy.statements).toBeLessThanOrEqual(budget.heavy.statements);
     expect(heavy.settles).toBeLessThanOrEqual(budget.heavy.settles);
+    // A budget that is too loose fails like one that is too tight: the counts
+    // are exact (review of #652).
+    expect(stateLoose({ plain, shown, heavy }, budget)).toEqual([]);
     // A shown system costs more than none, the heavier universe more again.
     expect(shown.statements).toBeGreaterThan(plain.statements);
     expect(heavy.statements).toBeGreaterThan(shown.statements);

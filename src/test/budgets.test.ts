@@ -11,6 +11,7 @@ import {
   chunkName,
   measureBundle,
   OWNER_LABEL,
+  stateLoose,
   ratchetFailure,
   raises,
   readBudgets,
@@ -69,13 +70,51 @@ describe('the bundle against its budget (#555)', () => {
 
   it('fails a file above its budget by more than 2 %, and one without a budget', () => {
     const budget = { 'app.js': 1000, 'b.js': 100 };
-    expect(bundleFailures({ 'app.js': 1020, 'b.js': 50 }, budget)).toEqual([]);
+    expect(bundleFailures({ 'app.js': 1020, 'b.js': 99 }, budget)).toEqual([]);
     expect(bundleFailures({ 'app.js': 1021 }, budget)).toEqual([
       'app.js: 1021 bytes gzip, above its budget of 1000 (+2 %).',
     ]);
     expect(bundleFailures({ 'c.js': 5 }, budget)).toEqual([
       'c.js: 5 bytes gzip and no budget; add it to budgets.json.',
     ]);
+  });
+});
+
+describe('a budget that is too loose fails like one that is too tight (review of #652)', () => {
+  it('fails a file of the bundle below its budget by more than 2 %, and says how to lower it', () => {
+    expect(bundleFailures({ 'app.js': 979 }, { 'app.js': 1000 })).toEqual([
+      'app.js: 979 bytes gzip, below its budget of 1000 by more than 2 %: lower it with `node scripts/budgets.ts measure`.',
+    ]);
+    // Within the 2 % on either side: no failure.
+    expect(bundleFailures({ 'app.js': 980 }, { 'app.js': 1000 })).toEqual([]);
+    expect(bundleFailures({ 'app.js': 1020 }, { 'app.js': 1000 })).toEqual([]);
+    expect(bundleFailures({ 'app.js': 1021 }, { 'app.js': 1000 })).toEqual([
+      'app.js: 1021 bytes gzip, above its budget of 1000 (+2 %).',
+    ]);
+  });
+
+  it('fails a state cost below its budget by any amount: the counts are exact', () => {
+    const measured = { plain: cost(10), shown: cost(20), heavy: cost(30) };
+    expect(stateLoose(measured, budgets().state)).toEqual([]);
+    expect(
+      stateLoose(
+        { ...measured, shown: { prepares: 20, statements: 19, settles: 20 } },
+        budgets().state,
+      ),
+    ).toEqual([
+      'state.shown.statements: 19, below its budget of 20: copy the numbers state-budget.test.ts logs into budgets.json.',
+    ]);
+  });
+
+  it('fails two files of the build that have one name once the hash is gone', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'budgets-'));
+    made.push(dir);
+    mkdirSync(path.join(dir, 'assets'));
+    writeFileSync(path.join(dir, 'assets/A-aaaaaaaa.js'), 'a');
+    writeFileSync(path.join(dir, 'assets/A-bbbbbbbb.js'), 'b');
+    expect(() => measureBundle(dir)).toThrow(
+      'Two files of the build are called assets/A.js: assets/A-aaaaaaaa.js, assets/A-bbbbbbbb.js.',
+    );
   });
 });
 
