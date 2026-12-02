@@ -14,6 +14,7 @@ import {
   optionsSection,
   registerByMail,
   uniqueName,
+  wallClock,
   watch,
 } from './helpers.ts';
 import { E2E_MAILBOX, E2E_MAIL_URL } from './env.ts';
@@ -199,9 +200,9 @@ test.describe('accounts by mail (#68)', () => {
     // src/server/totp.ts), so the server checks it in the same step: else
     // the code of the step before is two steps old when it arrives.
     const code = async (steps: number): Promise<string> => {
-      const left = (stepOf(Date.now()) + 1) * 30_000 - Date.now();
+      const left = (stepOf(wallClock()) + 1) * 30_000 - wallClock();
       if (left < 5_000) await new Promise((r) => setTimeout(r, left + 100));
-      return hotp(key, stepOf(Date.now()) + steps);
+      return hotp(key, stepOf(wallClock()) + steps);
     };
     await box.getByLabel('Code aus der Authenticator-App').fill('000000');
     await box.getByRole('button', { name: 'Einrichten' }).click();

@@ -2,6 +2,7 @@
 // shares, renaming, and the first colony.
 import { expect, test } from '@playwright/test';
 import {
+  browserClock,
   expectShownPlace,
   nav,
   register,
@@ -26,9 +27,7 @@ test.describe('playing', () => {
     const deadline = Number(
       await page.locator('#view .cd').getAttribute('data-end'),
     );
-    await page.clock.fastForward(
-      deadline - (await page.evaluate(() => Date.now())) + 3000,
-    );
+    await page.clock.fastForward(deadline - (await browserClock(page)) + 3000);
     await expect(page.locator('[data-act=build][data-k=metal]')).toBeEnabled();
     await expect(page.locator('[data-act=cancelBuild]')).toHaveCount(0);
     const notice = page

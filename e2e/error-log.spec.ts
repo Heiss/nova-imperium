@@ -8,6 +8,7 @@ import {
   register,
   seed,
   uniqueName,
+  wallClock,
   watch,
 } from './helpers.ts';
 
@@ -189,9 +190,9 @@ test.describe('error log and problem reports (#126)', () => {
 
     // 7 calendar days: today and the six before.
     await expect(tab.getByLabel('Zeitraum von')).toHaveValue(
-      dateValue(Date.now(), 6),
+      dateValue(wallClock(), 6),
     );
-    await expect(tab.getByLabel('bis')).toHaveValue(dateValue(Date.now()));
+    await expect(tab.getByLabel('bis')).toHaveValue(dateValue(wallClock()));
     const files = await downloadZip(page, tab);
     expect(Object.keys(files).sort()).toEqual([
       'audit.jsonl',
