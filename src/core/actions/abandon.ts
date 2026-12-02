@@ -2,5 +2,8 @@
 import { type Attr, input } from '../action-input.ts';
 
 export const actionInputs = {
-  abandon: input<{ target: Attr; created: number; password: string }>(),
+  abandon: input<{ target: Attr; created: number; password: string }>({
+    kind: 'change',
+    journal: { target: 'keep', created: 'keep' },
+  }),
 };
