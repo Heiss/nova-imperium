@@ -150,7 +150,7 @@ describe('server', () => {
     ctx.db
       .prepare(
         `INSERT INTO fleets VALUES ('f1', 'u_Anna', 'p1', 1, 1, 1, 'p2', 1, 1, 2,
-          'transport', 0, 0, 0, 0, 1, 2, 'out', 0, 0, 0, 0, NULL, NULL)`,
+          'transport', 0, 0, 0, 0, 1, 2, 'out', 0, 0, 0, 0, NULL, NULL, 0)`,
       )
       .run();
     const broken = {
@@ -189,7 +189,7 @@ describe('background jobs', () => {
     ctx.db
       .prepare(
         `INSERT INTO fleets VALUES ('f1', 'u_Anna', 'p1', 1, 1, 1, 'p2', 1, 1, 2,
-          'transport', 0, 0, 0, 0, 1, 2, ?, 0, 0, 0, 0, NULL, NULL)`,
+          'transport', 0, 0, 0, 0, 1, 2, ?, 0, 0, 0, 0, NULL, NULL, 0)`,
       )
       .run(state);
 
@@ -219,7 +219,7 @@ describe('background jobs', () => {
     });
     clockBeat(ctx, log, '26.11.21');
     const broken = new Error('no fleets');
-    vi.spyOn(ctx.fleets, 'due').mockImplementation(() => {
+    vi.spyOn(ctx.fleets, 'nextDue').mockImplementation(() => {
       throw broken;
     });
     clockBeat(ctx, log, null);
@@ -388,7 +388,8 @@ describe('background jobs', () => {
       log: (...args) => logs.push(args),
     });
     const ctx = s.ctx!;
-    const due = vi.spyOn(ctx.fleets, 'due');
+    // The tick reads the next due fleet (#556, 2).
+    const due = vi.spyOn(ctx.fleets, 'nextDue');
     const purge = vi.spyOn(ctx.players, 'purgeSessions');
     vi.advanceTimersByTime(999);
     expect(due).not.toHaveBeenCalled();

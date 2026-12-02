@@ -53,6 +53,44 @@ describe('fleets repository', () => {
     expect(ctx.db.prepare('SELECT recalled FROM fleets').pluck().get()).toBe(1);
   });
 
+  it('orders the fleets of the same second: return, hold, arrival, then the start, then the sequence number (#556, 3)', () => {
+    const ctx = testCtx();
+    addUser(ctx, 'Anna');
+    // All due at 50; the ids sort against the expected order.
+    ctx.fleets.save(fleet({ id: 'a', arr: 50, ret: 90, dep: 9 }));
+    ctx.fleets.save(fleet({ id: 'b', arr: 50, ret: 90, dep: 5 }));
+    ctx.fleets.save(fleet({ id: 'z', arr: 50, ret: 90, dep: 5 }));
+    ctx.fleets.save(fleet({ id: 'y', arr: 50, ret: 90, dep: 5 }));
+    ctx.fleets.save(
+      fleet({ id: 'c', arr: 30, hold: 20, state: 'hold', ret: 90, dep: 1 }),
+    );
+    ctx.fleets.save(fleet({ id: 'd', arr: 10, ret: 50, state: 'back' }));
+    // A later save of a fleet keeps its place among the written ones.
+    ctx.fleets.save(fleet({ id: 'b', arr: 50, ret: 91, dep: 5 }));
+    expect(ctx.fleets.due(50).map((f) => f.id)).toEqual([
+      'd',
+      'c',
+      'b',
+      'z',
+      'y',
+      'a',
+    ]);
+    // The sequence number is a column of its own (owner, 2026-12-01).
+    expect(
+      ctx.db.prepare('SELECT id, seq FROM fleets ORDER BY seq').all(),
+    ).toEqual([
+      { id: 'a', seq: 1 },
+      { id: 'b', seq: 2 },
+      { id: 'z', seq: 3 },
+      { id: 'y', seq: 4 },
+      { id: 'c', seq: 5 },
+      { id: 'd', seq: 6 },
+    ]);
+    // The next due fleet but those passed over (#556, 2).
+    expect(ctx.fleets.nextDue(50, ['d', 'c'])?.id).toBe('b');
+    expect(ctx.fleets.nextDue(50, ['d', 'c', 'b', 'z', 'y', 'a'])).toBeNull();
+  });
+
   it('finds the due fleets in time order and counts them per player', () => {
     const ctx = testCtx();
     addUser(ctx, 'Anna');
@@ -63,9 +101,12 @@ describe('fleets repository', () => {
     );
     ctx.fleets.save(fleet({ id: 'f3', arr: 70, ret: 140, dep: 1 }));
     ctx.fleets.save(fleet({ id: 'f0', arr: 40, ret: 50, owner: 'u_Bert' }));
-    expect(ctx.fleets.due(60).map((f) => f.id)).toEqual(['f0', 'f2', 'f1']);
+    // At the same time a return before an arrival (#556, 3).
+    expect(ctx.fleets.due(60).map((f) => f.id)).toEqual(['f2', 'f0', 'f1']);
     expect(ctx.fleets.due(39).map((f) => f.id)).toEqual([]);
-    expect(ctx.fleets.due(40).map((f) => f.id)).toEqual(['f0', 'f2']);
+    expect(ctx.fleets.due(40).map((f) => f.id)).toEqual(['f2', 'f0']);
+    expect(ctx.fleets.nextDue(60, [])?.id).toBe('f2');
+    expect(ctx.fleets.nextDue(39, [])).toBeNull();
     expect(ctx.fleets.count('u_Anna')).toBe(3);
     expect(ctx.fleets.count('u_Bert')).toBe(1);
     expect(ctx.fleets.count('nobody')).toBe(0);
