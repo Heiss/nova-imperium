@@ -160,7 +160,7 @@ export function actionLimit(
         limit: READS_PER_MINUTE,
         windowSeconds: WINDOW_MS / 1000,
       });
-      fail(REFUSAL);
+      throw new LimitRefusal(REFUSAL);
     },
     brake(u, requestId, type) {
       if (!countsAsPlayAction(type)) return;

@@ -341,7 +341,7 @@ describe('the stored keys (#551)', () => {
   it('keeps a final answer in the table, and a new server answers its repeat without running', () => {
     const s = stored();
     const run = vi.fn(() => ({ json: { ok: true, state: { big: 1 } } }));
-    s.boot().once('p', K, run);
+    void s.boot().once('p', K, run);
     expect([...s.rows.rows.keys()]).toEqual(['p|/api/action|k1']);
     // The state is not stored; its mark is, so a repeat gets the state of now.
     expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
@@ -373,8 +373,8 @@ describe('the stored keys (#551)', () => {
         throw new Error('kaputt');
       }),
     ).toThrow('kaputt');
-    s.boot().once('p', '/api/action k2', () => ({ status: 503 }));
-    s.boot().once('p', '/api/action k3', () => ({
+    void s.boot().once('p', '/api/action k2', () => ({ status: 503 }));
+    void s.boot().once('p', '/api/action k3', () => ({
       file: { type: 'application/zip', name: 'a.zip', body: new Uint8Array() },
     }));
     expect(s.rows.rows.size).toBe(0);
@@ -382,7 +382,7 @@ describe('the stored keys (#551)', () => {
 
   it('stores an answer without a state as it is', () => {
     const s = stored();
-    s.boot().once('p', K, () => ok(1));
+    void s.boot().once('p', K, () => ok(1));
     expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
       reply: { json: { ok: true, msg: 'm1' } },
     });
@@ -404,16 +404,16 @@ describe('the stored keys (#551)', () => {
 
   it('keeps a key per player and route, for its 10 minutes, and the sweep drops it after', () => {
     const s = stored();
-    s.boot().once('p', K, () => ok(1));
+    void s.boot().once('p', K, () => ok(1));
     const run = vi.fn(() => ok(2));
-    s.boot().once('q', K, run);
-    s.boot().once('p', '/api/admin/x k1', run);
+    void s.boot().once('q', K, run);
+    void s.boot().once('p', '/api/admin/x k1', run);
     expect(run).toHaveBeenCalledTimes(2);
     s.later(STORED_MS);
     expect(s.boot().once('p', K, run)).toEqual(ok(1));
     s.later(1);
     // A key of now stays through the sweep.
-    s.boot().once('r', K, () => ok(5));
+    void s.boot().once('r', K, () => ok(5));
     const keys = s.boot();
     keys.sweep();
     expect([...s.rows.rows.keys()]).toEqual(['r|/api/action|k1']);
@@ -447,13 +447,13 @@ describe('the stored keys (#551)', () => {
       },
       { json: { ok: true }, cookie: 'nova=1' },
     ];
-    answers.forEach((reply, i) =>
-      s.boot().once('p', `/api/action b${i}`, () => reply),
-    );
+    answers.forEach((reply, i) => {
+      void s.boot().once('p', `/api/action b${i}`, () => reply);
+    });
     expect(s.rows.rows.size).toBe(0);
     // A repeat in memory still gets the first answer, as before #551.
     const keys = s.boot();
-    keys.once('p', '/api/action m', () => answers[0]!);
+    void keys.once('p', '/api/action m', () => answers[0]!);
     const run = vi.fn(() => ok(9));
     expect(keys.once('p', '/api/action m', run)).toEqual(answers[0]);
     expect(run).not.toHaveBeenCalled();
@@ -474,8 +474,8 @@ describe('the stored keys (#551)', () => {
   it('stores the answer of an error with its code, and one without a body', () => {
     const s = stored();
     const busy: Reply = { status: 409, json: { error: 'Nein.', code: 'X' } };
-    s.boot().once('p', K, () => busy);
-    s.boot().once('p', '/api/action k2', () => ({ status: 204 }));
+    void s.boot().once('p', K, () => busy);
+    void s.boot().once('p', '/api/action k2', () => ({ status: 204 }));
     expect(s.rows.rows.size).toBe(2);
     const run = vi.fn(() => ok(9));
     expect(s.boot().once('p', K, run)).toEqual(busy);
@@ -489,21 +489,21 @@ describe('the stored keys (#551)', () => {
     const s = stored();
     const base = JSON.stringify({ reply: { json: { ok: true, msg: '' } } });
     const msg = 'x'.repeat(MAX_OUTCOME - base.length);
-    s.boot().once('p', K, () => ({ json: { ok: true, msg } }));
+    void s.boot().once('p', K, () => ({ json: { ok: true, msg } }));
     expect([...s.rows.rows.values()][0]!.outcome).toHaveLength(MAX_OUTCOME);
   });
 
   it('stores no outcome above MAX_OUTCOME characters, and caps the rows of a player', () => {
     const s = stored();
     const long = 'x'.repeat(MAX_OUTCOME);
-    s.boot().once('p', K, () => ({ json: { ok: true, msg: long } }));
+    void s.boot().once('p', K, () => ({ json: { ok: true, msg: long } }));
     expect(() =>
       s.boot().once('p', '/api/action k2', () => {
         throw new GameError(long);
       }),
     ).toThrow();
     expect(s.rows.rows.size).toBe(0);
-    s.boot().once('p', '/api/action k3', () => ok(3));
+    void s.boot().once('p', '/api/action k3', () => ok(3));
     expect(s.rows.maxes).toEqual([KEYS_PER_PLAYER]);
   });
 
@@ -539,7 +539,7 @@ describe('the stored keys (#551)', () => {
       return { json: { ok: true, msg: 'm1', state: { big: 1 } } };
     });
     const keys = s.boot();
-    keys.once('p', K, run);
+    void keys.once('p', K, run);
     expect(during).toBe(1);
     expect(s.rows.maxes).toEqual([KEYS_PER_PLAYER]);
     expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
@@ -561,7 +561,7 @@ describe('the stored keys (#551)', () => {
     });
     expect(() => s.boot().once('p', K, run)).toThrow('audit failed');
     expect(s.rows.rows.size).toBe(0);
-    s.boot().once('p', K, () => ok(2));
+    void s.boot().once('p', K, () => ok(2));
     expect(s.rows.rows.size).toBe(1);
   });
 
@@ -588,12 +588,12 @@ describe('the stored keys (#551)', () => {
   it('seals nothing it would not store, and a run without a key gets a seal that writes nothing', () => {
     const s = stored();
     const big = { json: { ok: true, msg: 'x'.repeat(MAX_OUTCOME) } };
-    s.boot().once('p', K, (seal) => {
+    void s.boot().once('p', K, (seal) => {
       seal(big);
       return big;
     });
     expect(s.rows.rows.size).toBe(0);
-    s.boot().once('p', null, (seal) => {
+    void s.boot().once('p', null, (seal) => {
       seal(ok(1));
       return ok(1);
     });
