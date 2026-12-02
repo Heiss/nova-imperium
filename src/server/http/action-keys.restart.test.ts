@@ -293,6 +293,8 @@ describe('a paid action that answers data over a restart (#551, review of #557)'
     const after = await scanServer(db, T0 + 5_000);
     const again = await scan(after, 'k-long');
     expect(again.status).toBe(200);
+    expect(again.json).toMatchObject({ ok: true });
+    expect(again.json).not.toHaveProperty('data');
     expect(promethium(after)).toBe(left);
   });
 });

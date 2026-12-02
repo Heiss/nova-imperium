@@ -354,6 +354,39 @@ describe('the stored keys (#551)', () => {
     expect(again).toEqual({ json: { ok: true, state: { now: 1 } } });
   });
 
+  it('keeps `data` only for an action that keeps it, and nothing else it was not told to', () => {
+    const s = stored();
+    const scan = { ok: true, msg: null, data: { scan: { flights: [1] } } };
+    void s.boot().once('p', '/api/action a', () => ({ json: scan }));
+    void s
+      .boot()
+      .once('p', '/api/action b', () => ({ json: scan, keepData: true }));
+    void s.boot().once('p', '/api/action c', () => ({
+      json: { ...scan, secret: 'x' },
+      keepData: true,
+    }));
+    // Only the second is a row, with its data and without the mark of the flag.
+    expect([...s.rows.rows.keys()]).toEqual(['p|/api/action|b']);
+    expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
+      reply: { json: scan },
+    });
+  });
+
+  it('keeps a long answer without its data when its action keeps data', () => {
+    const s = stored();
+    const long = {
+      ok: true,
+      msg: null,
+      data: { text: 'x'.repeat(MAX_OUTCOME) },
+    };
+    void s
+      .boot()
+      .once('p', '/api/action d', () => ({ json: long, keepData: true }));
+    expect(JSON.parse([...s.rows.rows.values()][0]!.outcome)).toEqual({
+      reply: { json: { ok: true, msg: null } },
+    });
+  });
+
   it('keeps a refusal of the game and throws it again on a new server', () => {
     const s = stored();
     const run = vi.fn((): Reply => {
