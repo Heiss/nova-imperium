@@ -13,6 +13,7 @@ import type { Invitation } from './db/repos/invitations.ts';
 import type { User } from './db/repos/players.ts';
 import { type Ctx, fail, int, str } from './game/context.ts';
 import { recordActivity } from './game/activity.ts';
+import { nameTaken } from './name-key.ts';
 import { ensureActive, suspension } from './game/moderation.ts';
 import { placePlanet } from './game/planets.ts';
 
@@ -121,7 +122,7 @@ function checkAccount(
 ): void {
   if (name.length < 2) fail('Der Name braucht mindestens 2 Zeichen.');
   validatePassword(pw, minimum);
-  if (ctx.players.byName(name)) fail('Der Name ist schon vergeben.');
+  if (nameTaken(ctx.players.all(), name)) fail('Der Name ist schon vergeben.');
 }
 
 export function validatePassword(pw: string, minimum: number): void {
