@@ -409,6 +409,19 @@ describe('multiple accounts', () => {
   });
 });
 
+describe('the pairs of byPair', () => {
+  it('keep two pairs apart whose ids run into the same text when joined without a separator', () => {
+    const contacts = [
+      { sender: 'ab', receiver: 'c', kind: 'attack', at: 1 },
+      { sender: 'a', receiver: 'bc', kind: 'attack', at: 2 },
+    ];
+    expect(byPair(contacts).map((pair) => pair.members)).toEqual([
+      ['ab', 'c'],
+      ['a', 'bc'],
+    ]);
+  });
+});
+
 describe('30 days', () => {
   it('after them the marks, contacts and refusals are gone, and the closed cases', () => {
     const ctx = world();
@@ -621,6 +634,34 @@ describe('the deletion of an account (#540, owner, 2026-12-02, option 4)', () =>
     expect(JSON.stringify(ctx.accountWatch.cases())).not.toContain('u_Bert');
     expect(JSON.stringify(audit(ctx))).not.toContain('u_Bert');
     expect(audit(ctx)).toHaveLength(1);
+  });
+
+  it('replaces the id in the members of the audit line and leaves the others', () => {
+    const ctx = world();
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {});
+    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
+    expect(audit(ctx)).toMatchObject([
+      { detail: { members: ['u_Anna', GONE] } },
+    ]);
+  });
+
+  it('leaves an audit line of a case without members as it was, and the other senders of a case', () => {
+    const ctx = world();
+    ctx.db
+      .prepare(
+        "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (1, NULL, 'system', 'accountCase', 'ok', NULL, ?)",
+      )
+      .run(JSON.stringify({ note: 'u_Bert' }));
+    const mine = { sender: 'u_Anna', kind: 'attack', at: NOON };
+    const his = { sender: 'u_Bert', kind: 'attack', at: NOON };
+    reportCase(ctx, 'multiple', ['u_Anna', 'u_Bert'], {
+      contacts: [mine, his, 5],
+    });
+    deleteAccount(ctx, ctx.players.get('u_Bert')!, 'secret1');
+    expect(audit(ctx)[0]).toMatchObject({ detail: { note: 'u_Bert' } });
+    expect(ctx.accountWatch.cases()[0]?.detail).toEqual({
+      contacts: [mine, { ...his, sender: GONE }, 5],
+    });
   });
 
   it('removes the id from an open case of three and leaves it open', () => {

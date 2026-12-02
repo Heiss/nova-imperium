@@ -251,7 +251,7 @@ export function forgetAccount(ctx: Ctx, id: string): void {
         "SELECT id, target, detail FROM audit_events WHERE action = 'accountCase' AND (target = ? OR detail LIKE ?)",
       )
       .all(id, `%${id}%`),
-    { id: 'number', target: 'string', detail: 'string' },
+    { id: 'number', target: 'string?', detail: 'string' },
   );
   const update = ctx.db.prepare(
     'UPDATE audit_events SET target = ?, detail = ? WHERE id = ?',
