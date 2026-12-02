@@ -489,6 +489,28 @@ function actionRoute(
   };
 }
 
+/** The state of the signed-in account, with the open parts of the views in the query. */
+function stateRoute(ctx: Ctx, read: (call: Call) => User): Handler {
+  return (call) => {
+    const query = new URL(call.req.url ?? '/', 'http://localhost').searchParams;
+    const user = read(call);
+    return {
+      json: stateFor(
+        ctx,
+        user,
+        query.get('planet'),
+        // The open conversation of the private messages (Q32).
+        pmOpenOf({
+          pm: query.get('pm') ?? undefined,
+          pmAfter: query.get('pmAfter') ?? undefined,
+        }),
+        // The system of the open Sternenkarte (151a).
+        query.get('galaxy'),
+      ),
+    };
+  };
+}
+
 /** The game and the admin functions; all need a session. */
 function gameRoutes(
   d: AppDeps,
@@ -504,25 +526,7 @@ function gameRoutes(
     return user;
   };
   return {
-    'GET /api/state': (call) => {
-      const query = new URL(call.req.url ?? '/', 'http://localhost')
-        .searchParams;
-      const user = read(call);
-      return {
-        json: stateFor(
-          ctx,
-          user,
-          query.get('planet'),
-          // The open conversation of the private messages (Q32).
-          pmOpenOf({
-            pm: query.get('pm') ?? undefined,
-            pmAfter: query.get('pmAfter') ?? undefined,
-          }),
-          // The system of the open Sternenkarte (151a).
-          query.get('galaxy'),
-        ),
-      };
-    },
+    'GET /api/state': stateRoute(ctx, read),
     'GET /api/news': (call) => {
       read(call);
       return { json: d.news ?? { version: null, versions: [] } };
@@ -530,14 +534,10 @@ function gameRoutes(
     // An interaction and an action are manual actions in the account (#229).
     // The play time of #232 has its own route (http/playtime.ts).
     ...Object.fromEntries([
-      route(
-        activity.sample,
-        (call) => sessionUserOf(ctx, call),
-        (_call, _input, user) => {
-          recordActivity(ctx, user, 'action');
-          return { ok: true };
-        },
-      ),
+      route(activity.sample, read, (_call, _input, user) => {
+        recordActivity(ctx, user, 'action');
+        return { ok: true };
+      }),
     ]),
     'POST /api/action': actionRoute(ctx, guard, actions, keys),
     ...adminRoutes(
@@ -619,6 +619,20 @@ async function invite(
   return { json: { ok: true, msg, link, mailed, state: stateFor(d.ctx, u) } };
 }
 
+/** The refusal of a request before its handler runs: from another site, or from a build gone stale (#560). */
+function refusedBeforeHandler(
+  d: AppDeps,
+  req: IncomingMessage,
+  route: string,
+  path: string,
+): { status: number; json: object } | null {
+  if (route !== CSP_REPORT_ROUTE && crossSite(req, d.cfg))
+    return { status: 403, json: { error: 'Anfrage abgelehnt.' } };
+  if (path.startsWith('/api/') && staleBuild(d.build ?? null, req))
+    return { status: 409, json: { error: STALE_TEXT, code: STALE_BUILD } };
+  return null;
+}
+
 async function handleApi(
   table: readonly [string, Handler][],
   d: AppDeps,
@@ -630,10 +644,8 @@ async function handleApi(
   const route = `${req.method} ${path}`;
   const handler = table.find(([registered]) => registered === route)?.[1];
   if (!handler) return json(res, 404, { error: 'Nicht gefunden.' });
-  if (route !== CSP_REPORT_ROUTE && crossSite(req, d.cfg))
-    return json(res, 403, { error: 'Anfrage abgelehnt.' });
-  if (path.startsWith('/api/') && staleBuild(d.build ?? null, req))
-    return json(res, 409, { error: STALE_TEXT, code: STALE_BUILD });
+  const no = refusedBeforeHandler(d, req, route, path);
+  if (no) return json(res, no.status, no.json);
   const body = req.method === 'POST' ? await readJson(req) : {};
   const reply = await handler({
     requestId,
