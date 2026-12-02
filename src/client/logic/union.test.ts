@@ -326,6 +326,13 @@ describe('the arrival of a fleet that joins (#466)', () => {
     expect(unionSpeed(3.75)).toBe('37,5 %');
     expect(unionSpeed(10)).toBe('100 %');
   });
+  it('escapes the words of a refusal like every text it writes into the page (#623)', () => {
+    expect(
+      unionArrivalLine({ refusal: '<img src=x onerror=alert(1)> & "q"' }),
+    ).toBe(
+      '<span class="bad">&lt;img src=x onerror=alert(1)&gt; &amp; &quot;q&quot;</span>',
+    );
+  });
   it('says the words of the server when the fleet is refused', () => {
     const early = unionJoin(s(), 'f1', 100_000 - slow - 1, fleet)!;
     expect(unionArrivalLine(early)).toBe(

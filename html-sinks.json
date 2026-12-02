@@ -1,0 +1,46 @@
+{
+  "src/client/features/fleet.ts": {
+    "sinks": ["innerHTML", "innerHTML"],
+    "why": "The target line and the figures beside the fleet form: planet and player names go through esc() in targetInfo; the rest are numbers from fmt()."
+  },
+  "src/client/features/passkeys.ts": {
+    "sinks": ["innerHTML"],
+    "why": "The list of the passkeys of the account: the id goes through esc(), the date through dt()."
+  },
+  "src/client/features/playtime.ts": {
+    "sinks": ["innerHTML"],
+    "why": "The box of the own activity: ownActivityHTML() takes numbers and dates only, every value goes through esc()."
+  },
+  "src/client/modal.ts": {
+    "sinks": ["innerHTML"],
+    "why": "The dialog of the page takes a string from its caller; every caller escapes the names it puts in (abandonDialog, missileForm, the rename dialog, the report form)."
+  },
+  "src/client/render.ts": {
+    "sinks": ["innerHTML", "innerHTML"],
+    "why": "A constant notice, and the string views of VIEWS, of which none is left (src/test/html-sinks.test.ts keeps VIEWS empty until a test renders a new one with hostile names)."
+  },
+  "src/client/views/Bell.svelte": {
+    "sinks": ["{@html TAB_GLYPHS.bell}"],
+    "why": "A constant icon of the game (SVG paths in views/index.ts), no text of a player."
+  },
+  "src/client/views/Guilds.svelte": {
+    "sinks": ["{@html page.profileHtml}"],
+    "why": "The guild profile as the server renders it with markdown-it (html off, images off, every link with rel=nofollow noopener noreferrer ugc, #623): src/server/game/profile-markdown.ts."
+  },
+  "src/client/views/MoreList.svelte": {
+    "sinks": ["{@html TAB_GLYPHS.chevron}"],
+    "why": "A constant icon of the game (SVG paths in views/index.ts), no text of a player."
+  },
+  "src/client/views/TabBar.svelte": {
+    "sinks": ["{@html TAB_GLYPHS[link.view]}", "{@html TAB_GLYPHS.more}"],
+    "why": "Constant icons of the game (SVG paths in views/index.ts), picked by the name of a view, no text of a player."
+  },
+  "src/client/views/lexicanum.ts": {
+    "sinks": ["innerHTML"],
+    "why": "A constant loading notice."
+  },
+  "src/client/views/vacation-lock.ts": {
+    "sinks": ["innerHTML", "innerHTML"],
+    "why": "A constant notice, and the lock screen of vacation mode: its boxes hold no text of a player (the messages are mounted as a component)."
+  }
+}
