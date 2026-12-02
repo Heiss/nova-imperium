@@ -8,6 +8,7 @@
 // server sends no game to such a player (src/server/game/state.ts).
 import { mount, unmount } from 'svelte';
 import { writable, type Writable } from 'svelte/store';
+import { inGuild } from '../logic/delete-account.ts';
 import { lockLeft, lockNote, locked } from '../logic/vacation.ts';
 import { client } from '../logic/state.svelte.ts';
 import type { GameState } from '../logic/types.ts';
@@ -45,7 +46,7 @@ export const lockHTML = (s: GameState, ui: Ui, now: number): string =>
  ${passwordBox(ui)}
  ${passkeysBox()}
  ${notificationBoxes(s, ui)}
- ${deleteAccountBox(s.round)}`;
+ ${deleteAccountBox(s.round, inGuild(s))}`;
 
 /** „Nachrichten“ of the lock screen: mounted once, so the open conversation and what is typed stay over a render. */
 let messages: {

@@ -128,6 +128,18 @@ describe('the sentence of „Account löschen“ (#191)', () => {
       'Dein Konto und deine Spielstände werden dauerhaft gelöscht.',
     );
   });
+
+  it('names the guild with guilds off while the player is in one, as the server dissolves a led guild then too (#597)', () => {
+    const off = { guilds: 0 } as RoundRules;
+    expect(deleteAccountText(off, true)).toBe(
+      'Dein Konto und deine Spielstände werden dauerhaft gelöscht. Leitest du eine Gilde, wird sie aufgelöst.',
+    );
+    expect(deleteAccountDialogText(off, true)).toBe(
+      'Dein Konto und deine Spielstände werden unwiderruflich gelöscht. Eine von dir geleitete Gilde wird aufgelöst.',
+    );
+    expect(deleteAccountText(off, false)).not.toContain('Gilde');
+    expect(deleteAccountDialogText(off, false)).not.toContain('Gilde');
+  });
 });
 
 describe('the sentence of the confirmation of „Account löschen“ (#191)', () => {

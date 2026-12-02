@@ -74,8 +74,9 @@ export interface ServerFeature {
   /**
    * The switch of a feature that is not core (owner, 2026-12-01, #579;
    * okf/ops/feature-switches.md): while it is off, the dispatcher refuses
-   * its actions with `off`. One switch for all actions also sets every key
-   * of its `state` to null (#374); a list names the actions of each.
+   * its actions with `off` and its views are hidden; its `state` stays as it
+   * is, so a live switch-off loses no data (owner, 2026-12-01, #579). One
+   * switch gates all actions; a list names the actions of each.
    */
   switch?: FeatureSwitch | readonly FeatureSwitch[];
 }

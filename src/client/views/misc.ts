@@ -53,8 +53,8 @@ export const notificationBoxes = (
 
 /** A sentence about guilds, only in a round with guilds (#191). */
 /** The box „Account löschen“ of the options. */
-export const deleteAccountBox = (round: RoundRules): string =>
+export const deleteAccountBox = (round: RoundRules, member = false): string =>
   box(
     'Account löschen',
-    `<p>${deleteAccountText(round)}</p><button type="button" class="red" data-act="deleteAccount">Account löschen</button>`,
+    `<p>${deleteAccountText(round, member)}</p><button type="button" class="red" data-act="deleteAccount">Account löschen</button>`,
   );

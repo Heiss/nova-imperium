@@ -469,6 +469,9 @@ describe('the box „Account löschen“ in a round with or without guilds (#191
       '<p>Dein Konto und deine Spielstände werden dauerhaft gelöscht.</p>',
     );
     expect(deleteAccountBox(off)).not.toContain('Gilde');
+    // With guilds off the guild stays, and a led guild is dissolved with the
+    // account (#597): a player in a guild is told.
+    expect(deleteAccountBox(off, true)).toContain('Leitest du eine Gilde');
     for (const r of [on, off])
       expect(deleteAccountBox(r)).toContain(
         '<button type="button" class="red" data-act="deleteAccount">Account löschen</button>',

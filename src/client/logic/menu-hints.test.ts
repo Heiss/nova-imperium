@@ -71,7 +71,7 @@ it('combines independent live hints and clears claimed rewards', () => {
 });
 
 it('marks no guild applications in a round without guilds (#191)', () => {
-  // The server sends no guild data while guilds are off.
+  // The state may still hold guild data while guilds are off (#579); the menu mark follows the round switch.
   const state = {
     me: { id: 'player' },
     planet: {},

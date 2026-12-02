@@ -1,6 +1,7 @@
-// Guilds (with the chat of #169) on or off per round (#191): one switch,
-// set only when the admin starts a new round; while it is off the server
-// refuses every guild action and sends no guild data.
+// Guilds (with the chat of #169) on or off per round (#191): one switch, live
+// since #579; while it is off the server refuses every guild action, the
+// views are hidden and no guild event or push is written (#597). The guild
+// data stay.
 import { describe, expect, it } from 'vitest';
 import type { AuditEntry } from '../audit.ts';
 import { roundDefaults } from '../../test/fixtures.ts';

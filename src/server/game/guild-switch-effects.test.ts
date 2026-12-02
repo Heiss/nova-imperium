@@ -12,6 +12,7 @@ import {
   subscribePush,
   testCtx,
 } from '../test-helpers.ts';
+import { deleteAccount } from '../delete-account.ts';
 import { runAction } from './dispatch.ts';
 import { attackEvent, memberEvent, notify, rankEvent } from './guild-events.ts';
 
@@ -98,5 +99,15 @@ describe('a switched-off guild feature has no side effect of another feature (#5
     ctx.admin.putSettings([['roundGuilds', 1]]);
     attackEvent(ctx, attack, 'u_Lea');
     expect(chatRows(ctx)).toBe(1);
+  });
+});
+
+describe('the account of the leader of a guild, with guilds off (#597)', () => {
+  it('dissolves the guild with the account, as with guilds on: the warning must show', () => {
+    const { ctx, id } = world();
+    ctx.admin.putSettings([['roundGuilds', 0]]);
+    deleteAccount(ctx, ctx.players.get('u_Lea')!, 'secret1');
+    expect(ctx.guilds.get(id)).toBeUndefined();
+    expect(ctx.guilds.membership('u_Bo')).toBeUndefined();
   });
 });
