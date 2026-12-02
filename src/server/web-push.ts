@@ -97,7 +97,7 @@ export function savePushSubscription(
       WHERE user_id = excluded.user_id
   `,
       )
-      .run(endpoint, uid, p256dh, auth);
+      .run(endpoint, uid, p256dh, ctx.vault.seal(auth, devicePlace(endpoint)));
     if (!changed.changes)
       fail('Diese Push-Anmeldung gehört zu einem anderen Konto.');
     scheduleCurrentOrders(ctx, uid);
@@ -137,6 +137,11 @@ export function deletePushSubscription(
     .run(allowedEndpoint(endpoint), uid);
 }
 
+/** Where the private key is sealed, and the auth secret of a device (#620). */
+export const VAPID_PLACE = 'push_keys:1';
+export const devicePlace = (endpoint: string): string =>
+  `push_subscriptions:${endpoint}`;
+
 export function vapidKeys(ctx: Ctx): { publicKey: string; privateKey: string } {
   const db = ctx.db;
   return ctx.tx(() => {
@@ -145,11 +150,15 @@ export function vapidKeys(ctx: Ctx): { publicKey: string; privateKey: string } {
         'SELECT public_key AS publicKey, private_key AS privateKey FROM push_keys WHERE id = 1',
       )
       .get() as { publicKey: string; privateKey: string } | undefined;
-    if (existing) return existing;
+    if (existing)
+      return {
+        ...existing,
+        privateKey: ctx.vault.open(existing.privateKey, VAPID_PLACE),
+      };
     const keys = generateVAPIDKeys();
     db.prepare('INSERT INTO push_keys VALUES (1, ?, ?)').run(
       keys.publicKey,
-      keys.privateKey,
+      ctx.vault.seal(keys.privateKey, VAPID_PLACE),
     );
     return keys;
   });
@@ -168,7 +177,7 @@ function pending(ctx: Ctx, now: number): Job[] {
   `,
     )
     .run(now);
-  return ctx.db
+  const jobs = ctx.db
     .prepare(
       `
     SELECT j.*, s.p256dh, s.auth FROM push_jobs j
@@ -177,6 +186,10 @@ function pending(ctx: Ctx, now: number): Job[] {
   `,
     )
     .all(now) as Job[];
+  return jobs.map((job) => ({
+    ...job,
+    auth: ctx.vault.open(job.auth, devicePlace(job.endpoint)),
+  }));
 }
 
 function discard(ctx: Ctx, job: Job): void {
