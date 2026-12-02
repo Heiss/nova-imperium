@@ -260,3 +260,24 @@ describe('every unit test is reached by a rule', () => {
       ).toBe(true);
   });
 });
+
+describe('the workflow uses the selection (#655)', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+
+  it('runs the selected unit tests and the selected E2E specs in a pull request, the whole suite when the scope is full', () => {
+    expect(ci).toContain('node scripts/ci-scope.ts unit "$BASE"');
+    expect(ci).toContain('node scripts/ci-scope.ts e2e "$BASE"');
+    // The parts of the whole suite run only for the scope "full", the one
+    // job of the selection only for "selected".
+    expect(ci).toMatch(
+      /e2e-part:[\s\S]*?needs\.changes\.outputs\.scope == 'full'/,
+    );
+    expect(ci).toMatch(
+      /e2e-selected:[\s\S]*?needs\.changes\.outputs\.scope == 'selected'/,
+    );
+    // The coverage of the whole suite stays where the whole suite runs.
+    expect(ci).toMatch(
+      /- run: pnpm test:coverage\n\s+if: needs\.changes\.outputs\.scope != 'selected'/,
+    );
+  });
+});

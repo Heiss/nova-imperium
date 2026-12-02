@@ -92,7 +92,9 @@ describe('Detect changes', () => {
       PR_BASE_REF: '',
     });
     expect(code).toBe(0);
-    expect(written).toBe('code=true\nimage=true\nmutation=false\nsite=true\n');
+    expect(written).toBe(
+      'code=true\nimage=true\nmutation=false\nsite=true\nscope=full\n',
+    );
   });
 
   it('runs everything on a push', () => {
@@ -102,7 +104,9 @@ describe('Detect changes', () => {
       PR_HEAD_REF: '',
       PR_BASE_REF: '',
     });
-    expect(written).toBe('code=true\nimage=true\nmutation=true\nsite=true\n');
+    expect(written).toBe(
+      'code=true\nimage=true\nmutation=true\nsite=true\nscope=full\n',
+    );
   });
 
   it('leaves the mutation run of a push to main to the nightly run, not of a hotfix branch (#370, 200a)', () => {
@@ -115,11 +119,11 @@ describe('Detect changes', () => {
         BRANCH,
       }).written;
     expect(push('main')).toBe(
-      'code=true\nimage=true\nmutation=nightly\nsite=true\n',
+      'code=true\nimage=true\nmutation=nightly\nsite=true\nscope=full\n',
     );
     for (const branch of ['hotfix/26.11.28', 'mainline'])
       expect(push(branch)).toBe(
-        'code=true\nimage=true\nmutation=true\nsite=true\n',
+        'code=true\nimage=true\nmutation=true\nsite=true\nscope=full\n',
       );
   });
 });
@@ -333,6 +337,30 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
     }
   });
 
+  it('selects the tests of a pull request into main and a group of the queue, runs the whole suite into a hotfix branch (#655, owner, 2026-12-02)', () => {
+    expect(field(detectIn(['src/core/economy.ts']).written, 'scope')).toBe(
+      'selected',
+    );
+    expect(
+      field(
+        detectIn(['src/core/economy.ts'], {
+          EVENT: 'merge_group',
+          PR_BASE_REF: 'refs/heads/main',
+          PR_HEAD_REF: 'refs/heads/gh-readonly-queue/main/pr-553-0123456',
+        }).written,
+        'scope',
+      ),
+    ).toBe('selected');
+    const hotfix = { PR_BASE_REF: 'hotfix/x' };
+    expect(
+      field(
+        detectIn(['src/core/economy.ts'], hotfix, undefined, mainMoved(hotfix))
+          .written,
+        'scope',
+      ),
+    ).toBe('full');
+  });
+
   /** The inputs of a group of the merge queue of main, refs in full (#553). */
   const group = {
     EVENT: 'merge_group',
@@ -392,7 +420,7 @@ describe('Detect changes: the mutation jobs of a pull request (#309)', () => {
       );
       expect(code).toBe(0);
       expect(written).toBe(
-        'code=false\nimage=false\nmutation=false\nsite=false\n',
+        'code=false\nimage=false\nmutation=false\nsite=false\nscope=full\n',
       );
       expect(out).toContain('Release pull request: metadata only');
     }

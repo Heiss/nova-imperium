@@ -75,6 +75,7 @@
     "src/test/changelog.test.ts",
     "src/test/ci-drafts.test.ts",
     "src/test/ci-release.test.ts",
+    "src/test/ci-scope.test.ts",
     "src/test/clock-lint.test.ts",
     "src/test/comment-paths.test.ts",
     "src/test/e2e-ledger.test.ts",

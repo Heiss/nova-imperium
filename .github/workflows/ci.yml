@@ -104,6 +104,7 @@ jobs:
       mutation-parts: ${{ steps.diff.outputs.mutation-parts }}
       mutation-nightly: ${{ steps.diff.outputs.mutation-nightly }}
       site: ${{ steps.diff.outputs.site }}
+      scope: ${{ steps.diff.outputs.scope }}
       proof-check: ${{ steps.proof.outputs.proof-check }}
       proof-e2e: ${{ steps.proof.outputs.proof-e2e }}
       proof-mutation: ${{ steps.proof.outputs.proof-mutation }}
@@ -192,6 +193,7 @@ jobs:
               echo "image=true"
               echo "mutation=false"
               echo "site=true"
+              echo "scope=full"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -210,6 +212,7 @@ jobs:
               echo "image=true"
               echo "mutation=$mutation"
               echo "site=true"
+              echo "scope=full"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -259,6 +262,7 @@ jobs:
                 echo "image=false"
                 echo "mutation=false"
                 echo "site=false"
+                echo "scope=full"
               } >> "$GITHUB_OUTPUT"
               exit 0
               ;;
@@ -266,9 +270,14 @@ jobs:
           code=false
           image=false
           site=false
+          # A pull request tests what its changes reach: the unit tests by the
+          # import graph, the E2E smoke test and the specs of the touched
+          # areas (scripts/ci-scope.ts, owner, 2026-12-02, #655); everything
+          # runs at night and in the release pull request.
+          scope=selected
           # Every pull request into a hotfix branch runs everything: it leads
           # straight to a release.
-          case "$PR_BASE_REF" in hotfix/*) code=true; image=true; site=true ;; esac
+          case "$PR_BASE_REF" in hotfix/*) code=true; image=true; site=true; scope=full ;; esac
           while IFS= read -r file; do
             # The website (website/) is documentation: it has its own job.
             case "$file" in
@@ -310,6 +319,7 @@ jobs:
             echo "mutation-parts=$mutation_parts"
             echo "mutation-nightly=$mutation_nightly"
             echo "site=$site"
+            echo "scope=$scope"
           } >> "$GITHUB_OUTPUT"
           # The push after the merge reads this note: "false" (nothing to
           # mutate) proves its mutation jobs, any other value does not
@@ -371,17 +381,61 @@ jobs:
       - run: pnpm lint:escapes HEAD^1
       - run: pnpm format:check
       - run: pnpm typecheck
+      # A pull request runs the unit tests its changes reach by the import
+      # graph, the tests that read the tree, and everything when a change
+      # is in the table "everything" or the base is unknown, without
+      # coverage; the whole suite with coverage runs at night, on a push
+      # and into a hotfix branch (scripts/ci-scope.ts, ci-scope.json,
+      # owner, 2026-12-02, #655).
+      - name: The unit tests of this change
+        id: scope
+        if: needs.changes.outputs.scope == 'selected'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          tests=$(node scripts/ci-scope.ts unit "$BASE") || tests=ALL
+          if [ -z "$tests" ]; then tests=ALL; fi
+          echo "tests<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$tests" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+          echo "$tests" | head -n 400
       # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
       - run: pnpm test:coverage
+        if: needs.changes.outputs.scope != 'selected'
+      - name: Unit tests, the selected files or all of them
+        if: needs.changes.outputs.scope == 'selected'
+        env:
+          TESTS: ${{ steps.scope.outputs.tests }}
+        run: |
+          if [ "$TESTS" = ALL ]; then
+            pnpm test
+          else
+            mapfile -t files <<< "$TESTS"
+            pnpm exec vitest run "${files[@]}"
+          fi
       # The unit suite once more in a time zone far from UTC and at the end of
       # a year (owner, 2026-12-01, #552): src/test/fixed-clock.ts fixes the
       # date of every test to NOVA_TEST_NOW, so a test that reads the real
       # clock or the time zone fails here and not on the first day of a
       # month (#539). In Berlin it is already 1 January then.
       - run: pnpm test
+        if: needs.changes.outputs.scope != 'selected'
         env:
           TZ: Pacific/Kiritimati
           NOVA_TEST_NOW: '2026-12-31T23:59:00Z'
+      - name: The same tests in the other time zone
+        if: needs.changes.outputs.scope == 'selected'
+        env:
+          TESTS: ${{ steps.scope.outputs.tests }}
+          TZ: Pacific/Kiritimati
+          NOVA_TEST_NOW: '2026-12-31T23:59:00Z'
+        run: |
+          if [ "$TESTS" = ALL ]; then
+            pnpm test
+          else
+            mapfile -t files <<< "$TESTS"
+            pnpm exec vitest run "${files[@]}"
+          fi
       - run: pnpm build
 
   # The E2E suite in several jobs (#372; owner, 2026-11-23, #387): each
@@ -394,7 +448,7 @@ jobs:
   e2e-part:
     name: E2E tests (part ${{ matrix.part }})
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == ''
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == '' && needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -427,18 +481,70 @@ jobs:
           path: playwright-report
           retention-days: 7
 
+  # A pull request into main: the smoke test and the specs of the areas its
+  # changes touch, in one job (scripts/ci-scope.ts, e2e/areas.json, owner,
+  # 2026-12-02, #655); the whole suite runs in the parts above at night, on
+  # a push and into a hotfix branch.
+  e2e-selected:
+    name: E2E tests (smoke and touched areas)
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == '' && needs.changes.outputs.scope == 'selected'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Two commits: HEAD^1 is the base of a pull request.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - name: The spec files of this change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          specs=$(node scripts/ci-scope.ts e2e "$BASE") || specs=ALL
+          if [ -z "$specs" ]; then specs=ALL; fi
+          if [ "$specs" = ALL ]; then
+            files=()
+          else
+            mapfile -t files <<< "$specs"
+            printf '%s\n' "${files[@]}"
+          fi
+          pnpm test:e2e "${files[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-selected
+          path: playwright-report
+          retention-days: 7
+
   e2e:
     name: E2E tests (browser)
-    needs: [changes, e2e-part]
+    needs: [changes, e2e-part, e2e-selected]
     if: always() && needs.changes.outputs.code == 'true' && needs.changes.outputs.proof-e2e == ''
     runs-on: ubuntu-latest
     steps:
       - name: Every part succeeded
         env:
           PARTS: ${{ needs.e2e-part.result }}
+          SELECTED: ${{ needs.e2e-selected.result }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
         run: |
-          if [ "$PARTS" != "success" ]; then
-            echo "::error::A part of the E2E suite did not succeed (result: $PARTS); its report is the artifact playwright-report-part-<N>."
+          # The parts run the whole suite, the one job the selection of a
+          # pull request; the other is skipped, never both.
+          if [ "$SCOPE" = selected ]; then
+            if [ "$SELECTED" != "success" ] || [ "$PARTS" != "skipped" ]; then
+              echo "::error::The E2E tests of this change did not succeed (selected: $SELECTED, parts: $PARTS); the report is the artifact playwright-report-selected."
+              exit 1
+            fi
+          elif [ "$PARTS" != "success" ] || [ "$SELECTED" != "skipped" ]; then
+            echo "::error::A part of the E2E suite did not succeed (parts: $PARTS, selected: $SELECTED); its report is the artifact playwright-report-part-<N>."
             exit 1
           fi
 
