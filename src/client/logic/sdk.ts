@@ -30,18 +30,18 @@ function refused(error: unknown): Result<never> {
   return { ok: false, status: error.status, reason: error.message };
 }
 
-/**
- * The maker of the functions of the routes, over a transport. The type of
- * the answer is the contract's: the server checks every answer against its
- * schema before it sends it (src/server/http/route.ts), and this signature
- * is the one place where the client relies on that.
- */
 /** What makes the function of one route: its method and path in, the function out. */
 export type EndpointMaker = <C extends Contract>(
   method: C['method'],
   path: C['path'],
 ) => Endpoint<C>;
 
+/**
+ * The maker of the functions of the routes, over a transport. The type of
+ * the answer is the contract's: the server checks every answer against its
+ * schema before it sends it (src/server/http/route.ts), and this signature
+ * is the one place where the client relies on that.
+ */
 export function endpoints(send: Send): EndpointMaker {
   function endpoint<C extends Contract>(
     method: C['method'],
