@@ -3,6 +3,7 @@
 // is no id the deletion of an account could find. The deletion rewrites the
 // name instead, in every stored server message and its waiting push.
 import type { Db } from './db/database.ts';
+import { isPlain, type Plain, readRows } from './db/typed-rows.ts';
 import { nameKey } from './name-key.ts';
 
 /** The title of every report of a server message. */
@@ -39,16 +40,16 @@ export function withoutName(text: string, name: string): string {
     to: m.index + m[0].length,
     key: nameKey(m[0]),
   }));
-  const startsAt = new Map<number, number>();
-  const endsAt = new Map<number, number>();
+  const startsAt = new Map<number, (typeof clusters)[number]>();
+  const endsAt = new Map<number, (typeof clusters)[number]>();
   let length = 0;
-  clusters.forEach((c, i) => {
+  for (const c of clusters) {
     // A cluster that folds to nothing (a hidden character) starts where the
     // next one does, which takes the place in the map.
-    startsAt.set(length, i);
+    startsAt.set(length, c);
     length += c.key.length;
-    if (c.key) endsAt.set(length, i);
-  });
+    if (c.key) endsAt.set(length, c);
+  }
   const folded = clusters.map((c) => c.key).join('');
   let out = '';
   let from = 0;
@@ -60,7 +61,7 @@ export function withoutName(text: string, name: string): string {
     const first = startsAt.get(at);
     const last = endsAt.get(at + key.length);
     if (first === undefined || last === undefined) continue;
-    const [start, end] = [clusters[first]!.from, clusters[last]!.to];
+    const [start, end] = [first.from, last.to];
     if (start < from || joins(text[start - 1]) || joins(text[end])) continue;
     out += text.slice(from, start) + DELETED_PLAYER;
     from = end;
@@ -78,27 +79,50 @@ export function forgetNameInAnnouncements(db: Db, name: string): void {
   // search of the database (which folds ASCII only): every server message is
   // read, and only a text that holds the key of the name is matched closely.
   const mentions = (text: string): boolean => nameKey(text).includes(key);
-  const reports = db
-    .prepare(
-      "SELECT id, user_id AS user, body FROM reports WHERE type = 'info' AND title = ?",
-    )
-    .all(ANNOUNCEMENT_TITLE) as { id: string; user: string; body: string }[];
+  const reports = readRows(
+    db
+      .prepare(
+        "SELECT id, user_id AS user, body FROM reports WHERE type = 'info' AND title = ?",
+      )
+      .all(ANNOUNCEMENT_TITLE),
+    readReport,
+  );
   const report = db.prepare(
     'UPDATE reports SET body = ? WHERE id = ? AND user_id = ?',
   );
   for (const row of reports) {
-    const body = JSON.parse(row.body) as { text?: unknown };
-    if (typeof body.text !== 'string' || !mentions(body.text)) continue;
+    const body: unknown = JSON.parse(row.body);
+    if (!isPlain(body) || typeof body.text !== 'string' || !mentions(body.text))
+      continue;
     const text = withoutName(body.text, name);
     if (text !== body.text)
       report.run(JSON.stringify({ ...body, text }), row.id, row.user);
   }
-  const jobs = db
-    .prepare('SELECT rowid AS row, body FROM push_jobs WHERE topic = ?')
-    .all(ANNOUNCEMENT_TOPIC) as { row: number; body: string }[];
+  const jobs = readRows(
+    db
+      .prepare('SELECT rowid AS row, body FROM push_jobs WHERE topic = ?')
+      .all(ANNOUNCEMENT_TOPIC),
+    readJob,
+  );
   const job = db.prepare('UPDATE push_jobs SET body = ? WHERE rowid = ?');
   for (const row of jobs) {
     const body = withoutName(row.body, name);
     if (body !== row.body) job.run(body, row.row);
   }
 }
+
+/** A stored server message as the sweep reads it. */
+const readReport = (
+  r: Plain,
+): { id: string; user: string; body: string } | null =>
+  typeof r.id === 'string' &&
+  typeof r.user === 'string' &&
+  typeof r.body === 'string'
+    ? { id: r.id, user: r.user, body: r.body }
+    : null;
+
+/** A waiting push of a server message as the sweep reads it. */
+const readJob = (r: Plain): { row: number; body: string } | null =>
+  typeof r.row === 'number' && typeof r.body === 'string'
+    ? { row: r.row, body: r.body }
+    : null;

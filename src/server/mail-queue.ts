@@ -9,6 +9,7 @@ import { DAY, record } from './audit.ts';
 import type { Ctx } from './game/context.ts';
 import type { Mail, Mailer } from './mail.ts';
 import type { RoundReset } from './db/round-reset.ts';
+import { type Plain, readRows } from './db/typed-rows.ts';
 
 /** How long a mail waits for the next try [V]. */
 export const RETRY_MS = 60 * 60_000;
@@ -23,6 +24,24 @@ interface Row {
   purpose: string;
   created: number;
 }
+
+/** A row of `mail_queue` as the sweep reads it. */
+const readMail = (r: Plain): Row | null =>
+  typeof r.id === 'number' &&
+  typeof r.recipient === 'string' &&
+  typeof r.subject === 'string' &&
+  typeof r.text === 'string' &&
+  typeof r.purpose === 'string' &&
+  typeof r.created === 'number'
+    ? {
+        id: r.id,
+        recipient: r.recipient,
+        subject: r.subject,
+        text: r.text,
+        purpose: r.purpose,
+        created: r.created,
+      }
+    : null;
 
 /** Puts a mail into the queue, to be tried at the next sweep. */
 export function queueMail(ctx: Ctx, mail: Mail, purpose: string): void {
@@ -90,10 +109,11 @@ function claim(ctx: Ctx, now: number): Row[] {
       .prepare(
         'SELECT id, recipient, subject, text, purpose, created FROM mail_queue WHERE due <= ? ORDER BY due, id',
       )
-      .all(now) as Row[];
+      .all(now);
+    const queued = readRows(rows, readMail);
     const later = ctx.db.prepare('UPDATE mail_queue SET due = ? WHERE id = ?');
-    for (const r of rows) later.run(now + RETRY_MS, r.id);
-    return rows;
+    for (const r of queued) later.run(now + RETRY_MS, r.id);
+    return queued;
   });
 }
 

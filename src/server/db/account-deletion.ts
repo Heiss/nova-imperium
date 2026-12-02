@@ -26,6 +26,8 @@ interface Common {
   why: string;
   /** The columns that hold a player without a foreign key. */
   holds?: Holds;
+  /** The columns set to NULL: only a `setNull` step declares any. */
+  columns?: readonly string[];
 }
 
 /** The foreign key to `users` (or to a parent row) deletes the rows. */
@@ -40,7 +42,6 @@ interface Cascade extends Common {
  */
 interface SetNull extends Common {
   how: 'setNull';
-  columns?: readonly string[];
 }
 
 /**
@@ -111,7 +112,7 @@ export function declarationsOf(
 
 /** The columns a step sets to NULL: only a `setNull` step declares any. */
 const columnsOf = (step: AccountDeletion): readonly string[] =>
-  (step as { columns?: readonly string[] }).columns ?? [];
+  step.columns ?? [];
 
 /** Throws for a table or column name of `step` that is none. */
 function checkNames(step: AccountDeletion, file: string): void {

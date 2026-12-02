@@ -250,7 +250,7 @@ export const deleteAccountOf = (
 ): Promise<void> =>
   run(async () => {
     const result = await call('delete-account', values);
-    deps!.toast(String(result.msg));
+    deps?.toast(String(result.msg));
     await loadPlayers('');
   });
 
