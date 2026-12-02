@@ -6,8 +6,15 @@
 // files an earlier version made with the default umask.
 import { chmodSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { isMainThread } from 'node:worker_threads';
 
-process.umask(0o077);
+// Only in the main thread: `process.umask()` throws in a worker thread
+// (Stryker's Vitest runner, tests; #641), and the umask belongs to the whole
+// process, so a worker of the real server (the migration) has it from the
+// main thread anyway. A guard here, not a call in `main.ts` and `cli.ts`,
+// keeps what #633 relies on: this import comes first, so the umask is set
+// before any other module of the process is loaded.
+if (isMainThread) process.umask(0o077);
 
 /** Makes the database files of `dir` (and their backups) 0600; how many were looser. */
 export function tightenDataFiles(dir: string): number {
