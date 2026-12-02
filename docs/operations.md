@@ -216,6 +216,13 @@ a file that exists. Then back the key up **apart from the data** (see
 secrets, the push keys and the push auth secrets that are still stored in plain
 text; an older backup from before that still holds them in plain text.
 
+Every release image has a provenance attestation (where and how it was built),
+stored in the registry next to it. Check it before you run an image:
+
+```bash
+gh attestation verify oci://ghcr.io/heiss/nova-imperium:26.11.0 --repo heiss/nova-imperium
+```
+
 Tags: `26.11.0` for every release, `latest` and `stable` for the newest
 release, and `next` for the newest state of `main`: it is built after every
 green CI run of a push to `main` and shows what the next release brings, for
