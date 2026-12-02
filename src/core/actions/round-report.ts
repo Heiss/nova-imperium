@@ -2,9 +2,18 @@
 import { input, type None } from '../action-input.ts';
 
 export const actionInputs = {
-  roundArchive: input<None>(),
-  roundHistory: input<None>(),
-  roundReport: input<{ round: number }>(),
-  roundRewind: input<{ round: number }>(),
-  roundParticipant: input<{ round: number; seat: number }>(),
+  roundArchive: input<None>({ kind: 'view', journal: {} }),
+  roundHistory: input<None>({ kind: 'view', journal: {} }),
+  roundReport: input<{ round: number }>({
+    kind: 'click',
+    journal: { round: 'keep' },
+  }),
+  roundRewind: input<{ round: number }>({
+    kind: 'click',
+    journal: { round: 'keep' },
+  }),
+  roundParticipant: input<{ round: number; seat: number }>({
+    kind: 'click',
+    journal: { round: 'keep', seat: 'keep' },
+  }),
 };

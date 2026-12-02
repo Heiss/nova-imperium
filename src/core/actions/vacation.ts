@@ -2,6 +2,6 @@
 import { input, type None } from '../action-input.ts';
 
 export const actionInputs = {
-  startVacation: input<None>(),
-  endVacation: input<None>(),
+  startVacation: input<None>({ kind: 'change', journal: {} }),
+  endVacation: input<None>({ kind: 'change', journal: {} }),
 };

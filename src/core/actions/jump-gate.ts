@@ -3,5 +3,8 @@ import { input } from '../action-input.ts';
 import type { Levels } from '../types.ts';
 
 export const actionInputs = {
-  jump: input<{ to: string | undefined; ships: Levels }>(),
+  jump: input<{ to: string | undefined; ships: Levels }>({
+    kind: 'change',
+    journal: { planet: 'keep', ships: 'keep', to: 'keep' },
+  }),
 };

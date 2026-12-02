@@ -13,3 +13,7 @@ export const holds = false;
 export const remembered = true;
 /** No check of its own beyond the target kind. */
 export const canSend = (): SendError | undefined => undefined;
+/** An attack on its way: the card „Achtung“ warns of it (#189). */
+export const hostile = true;
+/** The noob protection lapses where a third player's fleet holds (#440, 281b). */
+export const lapsesAtHold = true;

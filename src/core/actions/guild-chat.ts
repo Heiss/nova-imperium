@@ -2,7 +2,16 @@
 import { input } from '../action-input.ts';
 
 export const actionInputs = {
-  sendGuildChat: input<{ text: string }>(),
-  deleteGuildChat: input<{ id: number }>(),
-  seeGuildChat: input<{ id: number }>(),
+  sendGuildChat: input<{ text: string }>({
+    kind: 'change',
+    journal: { text: 'length' },
+  }),
+  deleteGuildChat: input<{ id: number }>({
+    kind: 'change',
+    journal: { id: 'keep' },
+  }),
+  seeGuildChat: input<{ id: number }>({
+    kind: 'auto',
+    journal: { id: 'keep' },
+  }),
 };
