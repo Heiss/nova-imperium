@@ -11,7 +11,6 @@ import {
   optionsPage,
 } from './options.ts';
 import { archive, forgetArchive } from './round-archive.ts';
-import { inGuild } from './delete-account.ts';
 
 const NOW = Date.UTC(2026, 10, 19, 12, 0);
 
@@ -120,16 +119,6 @@ describe('the page „Optionen“', () => {
   });
 });
 
-describe('whether the player is in a guild, for „Account löschen“ (#597)', () => {
-  it('is true for a member only', () => {
-    expect(inGuild({ guilds: { own: { status: 'member' } } })).toBe(true);
-    expect(inGuild({ guilds: { own: { status: 'pending' } } })).toBe(false);
-    expect(inGuild({ guilds: { own: null } })).toBe(false);
-    expect(inGuild({ guilds: null })).toBe(false);
-    expect(inGuild({})).toBe(false);
-  });
-});
-
 describe('the sentence of „Account löschen“ (#191)', () => {
   it('names the guild only in a round with guilds', () => {
     expect(deleteAccountText({ guilds: 1 } as RoundRules)).toBe(
@@ -140,7 +129,7 @@ describe('the sentence of „Account löschen“ (#191)', () => {
     );
   });
 
-  it('names the guild with guilds off while the player is in one, as the server dissolves a led guild then too (#597)', () => {
+  it('names the guild with guilds off for the founder of one, as the server dissolves it then too (#597)', () => {
     const off = { guilds: 0 } as RoundRules;
     expect(deleteAccountText(off, true)).toBe(
       'Dein Konto und deine Spielstände werden dauerhaft gelöscht. Leitest du eine Gilde, wird sie aufgelöst.',

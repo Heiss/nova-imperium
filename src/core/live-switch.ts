@@ -62,3 +62,15 @@ export function switchSetting<const N extends string>(spec: SwitchSpec<N>) {
     (round[spec.name] ?? setting.def) === 1;
   return { setting, isOn };
 }
+
+/**
+ * The keys of the three switches that were yes or no switches of a new round
+ * before #579 (achievements, daily reward, guilds): the Lexicanum table and the
+ * round archive keep the words they had for them, „ja“/„nein“ and „an“/„aus“
+ * [V], where nothing in the live switch forces another.
+ */
+export const OLD_YES_NO_KEYS: readonly string[] = [
+  'roundAchievements',
+  'roundDaily',
+  'roundGuilds',
+];

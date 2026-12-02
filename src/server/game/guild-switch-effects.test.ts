@@ -14,6 +14,7 @@ import {
 } from '../test-helpers.ts';
 import { deleteAccount } from '../delete-account.ts';
 import { runAction } from './dispatch.ts';
+import { stateFor } from './state.ts';
 import { attackEvent, memberEvent, notify, rankEvent } from './guild-events.ts';
 
 function world() {
@@ -109,5 +110,31 @@ describe('the account of the leader of a guild, with guilds off (#597)', () => {
     deleteAccount(ctx, ctx.players.get('u_Lea')!, 'secret1');
     expect(ctx.guilds.get(id)).toBeUndefined();
     expect(ctx.guilds.membership('u_Bo')).toBeUndefined();
+  });
+});
+
+describe('the state tells who leads a guild, also on the lock screen of the vacation (#597)', () => {
+  const leads = (ctx: ReturnType<typeof world>['ctx'], uid: string): unknown =>
+    (stateFor(ctx, ctx.players.get(uid)!) as { me: { leadsGuild?: boolean } })
+      .me.leadsGuild;
+
+  it('is true for the founder, false for a member and for a player outside', () => {
+    const { ctx } = world();
+    expect([
+      leads(ctx, 'u_Lea'),
+      leads(ctx, 'u_Bo'),
+      leads(ctx, 'u_Vex'),
+    ]).toEqual([true, false, false]);
+  });
+
+  it('is sent in the vacation mode and with guilds off, as the account of a founder dissolves its guild then too', () => {
+    const { ctx } = world();
+    ctx.admin.putSettings([['roundGuilds', 0]]);
+    for (const uid of ['u_Lea', 'u_Bo']) {
+      const u = ctx.players.get(uid)!;
+      ctx.players.save({ ...u, vacation: ctx.now() });
+    }
+    expect(leads(ctx, 'u_Lea')).toBe(true);
+    expect(leads(ctx, 'u_Bo')).toBe(false);
   });
 });

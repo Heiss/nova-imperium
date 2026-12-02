@@ -267,12 +267,12 @@ describe('the report of a round', () => {
   it('lists the settings that differed', () => {
     const sw = ROUND_SETTINGS.find((s) => s.name === 'guilds')!;
     const page = reportPage(report({ rules: { [sw.name]: 0 } }), 'total');
-    expect(page.rules).toEqual([`${sw.label}: Aus`]);
+    expect(page.rules).toEqual([`${sw.label}: aus`]);
     expect(reportPage(report(), 'total').rules).toEqual([]);
     // An archive from before #579 stored the switch as yes or no.
     expect(
       reportPage(report({ rules: { [sw.name]: false } }), 'total').rules,
-    ).toEqual([`${sw.label}: Aus`]);
+    ).toEqual([`${sw.label}: aus`]);
     expect(
       reportPage(report({ rules: { [sw.name]: true } }), 'total').rules,
     ).toEqual([]);

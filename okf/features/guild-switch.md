@@ -83,7 +83,7 @@ einer runde (de-)aktivieren“.
   guilds with members, ranks and chat, and turning them on again brings
   them back; a new round with guilds off still deletes them, so players
   found new ones. While they are off no guild event and no guild push is
-  written, also not by an attack or the deletion of an account (#597).
+  written, also not by an attack at a member (#597).
 
 # Rules as built
 
@@ -109,9 +109,9 @@ einer runde (de-)aktivieren“.
   #373); the Lexicanum page „Gilden“ (`rule-guilds`) is hidden by the same
   rule while guilds are off, a link to it is plain text (#404); `roundDialog` has the checkbox
   `round-guilds` with the warning `round-guilds-note`; `doReset` sends it.
-  `deleteAccountBox(round, member)` and the dialog text in
+  `deleteAccountBox(round, leadsGuild)` and the dialog text in
   `src/client/logic/delete-account.ts` add the sentence about a led guild
-  when `round.guilds` or the player is a member of a guild, as the server
+  when `round.guilds` or the player is the founder of one (`me.leadsGuild`, also on the lock screen), as the server
   dissolves the guild of a founder whatever the switch says (#597) [V].
 
 # Tests

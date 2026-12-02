@@ -108,8 +108,9 @@ was wir bauen, auch einen an und aus Schalter … Sodass man ein klassisches
     Verbandsangriff“ (holds or unions).
   * A switch whose feature has no action and no view of its own declares
     what it blocks while off (`blocks`: `action:<type>`, `view:<key>` or
-    `frame`, and the part): the night protection the row „Nachtruhe“ of
-    the fleet form (new, the hours in which no attack may arrive), the
+    `frame`, and the part): the night protection the refusal of a hostile
+    order that arrives in the night, in `send` (the row „Nachtruhe“ of the
+    fleet form, first planned, is not built: #597 review [V]), the
     stay by the speed the real time beside the hours of the stay, the
     colony research the research Kolonialverwaltung (refused and not
     listed), the union timing the delayed start of a new union in `send`

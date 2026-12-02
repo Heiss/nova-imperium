@@ -73,7 +73,7 @@ export function notify(
  * Writes an event into the chat of a guild (D3, D4) and pushes it to the
  * readers, but not to the member it is about nor to the one who caused it.
  * While guilds are switched off nothing is written: the events come from the
- * actions of other features too (an attack, an account's deletion), and a
+ * actions of other features too (an attack at a member), and a
  * switched-off feature has no side effect (#597).
  */
 function chatEvent(
