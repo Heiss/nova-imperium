@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ALLOWLIST_FILE,
   allowlistGrowth,
+  allowlistPathErrors,
   EXCEPTIONS,
   FILE,
   findNames,
@@ -203,8 +204,9 @@ describe('the migrations and the names fixed from outside (owner, 2026-12-02)', 
         '',
       ].join('\n'),
     );
-    // The import `sql`, the constant `key`, the parameter `key`, the function
-    // `sql` and the binding `key`: five (the shorthand `{ key }` is no name of its own).
+    // The constant `key`, the parameter `key`, the function `sql`, the binding
+    // `key` and the shorthand `{ key }`: five. id-length does not see the
+    // import `{ sql }` at all, so no case of its own is possible for it.
     const counts = await shortNames(root);
     expect(counts.get('src/a.ts')).toBe(5);
   });
@@ -316,5 +318,68 @@ describe('the migrations and the names fixed from outside (owner, 2026-12-02)', 
     expect(said.join('\n')).toContain('key');
     said.length = 0;
     expect(await namesCommand(root, ['HEAD'], false, 'owner-review')).toBe(0);
+  });
+
+  it('keeps the list at its fixed path: a constant that points elsewhere fails, the path is a literal', () => {
+    expect(ALLOWLIST_FILE).toBe('ratchets/name-allowlist.txt');
+    expect(allowlistPathErrors(ALLOWLIST_FILE)).toEqual([]);
+    const errors = allowlistPathErrors('ratchets/elsewhere.txt');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('ratchets/name-allowlist.txt');
+  });
+
+  describe('against a base that has the list', () => {
+    const runGit = (...args: string[]): void => {
+      spawnSync('git', [
+        '-C',
+        root,
+        '-c',
+        'user.name=x',
+        '-c',
+        'user.email=x@example.org',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      ]);
+    };
+    const said: string[] = [];
+    beforeEach(() => {
+      said.length = 0;
+      vi.spyOn(console, 'log').mockImplementation(
+        (line: string) => void said.push(line),
+      );
+      vi.spyOn(console, 'error').mockImplementation(
+        (line: string) => void said.push(line),
+      );
+      mkdirSync(path.join(root, 'src/features/missions'), { recursive: true });
+      putFile(FILE, '');
+      putFile(ALLOWLIST_FILE, 'key a contract\n');
+      putFile('src/a.ts', "export const entry = { key: 'x' };\n");
+      runGit('init', '-q', '-b', 'main');
+      runGit('add', '.');
+      runGit('commit', '-q', '-m', 'base');
+    });
+
+    it('takes a deleted list as an empty one: no exception, the names count again', async () => {
+      rmSync(path.join(root, ALLOWLIST_FILE));
+      expect(await shortNames(root)).toEqual(new Map([['src/a.ts', 1]]));
+      expect(await namesCommand(root, ['HEAD'], false, '')).toBe(1);
+      expect(said.join('\n')).toContain('src/a.ts: 1 names shorter than 4');
+    });
+
+    it('does not read a list that was moved: its names do not exempt, so the move buys nothing', async () => {
+      rmSync(path.join(root, ALLOWLIST_FILE));
+      putFile('ratchets/other-list.txt', 'key a contract\nzzz another\n');
+      expect(await shortNames(root)).toEqual(new Map([['src/a.ts', 1]]));
+      expect(await namesCommand(root, ['HEAD'], false, 'owner-review')).toBe(1);
+    });
+
+    it('reads the base at the fixed path, whatever the head says: new names fail without the label', async () => {
+      putFile(ALLOWLIST_FILE, 'key a contract\ndue a column\n');
+      expect(await namesCommand(root, ['HEAD'], false, '')).toBe(1);
+      expect(said.join('\n')).toContain('"due" is new');
+      said.length = 0;
+      expect(await namesCommand(root, ['HEAD'], false, 'owner-review')).toBe(0);
+    });
   });
 });

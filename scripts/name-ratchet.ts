@@ -158,17 +158,19 @@ export function parseAllowlist(
   return names;
 }
 
-/** The allow-list of the checkout at <root>; none while the file is missing. */
-function allowlistOf(root: string): Map<string, string> {
+/** The text of a file of the checkout at <root>; empty while the file is missing. */
+function textOrEmpty(root: string, file: string): string {
   try {
-    return parseAllowlist(
-      readFileSync(path.join(root, ALLOWLIST_FILE), 'utf8'),
-      ALLOWLIST_FILE,
-    );
+    return readFileSync(path.join(root, file), 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return new Map();
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
     throw error;
   }
+}
+
+/** The allow-list of the checkout at <root>; none while the file is missing. */
+function allowlistOf(root: string): Map<string, string> {
+  return parseAllowlist(textOrEmpty(root, ALLOWLIST_FILE), ALLOWLIST_FILE);
 }
 
 /** The kinds of node whose `name` is a property. */
@@ -254,6 +256,23 @@ export function allowlistGrowth(
     );
 }
 
+/**
+ * The path the allow-list has on every base, written out here on its own: a
+ * change that moves the list (ALLOWLIST_FILE somewhere else) fails, so the
+ * base is always read where the list has been, and a move does not hide new
+ * names from the growth check (review of #665).
+ */
+const LIST_ON_THE_BASE = 'ratchets/name-allowlist.txt';
+
+/** One error when the allow-list is not at its fixed path. */
+export function allowlistPathErrors(file: string): string[] {
+  return file === LIST_ON_THE_BASE
+    ? []
+    : [
+        `The allow-list stays at ${LIST_ON_THE_BASE}, not at ${file}: a moved list would hide its new names from the growth check (#546).`,
+      ];
+}
+
 /** The command: the ratchet of the names, and the growth of the allow-list. */
 export async function namesCommand(
   root: string,
@@ -268,11 +287,16 @@ export async function namesCommand(
     args.find((value) => value !== '--write'),
     onCi,
   );
-  const errors = allowlistGrowth(
-    readFileSync(path.join(root, ALLOWLIST_FILE), 'utf8'),
-    base === undefined ? undefined : textAt(root, base, ALLOWLIST_FILE),
-    ownerAllows(labels),
-  );
+  // A list that is gone is an empty one: the names count again, and fewer
+  // names on the list is the direction the owner wants.
+  const errors = [
+    ...allowlistPathErrors(ALLOWLIST_FILE),
+    ...allowlistGrowth(
+      textOrEmpty(root, ALLOWLIST_FILE),
+      base === undefined ? undefined : textAt(root, base, LIST_ON_THE_BASE),
+      ownerAllows(labels),
+    ),
+  ];
   for (const line of errors) console.error(line);
   return errors.length ? 1 : code;
 }
