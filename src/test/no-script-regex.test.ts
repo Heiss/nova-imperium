@@ -29,8 +29,13 @@ function namesScriptTag(node: ts.Node, file: ts.SourceFile): boolean {
   return !!text && TAG.test(first.getText(file));
 }
 
-/** The lines of the patterns in `code` that name a script tag. */
+/**
+ * The lines of the patterns in `code` that name a script tag. A pattern that
+ * names the tag holds the text of `TAG`, so a file without it in the whole
+ * text is not parsed: one pass over the text instead of a syntax tree.
+ */
 export function scriptPatterns(code: string): number[] {
+  if (!TAG.test(code)) return [];
   const file = ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true);
   const lines: number[] = [];
   const visit = (node: ts.Node): void => {
