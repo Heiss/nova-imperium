@@ -68,7 +68,7 @@ describe('the Endzeit', () => {
   it('sends the flight time typed and closes the dialog', () => {
     const ctx = fakeCtx();
     fields['#endzeit-minutes'] = { value: '120' };
-    acts(ctx).doEndzeit();
+    void acts(ctx).doEndzeit();
     expect(ctx.modal).toHaveBeenCalledWith('');
     expect(ctx.act).toHaveBeenCalledWith('endzeit', { minutes: '120' });
     expect(ctx.toast).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ describe('the Endzeit', () => {
   it('refuses a flight time out of range without a request, in the words of the server', () => {
     const ctx = fakeCtx();
     fields['#endzeit-minutes'] = { value: '0' };
-    acts(ctx).doEndzeit();
+    void acts(ctx).doEndzeit();
     expect(ctx.modal).toHaveBeenCalledWith('');
     expect(ctx.act).not.toHaveBeenCalled();
     expect(ctx.toast).toHaveBeenCalledWith(
@@ -90,7 +90,7 @@ describe('the Endzeit', () => {
     const ctx = fakeCtx();
     client.game!.admin!.endzeit.done = true;
     fields['#endzeit-minutes'] = { value: '120' };
-    acts(ctx).doEndzeit();
+    void acts(ctx).doEndzeit();
     expect(ctx.act).not.toHaveBeenCalled();
     expect(ctx.toast).toHaveBeenCalledWith(
       'In dieser Runde wurde die Endzeit schon eingeläutet.',
@@ -104,7 +104,7 @@ describe('the settings of the universe', () => {
     const ctx = fakeCtx();
     fields['#set_speed'] = { value: '5' };
     fields['#set_systems'] = { value: '40' };
-    acts(ctx).saveSettings();
+    void acts(ctx).saveSettings();
     expect(ctx.act).toHaveBeenCalledWith('settings', {
       settings: { speed: '5', systems: '40' },
     });

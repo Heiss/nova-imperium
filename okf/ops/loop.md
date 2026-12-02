@@ -479,3 +479,9 @@ tasks).
   `domain:gameplay`, `domain:social` and `domain:ui`. The loop looks up the
   bundles of a pull request by them and decides itself what it takes in;
   a bundle saves CI runs; every new issue gets at least one domain.
+* **[E]** Pilot „Map the fog“ (owner, 2026-12-01): the next five larger
+  features (label `pilot-fog`) are mapped before „Geklärt“, cut into parts
+  by verifiable behaviour and audited for the decisions made while
+  building; the result is compared with the five features before, in
+  tokens, questions after „Geklärt“, review findings, red runs and rework
+  ([Pilot "Map the fog"](/ops/fog-pilot.md)).

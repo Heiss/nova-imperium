@@ -43,7 +43,9 @@ function sendFriend(act: Act, call: FriendCall): Promise<boolean> {
       return act(call[0], call[1]);
     case 'answerFriend':
       return act(call[0], call[1]);
-    default:
+    case 'cancelFriend':
+      return act(call[0], call[1]);
+    case 'removeFriend':
       return act(call[0], call[1]);
   }
 }
@@ -77,6 +79,7 @@ export const clientFeature = {
     guildChatDelete: (d) => {
       if (window.confirm('Nachricht löschen?'))
         return act('deleteGuildChat', { id: Number(d.id) });
+      return undefined;
     },
     friend: (d) => friend(act, d),
   }),

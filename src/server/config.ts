@@ -2,6 +2,7 @@
 // from a file (`NAME_FILE`, for Docker secrets). An invalid value stops the
 // start with all errors at once (fail closed). The table in the docs and
 // `.env.example` must match SETTINGS; a test checks it.
+import { parseDataKey } from './data-key.ts';
 
 export interface SmtpConfig {
   host: string;
@@ -27,6 +28,8 @@ export interface Config {
   emailLoginCodes: boolean;
   webPush: boolean;
   smtp: SmtpConfig | null;
+  /** The key that seals the secrets of the database (#620). */
+  dataKey: Buffer;
 }
 
 type Env = Record<string, string | undefined>;
@@ -80,15 +83,20 @@ export const SETTINGS = [
   'SMTP_USERNAME',
   'SMTP_PASSWORD',
   'MAIL_FROM',
+  'NOVA_DATA_KEY',
 ] as const;
 
 /** Variables that may come from a file through NAME_FILE. */
-export const SECRETS = ['SMTP_USERNAME', 'SMTP_PASSWORD'] as const;
+export const SECRETS = [
+  'SMTP_USERNAME',
+  'SMTP_PASSWORD',
+  'NOVA_DATA_KEY',
+] as const;
 
 class Collector {
   errors: string[] = [];
-  private env: Env;
-  private readFile: ReadFile;
+  private readonly env: Env;
+  private readonly readFile: ReadFile;
   constructor(env: Env, readFile: ReadFile) {
     this.env = env;
     this.readFile = readFile;
@@ -193,6 +201,31 @@ function smtp(c: Collector): SmtpConfig | null {
   return { host, port, tls, username, password, from };
 }
 
+/** How to make the key file, named by the error of a missing or broken key (#620). */
+const KEY_HELP =
+  'Make it once with: umask 077; openssl rand -base64 32 > secrets/data_key (docs/operations.md). Back it up apart from the data: without it the TOTP secrets and push keys are lost.';
+
+/**
+ * The key that seals the secrets of the database (#620, owner, 2026-12-01):
+ * 32 bytes as base64 from a secret file, never stored with the data. Without
+ * it the server does not start.
+ */
+function dataKey(c: Collector): Buffer {
+  const before = c.errors.length;
+  const text = c.secret('NOVA_DATA_KEY');
+  if (!text) {
+    if (c.errors.length === before)
+      c.errors.push(`NOVA_DATA_KEY_FILE is required. ${KEY_HELP}`);
+    return Buffer.alloc(0);
+  }
+  const key = parseDataKey(text);
+  if (!key)
+    c.errors.push(
+      `NOVA_DATA_KEY must be 32 random bytes as base64 (44 characters). ${KEY_HELP}`,
+    );
+  return key ?? Buffer.alloc(0);
+}
+
 export function loadConfig(
   env: Env,
   readFile: ReadFile,
@@ -215,6 +248,7 @@ export function loadConfig(
     emailLoginCodes: c.flag('NOVA_EMAIL_LOGIN_CODES', true),
     webPush: c.flag('NOVA_WEB_PUSH'),
     smtp: smtp(c),
+    dataKey: dataKey(c),
   };
   if (config.emailLoginCodes && !config.smtp)
     c.errors.push(

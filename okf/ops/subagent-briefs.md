@@ -43,6 +43,9 @@ task. These parts were needed every time:
 6. **The rules that are easy to break,** stated every time (see below).
 7. **The report.** The fields the main agent needs: head commit, what was
    done, every [V], the checks with their results, open questions.
+8. **For a `pilot-fog` issue** ([Pilot "Map the fog"](/ops/fog-pilot.md)):
+   the part to build with its visible result, dependencies and acceptance,
+   and in the report every assumption that tipped, with its evidence.
 
 One brief holds one task on one branch. Two tasks in one brief worked only
 when the second built on the first.
