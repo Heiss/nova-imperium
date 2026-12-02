@@ -537,8 +537,17 @@ src/core/abandon.ts 16
 src/core/achievements.test.ts 33
 src/core/achievements.ts 22
 src/core/action-kind.test.ts 3
-src/core/action-kind.ts 1
-src/core/actions/frame.ts 1
+src/core/actions/demolition.ts 1
+src/core/actions/fleet.ts 2
+src/core/actions/frame.ts 10
+src/core/actions/friends.ts 3
+src/core/actions/guild-ranks.ts 3
+src/core/actions/guilds.ts 4
+src/core/actions/holding.ts 1
+src/core/actions/jump-gate.ts 1
+src/core/actions/market.ts 1
+src/core/actions/missiles.ts 5
+src/core/actions/push-options.ts 1
 src/core/activity.test.ts 63
 src/core/activity.ts 21
 src/core/admin-explain.test.ts 101
@@ -718,7 +727,7 @@ src/core/missiles.test.ts 166
 src/core/missiles.ts 16
 src/core/mission-fit.test.ts 16
 src/core/mission-fit.ts 1
-src/core/missions.test.ts 41
+src/core/missions.test.ts 44
 src/core/missions.ts 14
 src/core/moon.test.ts 84
 src/core/moon.ts 24
@@ -1215,8 +1224,8 @@ src/server/game/journal-causes.test.ts 182
 src/server/game/journal-cost.test.ts 53
 src/server/game/journal-facts.test.ts 164
 src/server/game/journal-input.test.ts 79
-src/server/game/journal-input.ts 48
-src/server/game/journal.test.ts 160
+src/server/game/journal-input.ts 16
+src/server/game/journal.test.ts 166
 src/server/game/journal.ts 67
 src/server/game/jump-gate.test.ts 129
 src/server/game/jump-gate.ts 17
@@ -1404,6 +1413,7 @@ src/test/html-sinks.test.ts 2
 src/test/html-sinks.ts 10
 src/test/http.ts 28
 src/test/image-pins.test.ts 8
+src/test/jsdoc-blocks.test.ts 7
 src/test/level-view.ts 14
 src/test/lexicon-states.ts 4
 src/test/market-reference.test.ts 56
