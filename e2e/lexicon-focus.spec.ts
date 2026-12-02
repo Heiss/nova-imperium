@@ -22,7 +22,11 @@ test('the planet choice and a field of the shipyard keep the focus while the sid
     b: { robot: 2, yard: 8, lab: 7 },
     research: { impulse: 6, plasma: 5 },
     res: { m: 200000, c: 200000, d: 100000 },
-    colony: {},
+    // The colony has the shipyard too, so the list of the other planet still
+    // holds the „?“ that opened the panel: the panel closes when its list is
+    // gone (src/client/views/lexicanum.ts), which the state of a planet
+    // without it does as soon as it is drawn.
+    colony: { b: { robot: 2, yard: 8, lab: 7 } },
   });
   await page.goto('/?view=shipyard');
   await openAllRows(page);
@@ -75,8 +79,18 @@ test('the planet choice and a field of the shipyard keep the focus while the sid
         (options as HTMLOptionElement[]).find((o) => o.value !== shown)!.value,
       before,
     );
+  const loaded = page.waitForResponse(
+    (r) =>
+      r.url().includes('/api/state') &&
+      r.url().includes(`planet=${encodeURIComponent(other)}`),
+  );
   await choice.selectOption(other);
   await expect(choice).toHaveValue(other);
+  await loaded;
+  // The list of the other planet is drawn with the „?“ of the open article.
+  await expect(
+    page.getByRole('button', { name: 'Erklärung zu Belagerungsbomber' }),
+  ).toBeVisible();
   await expect(page.locator(panel)).toBeVisible();
   expect(w.problems).toEqual([]);
 });
