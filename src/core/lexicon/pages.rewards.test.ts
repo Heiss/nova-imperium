@@ -35,3 +35,25 @@ it('lists the targets of each series in ascending order', () => {
     '1, 3, 5, 10, 25, 50, 100, 250',
   ]);
 });
+
+it('names the weakest share of the round in the daily reward, and none at 0 % (#479)', () => {
+  const page = PAGES.find((p) => p.id === 'rule-rewards')!;
+  const text = (weakest: number): string => {
+    const s = defaultState();
+    const daily = page.sections({
+      ...s,
+      round: { ...s.round, dailyWeakest: weakest },
+    })[0]!.blocks[0];
+    if (daily?.t !== 'text') throw new Error('no text');
+    let filled = daily.text;
+    for (const [key, value] of Object.entries(daily.values ?? {}))
+      filled = filled.replaceAll(`{${key}}`, String(value));
+    return filled;
+  };
+  expect(text(25)).toContain(
+    'Der Tag wechselt um 00:05 UTC; dann wird der Median für den ganzen Tag festgelegt, ohne die schwächsten 25 % der Spieler nach Gesamtpunkten, kaufmännisch gerundet; auch sie erhalten die Belohnung. Die Belohnung',
+  );
+  expect(text(0)).toContain(
+    'dann wird der Median für den ganzen Tag festgelegt. Die Belohnung',
+  );
+});

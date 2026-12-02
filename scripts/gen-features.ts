@@ -90,7 +90,7 @@
 //
 // The inputs of the actions (#317): every file of src/core/actions that exports
 // `actionInputs` is listed in src/core/actions.gen.ts (`ACTION_INPUTS`), which
-// only src/core/action-types.ts imports; the type `ActionMap` is derived from
+// only src/core/actions.ts imports; the type `ActionMap` is derived from
 // the list, so the browser and the server check every action against it.
 //
 // The shapes of the state (#317): every file of src/core/state that exports the

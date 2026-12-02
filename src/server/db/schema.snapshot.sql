@@ -135,6 +135,17 @@ CREATE TABLE bot_checks (
       since INTEGER NOT NULL
     , stage INTEGER NOT NULL DEFAULT 1 CHECK (stage BETWEEN 1 AND 3)) STRICT;
 
+CREATE TABLE daily_reward_days (
+      day INTEGER PRIMARY KEY,
+      m REAL NOT NULL,
+      c REAL NOT NULL,
+      d REAL NOT NULL,
+      at INTEGER NOT NULL,
+      counted INTEGER NOT NULL,
+      left_out INTEGER NOT NULL,
+      weakest INTEGER NOT NULL
+    ) STRICT;
+
 CREATE TABLE daily_rewards (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     last_day INTEGER NOT NULL,
@@ -283,6 +294,13 @@ CREATE TABLE last_targets (
       owner TEXT NOT NULL,
       at INTEGER NOT NULL,
       PRIMARY KEY (user_id, place)
+    ) STRICT;
+
+CREATE TABLE login_failures (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      failures INTEGER NOT NULL,
+      at INTEGER NOT NULL,
+      locked_until INTEGER NOT NULL DEFAULT 0
     ) STRICT;
 
 CREATE TABLE market_prices (

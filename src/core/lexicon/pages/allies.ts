@@ -27,6 +27,7 @@ import {
 import type { Universe } from '../../types.ts';
 import { facts, formulas, minutes, number, say, section } from '../say.ts';
 import type { Block, LexState, PageDef, PageSection } from '../types.ts';
+import { HOLD_NAME } from '../../feature-names.ts';
 
 /** The number settings of the union in the order of the registry, before the switches. */
 const UNION_KEYS = ['fleets', 'players', 'cutoff'] as const;
@@ -68,7 +69,7 @@ const fuelFormula = (): Block =>
 const guardWho = (s: LexState): PageSection =>
   section(
     'guard',
-    'Wache stellen: wer, wo und wie lange',
+    `${HOLD_NAME}: wer, wo und wie lange`,
     say(
       'Mit [[mission-hold|Wache stellen]] fliegt eine Flotte zum Planeten oder Mond eines Verbündeten, bleibt dort die Haltezeit, die du beim Start wählst, und verteidigt ihn in jedem Kampf zusammen mit seinem Besitzer; danach fliegt sie heim. Wer Verbündeter ist, legt der Admin für die Runde fest. Eine Gilde zählt nur, solange es in der Runde Gilden gibt ([[rule-guilds]]). Bei einem Spieler im [[rule-vacation|Urlaubsmodus]] kann niemand Wache stellen.',
     ),
@@ -222,7 +223,7 @@ const unionLootRecall = (): PageSection =>
 const page: PageDef = {
   id: 'rule-allies',
   kind: 'rule',
-  title: 'Wache stellen und Verbandsangriff',
+  title: `${HOLD_NAME} und Verbandsangriff`,
   line: 'Wer an einem fremden Planeten Wache halten darf, was die Wache tut und wie mehrere Spieler gemeinsam angreifen.',
   keywords: ['Wache', 'verteidigen', 'Verband', 'gemeinsam', 'Beute'],
   seeAlso: [

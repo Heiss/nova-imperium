@@ -30,6 +30,7 @@ import {
   startError,
   type StartError,
   stayError,
+  stayRefusal,
 } from '../../core/fleet-checks.ts';
 import {
   type MissionRules,
@@ -383,10 +384,7 @@ function chosenStay(
   const world = universe(ctx);
   const most = rules.maxStay(researchOf(ctx, u).research, hoursPerLevel(world));
   const chosen = int(hours, 1, Number.MAX_SAFE_INTEGER);
-  if (stayError(chosen, most))
-    fail(
-      `Die Haltezeit beträgt höchstens ${most} ${most === 1 ? 'Stunde' : 'Stunden'}.`,
-    );
+  if (stayError(chosen, most)) fail(stayRefusal(most));
   return stayDuration(chosen, world);
 }
 

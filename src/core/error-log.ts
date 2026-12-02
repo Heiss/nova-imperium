@@ -19,5 +19,8 @@ export type ClientErrorKind = (typeof CLIENT_ERROR_KINDS)[number];
 /** Browser errors per player: at most 20 a minute and 200 a day. */
 export const CLIENT_ERRORS_PER_MINUTE = 20;
 export const CLIENT_ERRORS_PER_DAY = 200;
+/** Reports of the content security policy per address: at most 10 a minute and 200 a day (#623). */
+export const CSP_REPORTS_PER_MINUTE = 10;
+export const CSP_REPORTS_PER_DAY = 200;
 /** Problem reports per player and hour. */
 export const REPORTS_PER_HOUR = 5;

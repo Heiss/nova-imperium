@@ -18,6 +18,17 @@ const LABELS: Record<ExplainMode, string> = {
 /** The id of the side panel of the Lexicanum that a „?“ opens. */
 export const PANEL_ID = 'lexicanum-panel';
 
+/**
+ * Whether the side panel takes the focus: only when a different article
+ * opens (owner, 2026-11-30, #514), not on every render. The clock renders a
+ * list every second; a focus taken each time closed an open `<select>` and
+ * took the focus from every field of the list.
+ */
+export const takesFocus = (
+  shown: string | null,
+  opened: string | null,
+): boolean => opened !== null && opened !== shown;
+
 /** What an entry shows: the „?“ that opens its article. */
 export interface Explanation {
   /** The catalog key of the entry, the id of its article. */

@@ -24,6 +24,7 @@
 // round trip (`gainingTrips` names those, the panel warns).
 import type { RoundGroup, RoundSetting, SettingExplain } from './round.ts';
 import type { Planet, Resources, Universe } from './types.ts';
+import { MARKET_NAME } from './feature-names.ts';
 
 /** A resource: Adamant `m`, Psikristall `c`, Promethium `d`; energy is no resource here. */
 export type Res = keyof Resources;
@@ -179,7 +180,7 @@ const ratioRows = (pair: Pair): SettingExplain['rows'] => [
 ];
 
 /** The group of the settings in the dialog „Neue Runde“ and in the universe settings. */
-const MARKET_GROUP: RoundGroup = { name: 'market', legend: 'Marktplatz' };
+const MARKET_GROUP: RoundGroup = { name: 'market', legend: MARKET_NAME };
 
 /** What the nine numbers have in common as settings of the round. */
 const number = {
@@ -210,7 +211,7 @@ const ratio = (pair: Pair) =>
  * The heading of these settings in the admin panel (#357), the name the game
  * uses for the feature: the menu, the Lexicanum page and the changelog entry „Marktplatz“ [V].
  */
-export const roundHeading = 'Marktplatz';
+export const roundHeading = MARKET_NAME;
 
 /**
  * The marketplace as settings of the round (#171, #283, #310): number

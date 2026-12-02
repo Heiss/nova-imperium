@@ -117,6 +117,38 @@ describe('clean', () => {
     expect(clean(undefined, 10)).toBe('');
   });
 
+  // The characters of #618/#626, by code point, so no hidden character stands in this file.
+  const HIDDEN = [
+    0x80, 0x85, 0x9f, 0xad, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x2028,
+    0x2029, 0x202a, 0x202e, 0x2060, 0x2066, 0x2069, 0xfeff,
+  ].map((c) => [c.toString(16), String.fromCodePoint(c)] as const);
+
+  it.each(HIDDEN)(
+    'drops U+%s, a single line and with lines (#626)',
+    (_hex, char) => {
+      expect(clean(`a${char}b`, 10)).toBe('ab');
+      expect(clean(`a${char}b\nc`, 10, true)).toBe('ab\nc');
+    },
+  );
+
+  it.each(HIDDEN)(
+    'scrubs a secret that U+%s cuts in two (#626)',
+    (_hex, char) => {
+      expect(clean(`pass${char}word=hunter2`, 100)).toBe('password=[redacted]');
+      expect(clean(`abcdefghij${char}klmnopqrstuvwxyz0123456789`, 100)).toBe(
+        '[token]',
+      );
+      expect(clean(`anna${char}@example.org`, 100)).toBe('[email]');
+    },
+  );
+
+  it('is not moved by padding with hidden characters: the secret is scrubbed as without (#626)', () => {
+    const pad = String.fromCodePoint(0x200b).repeat(400);
+    const text = 'x '.repeat(47) + 'x ' + pad + 'anna@example.org';
+    expect(clean(text, 100)).toBe('x '.repeat(47) + 'x [ema');
+    expect(clean(text, 100, true)).toBe('x '.repeat(47) + 'x [ema');
+  });
+
   it('scrubs a secret that crosses the limit before it cuts', () => {
     const text = 'x '.repeat(47) + 'x anna@example.org';
     expect(clean(text, 100)).toBe('x '.repeat(47) + 'x [ema');

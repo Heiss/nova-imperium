@@ -117,12 +117,15 @@ describe('the limit of game actions per account (#328)', () => {
   it('counts only actions and reports: not GETs, not the activity ping', async () => {
     const s = await twoPlayers();
     await login(s, 'Anna');
-    for (let i = 0; i < 130; i++) {
+    // Changed on purpose since #621: the reads have a limit of their own
+    // (120 a minute, together), so 60 of each stay below it and still show
+    // that they do not use up the 120 actions.
+    for (let i = 0; i < 60; i++) {
       expect((await s.call('GET', '/api/state')).status).toBe(200);
       expect((await s.call('POST', '/api/activity', {})).status).toBe(200);
     }
     await fill(s, 120);
-    // 380 real HTTP requests (260 of them the whole state or a write): about
+    // 240 real HTTP requests (120 of them the whole state or a write): about
     // 2 s alone and over the default 5 s while the other test files load the
     // machine; the cases and the assertions are the ones that must be kept.
   }, 60_000);
@@ -151,6 +154,28 @@ describe('the limit of game actions per account (#328)', () => {
         detail: '{"limit":120,"windowSeconds":60}',
       },
     ]);
+  });
+
+  it('writes the audit entry of the first refused read, with the limit of reads (#621)', async () => {
+    const s = await twoPlayers();
+    await login(s, 'Anna');
+    for (let i = 0; i < 120; i++) await s.call('GET', '/api/news');
+    expect(entries(s)).toEqual([]);
+    const first = await s.call('GET', '/api/news');
+    expect(first.status).toBe(400);
+    expect(entries(s)).toEqual([
+      {
+        actor: 'u_Anna',
+        category: 'game',
+        action: 'rateLimit',
+        outcome: 'rejected',
+        requestId: first.headers.get('x-request-id'),
+        detail: '{"limit":120,"windowSeconds":60}',
+      },
+    ]);
+    // One entry an hour: a second refusal adds none.
+    await s.call('GET', '/api/news');
+    expect(entries(s)).toHaveLength(1);
   });
 
   it('limits an admin like everyone', async () => {
