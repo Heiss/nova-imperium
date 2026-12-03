@@ -275,8 +275,8 @@ interface is German.
    Before you start an issue, look for other `ready` issues that touch the
    same files or the same area and bundle them into this one pull request
    when that is cheaper than two (owner, 2026-12-01): e.g. the scratch image
-   (#594) together with #484 and the image pinning of #622. Not bundled: a
-   migration (it stays alone, #606), parts that would make the pull request
+   (#594) together with #484 and the image pinning of #622. Not bundled: parts
+   that would make the pull request
    hard to review, and issues still waiting for the owner. The pull request
    names every issue it closes (`Closes #a`, `Closes #b`); a bundled issue
    that is only partly done stays open with what remains.
