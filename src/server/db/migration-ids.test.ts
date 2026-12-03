@@ -13,7 +13,7 @@ import { Worker } from 'node:worker_threads';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import fc from 'fast-check';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   describeSchema,
   migrationsThrough,
@@ -360,6 +360,8 @@ describe('a database from before #213', () => {
 // Two servers start on the same database at once (a restart while the old
 // container still runs): the second waits for the write lock of the first
 // and then finds the migrations run (BEGIN IMMEDIATE, CodeRabbit on #238).
+// That it waits is shown by the test of the lock, not by the one with the
+// worker thread, which shows what the second finds (#683).
 describe('two connections migrating at once', () => {
   // A worker thread is the second connection: it opens the database while
   // this thread holds the write lock in the middle of the same migration.
@@ -388,7 +390,7 @@ describe('two connections migrating at once', () => {
     });
   `;
 
-  it('lets the second wait and run nothing a second time', async () => {
+  it('runs nothing a second time for a connection that opens during the migration', async () => {
     legacyDatabase(file, 1, [a1]).close();
     const list = [a1, insert];
     const first = new Database(file);
@@ -415,9 +417,12 @@ describe('two connections migrating at once', () => {
       messages.push(await next());
       const result = next();
       // No sleep: the worker may be waiting for the lock or not yet at it, and
-      // the outcome is the same. What it must never do is copy or check
-      // before the first connection committed (its `verify` fails then); the
-      // test of the lock itself is the next one, without a second thread.
+      // the outcome is the same, so this test does not prove that it waits
+      // (#683). It proves the outcome: whenever the worker copies or checks,
+      // the first connection has committed (its `verify` fails otherwise), and
+      // the migration runs once. The test of the lock itself is „holds the
+      // write lock from the decision to the end of the migration“ below,
+      // without a second thread.
       expect(migrate(first, list)).toBe(1);
       Atomics.store(committed, 0, 1);
       first.exec('COMMIT');
@@ -488,6 +493,39 @@ describe('two connections migrating at once', () => {
       other.exec('BEGIN IMMEDIATE');
       other.exec('ROLLBACK');
     } finally {
+      other.close();
+    }
+  });
+
+  // #683: a ROLLBACK that fails must neither leave the connection of the lock
+  // open (it would keep the write lock) nor replace the error that led to it.
+  it('closes the lock and reports the first error when its ROLLBACK fails', () => {
+    legacyDatabase(file, 1, [a1]).close();
+    const broken = {
+      id: '20261102T0000-broken',
+      sql: 'INSERT INTO nope VALUES (1)',
+    };
+    const real = Database.prototype.exec;
+    const rollbackSpy = vi
+      .spyOn(Database.prototype, 'exec')
+      .mockImplementation(function (this: Db, statement: string) {
+        if (statement === 'ROLLBACK') throw new Error('rollback failed');
+        return real.call(this, statement);
+      });
+    const other = new Database(file);
+    other.pragma('busy_timeout = 0');
+    try {
+      expect(() => openDatabase(file, [a1, broken])).toThrow(
+        /no such table: nope/,
+      );
+      // The path under test ran: the lock asked for a ROLLBACK and got the error.
+      expect(rollbackSpy).toHaveBeenCalledWith('ROLLBACK');
+      rollbackSpy.mockRestore();
+      // The lock connection is closed, so the write lock is free.
+      other.exec('BEGIN IMMEDIATE');
+      other.exec('ROLLBACK');
+    } finally {
+      rollbackSpy.mockRestore();
       other.close();
     }
   });
