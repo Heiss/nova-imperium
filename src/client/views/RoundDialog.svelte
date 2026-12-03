@@ -25,36 +25,41 @@
 
 {#snippet field(f: RoundField)}
   {#if f.kind === 'switch'}
-    <label
-      ><input
+    <label>
+      <input
         type="checkbox"
         id={f.id}
         aria-describedby={f.note ? `${f.id}-note` : undefined}
         aria-invalid={isInvalid(f.id) || undefined}
         checked={f.checked}
       />
-      {f.label}</label
-    >{#if f.mark}<span class="mark mark-{f.mark.kind}">{f.mark.label}</span
-      >{/if}
+      {f.label}
+    </label>{#if f.mark}<span class="mark mark-{f.mark.kind}">
+        {f.mark.label}
+      </span>{/if}
   {:else if f.kind === 'choice'}
     <label for={f.id}>{f.label}</label>{#if f.mark}<span
-        class="mark mark-{f.mark.kind}">{f.mark.label}</span
-      >{/if}
+        class="mark mark-{f.mark.kind}"
+      >
+        {f.mark.label}
+      </span>{/if}
     <select
       id={f.id}
       aria-describedby={f.note ? `${f.id}-note` : undefined}
       aria-invalid={isInvalid(f.id) || undefined}
     >
       {#each f.choices as choice (choice.value)}
-        <option value={choice.value} selected={choice.selected}
-          >{choice.label}</option
-        >
+        <option value={choice.value} selected={choice.selected}>
+          {choice.label}
+        </option>
       {/each}
     </select>
   {:else}
     <label for={f.id}>{f.label}</label>{#if f.mark}<span
-        class="mark mark-{f.mark.kind}">{f.mark.label}</span
-      >{/if}
+        class="mark mark-{f.mark.kind}"
+      >
+        {f.mark.label}
+      </span>{/if}
     <input
       type="number"
       id={f.id}
@@ -76,8 +81,10 @@
     data-o={explainButtonId(f.key, 'r')}
     aria-controls={EXPLAIN_PANEL_ID}
     aria-expanded={adminExplain.opener === explainButtonId(f.key, 'r')}
-    aria-label="Erklärung">?</button
+    aria-label="Erklärung"
   >
+    ?
+  </button>
 {/snippet}
 
 {#snippet roundRows(rows: RoundRow[])}
@@ -94,9 +101,9 @@
         {#if row.legend}<legend>{row.legend}</legend>{/if}
         {#each row.members as member (member.field.id)}
           {#if member.wrap}
-            <span data-round-field={member.wrap.id} hidden={member.wrap.hidden}
-              >{#if member.lead}<br />{/if}{@render field(member.field)}</span
-            >
+            <span data-round-field={member.wrap.id} hidden={member.wrap.hidden}>
+              {#if member.lead}<br />{/if}{@render field(member.field)}
+            </span>
           {:else}
             {#if member.lead}<br />{/if}{@render field(member.field)}
           {/if}

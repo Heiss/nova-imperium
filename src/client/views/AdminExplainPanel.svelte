@@ -86,17 +86,20 @@
           <table class="lx-t">
             <thead>
               <tr>
-                {#each page.table.head as cell, i (i)}<th scope="col">{cell}</th
-                  >{/each}
+                {#each page.table.head as cell, i (i)}<th scope="col">
+                    {cell}
+                  </th>{/each}
               </tr>
             </thead>
             <tbody>
               {#each page.table.rows as row, r (r)}
                 <tr>
                   {#each row as cell, i (i)}
-                    {#if i === 0}<th scope="row">{cell}</th>{:else}<td class="n"
-                        >{cell}</td
-                      >{/if}
+                    {#if i === 0}<th scope="row">{cell}</th>{:else}<td
+                        class="n"
+                      >
+                        {cell}
+                      </td>{/if}
                   {/each}
                 </tr>
               {/each}

@@ -49,7 +49,8 @@
       role="img"
       aria-label="QR-Code"
       shape-rendering="crispEdges"
-      ><rect
+    >
+      <rect
         width={size}
         height={size}
         fill="#fff"
@@ -59,12 +60,12 @@
               width="1"
               height="1"
               fill="#000"
-            />{/if}{/each}{/each}</svg
-    >
+            />{/if}{/each}{/each}
+    </svg>
     <p>
-      Schlüssel zur manuellen Eingabe: <code data-totp="secret"
-        >{totpSetup.secret}</code
-      >
+      Schlüssel zur manuellen Eingabe: <code data-totp="secret">
+        {totpSetup.secret}
+      </code>
     </p>
     <form id="totpconfirmform" class="flex">
       <label for="totp_code">Code aus der Authenticator-App</label>

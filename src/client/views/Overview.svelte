@@ -35,11 +35,11 @@
               <tr>
                 <td class="n w110"><Due due={fleet.due} /></td>
                 <td><FleetText parts={fleet.parts} /></td>
-                <td class="w80"
-                  ><button class="small" data-act="sendAway" data-id={fleet.id}
-                    >Wegschicken</button
-                  ></td
-                >
+                <td class="w80">
+                  <button class="small" data-act="sendAway" data-id={fleet.id}>
+                    Wegschicken
+                  </button>
+                </td>
               </tr>
             {/each}
           </tbody>
@@ -49,17 +49,17 @@
   {/if}
   <div class="box">
     <div class="bd ov">
-      {#if page.moon}<span class="moon-big"
-          ><MoonPicture name={page.name} size={120} /></span
-        >{:else}<PlanetPicture c={v.P} />{/if}
+      {#if page.moon}<span class="moon-big">
+          <MoonPicture name={page.name} size={120} />
+        </span>{:else}<PlanetPicture c={v.P} />{/if}
       <table class="kv kv-grow">
         <tbody>
           <tr>
             <td>{page.label}</td>
-            <td
-              >{page.name}
-              <span class="lnk" data-act="rename">(umbenennen)</span></td
-            >
+            <td>
+              {page.name}
+              <span class="lnk" data-act="rename">(umbenennen)</span>
+            </td>
           </tr>
           <tr><td>Position</td><td>{page.position}</td></tr>
           <tr><td>Planetentyp</td><td>{page.type}</td></tr>
@@ -85,9 +85,9 @@
               <tr>
                 <td>{row.label}</td>
                 <td>{row.what}</td>
-                <td class="n"
-                  ><Due due={row.due} />{#if row.next}{' '}(nächste){/if}</td
-                >
+                <td class="n">
+                  <Due due={row.due} />{#if row.next}{' '}(nächste){/if}
+                </td>
               </tr>
             {/each}
           </tbody>

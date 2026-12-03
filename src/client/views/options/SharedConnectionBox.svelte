@@ -30,17 +30,21 @@
             <button
               data-act="answerSharedConnection"
               data-user-id={row.userId}
-              data-accept="1">{CONFIRM_LABEL}</button
+              data-accept="1"
             >
+              {CONFIRM_LABEL}
+            </button>
             <button
               data-act="answerSharedConnection"
               data-user-id={row.userId}
-              data-accept="0">{REFUSE_LABEL}</button
+              data-accept="0"
             >
+              {REFUSE_LABEL}
+            </button>
           {:else}
-            <button data-act="endSharedConnection" data-user-id={row.userId}
-              >{END_LABEL}</button
-            >
+            <button data-act="endSharedConnection" data-user-id={row.userId}>
+              {END_LABEL}
+            </button>
           {/if}
         </li>
       {/each}

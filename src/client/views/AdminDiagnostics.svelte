@@ -80,68 +80,66 @@
     <label for="audit-player">Spieler</label><select
       id="audit-player"
       name="player"
-      ><option value="">Alle</option
-      >{#each Object.entries(players) as [id, p] (id)}<option
-          value={id}
-          selected={fields.player === id}>{p.name}</option
-        >{/each}</select
     >
-    <label
-      >Aktion
+      <option value="">
+        Alle
+      </option>{#each Object.entries(players) as [id, p] (id)}<option
+          value={id}
+          selected={fields.player === id}
+        >
+          {p.name}
+        </option>{/each}
+    </select>
+    <label>
+      Aktion
       <input
         name="action"
         maxlength="40"
         placeholder="z. B. build"
         value={fields.action || undefined}
-      /></label
-    >
+      />
+    </label>
     <label for="audit-outcome">Ergebnis</label><select
       id="audit-outcome"
       name="outcome"
-      ><option value="">Alle</option
-      >{#each outcomes as [value, label] (value)}<option
-          {value}
-          selected={fields.outcome === value}>{label}</option
-        >{/each}</select
     >
-    <label
-      >Vorgangs-ID <input
+      <option value="">
+        Alle
+      </option>{#each outcomes as [value, label] (value)}<option
+          {value}
+          selected={fields.outcome === value}
+        >
+          {label}
+        </option>{/each}
+    </select>
+    <label>
+      Vorgangs-ID <input
         name="requestId"
         maxlength="36"
         value={fields.requestId || undefined}
-      /></label
-    >
-    <label
-      >Planet / Flotte
+      />
+    </label>
+    <label>
+      Planet / Flotte
       <input
         name="reference"
         maxlength="40"
         value={fields.reference || undefined}
-      /></label
-    >
-    <label
-      >Von <input
-        type="date"
-        name="since"
-        value={fields.since || undefined}
-      /></label
-    >
-    <label
-      >Bis <input
-        type="date"
-        name="until"
-        value={fields.until || undefined}
-      /></label
-    >
-    <label
-      >Pro Seite
-      <select name="limit" onchange={() => void showEvents()}
-        >{#each limits as limit (limit)}<option
-            selected={limit !== limits[0] && fields.limit === limit}
-            >{limit}</option
-          >{/each}</select
-      ></label
-    >
+      />
+    </label>
+    <label>
+      Von <input type="date" name="since" value={fields.since || undefined} />
+    </label>
+    <label>
+      Bis <input type="date" name="until" value={fields.until || undefined} />
+    </label>
+    <label>
+      Pro Seite
+      <select name="limit" onchange={() => void showEvents()}>
+        {#each limits as limit (limit)}<!-- prettier-ignore -->
+          <option selected={limit !== limits[0] && fields.limit === limit}>{limit}</option>{/each}
+      </select>
+    </label>
     <button type="submit">Anzeigen</button>
   </div>
 </form>
@@ -167,8 +165,9 @@
       data-diagnostics="playerEvents"
       data-player={record.id}
       onclick={() => openAdminTab('events', record.id)}
-      >Ereignisse zu diesem Spieler</button
     >
+      Ereignisse zu diesem Spieler
+    </button>
     <AdminTable table={record.days} />
     <h4>Planeten</h4>
     <AdminTable table={record.planets} />
@@ -179,37 +178,30 @@
         onsubmit={lockedSubmit(moderation)}
       >
         <input type="hidden" name="player" value={record.id} />
-        <label
-          >Eingriff
-          <select name="action" bind:value={action}
-            ><option value="revokeSessions">Sitzungen beenden</option><option
-              value="ban">Sperren</option
-            ><option value="unban">Freigeben</option><option value="delete"
-              >{DELETE_ACCOUNT_OPTION}</option
-            ></select
-          ></label
-        >
-        <label
-          >Sperrdauer in Stunden (0 = unbefristet)
-          <input
-            name="hours"
-            type="number"
-            min="0"
-            max="720"
-            value="0"
-          /></label
-        >
+        <label>
+          Eingriff
+          <select name="action" bind:value={action}>
+            <option value="revokeSessions">Sitzungen beenden</option><option
+              value="ban"
+            >
+              Sperren
+            </option><option value="unban">Freigeben</option><option
+              value="delete"
+            >
+              {DELETE_ACCOUNT_OPTION}
+            </option>
+          </select>
+        </label>
+        <label>
+          Sperrdauer in Stunden (0 = unbefristet)
+          <input name="hours" type="number" min="0" max="720" value="0" />
+        </label>
         <label>Grund <input name="reason" maxlength="200" required /></label>
         {#if action === 'delete'}
-          <label
-            >{NAME_TO_CONFIRM}
-            <input
-              name="name"
-              maxlength="40"
-              autocomplete="off"
-              required
-            /></label
-          >
+          <label>
+            {NAME_TO_CONFIRM}
+            <input name="name" maxlength="40" autocomplete="off" required />
+          </label>
         {/if}
         <button type="submit">Ausführen</button>
       </form>

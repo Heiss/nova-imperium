@@ -90,9 +90,12 @@
   <a href="?view=buildings" data-act="nav" data-v="buildings">Gebäude</a><a
     href="?view=research"
     data-act="nav"
-    data-v="research">Forschung</a
-  ><a href="?view=shipyard" data-act="nav" data-v="shipyard">Schiffsschmiede</a
-  ><a href="?view=defense" data-act="nav" data-v="defense">Abwehr</a>
+    data-v="research"
+  >
+    Forschung
+  </a><a href="?view=shipyard" data-act="nav" data-v="shipyard">
+    Schiffsschmiede
+  </a><a href="?view=defense" data-act="nav" data-v="defense">Abwehr</a>
 </nav>
 <div class="dim" id="fields">
   {fieldsLine($viewState.P, $viewState.s.cfg)}
@@ -100,8 +103,10 @@
 <div class="seg phone-only" role="group" aria-label="Filter">
   <button type="button" class="on" aria-pressed="true">Baubar</button><button
     type="button"
-    aria-pressed="false">Alle</button
-  ><button type="button" aria-pressed="false">Läuft</button>
+    aria-pressed="false"
+  >
+    Alle
+  </button><button type="button" aria-pressed="false">Läuft</button>
 </div>
 {#if openRows === 0}
   <p class="dim phone-only">
@@ -142,8 +147,9 @@
       <div>
         <div class="nm">
           {t.n}
-          <span class="lv">{level ? `(Stufe ${level})` : ''}</span
-          >{#if ex}<button
+          <span class="lv">
+            {level ? `(Stufe ${level})` : ''}
+          </span>{#if ex}<button
               type="button"
               class="exq"
               id={ex.button}
@@ -151,8 +157,10 @@
               data-k={key}
               aria-expanded={ex.open}
               aria-controls={ex.open ? ex.panel : undefined}
-              aria-label={`Erklärung zu ${t.n}`}>?</button
-            >{/if}{#if lv?.button}<button
+              aria-label={`Erklärung zu ${t.n}`}
+            >
+              ?
+            </button>{/if}{#if lv?.button}<button
               type="button"
               class="lvq"
               id={lv.button}
@@ -160,13 +168,17 @@
               data-k={key}
               aria-expanded={lv.open}
               aria-controls={lv.open ? lv.panel : undefined}
-              aria-label={`Stufenübersicht zu ${t.n}`}>▤</button
-            >{/if}<button
+              aria-label={`Stufenübersicht zu ${t.n}`}
+            >
+              ▤
+            </button>{/if}<button
             type="button"
             class="fold phone-only"
             aria-expanded={open}
-            aria-label={`Details zu ${t.n}`}>{open ? '▴' : '▾'}</button
+            aria-label={`Details zu ${t.n}`}
           >
+            {open ? '▴' : '▾'}
+          </button>
         </div>
         <div class="ds">{t.ds}</div>
         {@html costHTML(cost, P, 1, energyCost($viewState, key, level + 1))}
@@ -220,23 +232,25 @@
           <span class="req">Zu wenig Energie: es fehlen {fmt(short)}</span>
         {:else}
           {#if level}
-            <button data-act="build" data-k={key} disabled={!afford(P, cost)}
-              ><span class="lg">Ausbauen auf Stufe {level + 1}</span><span
+            <button data-act="build" data-k={key} disabled={!afford(P, cost)}>
+              <span class="lg">Ausbauen auf Stufe {level + 1}</span><span
                 class="sh"
-                aria-hidden="true">▲ {level + 1}</span
-              ></button
-            >
+                aria-hidden="true"
+              >
+                ▲ {level + 1}
+              </span>
+            </button>
           {:else}
-            <button data-act="build" data-k={key} disabled={!afford(P, cost)}
-              ><span>Bauen</span></button
-            >
+            <button data-act="build" data-k={key} disabled={!afford(P, cost)}>
+              <span>Bauen</span>
+            </button>
           {/if}
         {/if}
         <!-- #202: „Zurückbauen“ on a planet, with a level and a free queue. -->
         {#if P.kind === 'planet' && level > 0 && !P.bq}
-          <br /><button class="small" data-act="demolish" data-k={key}
-            >Zurückbauen</button
-          >
+          <br /><button class="small" data-act="demolish" data-k={key}>
+            Zurückbauen
+          </button>
         {/if}
       </div>
     </div>

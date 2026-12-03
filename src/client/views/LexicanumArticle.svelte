@@ -38,9 +38,9 @@
         {#if article.ab}<span class="lx-ab">{article.ab}</span>{/if}
       </h3>
       <div class="dim">
-        {article.kindTitle}{#if article.own}{' · '}<span class="lx-have"
-            >{article.own}</span
-          >{/if}
+        {article.kindTitle}{#if article.own}{' · '}<span class="lx-have">
+            {article.own}
+          </span>{/if}
       </div>
       {#if article.ds}<p class="lx-ds">{article.ds}</p>{/if}
     </div>
@@ -89,11 +89,14 @@
                   class="lx-a"
                   href={articleHref(link.id)}
                   data-act={act}
-                  data-a={link.id}>{link.text}</a
-                >{#if link.note}<span
+                  data-a={link.id}
+                >
+                  {link.text}
+                </a>{#if link.note}<span
                     class={link.note === 'erfüllt' ? 'lx-ok' : 'lx-note'}
-                    >{link.note}</span
-                  >{/if}
+                  >
+                    {link.note}
+                  </span>{/if}
               </li>{/each}
           </ul>
         {:else if block.t === 'levels'}
@@ -112,8 +115,10 @@
                 <tr>
                   {#each block.head as head, j (j)}<th
                       scope="col"
-                      class:n={j > 0}>{head}</th
-                    >{/each}
+                      class:n={j > 0}
+                    >
+                      {head}
+                    </th>{/each}
                 </tr>
               </thead>
               <tbody>
@@ -121,14 +126,16 @@
                   <tr class:lx-cur={row.mark}>
                     {#each row.cells as c, k (k)}
                       {#if k === 0}
-                        <th scope="row"
-                          >{#if c.link}<a
+                        <th scope="row">
+                          {#if c.link}<a
                               class="lx-a"
                               href={articleHref(c.link)}
                               data-act={act}
-                              data-a={c.link}>{c.text}</a
-                            >{:else}{c.text}{/if}</th
-                        >
+                              data-a={c.link}
+                            >
+                              {c.text}
+                            </a>{:else}{c.text}{/if}
+                        </th>
                       {:else}
                         <td class:n={c.num || k > 0}>{c.text}</td>
                       {/if}

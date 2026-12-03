@@ -64,16 +64,16 @@
 {/snippet}
 
 {#snippet share(row: ProducerRow, set: number)}
-  <td data-label={SHARE}
-    ><select data-chg="pct" data-k={row.key} aria-label={name(row.key)}>
+  <td data-label={SHARE}>
+    <select data-chg="pct" data-k={row.key} aria-label={name(row.key)}>
       {#each SHARES as x (x)}
         <option selected={set === x}>{x}</option>
       {/each}
     </select>
-    %{#if row.throttled}{' '}<span class="req"
-        >gedrosselt auf {fmt(row.pct)} %</span
-      >{/if}</td
-  >
+    %{#if row.throttled}{' '}<span class="req">
+        gedrosselt auf {fmt(row.pct)} %
+      </span>{/if}
+  </td>
 {/snippet}
 
 <h2>Rohstoffe auf {placeName(P)}</h2>

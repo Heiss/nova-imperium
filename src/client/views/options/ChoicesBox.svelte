@@ -31,8 +31,9 @@
         <option
           value={choice.value}
           selected={isChosen(optionsForm.explain, choice)}
-          >{choice.label}</option
         >
+          {choice.label}
+        </option>
       {/each}
     </select>
   </div>
@@ -45,8 +46,10 @@
       {#each page.levels as choice (choice.value)}
         <option
           value={choice.value}
-          selected={isChosen(optionsForm.levels, choice)}>{choice.label}</option
+          selected={isChosen(optionsForm.levels, choice)}
         >
+          {choice.label}
+        </option>
       {/each}
     </select>
   </div>

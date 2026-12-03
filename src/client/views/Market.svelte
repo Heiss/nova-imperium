@@ -40,9 +40,9 @@
           id="market-get"
           bind:value={() => shown.get, (r: Res) => (draft.get = r)}
         >
-          {#each targets(shown.give) as r (r)}<option value={r}
-              >{RES_NAME[r]}</option
-            >{/each}
+          {#each targets(shown.give) as r (r)}<option value={r}>
+              {RES_NAME[r]}
+            </option>{/each}
         </select>
       </p>
       <p>
@@ -61,9 +61,9 @@
       </p>
       <div id="market-preview" role="status"><MarketPreview {p} /></div>
       <p>
-        <button type="submit" id="market-trade" disabled={!p.ok}
-          >Tauschen</button
-        >
+        <button type="submit" id="market-trade" disabled={!p.ok}>
+          Tauschen
+        </button>
       </p>
     </form>
   </Box>

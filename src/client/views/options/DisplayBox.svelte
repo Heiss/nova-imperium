@@ -9,9 +9,9 @@
 </script>
 
 <Box title="Darstellung" {section}>
-  <label class="switch"
-    ><input type="checkbox" id="o_anim" checked={page.animations} /> Animationen</label
-  >
+  <label class="switch">
+    <input type="checkbox" id="o_anim" checked={page.animations} /> Animationen
+  </label>
   <p class="dim">
     Planeten drehen sich, Wolken ziehen. Gilt für dieses Gerät; ist im System
     „Bewegung reduzieren“ eingestellt, bleibt alles ruhig.
