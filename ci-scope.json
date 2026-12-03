@@ -92,6 +92,7 @@
     "src/test/e2e-short-text.test.ts",
     "src/test/feature-names.test.ts",
     "src/test/field-writes.test.ts",
+    "src/test/fleet-due-writes.test.ts",
     "src/test/focus-scroll.test.ts",
     "src/test/gen-chat-events.test.ts",
     "src/test/gen-features.test.ts",
@@ -172,6 +173,7 @@
     "excluded": [
       "src/server/http/action-keys.answers.test.ts",
       "src/test/core-single-use.test.ts",
+      "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts"
     ],
     "robust": [

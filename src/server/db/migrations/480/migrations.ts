@@ -9,6 +9,12 @@
 // rule; the backfill here is the rule as it stands today: the arrival of a
 // fleet on its way, the end of the holding time of one that holds, the return
 // of one that is on its way back.
+//
+// A raw write or a later rebuild of the table that leaves `due` out gives the
+// fleet the default 0 and it is due at once: every SQL that changes `arr`, `ret`,
+// `hold` or `state` of a fleet, and every rebuild (`CREATE TABLE … AS`, a copy
+// into a new table), sets `due` with it (src/test/fleet-due-writes.test.ts
+// finds the writes in the code and in the seeds of the E2E tests).
 import type { Migration } from '../../migration-files.ts';
 
 const migrations: Migration[] = [
