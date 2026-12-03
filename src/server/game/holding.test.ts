@@ -493,7 +493,7 @@ describe('no fuel back for unused holding hours (#55, owner, 2026-11-19)', () =>
     expect(report().participants).toEqual(['u_Anna', 'u_Bert']);
     endNotAllowed(context, { ...file }, 'bond');
     expect(report().participants).toEqual(['u_Anna', 'u_Bert']);
-    const gone = { ...file, ['to']: 'p9_9_9', id: 'gone' };
+    const gone = { ...file, to: 'p9_9_9', id: 'gone' };
     expect(partiesOf(context, gone)).toEqual(['u_Anna']);
     sendHome(context, gone);
     expect(report().participants).toEqual(['u_Anna']);

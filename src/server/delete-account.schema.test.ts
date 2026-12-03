@@ -63,10 +63,10 @@ function world(others = false) {
     .prepare('UPDATE users SET email = ? WHERE id = ?')
     .run(GONE.email, gone.id);
   const stay = addUser(context, 'Stay');
-  addPlanet(context, gone.id, { ['p']: 4 });
-  addPlanet(context, stay.id, { ['p']: 9 });
+  addPlanet(context, gone.id, { p: 4 });
+  addPlanet(context, stay.id, { p: 9 });
   seedMarkers(context.db, others ? stay.id : gone.id, holder);
-  return { context: context, gone: context.players.get(gone.id)!, stay };
+  return { context, gone: context.players.get(gone.id)!, stay };
 }
 
 /** The tables, besides the accounts themselves, that still hold the deleted account. */
@@ -84,7 +84,7 @@ function holding(database: Db): string[] {
 
 describe('the deletion of an account over the whole schema (#578)', () => {
   it('has one declaration for every table of the schema', () => {
-    const { context: context } = world();
+    const { context } = world();
     const tables = tablesOf(context.db);
     const missing = tables.filter((table) => !declared().has(table));
     expect(
@@ -102,7 +102,7 @@ describe('the deletion of an account over the whole schema (#578)', () => {
   ])(
     'leaves no row of the account, named by %s, but in a table that keeps it until the round ends',
     (_unused, others) => {
-      const { context: context, gone } = world(others);
+      const { context, gone } = world(others);
       // Many tables hold the account before.
       expect(holding(context.db).length).toBeGreaterThan(others ? 5 : 20);
       deleteAccount(context, gone, 'secret1');
@@ -168,7 +168,7 @@ describe('the deletion of an account over the whole schema (#578)', () => {
   });
 
   it('keeps the rows of the other player', () => {
-    const { context: context, gone, stay } = world();
+    const { context, gone, stay } = world();
     deleteAccount(context, gone, 'secret1');
     expect(context.players.get(stay.id)).not.toBeNull();
     expect(context.planets.home(stay.id)).not.toBeNull();

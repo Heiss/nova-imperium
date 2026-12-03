@@ -270,8 +270,8 @@ function accountDeletion(data: AppDeps, admin: Admin): Handler {
       : 'none';
     return {
       json: {
-        ['ok']: true,
-        ['msg']: deletedNote(user.name, mail),
+        ok: true,
+        msg: deletedNote(user.name, mail),
         mail,
         state: stateFor(data.ctx, viewer),
       },

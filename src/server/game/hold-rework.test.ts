@@ -337,7 +337,7 @@ describe('„Wegschicken“ of the host (#440, 230b, 231a)', () => {
     ] as const)
       expect(() => away(ctx, uid, id), `${uid} ${id}`).toThrow('Ungültig.');
     // A hold whose place is gone has no host to send it away.
-    guard(ctx, { id: 'h4', ['to']: 'p9_9_9' });
+    guard(ctx, { id: 'h4', to: 'p9_9_9' });
     expect(() => away(ctx, 'u_Bert', 'h4')).toThrow('Ungültig.');
     expect(ctx.reports.ofPlayer('u_Cora')).toEqual([]);
   });

@@ -24,6 +24,12 @@ description: 'The job that keeps migrations append-only and the ratchet that kee
   snapshot (`src/server/db/schema.snapshot.sql`) shows the resulting schema in
   the review. See [SQLite storage](/data/sqlite.md).
 
+* **[E]** Dropped (owner, 2026-12-02): `src/client/main.ts` has 30 lines
+  and the size ratchet below has done its work; the check, its CI step and
+  `pnpm lint:size` are removed, ahead of the general rule of thin entry
+  files of #614; the module `scripts/size-ratchet.ts` stays only as the home
+  of what the other ratchets share (`baseOf`, `git`, `ratchetMain`). The pattern ratchets, the core list and the budgets stay
+  ([Code checks](/ops/code-checks.md)). Former rule:
 * **[E]** Size ratchet of `src/client/main.ts` (#242, owner,
   2026-11-16; form of 2026-11-19, #317 part 4: „lowered on main only“):
   `main.ts` must not grow while #118 takes it apart. It must not have more

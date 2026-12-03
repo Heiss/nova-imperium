@@ -126,17 +126,17 @@ describe('forgetNameInAnnouncements (#590)', () => {
     const changes = (): number =>
       (context.db.prepare('SELECT total_changes() AS n').get() as { n: number })
         .n;
-    return { context: context, report, task: task, bodyOf, changes };
+    return { context, report, task, bodyOf, changes };
   };
 
   it('rewrites the text of a report and the body of a waiting push that name the account', () => {
-    const { context: context, report, task: task, bodyOf } = setup();
-    report('named', '{"text": "Hallo Anna!", "x": 1}');
+    const { context, report, task, bodyOf } = setup();
+    report('named', '{"text": "Hallo Anna!", "extra": 1}');
     task('k1', 'Servernachricht: Hallo Anna!');
     forgetNameInAnnouncements(context.announcements, 'Anna');
     expect(JSON.parse(bodyOf('named'))).toEqual({
       text: `Hallo ${DELETED_PLAYER}!`,
-      ['x']: 1,
+      extra: 1,
     });
     expect(context.db.prepare('SELECT body FROM push_jobs').get()).toEqual({
       body: `Servernachricht: Hallo ${DELETED_PLAYER}!`,
@@ -144,7 +144,7 @@ describe('forgetNameInAnnouncements (#590)', () => {
   });
 
   it('finds the name in any case in a report and in a waiting push (#618)', () => {
-    const { context: context, report, task: task, bodyOf } = setup();
+    const { context, report, task, bodyOf } = setup();
     report('lower', '{"text": "Hallo anna und ANNA"}');
     task('k3', 'Servernachricht: Hallo ANNA');
     forgetNameInAnnouncements(context.announcements, 'Anna');
@@ -157,7 +157,7 @@ describe('forgetNameInAnnouncements (#590)', () => {
   });
 
   it('does not write a report or a push in which the name is only part of a word', () => {
-    const { context: context, report, task: task, bodyOf, changes } = setup();
+    const { context, report, task, bodyOf, changes } = setup();
     report('part', '{"text": "Annabell grüßt"}');
     task('k2', 'Servernachricht: Annabell grüßt');
     const before = changes();
@@ -167,7 +167,7 @@ describe('forgetNameInAnnouncements (#590)', () => {
   });
 
   it('skips a report without a text, even when the name stands elsewhere in it', () => {
-    const { context: context, report, bodyOf, changes } = setup();
+    const { context, report, bodyOf, changes } = setup();
     report('notext', '{"note": "Anna"}');
     report('number', '{"text": 5, "note": "Anna"}');
     const before = changes();

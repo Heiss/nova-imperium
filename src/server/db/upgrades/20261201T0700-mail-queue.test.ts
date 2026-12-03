@@ -39,7 +39,7 @@ describe(`upgrade to migration ${UPGRADE_ID}`, () => {
         text: 'T',
         purpose: 'deleteAccount',
         created: 1,
-        ['due']: 1,
+        due: 1,
         attempts: 0,
       },
     ]);

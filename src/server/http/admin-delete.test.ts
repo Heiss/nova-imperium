@@ -12,7 +12,7 @@ async function admin(mailer?: (m: Mail) => Promise<void>) {
   const logs: string[] = [];
   const system = await asAdmin({ mailer: mailer ?? null, logs });
   addUser(system.ctx, 'Gone');
-  addPlanet(system.ctx, 'u_Gone', { ['p']: 7 });
+  addPlanet(system.ctx, 'u_Gone', { p: 7 });
   const audit = () =>
     system.ctx.db
       .prepare(
@@ -29,15 +29,15 @@ describe('the deletion of an account by the admin (#541)', () => {
     const response = await system.call('POST', ROUTE, asked);
     expect(response.status).toBe(200);
     expect(response.json).toMatchObject({
-      ['ok']: true,
+      ok: true,
       mail: 'sent',
-      ['msg']: 'Konto von Gone gelöscht; die Mail an den Spieler ist gesendet.',
+      msg: 'Konto von Gone gelöscht; die Mail an den Spieler ist gesendet.',
     });
     expect((response.json as { state: object }).state).toBeTypeOf('object');
     expect(system.ctx.players.get('u_Gone')).toBeNull();
     expect(mails).toEqual([
       {
-        ['to']: 'gone@example.org',
+        to: 'gone@example.org',
         subject: 'Dein Konto bei Nova Imperium wurde gelöscht',
         text: 'Dein Konto bei Nova Imperium wurde von der Spielleitung gelöscht. Grund: Zweitkonto.',
       },
@@ -76,10 +76,9 @@ describe('the deletion of an account by the admin (#541)', () => {
         .all();
     const quiet = await admin();
     expect((await quiet.call('POST', ROUTE, asked)).json).toMatchObject({
-      ['ok']: true,
+      ok: true,
       mail: 'queued',
-      ['msg']:
-        'Konto von Gone gelöscht; die Mail an den Spieler wird später noch einmal versucht.',
+      msg: 'Konto von Gone gelöscht; die Mail an den Spieler wird später noch einmal versucht.',
     });
     expect(quiet.ctx.players.get('u_Gone')).toBeNull();
     expect(queued()).toEqual([
@@ -92,7 +91,7 @@ describe('the deletion of an account by the admin (#541)', () => {
 
     const down = await admin(() => Promise.reject(new Error('smtp down')));
     expect((await down.call('POST', ROUTE, asked)).json).toMatchObject({
-      ['ok']: true,
+      ok: true,
       mail: 'queued',
     });
     expect(down.ctx.players.get('u_Gone')).toBeNull();
@@ -108,7 +107,7 @@ describe('the deletion of an account by the admin (#541)', () => {
       .run();
     expect((await none.call('POST', ROUTE, asked)).json).toMatchObject({
       mail: 'none',
-      ['msg']: 'Konto von Gone gelöscht; das Konto hatte keine Mail-Adresse.',
+      msg: 'Konto von Gone gelöscht; das Konto hatte keine Mail-Adresse.',
     });
     expect(mails).toEqual([]);
     expect(

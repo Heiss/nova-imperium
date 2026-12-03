@@ -118,43 +118,42 @@ const wholeWord = (name: string): RegExp =>
 function guardParticipants(store: Store): void {
   const reports = store.repos.reports;
   const append = reports.add.bind(reports);
-  const patch: Pick<typeof reports, 'add'> = {
-    ['add']: (userId, report, keep) => {
-      const { participants = [], ...rest } = report as typeof report & {
-        participants?: readonly string[];
-      };
-      const words =
-        report.title === ANNOUNCEMENT_TITLE ? '' : JSON.stringify(rest);
-      const players = store.repos.players.all();
-      const unknown = participants.filter(
-        (id) => !players.some((player) => player.id === id),
+  const guarded: typeof reports.add = (userId, report, keep) => {
+    const { participants = [], ...rest } = report as typeof report & {
+      participants?: readonly string[];
+    };
+    const words =
+      report.title === ANNOUNCEMENT_TITLE ? '' : JSON.stringify(rest);
+    const players = store.repos.players.all();
+    const unknown = participants.filter(
+      (id) => !players.some((player) => player.id === id),
+    );
+    if (unknown.length)
+      throw new Error(
+        `The report „${report.title}“ to ${userId} has participants that are no players: ${unknown.join(', ')} (#578).`,
       );
-      if (unknown.length)
-        throw new Error(
-          `The report „${report.title}“ to ${userId} has participants that are no players: ${unknown.join(', ')} (#578).`,
-        );
-      for (const player of players)
-        if (
-          player.id !== userId &&
-          !participants.includes(player.id) &&
-          wholeWord(player.name).test(words)
-        )
-          throw new Error(
-            `The report „${report.title}“ to ${userId} names ${player.name} (${player.id}) without them in participants (#578).`,
-          );
-      // The reports of the kind that were stored before #578 get their
-      // participants from the migration once: it must find every player this
-      // one names (a kind the migration misses leaves its old reports behind
-      // when an account is deleted).
+    for (const player of players)
       if (
-        words &&
-        !NEW_REPORT_KINDS.some((token) => report.title.startsWith(token))
+        player.id !== userId &&
+        !participants.includes(player.id) &&
+        wholeWord(player.name).test(words)
       )
-        backfilled(store.db, userId, report, keep, append);
-      append(userId, report, keep);
-    },
+        throw new Error(
+          `The report „${report.title}“ to ${userId} names ${player.name} (${player.id}) without them in participants (#578).`,
+        );
+    // The reports of the kind that were stored before #578 get their
+    // participants from the migration once: it must find every player this
+    // one names (a kind the migration misses leaves its old reports behind
+    // when an account is deleted).
+    if (
+      words &&
+      !NEW_REPORT_KINDS.some((token) => report.title.startsWith(token))
+    )
+      backfilled(store.db, userId, report, keep, append);
+    append(userId, report, keep);
   };
-  Object.assign(reports, patch);
+  // The method is replaced by name: `add` is the name of the repository's own method.
+  Reflect.set(reports, 'add', guarded);
 }
 
 /**

@@ -44,7 +44,7 @@ export async function sendQueued(
       // Called outside the try: only a refusal of the SMTP server counts as
       // not sent, never a fault of this code.
       const pending = mailer({
-        ['to']: queued.recipient,
+        to: queued.recipient,
         subject: queued.subject,
         text: queued.text,
       });

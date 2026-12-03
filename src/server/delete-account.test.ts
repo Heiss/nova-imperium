@@ -248,7 +248,7 @@ describe('deleteAccount', () => {
     // (#578, the core's homeAt).
     expect(ctx.fleets.get('late')).toMatchObject({
       state: 'back',
-      ['ret']: now + 700,
+      ret: now + 700,
     });
     expect(ctx.fleets.get('back')).toMatchObject({
       state: 'back',

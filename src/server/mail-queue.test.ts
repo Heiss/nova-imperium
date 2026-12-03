@@ -7,7 +7,7 @@ import { roundReset } from './db/repos/mail-queue.ts';
 import { GIVE_UP_MS, queueMail, RETRY_MS, sendQueued } from './mail-queue.ts';
 import { setClock, testCtx } from './test-helpers.ts';
 
-const MAIL: Mail = { ['to']: 'a@example.org', subject: 'S', text: 'T' };
+const MAIL: Mail = { to: 'a@example.org', subject: 'S', text: 'T' };
 
 const rows = (context: ReturnType<typeof testCtx>) =>
   context.db
@@ -27,7 +27,7 @@ describe('the mail queue (#541)', () => {
       {
         recipient: 'a@example.org',
         purpose: 'deleteAccount',
-        ['due']: 1_000_000,
+        due: 1_000_000,
         attempts: 0,
       },
     ]);
@@ -63,7 +63,7 @@ describe('the mail queue (#541)', () => {
       given: 0,
     });
     expect(rows(context)).toMatchObject([
-      { ['due']: 1_000_000 + RETRY_MS, attempts: 1 },
+      { due: 1_000_000 + RETRY_MS, attempts: 1 },
     ]);
     // Not due yet: no try.
     const tried: Mail[] = [];
@@ -132,17 +132,9 @@ describe('the mail queue (#541)', () => {
 
   it('tries the oldest first and keeps the queue over a new round', async () => {
     const context = testCtx(1_000_000);
-    queueMail(
-      context,
-      { ...MAIL, ['to']: 'first@example.org' },
-      'deleteAccount',
-    );
+    queueMail(context, { ...MAIL, to: 'first@example.org' }, 'deleteAccount');
     setClock(context, context.now() + 1);
-    queueMail(
-      context,
-      { ...MAIL, ['to']: 'second@example.org' },
-      'deleteAccount',
-    );
+    queueMail(context, { ...MAIL, to: 'second@example.org' }, 'deleteAccount');
     const order: string[] = [];
     await sendQueued(context, async (member) => void order.push(member.to));
     expect(order).toEqual(['first@example.org', 'second@example.org']);
