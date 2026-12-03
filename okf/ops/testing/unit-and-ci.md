@@ -116,6 +116,22 @@ description: 'The rules of muffelblog this project follows, which pushes run the
   The coverage thresholds (90 / 85) are measured on the whole suite, at night,
   in a push without a proof and into a hotfix branch (owner, 2026-12-02,
   #655: „the whole unit suite with coverage“ is the night's).
+* **[V]** Two Vitest projects (#483, D5; owner, 2026-12-03): the test files of
+  `vitest-isolated.txt` run each in a worker of their own with fresh modules
+  (project `isolated`), all others share their worker and its modules
+  (`isolate: false`, project `shared`), which saves loading the same modules
+  for each of about 600 files. A file belongs on the list when it replaces a
+  module (`vi.mock`, `vi.doMock`, `vi.hoisted`; `src/test/vitest-isolation.test.ts`
+  finds every such file in the syntax tree and fails for one that is missing, for
+  a line that names no file, and for a file that would run in none or both
+  projects) or when it keeps state that the next file sees (listed with the
+  reason; found by running the suite without isolation and in a random order).
+  Stryker runs as one project (`vitest.stryker.config.ts`, from
+  `vitest.base.ts`). `unit-nightly.yml` (04:23 UTC) runs the `shared` project
+  with the files in a random order and prints the seed; a file that fails
+  there is moved to the list. It shuffles the order of the files only, not of
+  the tests inside a file: some files rely on their own order (a second test
+  that uses what the first wrote).
 * **[V]** The second unit run in another time zone (#552) runs the same
   selection.
 * **[V]** Where the time goes (measured, #610, 2026-12-01): the E2E parts

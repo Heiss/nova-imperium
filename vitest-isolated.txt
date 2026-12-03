@@ -1,0 +1,63 @@
+# The test files that run in a worker of their own, each with fresh modules
+# (#483, D5; owner, 2026-12-03). Every other test file shares its worker and
+# its modules with the next one, which is faster. A file belongs here when it
+#   - replaces a module (`vi.mock`, `vi.doMock`, `vi.hoisted`): the guard
+#     src/test/vitest-isolation.test.ts finds every such file and fails when one
+#     is missing, or
+#   - keeps state in a module that the next file would see: listed below with
+#     the reason, found by running the suite without isolation.
+# One path or pattern (`*`, `**`) per line; a line that starts with # is a
+# comment. The nightly run of the other files in a random order
+# (.github/workflows/unit-nightly.yml) finds a file that depends on the order.
+
+# Files that replace a module
+src/client/boot.test.ts
+src/client/features/account-delete.test.ts
+src/client/features/admin.test.ts
+src/client/features/fleet-lists.test.ts
+src/client/features/fleet.test.ts
+src/client/features/frame.test.ts
+src/client/features/guilds.test.ts
+src/client/features/login.test.ts
+src/client/features/passkeys.test.ts
+src/client/features/push.test.ts
+src/client/features/queue.test.ts
+src/client/sync.test.ts
+src/core/lexicon/pages.rewards.test.ts
+src/core/lexicon/pages.universe.test.ts
+src/server/account-security.test.ts
+src/server/address-salt.link.test.ts
+src/server/auth.limits.test.ts
+src/server/delete-account.schema.test.ts
+src/server/delete-account.test.ts
+src/server/game/abandon.test.ts
+src/server/game/endzeit-placement.test.ts
+src/server/game/market-audit.test.ts
+src/server/game/state-budget.test.ts
+src/server/http/action-limit.test.ts
+src/server/http/app.routes.test.ts
+src/server/http/app.test.ts
+src/server/http/bot-brake.test.ts
+src/server/http/bot-check.test.ts
+src/server/http/errors.test.ts
+src/server/http/guild-chat.test.ts
+src/server/http/playtime.test.ts
+src/server/http/private-messages.test.ts
+src/server/passkeys.test.ts
+src/server/security-619.test.ts
+
+# Files that keep module state (found without isolation: the next file saw it)
+# the signed-in client state, a module of the page
+src/client/logic/state.test.ts
+# the catalog list keeps the choice of its filter in a module
+src/client/views/catalog-list.test.ts
+
+# Files found by the nightly run in a random order: they fail when another file
+# ran before them in the same worker (the page and its modules are shared)
+src/client/download.test.ts
+src/client/features/data-act.test.ts
+src/client/features/page-events.test.ts
+src/client/features/playtime.test.ts
+src/client/features/registry.test.ts
+src/client/toast.test.ts
+src/test/catalog-list-reference.test.ts
