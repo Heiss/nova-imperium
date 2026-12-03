@@ -184,8 +184,12 @@ export function weekMs(ctx: Ctx): Map<string, number> {
   const now = ctx.now();
   const from = weekStart(now);
   const by = new Map<string, Interval[]>();
-  for (const [uid, interval] of ctx.playtime.activeOfAll(from, FOREVER))
-    by.set(uid, [...(by.get(uid) ?? []), interval]);
+  // A list that is added to: copying it for every interval was quadratic (#670).
+  for (const [uid, interval] of ctx.playtime.activeOfAll(from, FOREVER)) {
+    const list = by.get(uid);
+    if (list) list.push(interval);
+    else by.set(uid, [interval]);
+  }
   return new Map(
     [...by].map(([uid, list]) => [uid, activeMs(list, from, FOREVER)]),
   );

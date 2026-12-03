@@ -87,8 +87,10 @@
       aria-controls="messages-panel-{key}"
       tabindex={tab === key ? 0 : -1}
       onclick={() => select(key)}
-      onkeydown={move}>{labelOf(key)}</button
+      onkeydown={move}
     >
+      {labelOf(key)}
+    </button>
   {/each}
 </div>
 <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->

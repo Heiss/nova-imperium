@@ -9,16 +9,17 @@
   let { nav }: { nav: Navigation } = $props();
 </script>
 
-{#each nav.tabs as link (link.view)}<NavLink {link}
-    >{@html TAB_GLYPHS[link.view]}<span>{link.label}</span></NavLink
-  >{/each}<button
+{#each nav.tabs as link (link.view)}<NavLink {link}>
+    {@html TAB_GLYPHS[link.view]}<span>{link.label}</span>
+  </NavLink>{/each}<button
   type="button"
   class={nav.moreOn ? 'on' : ''}
   data-act="moreOpen"
   aria-haspopup="dialog"
-  >{@html TAB_GLYPHS.more}<span>Mehr</span>{#if nav.moreHint}<span
+>
+  {@html TAB_GLYPHS.more}<span>Mehr</span>{#if nav.moreHint}<span
       class="dot"
       role="img"
       aria-label="Neues unter Mehr"
-    ></span>{/if}</button
->
+    ></span>{/if}
+</button>

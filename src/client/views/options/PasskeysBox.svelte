@@ -21,9 +21,9 @@
     /><button type="submit">Passkey hinzufügen</button>
   </form>
   <p>
-    <button type="button" data-act="listPasskeys"
-      >Gespeicherte Passkeys anzeigen</button
-    >
+    <button type="button" data-act="listPasskeys">
+      Gespeicherte Passkeys anzeigen
+    </button>
   </p>
   <div id="passkey-list"></div>
 </Box>

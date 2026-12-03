@@ -58,6 +58,14 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
   allow-list is a ratchet in the other direction: a new entry needs the
   label `owner-review`. Computed keys (`['key']`) that only dodge the
   check are reverted. Property names the author chooses still count.
+* **[E]** The loop adds a name to the allow-list itself when it is shown
+  to be fixed from outside: a stored column, a key of the wire format, a
+  field of an existing game type, a contract or a third-party API; the
+  pull request names the source and carries `owner-review`, so that each
+  addition stays visible. A name the author chooses never goes on the list
+  and is renamed (owner, 2026-12-03, #546). Added that way: `tag`
+  (`guilds.tag`, `GuildProfile`), `toC` (Fleet), `url` (Fetch `Request`);
+  renamed: `t` (`setClock()`), `tab` (`activeTab`), `add` (`addReport`).
 * **[V]** Core files of one feature, `core-single-use.txt`
   (`pnpm lint:core`, `scripts/core-single-use.ts`): a file of `src/core`,
   no test and not generated, that exactly one feature

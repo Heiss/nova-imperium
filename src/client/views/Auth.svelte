@@ -37,9 +37,9 @@
         {@render input()}
         <p>
           <button type="submit" disabled={!ready}>{button}</button>
-          <button class="small" type="button" data-act="authback"
-            >Zurück zum Login</button
-          >
+          <button class="small" type="button" data-act="authback">
+            Zurück zum Login
+          </button>
         </p>
       </form>
     </div>
@@ -101,8 +101,10 @@
         class="small"
         type="button"
         data-act="resendcode"
-        onclick={() => sent++}>Code erneut senden</button
+        onclick={() => sent++}
       >
+        Code erneut senden
+      </button>
     </p>
   {/if}
 {/snippet}
@@ -144,19 +146,19 @@
           <tbody>
             <tr>
               <td><label for="a_name">Name</label></td>
-              <td
-                ><input
+              <td>
+                <input
                   id="a_name"
                   maxlength="20"
                   autocomplete="username"
                   required
-                /></td
-              >
+                />
+              </td>
             </tr>
             <tr>
               <td><label for="a_pw">Passwort</label></td>
-              <td
-                ><input
+              <td>
+                <input
                   id="a_pw"
                   type="password"
                   autocomplete={reg ? 'new-password' : 'current-password'}
@@ -164,74 +166,71 @@
                     ? page.minLength
                     : undefined}
                   required
-                /></td
-              >
+                />
+              </td>
             </tr>
             {#if page.kind === 'register'}
               <tr>
                 <td>E-Mail</td>
-                <td
-                  ><input
+                <td>
+                  <input
                     id="a_email"
                     value={page.email}
                     readonly
                     aria-label="E-Mail"
-                  /></td
-                >
+                  />
+                </td>
               </tr>
               <tr>
                 <td><label for="a_planet">Planetenname</label></td>
-                <td
-                  ><input
-                    id="a_planet"
-                    maxlength="20"
-                    value="Heimatplanet"
-                  /></td
-                >
+                <td>
+                  <input id="a_planet" maxlength="20" value="Heimatplanet" />
+                </td>
               </tr>
               <tr>
                 <td><label for="a_gal">Galaxie</label></td>
-                <td
-                  ><select id="a_gal">
+                <td>
+                  <select id="a_gal">
                     {#each page.galaxies as galaxy (galaxy)}
                       <option value={galaxy}>{galaxy}</option>
                     {/each}
                   </select>
-                  <span class="dim"
-                    >gleiche wie deine Freunde = kürzere Flüge</span
-                  ></td
-                >
+                  <span class="dim">
+                    gleiche wie deine Freunde = kürzere Flüge
+                  </span>
+                </td>
               </tr>
             {:else}
               <tr>
-                <td colspan="2"
-                  ><label
-                    ><input id="remember-login" type="checkbox" /> Login auf diesem
-                    Gerät speichern</label
-                  ></td
-                >
+                <td colspan="2">
+                  <label>
+                    <input id="remember-login" type="checkbox" /> Login auf diesem
+                    Gerät speichern
+                  </label>
+                </td>
               </tr>
             {/if}
           </tbody>
         </table>
         <p>
-          <button type="submit">{reg ? 'Imperium gründen' : 'Einloggen'}</button
-          >
+          <button type="submit">
+            {reg ? 'Imperium gründen' : 'Einloggen'}
+          </button>
           {#if reg}
-            <span class="lnk ml" data-act="authswitch"
-              >Ich habe schon ein Konto</span
-            >
+            <span class="lnk ml" data-act="authswitch">
+              Ich habe schon ein Konto
+            </span>
           {:else}
-            <button class="small" type="button" data-act="forgot"
-              >Passwort vergessen?</button
-            >
+            <button class="small" type="button" data-act="forgot">
+              Passwort vergessen?
+            </button>
           {/if}
         </p>
         {#if !reg}
           <p>
-            <button type="button" data-act="passkeyLogin"
-              >Mit Passkey anmelden</button
-            >
+            <button type="button" data-act="passkeyLogin">
+              Mit Passkey anmelden
+            </button>
           </p>
           <p class="dim">
             Ein Konto bekommst du nur mit einer Einladung vom Admin.

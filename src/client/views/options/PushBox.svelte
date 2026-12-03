@@ -16,15 +16,15 @@
   <p>{PUSH_KINDS_NOTE}</p>
   <fieldset class="push-kinds">
     <legend>{PUSH_KINDS_LEGEND}</legend>
-    {#each page.pushKinds as kind (kind.topic)}<label class="switch"
-        ><input
+    {#each page.pushKinds as kind (kind.topic)}<label class="switch">
+        <input
           type="checkbox"
           id={kind.id}
           data-chg="push"
           data-k={kind.topic}
           checked={kind.checked}
         />
-        {kind.label}</label
-      >{/each}
+        {kind.label}
+      </label>{/each}
   </fieldset>
 </Box>

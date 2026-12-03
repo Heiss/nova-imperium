@@ -33,8 +33,8 @@
       bind:value={password}
     />
   </p>
-  <button class="red" type="submit" disabled={busy}
-    >Account endgültig löschen</button
-  >
+  <button class="red" type="submit" disabled={busy}>
+    Account endgültig löschen
+  </button>
   <button type="button" data-act="closeModal">Abbrechen</button>
 </form>

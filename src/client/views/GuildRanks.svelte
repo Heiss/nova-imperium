@@ -31,14 +31,14 @@
             oninput={(e) =>
               (guildForm.rankNames[rank.id] = e.currentTarget.value)}
           />
-          <button class="small" data-act="rankRename" data-rank={rank.id}
-            >Umbenennen</button
-          >
+          <button class="small" data-act="rankRename" data-rank={rank.id}>
+            Umbenennen
+          </button>
         </div>
         <div class="rights">
           {#each editor.boxes as box (box.right)}
-            <label class="switch"
-              ><input
+            <label class="switch">
+              <input
                 type="checkbox"
                 id="rank_{rank.id}_{box.right}"
                 data-rank-right={rank.id}
@@ -49,31 +49,33 @@
                   (guildForm.rights[`rank_${rank.id}_${box.right}`] =
                     e.currentTarget.checked)}
               />
-              {box.label}</label
-            >
+              {box.label}
+            </label>
           {/each}
         </div>
         <p>
-          <button class="small" data-act="rankRights" data-rank={rank.id}
-            >Rechte speichern</button
-          >
+          <button class="small" data-act="rankRights" data-rank={rank.id}>
+            Rechte speichern
+          </button>
           {#if editor.up}
             <button
               class="small"
               data-act="rankMove"
               data-rank={rank.id}
-              data-up="1">Nach oben</button
+              data-up="1"
             >
+              Nach oben
+            </button>
           {/if}
           {#if editor.down}
-            <button class="small" data-act="rankMove" data-rank={rank.id}
-              >Nach unten</button
-            >
+            <button class="small" data-act="rankMove" data-rank={rank.id}>
+              Nach unten
+            </button>
           {/if}
           {#if editor.remove}
-            <button class="small red" data-act="rankDelete" data-rank={rank.id}
-              >Löschen</button
-            >
+            <button class="small red" data-act="rankDelete" data-rank={rank.id}>
+              Löschen
+            </button>
           {/if}
         </p>
       {:else if rank.rights === 'all'}
@@ -87,9 +89,9 @@
       {/if}
       {#if rank.makeDefault}
         <p>
-          <button class="small" data-act="rankDefault" data-rank={rank.id}
-            >Als Standardrang</button
-          >
+          <button class="small" data-act="rankDefault" data-rank={rank.id}>
+            Als Standardrang
+          </button>
         </p>
       {/if}
     </fieldset>

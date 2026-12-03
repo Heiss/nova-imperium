@@ -36,6 +36,11 @@ export const MUTATION_CONFIG = [
   'mutation-standard.json',
   'mutation-floors.txt',
   'vitest.config.ts',
+  // The configuration Stryker runs the tests with and the list of the tests it
+  // leaves out (`stryker.excluded`): moving a test there changes which
+  // mutants are killed.
+  'vitest.stryker.config.ts',
+  'ci-scope.json',
   'scripts/mutation-*.ts',
   'tsconfig.json',
 ];
