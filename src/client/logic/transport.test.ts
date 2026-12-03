@@ -10,6 +10,7 @@ import {
   STALE_BUILD,
   RETRY_AFTER_MS,
   RESEND_AFTER_MS,
+  RESEND_TIMEOUT_MS,
   type TransportDeps,
 } from './transport.ts';
 
@@ -604,31 +605,43 @@ describe('a lost action is sent again (#482, D3)', () => {
     return { request: createApi(deps), fetch, keys, signals, deps, resending };
   }
 
-  it('sends it up to 3 times more, after 2, 5 and 10 s, each try with its time and the same key', async () => {
+  it('sends it up to 3 times more, after 2, 5 and 10 s, the repetitions with 8 s each, and the same key', async () => {
     vi.useFakeTimers();
     const { request, fetch, keys, signals, deps, resending } = silent();
     expect(RESEND_AFTER_MS).toEqual([2000, 5000, 10000]);
+    expect(RESEND_TIMEOUT_MS).toBe(8000);
     const outcome = request('/api/action', { type: 'build' }).catch(
       (error: unknown) => error,
     );
-    // Try 1 runs 0-15 s, then 2 s of pause: try 2 starts at 17 s.
-    await vi.advanceTimersByTimeAsync(15000 + 2000 - 1);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    // Try 1 keeps the 15 s of an action: 0-15 s, then 2 s of pause, try 2 at 17 s.
+    await vi.advanceTimersByTimeAsync(15000 - 1);
+    expect(signals[0]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     expect(signals[0]!.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000 - 1);
+    expect(fetch).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(fetch).toHaveBeenCalledTimes(2);
-    // Try 2 until 32 s, 5 s of pause: try 3 at 37 s.
-    await vi.advanceTimersByTimeAsync(15000 + 5000 - 1);
+    // Try 2 has 8 s (until 25 s), 5 s of pause: try 3 at 30 s.
+    await vi.advanceTimersByTimeAsync(8000 - 1);
+    expect(signals[1]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signals[1]!.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(5000 - 1);
     expect(fetch).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
     expect(fetch).toHaveBeenCalledTimes(3);
-    // Try 3 until 52 s, 10 s of pause: try 4 at 62 s.
-    await vi.advanceTimersByTimeAsync(15000 + 10000 - 1);
+    // Try 3 until 38 s, 10 s of pause: try 4 at 48 s.
+    await vi.advanceTimersByTimeAsync(8000 + 10000 - 1);
+    expect(signals[2]!.aborted).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(3);
     await vi.advanceTimersByTimeAsync(1);
     expect(fetch).toHaveBeenCalledTimes(4);
+    // Try 4 until 56 s: the end of the call, not a second later.
+    await vi.advanceTimersByTimeAsync(8000 - 1);
     expect(signals[3]!.aborted).toBe(false);
-    await vi.advanceTimersByTimeAsync(15000);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signals[3]!.aborted).toBe(true);
     const error = await outcome;
     expect((error as ApiError).message).toBe(NO_ANSWER);
     // No fifth try, and one key for all four (#450): the server runs the action once.
@@ -662,7 +675,7 @@ describe('a lost action is sent again (#482, D3)', () => {
       wait: (pause) => new Promise<void>((done) => setTimeout(done, pause)),
     });
     const outcome = request('/api/action', { type: 'build' });
-    await vi.advanceTimersByTimeAsync(15000 + 2000 + 15000 + 5000);
+    await vi.advanceTimersByTimeAsync(15000 + 2000 + 8000 + 5000);
     expect(await outcome).toEqual({ result: 'done' });
     expect(fetch).toHaveBeenCalledTimes(3);
   });
@@ -725,9 +738,9 @@ describe('a lost action is sent again (#482, D3)', () => {
       .then(() => {
         settled = true;
       });
-    await vi.advanceTimersByTimeAsync(15000 + 2000 + 15000 + 5000 + 15000);
+    await vi.advanceTimersByTimeAsync(56000 - 1);
     expect(settled).toBe(false);
-    await vi.advanceTimersByTimeAsync(10000 + 15000);
+    await vi.advanceTimersByTimeAsync(1);
     expect(settled).toBe(true);
   });
 });

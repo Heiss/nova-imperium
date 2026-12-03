@@ -54,14 +54,18 @@ const ACTION_TIMEOUT_MS = 15000;
 
 /**
  * A lost answer of an action is sent once more with the same key (#482, D3;
- * owner, 2026-11-28): up to three times, after 2, 5 and 10 s, each try under
- * its own time. The server runs the action once whatever arrives (#450). Only
+ * owner, 2026-11-28): up to three times, after 2, 5 and 10 s, each repetition
+ * under a time of 8 s of its own (the first try keeps its 15 s): the call
+ * ends 56 s after it began at the latest. The server runs the action once whatever arrives (#450). Only
  * a call that got no answer at all is sent again (a stop by the time); an
  * answer of any kind, a refusal and a failure of the network are not, and a
  * page that knows it is offline sends nothing (`reachable`): clicks are not
  * kept for later (O27, okf/architecture/realtime.md).
  */
 export const RESEND_AFTER_MS: readonly number[] = [2000, 5000, 10000];
+
+/** The time of each repeated try: 8 s, as the owner's comment of 2026-11-28 says (the first try keeps the 15 s of an action). */
+export const RESEND_TIMEOUT_MS = 8000;
 
 /** What a call that gets no answer in time says (the words of an answer that is no JSON). */
 export const NO_ANSWER = 'Keine Antwort vom Server.';
@@ -177,12 +181,10 @@ async function attempt(
   body: unknown,
   retryBusy: boolean,
   callKey: string | undefined,
+  limit: number = body ? ACTION_TIMEOUT_MS : POLL_TIMEOUT_MS,
 ): Promise<Body> {
   const stop = new AbortController();
-  const timer = setTimeout(
-    () => stop.abort(),
-    body ? ACTION_TIMEOUT_MS : POLL_TIMEOUT_MS,
-  );
+  const timer = setTimeout(() => stop.abort(), limit);
   try {
     return await answered(deps, address, body, retryBusy, callKey, stop.signal);
   } finally {
@@ -239,7 +241,14 @@ export function createApi(
     const callKey = body ? deps.key() : undefined;
     for (let resent = 0; ; resent++) {
       try {
-        return await attempt(deps, url, body, retryBusy, callKey);
+        return await attempt(
+          deps,
+          url,
+          body,
+          retryBusy,
+          callKey,
+          resent === 0 ? undefined : RESEND_TIMEOUT_MS,
+        );
       } catch (error) {
         const pause = resendPause(deps, callKey, error, resent);
         if (pause === null) throw error;
