@@ -174,7 +174,11 @@ pull requests that each add a migration no longer renumber one of them:
   lock is held). Without it a second process that migrated between the copy
   and its check made a good start fail ("No good backup … has 2 rows, the
   backup no", the failure of #675) or left a copy named for a version it
-  does not hold. A database in memory has no second process. The operator
+  does not hold. A second process waits for the lock up to the busy timeout
+  of 5000 ms, through the copy, its check and the migration of the first; on
+  a large database it can stop with SQLITE_BUSY (fail closed, a restart
+  fixes it) [U: whether the wait should grow with the size of the file]. A
+  database in memory has no second process. The operator
   command `backup` against a running server has the same gap and is not
   covered by this.
 * **[V]** The server runs the migrations in one `BEGIN IMMEDIATE`

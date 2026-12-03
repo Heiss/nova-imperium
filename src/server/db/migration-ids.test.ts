@@ -13,7 +13,7 @@ import { Worker } from 'node:worker_threads';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import fc from 'fast-check';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   describeSchema,
   migrationsThrough,
@@ -367,6 +367,14 @@ describe('two connections migrating at once', () => {
     const { parentPort, workerData } = require('node:worker_threads');
     import(workerData.module).then(({ openDatabase, verifyBackup }) => {
       parentPort.postMessage({ ready: true });
+      // Says that this connection asks for the write lock: the call that waits
+      // for the first connection (review of #682).
+      const Database = require('better-sqlite3');
+      const exec = Database.prototype.exec;
+      Database.prototype.exec = function (sql) {
+        if (sql === 'BEGIN IMMEDIATE') parentPort.postMessage({ asking: true });
+        return exec.call(this, sql);
+      };
       // The flag is set before the first connection commits: a copy or a
       // check by this worker before that ran outside the write lock (#677).
       const committed = new Int32Array(workerData.committed);
@@ -388,7 +396,7 @@ describe('two connections migrating at once', () => {
     });
   `;
 
-  it('lets the second wait and run nothing a second time', async () => {
+  it('lets the second ask for the lock before the commit, run after it and run nothing a second time', async () => {
     legacyDatabase(file, 1, [a1]).close();
     const list = [a1, insert];
     const first = new Database(file);
@@ -406,12 +414,30 @@ describe('two connections migrating at once', () => {
       },
     });
     const messages: Record<string, unknown>[] = [];
-    const next = (): Promise<Record<string, unknown>> =>
-      new Promise((resolve, reject) => {
-        worker.once('message', resolve);
-        worker.once('error', reject);
-      });
+    // The messages are kept in a queue: one that arrives before the test asks
+    // for it is not lost.
+    const inbox: Record<string, unknown>[] = [];
+    let failure: unknown;
+    let wake: (() => void) | undefined;
+    worker.on('message', (message: Record<string, unknown>) => {
+      inbox.push(message);
+      wake?.();
+    });
+    worker.on('error', (error) => {
+      failure = error;
+      wake?.();
+    });
+    const next = async (): Promise<Record<string, unknown>> => {
+      while (inbox.length === 0) {
+        if (failure) throw failure;
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+      }
+      return inbox.shift()!;
+    };
     try {
+      messages.push(await next());
       messages.push(await next());
       const result = next();
       // No sleep: the worker may be waiting for the lock or not yet at it, and
@@ -428,6 +454,7 @@ describe('two connections migrating at once', () => {
     }
     expect(messages).toEqual([
       { ready: true },
+      { asking: true },
       { ids: [a.id, insert.id], rows: 2, version: 2 },
     ]);
   });
@@ -488,6 +515,35 @@ describe('two connections migrating at once', () => {
       other.exec('BEGIN IMMEDIATE');
       other.exec('ROLLBACK');
     } finally {
+      other.close();
+    }
+  });
+
+  // Review of #682: a failing ROLLBACK must not hide the error that made the
+  // open fail, and must not leave the connection (and so the lock) open.
+  it('keeps the first error and closes the lock connection when its rollback fails', () => {
+    legacyDatabase(file, 1, [a1]).close();
+    const other = new Database(file);
+    other.pragma('busy_timeout = 0');
+    const exec = Database.prototype.exec;
+    const failing = vi
+      .spyOn(Database.prototype, 'exec')
+      .mockImplementation(function (this: Db, statement: string) {
+        if (statement === 'ROLLBACK') throw new Error('rollback failed');
+        return exec.call(this, statement);
+      });
+    try {
+      expect(() =>
+        openDatabase(file, [a1, insert], () => {
+          throw new Error('no copy');
+        }),
+      ).toThrow('No good backup');
+      failing.mockRestore();
+      // The connection is closed, so SQLite has rolled its transaction back.
+      other.exec('BEGIN IMMEDIATE');
+      other.exec('ROLLBACK');
+    } finally {
+      failing.mockRestore();
       other.close();
     }
   });

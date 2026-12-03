@@ -282,7 +282,12 @@ function migrateWithBackup(
     decideAndMigrate(db, lock, file, migrations, verify);
     lock.exec('COMMIT');
   } finally {
-    if (lock.inTransaction) lock.exec('ROLLBACK');
+    try {
+      if (lock.inTransaction) lock.exec('ROLLBACK');
+    } catch {
+      // Closing the connection rolls the transaction back; the error that
+      // brought us here is the one to tell, not this one (review of #682).
+    }
     lock.close();
   }
 }
