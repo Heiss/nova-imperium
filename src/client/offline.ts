@@ -23,14 +23,6 @@ export function whenReconnected(action: () => void): void {
 /** Whether the notice is on the page. */
 export const isOffline = (): boolean => shown;
 
-/**
- * Whether an error is the missing answer of the server: the browser's fetch
- * rejects with a TypeError when there is no connection. The refusals of the
- * server are `ApiError`s, a session that is gone an `AuthError`.
- */
-export const hasNoAnswer = (error: unknown): boolean =>
-  error instanceof TypeError;
-
 /** The next question to the health check, in 15 seconds; one at a time. */
 function askLater(): void {
   clearTimeout(timer);

@@ -89,14 +89,6 @@ describe('the text', () => {
   });
 });
 
-describe('no answer', () => {
-  it('is the TypeError of a fetch without a connection, no refusal of the server', () => {
-    expect(offline.hasNoAnswer(new TypeError('Failed to fetch'))).toBe(true);
-    expect(offline.hasNoAnswer(new Error('Bitte einloggen.'))).toBe(false);
-    expect(offline.hasNoAnswer(undefined)).toBe(false);
-  });
-});
-
 describe('the way back', () => {
   it('asks every 15 seconds and starts the page once when the server answers', async () => {
     const start = vi.fn();

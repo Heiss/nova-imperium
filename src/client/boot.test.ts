@@ -9,10 +9,7 @@ vi.mock('./render.ts', () => ({ render: vi.fn() }));
 vi.mock('./toast.ts', () => ({ toast: vi.fn() }));
 vi.mock('./news.ts', () => ({ forgetNews: vi.fn() }));
 vi.mock('./sync.ts', () => ({ apply: vi.fn(), refresh: vi.fn() }));
-vi.mock('./offline.ts', () => ({
-  hasNoAnswer: (error: unknown) => error instanceof TypeError,
-  showOffline: vi.fn(),
-}));
+vi.mock('./offline.ts', () => ({ showOffline: vi.fn() }));
 import { api } from './api.ts';
 import { boot, watchLinks } from './boot.ts';
 import { login } from './logic/login.ts';

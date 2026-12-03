@@ -35,6 +35,17 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Whether a call has no answer of the server: the browser's fetch rejected
+ * (a `TypeError`: no connection). The refusals of the server are `ApiError`s
+ * with a status, a session that is gone an `AuthError`. The start of the page
+ * shows the notice of a page without a connection for it, not the login
+ * (#482 D4). A call stopped by its time (#482 D2) is another no answer: see
+ * okf/log/2026-12-03-no-answer-boot.md.
+ */
+export const hasNoAnswer = (error: unknown): boolean =>
+  error instanceof TypeError;
+
 /** The id of the call an error comes from, or null when it is none of a call. */
 export const requestIdOf = (error: unknown): string | null =>
   error instanceof ApiError ? error.requestId : null;

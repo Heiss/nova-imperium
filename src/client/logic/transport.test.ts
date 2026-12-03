@@ -5,6 +5,7 @@ import {
   createApi,
   createQuiet,
   createRaw,
+  hasNoAnswer,
   requestIdOf,
   STALE_BUILD,
   RETRY_AFTER_MS,
@@ -443,5 +444,14 @@ describe('the raw call (#560)', () => {
     await raw('/api/x', { body: {} });
     await raw('/api/x', { body: {} });
     expect(deps.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('no answer of the server (#482 D4)', () => {
+  it('is the TypeError of a fetch without a connection, no refusal of the server and no session that is gone', () => {
+    expect(hasNoAnswer(new TypeError('Failed to fetch'))).toBe(true);
+    expect(hasNoAnswer(new ApiError('Nein.', null, 400))).toBe(false);
+    expect(hasNoAnswer(new Error('Bitte einloggen.'))).toBe(false);
+    expect(hasNoAnswer(undefined)).toBe(false);
   });
 });

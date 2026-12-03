@@ -4,9 +4,10 @@
 import { api } from './api.ts';
 import { homeSystem, login } from './logic/login.ts';
 import { client } from './logic/state.svelte.ts';
+import { hasNoAnswer } from './logic/transport.ts';
 import type { GameState } from './logic/types.ts';
 import { forgetNews } from './news.ts';
-import { hasNoAnswer, showOffline } from './offline.ts';
+import { showOffline } from './offline.ts';
 import { render } from './render.ts';
 import { session } from './session.ts';
 import { apply, refresh } from './sync.ts';
