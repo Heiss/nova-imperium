@@ -10,9 +10,12 @@ import path from 'node:path';
 import { type Config, SETTINGS } from './config.ts';
 import {
   type Db,
+  holdingWriteLock,
+  isDatabaseBusy,
   openExisting,
   pendingMigrations,
-  verifyBackup,
+  rowCounts,
+  verifyCopy,
 } from './db/database.ts';
 import { MIGRATIONS } from './db/schema.ts';
 import { DB_FILE } from './server.ts';
@@ -164,29 +167,64 @@ function backupTotals(folder: string, output: Output): void {
   output.out(`backup bytes: ${bytes}`);
 }
 
-function backup(db: Db, dataDir: string, o: Output, host: Host): number {
+/**
+ * A backup of a database a server may be writing to (#681, owner,
+ * 2026-12-03): a second, writing connection holds the lock only for the copy
+ * and the row counts of the source, so no write falls between them; the
+ * checks of the copy (integrity, version, rows) run after the lock is
+ * released. `VACUUM INTO` gives one consistent, compacted file.
+ */
+function backup(
+  db: Db,
+  file: string,
+  dataDir: string,
+  o: Output,
+  host: Host,
+): number {
   const dir = path.join(dataDir, 'backups');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const target = path.join(dir, `nova-${stamp(host.now())}.sqlite`);
+  const busyMs = host.busyMs ?? 5000;
+  let source: { version: number; counts: Record<string, number> };
+  let heldMs: number;
   // No look at the file first: `VACUUM INTO` refuses an existing target itself,
   // and a check before it would leave a gap between the look and the write.
   try {
-    db.prepare('VACUUM INTO ?').run(target);
+    ({ result: source, heldMs } = holdingWriteLock(
+      file,
+      busyMs,
+      () => {
+        db.prepare('VACUUM INTO ?').run(target);
+        // Private whatever the umask of the process is (#622).
+        chmodSync(target, 0o600);
+        return {
+          version: db.pragma('user_version', { simple: true }) as number,
+          counts: rowCounts(db),
+        };
+      },
+      false,
+      host.now,
+    ));
   } catch (e) {
-    if (!/already exists/i.test((e as Error).message)) throw e;
-    o.err(`A backup of this second exists: ${target}.`);
-    backupTotals(dir, o);
-    return 1;
+    if (/already exists/i.test((e as Error).message)) {
+      o.err(`A backup of this second exists: ${target}.`);
+      backupTotals(dir, o);
+      return 1;
+    }
+    if (isDatabaseBusy(e)) {
+      o.err(
+        `The database is busy: the write lock for the backup was not free within ${busyMs} ms. Nothing was written.`,
+      );
+      return 1;
+    }
+    throw e;
   }
-  // Private whatever the umask of the process is (#622).
-  chmodSync(target, 0o600);
-  verifyBackup(
-    db,
-    target,
-    db.pragma('user_version', { simple: true }) as number,
-  );
+  verifyCopy(target, source.version, source.counts);
   o.out(`Backup written: ${target}`);
   backupTotals(dir, o);
+  // What the owner asked to see after every run (#681, 2026-12-03): the time
+  // game writes waited.
+  o.out(`Write lock held: ${heldMs} ms`);
   return 0;
 }
 
@@ -259,7 +297,7 @@ function onDatabase(
   try {
     code =
       command === 'backup'
-        ? backup(db, cfg.dataDir, o, host)
+        ? backup(db, file, cfg.dataDir, o, host)
         : command === 'dbCheck'
           ? dbCheck(db, o)
           : command === 'migrationsStatus'
