@@ -1161,7 +1161,7 @@ src/server/game/moons.test.ts 79
 src/server/game/moons.ts 27
 src/server/game/phalanx.test.ts 39
 src/server/game/phalanx.ts 5
-src/server/game/planets.ts 33
+src/server/game/planets.ts 31
 src/server/game/playtime-limit.test.ts 60
 src/server/game/playtime.test.ts 156
 src/server/game/playtime.ts 27

@@ -6,7 +6,6 @@ import { colonyDiameter, HOME_DIAMETER } from '../../core/fields.ts';
 import { placeId } from '../../core/place.ts';
 import { rollTemp } from '../../core/survey.ts';
 import type { Coords, Planet, Resources } from '../../core/types.ts';
-import { lockedUntil } from './position-lock.ts';
 import { type Ctx, fail, universe } from './context.ts';
 import { joinRound } from './round-events.ts';
 
@@ -38,17 +37,32 @@ function firstSpot(ctx: Ctx, free: (c: Coords) => boolean): Coords | null {
   return null;
 }
 
+/**
+ * Whether a position is free for a new home planet: no planet stands on it and
+ * no lock of a given-up colony holds there (#224, D2). The planets and the
+ * locks that hold now are read once: a query for each position the fallback
+ * walks past was thousands of them in a large universe (#671).
+ */
+function freeTest(context: Ctx): (spot: Coords) => boolean {
+  const used = new Set(context.planets.all().map((planet) => planet.id));
+  const locked = new Set(
+    context.planets
+      .locks(context.now())
+      .map((lock) => placeId({ ...lock, kind: 'planet' })),
+  );
+  return (spot) => {
+    const id = placeId({ ...spot, kind: 'planet' });
+    return !used.has(id) && !locked.has(id);
+  };
+}
+
 export function placePlanet(
   ctx: Ctx,
   owner: string,
   name: string,
   gal: number,
 ): Planet {
-  const used = new Set(ctx.planets.all().map((p) => p.id));
-  // A given-up position stays locked for new home planets too (#224, D2).
-  const free = (c: Coords): boolean =>
-    !used.has(placeId({ ...c, kind: 'planet' })) &&
-    lockedUntil(ctx, c, ctx.now()) === null;
+  const free = freeTest(ctx);
   const c =
     randomSpot(ctx, gal, free) ??
     firstSpot(ctx, free) ??
