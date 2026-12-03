@@ -10,12 +10,12 @@
 </script>
 
 <Box title={HOLD_OPTION_TITLE} {section}>
-  <label class="switch"
-    ><input
+  <label class="switch">
+    <input
       type="checkbox"
       id="o_holds"
       data-chg="holdOption"
       checked={page.refused}
-    /> Keine Wachen annehmen</label
-  >
+    /> Keine Wachen annehmen
+  </label>
 </Box>

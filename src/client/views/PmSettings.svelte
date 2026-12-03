@@ -26,8 +26,8 @@
 
 <div class="box" id="pm-settings">
   <div class="bd">
-    <label class="switch"
-      ><input
+    <label class="switch">
+      <input
         id="pm-friends-only"
         type="checkbox"
         checked={friendsOnly}
@@ -37,8 +37,8 @@
             { friendsOnly: e.currentTarget.checked },
           ])}
       />
-      {PM_LABELS.friendsOnly}</label
-    >
+      {PM_LABELS.friendsOnly}
+    </label>
     <h3>{PM_LABELS.blocked}</h3>
     {#each blocked as who (who)}
       <p>
@@ -48,8 +48,9 @@
           type="button"
           onclick={(e) =>
             pmCall(e.currentTarget, ['unblockPlayer', { name: who }])}
-          >{PM_LABELS.unblock}</button
         >
+          {PM_LABELS.unblock}
+        </button>
       </p>
     {:else}
       <p class="dim">{PM_LABELS.noBlocked}</p>

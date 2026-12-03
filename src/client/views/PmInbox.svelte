@@ -97,9 +97,10 @@
                 class="small"
                 aria-pressed={open === row.key}
                 onclick={() => void openConversation(row.key)}
-                >{row.name}{#if row.unread}
-                  ({row.unread}){/if}</button
               >
+                {row.name}{#if row.unread}
+                  ({row.unread}){/if}
+              </button>
               <span class="dim">{row.last}</span>
               <span class="dim pm-preview">{row.preview.text}</span>
             </li>

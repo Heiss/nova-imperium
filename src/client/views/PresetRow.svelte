@@ -37,8 +37,10 @@
         type="button"
         data-act="askPreset"
         data-place={place}
-        data-id={preset.id}>{preset.name}</button
+        data-id={preset.id}
       >
+        {preset.name}
+      </button>
     {/each}
   </p>
   {#if asked}
@@ -54,8 +56,10 @@
           type="button"
           data-act="applyPreset"
           data-place={place}
-          data-id={asked.id}>Umstellen</button
+          data-id={asked.id}
         >
+          Umstellen
+        </button>
         <button type="button" data-act="cancelPreset">Abbrechen</button>
       </p>
     </div>

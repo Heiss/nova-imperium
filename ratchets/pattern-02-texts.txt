@@ -165,8 +165,7 @@ src/features/missions/transport/arrive.server.ts 3
 src/server/account-security.ts 6
 src/server/auth.ts 7
 src/server/authenticator.ts 2
-src/server/db/migrations/235/migrations.ts 1
-src/server/delete-account.ts 3
+src/server/delete-account.ts 1
 src/server/error-log.ts 3
 src/server/game/abandon.ts 8
 src/server/game/achievements.ts 4

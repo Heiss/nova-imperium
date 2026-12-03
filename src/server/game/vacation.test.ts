@@ -1105,7 +1105,7 @@ describe('the state', () => {
 
   it('is a lock screen without any game for a player in vacation mode (owner, 2026-11-18)', () => {
     const ctx = world();
-    ctx.reports.add(
+    ctx.reports.addReport(
       'u_Anna',
       { id: 'r1', time: START, type: 'info', title: 'T', text: 'x' },
       60,

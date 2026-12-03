@@ -2,6 +2,7 @@
 // route and key, the outcome of the first run as JSON and when it ended.
 // src/server/http/action-keys.ts keeps them in memory as a cache in front of
 // this table and reads it after a restart.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -83,3 +84,17 @@ export const repository = {
 export const roundReset = [
   { keeps: ['action_keys'] },
 ] satisfies readonly RoundReset[];
+
+/**
+ * What the deletion of an account does to the tables of this module (#578):
+ * its own keys go by cascade; a stored outcome of another player that names
+ * it goes with the key after its 10 minutes [V].
+ */
+export const accountDeletion = [
+  {
+    table: 'action_keys',
+    handling: 'cascade',
+    reason:
+      'the stored outcomes of the keys of the account; those of others age out after ten minutes',
+  },
+] satisfies readonly AccountDeletion[];

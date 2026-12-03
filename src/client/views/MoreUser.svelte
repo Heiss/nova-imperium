@@ -11,5 +11,6 @@
   type="button"
   data-act="logout"
   onclick={() => document.querySelector<HTMLDialogElement>('#more')?.close()}
-  >Logout</button
 >
+  Logout
+</button>

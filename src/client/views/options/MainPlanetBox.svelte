@@ -24,8 +24,10 @@
           selected={isChosen(optionsForm.main, {
             value: option.id,
             selected: option.selected,
-          })}>{option.label}</option
+          })}
         >
+          {option.label}
+        </option>
       {/each}
     </select>
     <button data-act="mainPlanet" disabled={page.main.locked}>Ändern</button>

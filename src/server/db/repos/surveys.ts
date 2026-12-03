@@ -1,6 +1,7 @@
 // Surveyed free positions (#190, D1): the values a free position gets at its
 // first survey, one row per position in the table `surveys`, kept until a
 // planet is founded there or for 30 days.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { SurveyValues } from '../../../core/survey.ts';
 import type { Coords } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
@@ -85,3 +86,12 @@ export const repository = {
 export const roundReset = [
   { order: 70, clears: ['surveys'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'surveys',
+    handling: 'keepAnonymised',
+    reason: 'measured positions, no account in them',
+  },
+] satisfies readonly AccountDeletion[];

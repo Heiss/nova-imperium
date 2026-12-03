@@ -65,7 +65,7 @@ describe('repositories', () => {
       ctx.tx(() => {
         const u = addUser(ctx, 'Anna');
         addPlanet(ctx, u.id);
-        ctx.reports.add(
+        ctx.reports.addReport(
           u.id,
           { id: 'r1', time: 1, type: 'info', title: 'T' },
           5,

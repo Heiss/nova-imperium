@@ -106,20 +106,23 @@
           class="small"
           id="pm-older"
           disabled={loading}
-          onclick={loadOlder}>{PM_LABELS.older}</button
+          onclick={loadOlder}
         >
+          {PM_LABELS.older}
+        </button>
       </p>
     {/if}
     <div class="chat-log" role="log" aria-label={row.name}>
       <ol>
         {#each lines as line (line.id)}
           <li>
-            {#if line.mine}<b>Ich</b>{:else if row.deleted}<i>{row.name}</i
-              >{:else}<b>{row.name}</b>{/if}
+            {#if line.mine}<b>Ich</b>{:else if row.deleted}<i>
+                {row.name}
+              </i>{:else}<b>{row.name}</b>{/if}
             <span class="dim">{line.time}</span>{#if line.fresh}
-              <span class="good">neu</span>{/if}<br /><span class="chat-text"
-              >{line.text}</span
-            >
+              <span class="good">neu</span>{/if}<br /><span class="chat-text">
+              {line.text}
+            </span>
             {#if !line.mine}
               <button
                 type="button"
@@ -128,15 +131,18 @@
                   pmCall(e.currentTarget, [
                     'reportPrivateMessage',
                     { id: line.id },
-                  ])}>{PM_LABELS.report}</button
+                  ])}
               >
+                {PM_LABELS.report}
+              </button>
             {/if}
             <button
               type="button"
               class="small red"
               onclick={(e) => void remove(e.currentTarget, line.id)}
-              >{PM_LABELS.remove}</button
             >
+              {PM_LABELS.remove}
+            </button>
           </li>
         {/each}
       </ol>
@@ -152,16 +158,19 @@
           pmCall(e.currentTarget, [
             'deletePrivateConversation',
             { name: row.key },
-          ])}>{PM_LABELS.removeConversation}</button
+          ])}
       >
+        {PM_LABELS.removeConversation}
+      </button>
       {#if !row.deleted}
         <button
           type="button"
           class="small"
           onclick={(e) =>
             pmCall(e.currentTarget, ['blockPlayer', { name: row.key }])}
-          >{PM_LABELS.block}</button
         >
+          {PM_LABELS.block}
+        </button>
       {/if}
     </p>
   </div>

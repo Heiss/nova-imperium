@@ -9,17 +9,19 @@
 {#if rows.length}
   <table class="mini">
     <tbody>
-      <tr
-        ><th>Einheit</th><th class="n">vorher</th><th class="n">nachher</th><th
-          class="n">Verlust</th
-        ></tr
-      >
-      {#each rows as row, i (i)}
-        <tr
-          ><td>{row.name}</td><td class="n">{row.before}</td><td class="n"
-            >{row.after}</td
-          ><td class="n {row.bad ? 'bad' : ''}">{row.lost}</td></tr
+      <tr>
+        <th>Einheit</th><th class="n">vorher</th><th class="n">nachher</th><th
+          class="n"
         >
+          Verlust
+        </th>
+      </tr>
+      {#each rows as row, i (i)}
+        <tr>
+          <td>{row.name}</td><td class="n">{row.before}</td><td class="n">
+            {row.after}
+          </td><td class="n {row.bad ? 'bad' : ''}">{row.lost}</td>
+        </tr>
       {/each}
     </tbody>
   </table>

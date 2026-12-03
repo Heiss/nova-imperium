@@ -2,6 +2,7 @@
 // migration 15 (#119, O11), with Adamant and Psikristall as REAL like the
 // planet stocks, so the 30 % share is not rounded. No owner: every player
 // sees every field.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Debris, DebrisField } from '../../../core/debris.ts';
 import { placeId } from '../../../core/place.ts';
 import type { Coords } from '../../../core/types.ts';
@@ -86,3 +87,12 @@ export const repository = {
 export const roundReset = [
   { order: 50, clears: ['debris'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'debris',
+    handling: 'keepAnonymised',
+    reason: 'fields of wreckage at a position, no account in them',
+  },
+] satisfies readonly AccountDeletion[];

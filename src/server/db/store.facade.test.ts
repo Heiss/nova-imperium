@@ -34,7 +34,7 @@ const CASES: Case[] = [
   ['saveFleet', 'fleets', 'save', false],
   ['deleteFleet', 'fleets', 'delete', false],
   ['deleteAllFleets', 'fleets', 'deleteAll', false],
-  ['addReport', 'reports', 'add', false],
+  ['addReport', 'reports', 'addReport', false],
   ['reports', 'reports', 'ofPlayer', true],
   ['deleteReport', 'reports', 'delete', false],
   ['deleteReports', 'reports', 'deleteAll', false],

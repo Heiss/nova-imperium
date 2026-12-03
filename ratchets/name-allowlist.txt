@@ -17,3 +17,4 @@ d the key of a stock in the game's own types (metal, crystal, deuterium: m, c, d
 dep the key of the departure time in the game's own type Fleet
 arr the key of the arrival time in the game's own type Fleet
 ret the key of the return time in the game's own type Fleet
+url the property of the Fetch API Request (owner #546, 2026-12-03)

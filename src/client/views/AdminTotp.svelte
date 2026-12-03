@@ -5,7 +5,9 @@
   // Shown only while the player has an app.
   import { panels, resetTotp } from '../logic/admin-panels.svelte.ts';
 
-  const record = $derived(panels.tab === 'players' ? panels.record : null);
+  const record = $derived(
+    panels.activeTab === 'players' ? panels.record : null,
+  );
 </script>
 
 {#if record?.detail.totp}
@@ -19,7 +21,9 @@
           )
         )
           void resetTotp(record.person.id, record.person.name);
-      }}>Authenticator-App zurücksetzen</button
+      }}
     >
+      Authenticator-App zurücksetzen
+    </button>
   </section>
 {/if}
