@@ -8,6 +8,7 @@
 // derived from it: `ctx.market` keeps the type `make` returns.
 import { claim } from '../../claim.ts';
 import type { Db } from '../database.ts';
+import { withKeptStatements } from './kept-statements.ts';
 import type { RepositoryModule } from './contract.ts';
 import { REPOSITORIES } from './repositories.gen.ts';
 
@@ -29,10 +30,13 @@ export function assembleRepositories(
   modules: Listed,
 ): Record<string, unknown> {
   const repos: Record<string, unknown> = {};
+  // One view of the connection for all of them: a statement is compiled once
+  // for the life of the database (#480, D1).
+  const kept = withKeptStatements(db);
   const owners = new Map<string, string>();
   for (const [name, { key, make }] of modules) {
     claim('repository', owners, key, fileOf(name));
-    repos[key] = make(db);
+    repos[key] = make(kept);
   }
   return repos;
 }

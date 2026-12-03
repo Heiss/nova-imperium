@@ -1,22 +1,22 @@
 {
   "state": {
     "plain": {
-      "prepares": 1096,
+      "prepares": 7,
       "statements": 1095,
       "settles": 21
     },
     "shown": {
-      "prepares": 1914,
+      "prepares": 7,
       "statements": 1913,
       "settles": 41
     },
     "heavy": {
-      "prepares": 2206,
+      "prepares": 7,
       "statements": 2205,
       "settles": 41
     },
-    "ms": 40,
-    "heavyMs": 60
+    "ms": 20,
+    "heavyMs": 30
   },
   "bundle": {
     "app.js": 185994,
