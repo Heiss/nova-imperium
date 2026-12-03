@@ -1,3 +1,4 @@
+import Database from 'better-sqlite3';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -38,6 +39,15 @@ describe('server', () => {
         ...first.ctx!.admin.universe(),
         speed: 7,
       });
+      // A setting written by another connection (the CLI) shows from the next request (#480, D5).
+      const admin = first.ctx!.admin;
+      expect(admin.setting('cache-probe')).toBeUndefined();
+      const other = new Database(databaseFile(cfg));
+      other.exec("INSERT INTO settings (key, value) VALUES ('cache-probe', 5)");
+      other.close();
+      expect(admin.setting('cache-probe')).toBeUndefined();
+      await fetch(`http://127.0.0.1:${first.port}/healthz`);
+      expect(admin.setting('cache-probe')).toBe(5);
       await first.stop();
       const second = await startServer({
         cfg,
@@ -150,7 +160,7 @@ describe('server', () => {
     ctx.db
       .prepare(
         `INSERT INTO fleets VALUES ('f1', 'u_Anna', 'p1', 1, 1, 1, 'p2', 1, 1, 2,
-          'transport', 0, 0, 0, 0, 1, 2, 'out', 0, 0, 0, 0, NULL, NULL, 0)`,
+          'transport', 0, 0, 0, 0, 1, 2, 'out', 0, 0, 0, 0, NULL, NULL, 0, 1)`,
       )
       .run();
     const broken = {
@@ -189,7 +199,7 @@ describe('background jobs', () => {
     ctx.db
       .prepare(
         `INSERT INTO fleets VALUES ('f1', 'u_Anna', 'p1', 1, 1, 1, 'p2', 1, 1, 2,
-          'transport', 0, 0, 0, 0, 1, 2, ?, 0, 0, 0, 0, NULL, NULL, 0)`,
+          'transport', 0, 0, 0, 0, 1, 2, ?, 0, 0, 0, 0, NULL, NULL, 0, 1)`,
       )
       .run(state);
 

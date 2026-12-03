@@ -32,6 +32,7 @@
     "src/server/db/migration-files.test.ts",
     "src/server/db/migration-ids.test.ts",
     "src/server/db/migrations.property.test.ts",
+    "src/server/db/repos/settings-cache.test.ts",
     "src/server/db/upgrade-tests.test.ts",
     "src/server/delete-account.schema.test.ts",
     "src/server/delete-account.test.ts",
@@ -91,6 +92,7 @@
     "src/test/e2e-short-text.test.ts",
     "src/test/feature-names.test.ts",
     "src/test/field-writes.test.ts",
+    "src/test/fleet-due-writes.test.ts",
     "src/test/focus-scroll.test.ts",
     "src/test/gen-chat-events.test.ts",
     "src/test/gen-features.test.ts",
@@ -172,6 +174,7 @@
     "excluded": [
       "src/server/http/action-keys.answers.test.ts",
       "src/test/core-single-use.test.ts",
+      "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts"
     ],
     "robust": [

@@ -14,7 +14,6 @@ src/server/game/diagnostics.ts 4
 src/server/game/playtime.ts 6
 src/server/game/scores.ts 5
 src/server/http/app.ts 2
-src/server/news.ts 4
 src/server/operator-accounts.ts 2
 src/server/operator.ts 4
 src/server/passkeys.ts 16

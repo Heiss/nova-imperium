@@ -5,6 +5,7 @@
 // log of its first red job. Every list is read page by page.
 import { describe, expect, it } from 'vitest';
 import {
+  ciGateOf,
   excerptOf,
   EXCERPT_LINES,
   fetchSnapshot,
@@ -598,5 +599,73 @@ describe('the excerpt of a job log', () => {
     expect(excerptOf('a\n\nb\nc')).toBe('a\nb\nc');
     expect(excerptOf('')).toBe('');
     expect(excerptOf(`${'y'.repeat(300)} failed`).length).toBe(200);
+  });
+});
+
+describe('the result of the CI Gate of a head (#701)', () => {
+  const gate = (id: number, status: string, conclusion: string | null) => ({
+    id,
+    name: 'CI Gate',
+    status,
+    conclusion,
+  });
+  const other = {
+    id: 99,
+    name: 'lint',
+    status: 'completed',
+    conclusion: 'failure',
+  };
+
+  it.each([
+    ['no gate', [other], 'none'],
+    ['one that succeeded', [gate(1, 'completed', 'success')], 'success'],
+    ['one that failed', [gate(1, 'completed', 'failure')], 'failure'],
+    ['one that timed out', [gate(1, 'completed', 'timed_out')], 'failure'],
+    [
+      'the skipped gates of a draft before the real one (#705)',
+      [
+        gate(1, 'completed', 'skipped'),
+        gate(2, 'completed', 'skipped'),
+        gate(3, 'completed', 'success'),
+      ],
+      'success',
+    ],
+    [
+      'the skipped gates of a draft and the real one still running (#705)',
+      [gate(1, 'completed', 'skipped'), gate(2, 'in_progress', null)],
+      'pending',
+    ],
+    [
+      'skipped gates only',
+      [gate(1, 'completed', 'skipped'), gate(2, 'completed', 'skipped')],
+      'pending',
+    ],
+    ['a cancelled gate only', [gate(1, 'completed', 'cancelled')], 'pending'],
+    [
+      'a failure and the rerun that is running',
+      [gate(1, 'completed', 'failure'), gate(2, 'queued', null)],
+      'pending',
+    ],
+    [
+      'a failure and the newer rerun that succeeded, in any order',
+      [gate(7, 'completed', 'success'), gate(3, 'completed', 'failure')],
+      'success',
+    ],
+    [
+      'a success and the newer run that failed',
+      [gate(3, 'completed', 'success'), gate(7, 'completed', 'failure')],
+      'failure',
+    ],
+    [
+      'a failure and a newer cancelled run',
+      [gate(3, 'completed', 'failure'), gate(7, 'completed', 'cancelled')],
+      'failure',
+    ],
+  ])('reads %s', (_name, runs, expected) => {
+    expect(ciGateOf(runs)).toBe(expected);
+  });
+
+  it('does not take a red job besides the gate for the gate', () => {
+    expect(ciGateOf([other, gate(1, 'completed', 'success')])).toBe('success');
   });
 });

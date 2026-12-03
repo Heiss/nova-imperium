@@ -2,17 +2,17 @@
   "state": {
     "plain": {
       "prepares": 7,
-      "statements": 299,
+      "statements": 167,
       "settles": 21
     },
     "shown": {
       "prepares": 7,
-      "statements": 378,
+      "statements": 245,
       "settles": 41
     },
     "heavy": {
       "prepares": 7,
-      "statements": 651,
+      "statements": 518,
       "settles": 41
     },
     "ms": 20,
