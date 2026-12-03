@@ -273,7 +273,7 @@ function decideAndMigrate(
  * meanwhile, and the readers of WAL are not blocked. `commit` keeps what
  * `work` wrote through the connection it gets; without it the transaction is
  * rolled back, the lock only holds the state still. Gives the result and how
- * long the lock was ours, in ms of `now`: from the moment it was taken to the
+ * long the lock was ours, in ms of `clock`: from the moment it was taken to the
  * end of the commit or the rollback. A failing ROLLBACK does
  * not hide the error that brought us here; closing the connection ends the
  * transaction (#677, #681).
@@ -283,7 +283,7 @@ export function holdingWriteLock<T>(
   busyMs: number,
   work: (lock: Db) => T,
   commit: boolean,
-  now: () => number = Date.now,
+  clock: () => number = Date.now,
 ): { result: T; heldMs: number } {
   const lock = new Database(file);
   try {
@@ -292,10 +292,10 @@ export function holdingWriteLock<T>(
     lock.pragma('foreign_keys = ON');
     lock.exec('BEGIN IMMEDIATE');
     // From the moment the lock is ours, not from the wait for it.
-    const taken = now();
+    const taken = clock();
     const result = work(lock);
     lock.exec(commit ? 'COMMIT' : 'ROLLBACK');
-    return { result, heldMs: now() - taken };
+    return { result, heldMs: clock() - taken };
   } finally {
     try {
       if (lock.inTransaction) lock.exec('ROLLBACK');
