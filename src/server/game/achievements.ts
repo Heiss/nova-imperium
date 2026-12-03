@@ -120,6 +120,22 @@ function highWater(
   return merged;
 }
 
+/**
+ * The peaks that a battle or a missile saved from being lowered away, per
+ * database, by round and player. They are not stored when the clock sees them
+ * (the table of the progress stays as the frozen reference of the missions has
+ * it): a read shows them, and the next action or claim of the player writes
+ * them. A restart of the server between the strike and that action loses them
+ * [V].
+ */
+const keptPeaks = new WeakMap<object, Map<string, Record<string, number>>>();
+
+const peakKey = (context: Ctx, playerId: string): string =>
+  `${roundRules(context).number}:${playerId}`;
+
+const peaksOf = (context: Ctx, playerId: string): Record<string, number> =>
+  keptPeaks.get(context.db)?.get(peakKey(context, playerId)) ?? {};
+
 /** Writes the progress: only what is higher than stored. A read never calls this (D3 of #480). */
 function recordProgress(
   ctx: Ctx,
@@ -127,7 +143,10 @@ function recordProgress(
   p: Planet | null,
 ): Record<string, number> {
   const stored = progressOf(ctx, u.id);
-  const merged = highWater(stored, valuesOf(ctx, u, p));
+  const merged = highWater(
+    highWater(stored, valuesOf(ctx, u, p)),
+    peaksOf(ctx, u.id),
+  );
   const put = ctx.db.prepare(`
     INSERT INTO achievement_progress VALUES (?, ?, ?)
     ON CONFLICT(user_id, metric) DO UPDATE SET value = max(value, excluded.value)
@@ -279,7 +298,10 @@ export function achievementState(
   // the claims and the streak stay (owner, 2026-12-01, #579).
   const stored = progressOf(ctx, u.id);
   const progress = achievementsOn(rules)
-    ? highWater(stored, valuesOf(ctx, u, settledPlanet(ctx, u.id)))
+    ? highWater(
+        highWater(stored, valuesOf(ctx, u, settledPlanet(ctx, u.id))),
+        peaksOf(ctx, u.id),
+      )
     : stored;
   const rows = ctx.db
     .prepare('SELECT achievement_id FROM achievement_claims WHERE user_id = ?')
@@ -312,15 +334,20 @@ export function recordLoginDay(context: Ctx, playerId: string): void {
 }
 
 /**
- * Keeps the progress of the owner of a planet as it is before a battle or a
- * missile lowers it (the clock writes it, a read does not): only the main
- * planet counts, and `planet` is the settled one.
+ * Keeps the values of the owner of a planet as they are before a battle or a
+ * missile lowers them: in memory, not in the table (see `keptPeaks`). Only
+ * the main planet counts, and `planet` is the settled one.
  */
 export function keepPeak(context: Ctx, planet: Planet): void {
   if (!achievementsOn(roundRules(context))) return;
   const owner = context.players.get(planet.owner);
-  if (owner && context.planets.home(owner.id)?.id === planet.id)
-    recordProgress(context, owner, planet);
+  if (!owner || context.planets.home(owner.id)?.id !== planet.id) return;
+  const byPlayer = keptPeaks.get(context.db) ?? new Map();
+  byPlayer.set(
+    peakKey(context, owner.id),
+    highWater(peaksOf(context, owner.id), valuesOf(context, owner, planet)),
+  );
+  keptPeaks.set(context.db, byPlayer);
 }
 
 function credit(ctx: Ctx, p: Planet, reward: Cost): void {

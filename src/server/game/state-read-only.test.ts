@@ -290,10 +290,13 @@ describe('an action keeps the peak before it lowers it', () => {
 });
 
 describe('the clock writes the peak before it lowers the main planet', () => {
-  it('keepPeak stores the values of the main planet and only of it', () => {
+  it('keepPeak keeps the values of the main planet and only of it, until the next action stores them', () => {
     const { game, playerId } = world();
     const home = game.planets.home(playerId)!;
     keepPeak(game, settle(home, game.now(), universe(game)));
+    // Kept in memory: the table has nothing, the look shows it.
+    expect(countOf(game, 'achievement_progress')).toBe(0);
+    runAction(game, playerId, { type: 'read' });
     const stored = (metric: string): unknown =>
       game.db
         .prepare('SELECT value FROM achievement_progress WHERE metric = ?')
@@ -362,7 +365,19 @@ describe('the clock writes the peak before it lowers the main planet', () => {
     ) as unknown as Parameters<typeof raid>[2];
     raid(game, fleet, arrival);
     expect(game.planets.get(target.id)!.def.rl ?? 0).toBeLessThan(2);
+    // The clock stores nothing (the table stays as the frozen reference has
+    // it); the read shows the peak and the next action of Bert stores it.
+    expect(countOf(game, 'achievement_progress')).toBe(0);
     expect(look(game, 'u_Bert').progress['defense:rl']).toBe(2);
+    runAction(game, 'u_Bert', { type: 'read' });
+    expect(
+      game.db
+        .prepare(
+          "SELECT value FROM achievement_progress WHERE metric = 'defense:rl'",
+        )
+        .pluck()
+        .get(),
+    ).toBe(2);
   });
 
   it('a missile that lowers the defense of the main planet leaves its peak to the owner, who never looked', () => {
@@ -402,5 +417,14 @@ describe('the clock writes the peak before it lowers the main planet', () => {
     expect(game.planets.home('u_Bert')!.def.rl ?? 0).toBeLessThan(100);
     // Bert never looked; his peak was kept at the strike, not lost with the defense.
     expect(look(game, 'u_Bert').progress['defense:rl']).toBe(100);
+    // Anna's own action stored hers; the strike stored nothing for Bert.
+    expect(
+      game.db
+        .prepare(
+          "SELECT count(*) FROM achievement_progress WHERE user_id = 'u_Bert'",
+        )
+        .pluck()
+        .get(),
+    ).toBe(0);
   });
 });

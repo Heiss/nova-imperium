@@ -585,8 +585,11 @@ universe settings) and their ranges are not decided yet.
   it shows the higher of the stored and the present values, and today as a day
   of the streak as the rule would count it. They are written by a **login**, by
   every **action** of the player (at its start, before it can lower a value)
-  and by a **claim**, and, for the progress of the main planet, by the clock
-  before a battle or a missile lowers it (`keepPeak`). **[V]** Difference
+  and by a **claim**; before a battle or a missile lowers the main planet,
+  the clock keeps its values **in memory** (`keepPeak`, no write, so the
+  frozen reference of the missions stays as it is): a read shows them and the
+  next action or claim of the player stores them. **[V]** A restart of the
+  server between the strike and that action loses them. **[V]** Difference
   that follows: a day on which the player only looks, with no login, no action
   and no claim, counts in the display of that day but is not stored, so the
   streak of someone who only looks on two days in a row without a login falls
