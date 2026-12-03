@@ -16,8 +16,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { spawn } from 'node:child_process';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { openDatabase } from './db/database.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isDatabaseBusy, openDatabase } from './db/database.ts';
 import { MIGRATIONS } from './db/schema.ts';
 import { operatorCommand, type Host } from './operator.ts';
 import { SECRETS, SETTINGS } from './config.ts';
@@ -461,6 +461,109 @@ describe('commands on the database file', () => {
     expect(readdirSync(path.join(dir, 'backups'))).toEqual([
       'nova-20261202T030405.sqlite',
     ]);
+  });
+
+  // #681 (owner, 2026-12-03, option A): the copy and the row counts of the
+  // source are taken under the write lock, so a game write cannot fall between
+  // them and make a good backup "differ"; the checks of the copy run after the
+  // lock is released.
+  describe('`nova backup` against a running server', () => {
+    /** A connection of the "server" that writes, and does not wait for a lock. */
+    function writer(): { write: () => unknown; close: () => void } {
+      const connection = new Database(file);
+      connection.pragma('busy_timeout = 0');
+      let number = 0;
+      return {
+        write: () => {
+          try {
+            connection
+              .prepare(
+                "INSERT INTO users (id, name, salt, pw_hash, created) VALUES (?, ?, 's', 'h', 1)",
+              )
+              .run(`u_w${++number}`, `Writer${number}`);
+            return null;
+          } catch (error) {
+            return error;
+          }
+        },
+        close: () => connection.close(),
+      };
+    }
+
+    /** Calls `action` right after the statement that matches `source` ran. */
+    function after(match: RegExp, action: () => void) {
+      const probe = new Database(':memory:');
+      const statement = Object.getPrototypeOf(probe.prepare('SELECT 1')) as {
+        run: (...args: unknown[]) => unknown;
+        source: string;
+      };
+      probe.close();
+      const original = statement.run;
+      return vi.spyOn(statement, 'run').mockImplementation(function (
+        this: typeof statement,
+        ...args
+      ) {
+        const result = original.apply(this, args);
+        if (match.test(this.source)) action();
+        return result;
+      });
+    }
+
+    it('holds the lock from the copy to the row counts of the source: a write in between waits, and the backup is not red', async () => {
+      seed();
+      const server = writer();
+      let during: unknown = 'not tried';
+      const patched = after(/VACUUM INTO/, () => {
+        during = server.write();
+      });
+      try {
+        const result = await run(['backup']);
+        expect(result.err).toEqual([]);
+        expect(result.code).toBe(0);
+      } finally {
+        patched.mockRestore();
+      }
+      // The write found the lock taken, and is possible again afterwards.
+      expect(isDatabaseBusy(during)).toBe(true);
+      expect(server.write()).toBeNull();
+      server.close();
+    });
+
+    it('checks the copy after the lock is released: the server can write meanwhile', async () => {
+      seed();
+      const server = writer();
+      const pragma = Database.prototype.pragma;
+      let during: unknown = 'not tried';
+      const patched = vi
+        .spyOn(Database.prototype, 'pragma')
+        .mockImplementation(function (this: Database.Database, ...args) {
+          if (args[0] === 'integrity_check') during = server.write();
+          return pragma.apply(this, args);
+        });
+      try {
+        const result = await run(['backup']);
+        expect(result.code).toBe(0);
+      } finally {
+        patched.mockRestore();
+      }
+      expect(during).toBeNull();
+      server.close();
+    });
+
+    it('tells that the database is busy when the lock cannot be taken in time', async () => {
+      seed();
+      const other = new Database(file);
+      other.exec('BEGIN IMMEDIATE');
+      try {
+        const result = await run(['backup'], { busyMs: 50 });
+        expect(result.code).toBe(1);
+        expect(result.err.join(' ')).toContain('busy');
+        expect(readdirSync(path.join(dir, 'backups'))).toEqual([]);
+      } finally {
+        other.exec('ROLLBACK');
+        other.close();
+      }
+    });
   });
 
   it('`nova backup` does not overwrite a backup of the same second', async () => {
