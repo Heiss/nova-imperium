@@ -38,6 +38,7 @@ class Kept {
    * `mode` is then the one to call, not the one this view put there.
    */
   private readonly originals = new Map<string, Toggle>();
+  private readonly binds = new Map<string, Statement['bind']>();
 
   private readonly connection: Db;
 
@@ -61,16 +62,29 @@ class Kept {
     let statement = this.modes.get(label);
     if (!statement) {
       statement = this.change(query, mode, []);
+      this.shut(query, mode, statement);
       this.modes.set(label, statement);
     }
     return statement;
   }
 
   /** `mode` as the connection has it, on a statement of its own. */
-  private change(query: string, mode: Mode, toggle: boolean[]): Statement {
+  private change(
+    query: string,
+    mode: Mode,
+    toggle: boolean[],
+    from: Statement = this.connection.prepare(query),
+  ): Statement {
     const original = this.originals.get(`${mode}\0${query}`);
     if (!original) throw new Error(`A statement of ${query} was not kept.`);
-    return Reflect.apply(original, this.connection.prepare(query), toggle);
+    return Reflect.apply(original, from, toggle);
+  }
+
+  /** `bind` as the connection has it, on `from`. */
+  private bound(query: string, from: Statement, values: unknown[]): Statement {
+    const bind = this.binds.get(query);
+    if (!bind) throw new Error(`A statement of ${query} was not kept.`);
+    return Reflect.apply(bind, from, values);
   }
 
   /** The calls that change a statement answer a kept one or one of their own. */
@@ -84,10 +98,27 @@ class Kept {
             : this.change(query, mode, toggle),
       });
     }
-    const bind = statement.bind;
+    this.binds.set(query, statement.bind);
     Reflect.defineProperty(statement, 'bind', {
       value: (...values: unknown[]) =>
-        Reflect.apply(bind, this.connection.prepare(query), values),
+        this.bound(query, this.connection.prepare(query), values),
+    });
+  }
+
+  /**
+   * A statement kept for `mode` is shared, so a further call that changes it
+   * (`pluck()` and then `raw()`) answers a statement of its own that has the
+   * mode and the change, and the shared one stays as it is (review of #699).
+   */
+  private shut(query: string, mode: Mode, statement: Statement): void {
+    for (const next of MODES)
+      Reflect.defineProperty(statement, next, {
+        value: (...toggle: [] | [boolean]) =>
+          this.change(query, next, toggle, this.change(query, mode, [])),
+      });
+    Reflect.defineProperty(statement, 'bind', {
+      value: (...values: unknown[]) =>
+        this.bound(query, this.change(query, mode, []), values),
     });
   }
 }

@@ -2,9 +2,11 @@
 // database (#480, D1; owner, 2026-11-28): `better-sqlite3` compiles the SQL
 // text again at every `prepare`, which was 1,830 compilations and about 27 of
 // the 38 ms of one `stateFor` (the audit of 2026-11-28).
+import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { addPlanet, addUser, testCtx } from '../../test-helpers.ts';
 import { stateFor } from '../../game/state.ts';
+import { withKeptStatements } from './kept-statements.ts';
 
 /** A context on a database whose `prepare` the test counts, without the cache of the tests. */
 function counted() {
@@ -54,5 +56,42 @@ describe('the statements of the repositories (#480, D1)', () => {
     const second = prepared.mock.calls.length;
     expect({ first, second }).toMatchObject({ second: expect.any(Number) });
     expect(second).toBeLessThan(first / 4);
+  });
+});
+
+describe('a statement kept for a mode (review of #699)', () => {
+  const QUERY = 'SELECT 1 AS first, 2 AS second';
+
+  it('does not change for the other callers when a call chains another mode on it', () => {
+    const connection = new Database(':memory:');
+    const view = withKeptStatements(connection);
+    const plucked = view.prepare(QUERY).pluck();
+    expect(plucked.get()).toBe(1);
+    // The chain answers a statement of its own ...
+    const rawRows = plucked.raw();
+    expect(rawRows).not.toBe(plucked);
+    expect(rawRows.get()).toEqual([1, 2]);
+    // ... and the kept ones stay what they were.
+    expect(plucked.get()).toBe(1);
+    expect(view.prepare(QUERY).pluck().get()).toBe(1);
+    expect(view.prepare(QUERY).get()).toEqual({ first: 1, second: 2 });
+    expect(view.prepare(QUERY).raw().get()).toEqual([1, 2]);
+    connection.close();
+  });
+
+  it('answers a statement of its own for a toggle with an argument and for bind', () => {
+    const connection = new Database(':memory:');
+    const view = withKeptStatements(connection);
+    const query = 'SELECT ? AS first, 2 AS second';
+    const kept = view.prepare(query).pluck();
+    const widened = kept.pluck(false);
+    expect(widened).not.toBe(kept);
+    expect(widened.get(7)).toEqual({ first: 7, second: 2 });
+    expect(kept.get(7)).toBe(7);
+    const bound = kept.bind(9);
+    expect(bound).not.toBe(kept);
+    expect(bound.get()).toBe(9);
+    expect(kept.get(7)).toBe(7);
+    connection.close();
   });
 });
