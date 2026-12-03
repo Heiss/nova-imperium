@@ -37,6 +37,14 @@ none: manual backups accumulate, the operator removes them (owner,
 migration.
 **[V]** After each run, `nova backup` names how many backups lie in
 `/data/backups` and how much space they take (#657).
+**[E]** `nova backup` holds the write lock while it copies, so that its
+row comparison is exact; game actions wait meanwhile (owner, 2026-12-03,
+#681). Measured: 17 ms at 1.4 MB, 266 ms at 67 MB, 1,144 ms at 398 MB
+(22,000 players). After each run the command names the time it held the
+lock. Contingency, not a problem today: a database of the size of a large
+public game would come near the 5 s `busy_timeout` of the server's
+writers; then the backup needs another way (e.g. the online backup API in
+steps).
 
 **[E]** Fail closed (owner, 2026-11-11: „lieber startet es nicht“): the copy
 is checked before the migration runs (`verifyBackup`: `integrity_check`,
