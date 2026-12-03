@@ -9,6 +9,7 @@ import {
   NO_ANSWER,
   STALE_BUILD,
   RETRY_AFTER_MS,
+  RESEND_AFTER_MS,
   type TransportDeps,
 } from './transport.ts';
 
@@ -453,7 +454,10 @@ describe('the time a call may take (#482, D2)', () => {
   afterEach(() => vi.useRealTimers());
 
   /** A fetch that answers when `answer` says so and fails when the call is stopped. */
-  function slow(answer?: () => Promise<Response>) {
+  function slow(
+    answer?: () => Promise<Response>,
+    over: Partial<TransportDeps> = {},
+  ) {
     const signals: AbortSignal[] = [];
     const fetch = vi.fn(
       (_address: string, init?: RequestInit) =>
@@ -470,9 +474,13 @@ describe('the time a call may take (#482, D2)', () => {
     const request = createApi({
       ...wiring,
       fetch: fetch as unknown as typeof globalThis.fetch,
+      ...over,
     });
     return { request, fetch, signals, wiring };
   }
+
+  /** The time of one try is the subject here: an action is not sent again (D3 has its own tests). */
+  const OFFLINE: Partial<TransportDeps> = { reachable: () => false };
 
   it('stops a poll after 8 s and answers with the words of no answer', async () => {
     vi.useFakeTimers();
@@ -496,7 +504,7 @@ describe('the time a call may take (#482, D2)', () => {
 
   it('gives an action 15 s', async () => {
     vi.useFakeTimers();
-    const { request, signals } = slow();
+    const { request, signals } = slow(undefined, OFFLINE);
     const outcome = request('/api/action', { type: 'build' }).catch(
       (error: unknown) => error,
     );
@@ -536,12 +544,14 @@ describe('the time a call may take (#482, D2)', () => {
   it('gives the busy action sent once more a time of its own', async () => {
     vi.useFakeTimers();
     let calls = 0;
-    const { request, signals } = slow(() =>
-      ++calls === 1
-        ? Promise.resolve(
-            answer(503, { code: 'ACTION_DB_BUSY', error: 'busy' }),
-          )
-        : new Promise(() => undefined),
+    const { request, signals } = slow(
+      () =>
+        ++calls === 1
+          ? Promise.resolve(
+              answer(503, { code: 'ACTION_DB_BUSY', error: 'busy' }),
+            )
+          : new Promise(() => undefined),
+      OFFLINE,
     );
     const outcome = request('/api/action', { type: 'build' }).catch(
       (error: unknown) => error,
@@ -558,5 +568,166 @@ describe('the time a call may take (#482, D2)', () => {
     const down = new TypeError('network');
     const found = setup(down);
     await expect(found.api('/api/state')).rejects.toBe(down);
+  });
+});
+
+describe('a lost action is sent again (#482, D3)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** A fetch that never answers: every try ends by its time. It remembers the key of each. */
+  function silent(over: Partial<TransportDeps> = {}) {
+    const resending = vi.fn();
+    const keys: (string | undefined)[] = [];
+    const signals: AbortSignal[] = [];
+    const fetch = vi.fn(
+      (_address: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          keys.push(
+            (init!.headers as Record<string, string>)['idempotency-key'],
+          );
+          signals.push(init!.signal!);
+          init!.signal!.addEventListener('abort', () =>
+            reject(new DOMException('stopped', 'AbortError')),
+          );
+        }),
+    );
+    const { deps: wiring } = setup();
+    // The real pause, so that fake timers measure the whole call.
+    const deps = {
+      ...wiring,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      wait: (pause: number) =>
+        new Promise<void>((done) => setTimeout(done, pause)),
+      resending,
+      ...over,
+    };
+    return { request: createApi(deps), fetch, keys, signals, deps, resending };
+  }
+
+  it('sends it up to 3 times more, after 2, 5 and 10 s, each try with its time and the same key', async () => {
+    vi.useFakeTimers();
+    const { request, fetch, keys, signals, deps, resending } = silent();
+    expect(RESEND_AFTER_MS).toEqual([2000, 5000, 10000]);
+    const outcome = request('/api/action', { type: 'build' }).catch(
+      (error: unknown) => error,
+    );
+    // Try 1 runs 0-15 s, then 2 s of pause: try 2 starts at 17 s.
+    await vi.advanceTimersByTimeAsync(15000 + 2000 - 1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(signals[0]!.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // Try 2 until 32 s, 5 s of pause: try 3 at 37 s.
+    await vi.advanceTimersByTimeAsync(15000 + 5000 - 1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    // Try 3 until 52 s, 10 s of pause: try 4 at 62 s.
+    await vi.advanceTimersByTimeAsync(15000 + 10000 - 1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(signals[3]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(15000);
+    const error = await outcome;
+    expect((error as ApiError).message).toBe(NO_ANSWER);
+    // No fifth try, and one key for all four (#450): the server runs the action once.
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(new Set(keys)).toEqual(new Set(['k1']));
+    expect(deps.key).toHaveBeenCalledTimes(1);
+    expect(resending.mock.calls).toEqual([
+      [1, 3],
+      [2, 3],
+      [3, 3],
+    ]);
+  });
+
+  it('answers with what a later try gets, and sends no more', async () => {
+    vi.useFakeTimers();
+    let tries = 0;
+    const found = setup();
+    const fetch = vi.fn(
+      (_address: string, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          if (++tries === 3) return resolve(answer(200, { result: 'done' }));
+          init!.signal!.addEventListener('abort', () =>
+            reject(new DOMException('stopped', 'AbortError')),
+          );
+        }),
+    );
+    const request = createApi({
+      ...found.deps,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      wait: (pause) => new Promise<void>((done) => setTimeout(done, pause)),
+    });
+    const outcome = request('/api/action', { type: 'build' });
+    await vi.advanceTimersByTimeAsync(15000 + 2000 + 15000 + 5000);
+    expect(await outcome).toEqual({ result: 'done' });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not send a poll again: a poll has no key and the next one comes anyway', async () => {
+    vi.useFakeTimers();
+    const { request, fetch } = silent();
+    const outcome = request('/api/state').catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(8000 + 60000);
+    expect(((await outcome) as ApiError).message).toBe(NO_ANSWER);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not send again what got an answer, a refusal, or a failure of the network', async () => {
+    const refused = setup(answer(400, { error: 'refused' }));
+    await expect(refused.api('/api/x', { value: 1 })).rejects.toThrow(
+      'refused',
+    );
+    expect(refused.fetch).toHaveBeenCalledTimes(1);
+
+    // An answer that is no JSON has a status: it is an answer, not a lost one.
+    const garbled = setup(answer(502, 'bad gateway'));
+    await expect(garbled.api('/api/x', { value: 1 })).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    expect(garbled.fetch).toHaveBeenCalledTimes(1);
+
+    const down = new TypeError('network');
+    const offline = setup(down);
+    await expect(offline.api('/api/x', { value: 1 })).rejects.toBe(down);
+    expect(offline.fetch).toHaveBeenCalledTimes(1);
+    expect(offline.deps.wait).not.toHaveBeenCalled();
+  });
+
+  it('stops once the server is known to be unreachable, at the first loss and between tries', async () => {
+    vi.useFakeTimers();
+    let reachable = true;
+    const { request, fetch, resending } = silent({
+      reachable: () => reachable,
+    });
+    const outcome = request('/api/action', { type: 'build' }).catch(
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(15000 + 2000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // The browser goes offline during the second try.
+    reachable = false;
+    await vi.advanceTimersByTimeAsync(15000 + 60000);
+    expect(((await outcome) as ApiError).message).toBe(NO_ANSWER);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(resending).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the button locked until the last try: the call is one promise', async () => {
+    vi.useFakeTimers();
+    const { request } = silent();
+    let settled = false;
+    void request('/api/action', { type: 'build' })
+      .catch(() => undefined)
+      .then(() => {
+        settled = true;
+      });
+    await vi.advanceTimersByTimeAsync(15000 + 2000 + 15000 + 5000 + 15000);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(10000 + 15000);
+    expect(settled).toBe(true);
   });
 });

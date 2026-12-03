@@ -52,6 +52,17 @@ export const RETRY_AFTER_MS = 300;
 const POLL_TIMEOUT_MS = 8000;
 const ACTION_TIMEOUT_MS = 15000;
 
+/**
+ * A lost answer of an action is sent once more with the same key (#482, D3;
+ * owner, 2026-11-28): up to three times, after 2, 5 and 10 s, each try under
+ * its own time. The server runs the action once whatever arrives (#450). Only
+ * a call that got no answer at all is sent again (a stop by the time); an
+ * answer of any kind, a refusal and a failure of the network are not, and a
+ * page that knows it is offline sends nothing (`reachable`): clicks are not
+ * kept for later (O27, okf/architecture/realtime.md).
+ */
+export const RESEND_AFTER_MS: readonly number[] = [2000, 5000, 10000];
+
 /** What a call that gets no answer in time says (the words of an answer that is no JSON). */
 export const NO_ANSWER = 'Keine Antwort vom Server.';
 
@@ -68,6 +79,10 @@ export interface TransportDeps {
   wait: (ms: number) => Promise<void>;
   /** A new key for one call with a body (#450): `crypto.randomUUID()`. */
   key: () => string;
+  /** Whether the server may be reached: false while the browser is offline, so a lost action is not sent again. Default: always. */
+  reachable?: () => boolean;
+  /** A lost action is about to be sent again: the number of this try and how many there are at most. The words are another decision (Q36); nothing is shown yet. */
+  resending?: (attempt: number, of: number) => void;
   /** The id of this build (#560), sent with every call. */
   build: string;
   /** The server serves another build: loads the page again. */
@@ -99,6 +114,24 @@ const stopped = (signal: AbortSignal): Promise<never> =>
     if (signal.aborted) fail();
     else signal.addEventListener('abort', fail, { once: true });
   });
+
+/** Whether a call got no answer at all: stopped by the time, not refused and not failed. */
+const isLostAnswer = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  error.status === null &&
+  error.message === NO_ANSWER;
+
+/** The pause before the next try of a lost action, or null when it is not sent again. */
+function resendPause(
+  deps: TransportDeps,
+  callKey: string | undefined,
+  error: unknown,
+  resent: number,
+): number | null {
+  if (callKey === undefined || !isLostAnswer(error)) return null;
+  if (deps.reachable?.() === false) return null;
+  return RESEND_AFTER_MS[resent] ?? null;
+}
 
 /** The error of a refusal: the server's words, a server error with its id in the text. */
 function apiError(response: Response, error: unknown): ApiError {
@@ -201,9 +234,20 @@ async function answered(
 export function createApi(
   deps: TransportDeps,
 ): (url: string, body?: unknown, retryBusy?: boolean) => Promise<Body> {
-  // One key per call with a body, made before the first try.
-  return (url, body, retryBusy = true) =>
-    attempt(deps, url, body, retryBusy, body ? deps.key() : undefined);
+  return async (url, body, retryBusy = true) => {
+    // One key per call with a body, made before the first try and kept for every resend.
+    const callKey = body ? deps.key() : undefined;
+    for (let resent = 0; ; resent++) {
+      try {
+        return await attempt(deps, url, body, retryBusy, callKey);
+      } catch (error) {
+        const pause = resendPause(deps, callKey, error, resent);
+        if (pause === null) throw error;
+        deps.resending?.(resent + 1, RESEND_AFTER_MS.length);
+        await deps.wait(pause);
+      }
+    }
+  };
 }
 
 /** The answer's JSON, or the empty object when it has none. */
