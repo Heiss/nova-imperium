@@ -21,41 +21,79 @@ tasks).
 * **[E]** The order of the work is a script (owner, 2026-12-03, #697, the
   comment „Geklärt“ and its addition): „you plan with me, the loop gets the
   order of the issues from a script, and what does not fit goes into the
-  script.“ The loop runs `pnpm loop:queue` (`scripts/loop-queue.ts`, `--json`
-  for the loop), takes the first buildable entry, and changes the script with
-  a test in `src/test/loop-queue.test.ts` when the order is wrong; no rule
-  about the order is written in `.claude/loop.md` (a test checks the phrases
+  script.“ The loop runs `pnpm loop:queue --json` (`scripts/loop-queue.ts`
+  orders, `loop-packages.ts` cuts the packages, `loop-context.ts` writes the
+  context packs, `loop-github.ts` reads GitHub, `loop-model.ts` holds the
+  types), implements the packages it names, and changes the script with a
+  test in `src/test/` when the order is wrong; no rule about the order or the
+  bundling is written in `.claude/loop.md` (a test checks that the phrases
   of the old rules are gone). Priorities and dependencies come from GitHub:
-  the labels `prio:hoch`, `prio:niedrig`, `blocks-ci` and the native „blocked
-  by“ (`/issues/{n}/dependencies/blocked_by`); only the REST API is used
-  (`gh api`). The details of the order are **[V]** from the coordinator:
+  the labels `prio:hoch`, `prio:niedrig`, `blocks-ci`, the native „blocked
+  by“ (`/issues/{n}/dependencies/blocked_by`) and the native sub-issues
+  (`/issues/{n}/sub_issues`, `parent_issue_url`); only the REST API is used
+  (`gh api`). **Output (second round, owner, 2026-12-03): at most three work
+  packages**, „fewer is more“: a package is one pull request, an existing own
+  one (its number) or a new one (a proposed branch ending in the number of
+  its first issue), with the issues it closes, its stage and the reason for
+  its rank, why they are bundled, and the path of its context pack. The
+  details of the order are **[V]** from the coordinator:
   * stage 0 release housekeeping: wait for the tag when `VERSION` on `main`
-    has none (phase `tag`, nothing else), the missing retrospectives of the
+    has none (phase `tag`, no package), the missing retrospectives of the
     tags from 26.11.25 on, oldest first;
   * stage 1 a red nightly run (unless a `blocks-ci` issue stands for it), a
     red security update of Renovate, `blocks-ci`, and `bug` with
     `domain:security` (security findings first, owner 2026-12-01); these start
     without „Geklärt“ [V];
   * stage 2 `prio:hoch`; stage 3 `ready` with „Geklärt“, the oldest „Geklärt“
-    first; stage 4 `prio:niedrig`, then the Renovate updates the loop may bring
-    on; within a stage by the date, and the issue number is the last tie-break;
+    first; stage 4 `prio:niedrig`, then the ordinary Renovate updates in one
+    package; within a stage by the date, and the issue number is the last
+    tie-break;
+  * **existing own pull requests first** (owner, second round): the own
+    pull requests that need work (draft, conflict, red CI, behind main, no
+    CI) are packages and come before every new one, the oldest first; one
+    that only waits for CI or for the merge needs no work and is no package
+    [V]. At most four own pull requests are open (Renovate not counted,
+    design studies ignored): with four open no new package is proposed,
+    only the finishing of the existing ones. Existing ones come before
+    stage 1 too; that follows the owner's words literally [V];
+  * **Renovate as packages** [V]: a red security update is a package of its
+    own on stage 1 (an existing pull request, not counted toward the four);
+    the ordinary updates the loop may bring on (patch and minor from 1.0 on,
+    green or to rebase) are one package on the last stage; a major update
+    waits for the owner, so TypeScript 7 (#15) stays out while #686 defers
+    it, and so does every other major update;
+  * **sub-issues** (native parent and child, owner, second round): a parent
+    is buildable only when all its children are closed, and is then its own
+    last package (acceptance, cleanup, OKF), never bundled; children inherit
+    the priority of the parent (`prio:hoch`, `prio:niedrig`) unless they
+    carry one; what was started comes first: the remaining children of a
+    parent with a child that is merged (closed) or in progress go before
+    any child or issue of a new parent on the same stage; `blocks-ci` and
+    security stay first;
   * not buildable, with the reason: `frage-owner`, `in progress`, `in review`,
-    an open `blocked_by`, no „Geklärt“, an open pull request that names the
-    issue (its description, its title or its `claude/…-<n>` branch);
-  * bundles of the first stage with entries by the `domain:*` labels only, at
-    most 4 issues each [V]; a migration is bundled like any other (the
-    owner dropped the migration rules of #606, 2026-12-03); the issues to
-    clarify first (infrastructure first, then the
-    lowest number); the pull request queue with the limits of four own pull
-    requests (design studies not counted, owner 2026-11-16) and two builders;
-    Renovate with its action; open owner questions; stale items (`ready` for
-    three days after „Geklärt“ without a pull request, a pull request whose
-    issues are closed); the idle work in its order.
+    an open `blocked_by`, open children, no „Geklärt“, an open pull request
+    that names the issue (its description, its title or its `claude/…-<n>`
+    branch);
+  * **bundling by the `domain:*` labels only** [V]: the first entry takes
+    the entries of the same stage that share a domain label, at most 4
+    issues per package, the children of the same parent before the other
+    issues of the domain; an issue without a domain label stands alone; a
+    migration is bundled like any other (the owner dropped the migration
+    rules of #606, 2026-12-03). Known risk (coordinator): a large domain such
+    as `domain:gameplay` can bundle unrelated issues; then the script is
+    changed, not the prompt;
+  * the other sections: the issues to clarify first (infrastructure first,
+    then the lowest number); the pull request queue with the limits of four
+    own pull requests and two builders; Renovate with its action; open owner
+    questions; stale items (`ready` for three days after „Geklärt“ without a
+    pull request, a pull request whose issues are closed); the idle work in
+    its order.
   Not implemented, and therefore dropped from the prompt: „a small bug or
   cleanup issue may go before the next feature“ (stage and date decide; if it
   is wanted, it is a change of the script with a test).
-  Where a rule of the prose went (each is covered by a test of
-  `src/test/loop-queue.test.ts`): issues by labels, the stages, the tie-break
+  Where a rule of the prose went (each is covered by a test in
+  `src/test/loop-queue.test.ts`, `loop-packages.test.ts`, `loop-context.test.ts`
+  or `loop-github.test.ts`): issues by labels, the stages, the tie-break
   and „#480 before the Renovate updates“ → „the stages of the order“; „what
   `frage-owner` blocks“, an open blocker, a pull request or an issue being
   built → „what is not buildable, with the reason“; „nightly failures first“
@@ -63,11 +101,42 @@ tasks).
   stage; the tag and the retrospectives (the former step 2) → „the state of the
   releases“; release when nothing is ready or taken, and plan the release →
   „the issues to clarify and the phase“; clarify the next issue →
-  „orders ready issues without Geklärt“; bundles and the domain lookup →
-  „the bundles of the first stage with entries“; the limits of pull requests and builders → „the pull request
-  queue“; the slotting-in of Renovate pull requests → „the Renovate pull
-  requests“; the topics of idle work and their order → „the idle work“; open
-  questions and stale items → „the open owner questions and the stale items“.
+  „orders ready issues without Geklärt“; the bundles and the domain lookup →
+  „bundling by domain label only“; the limits of pull requests and builders →
+  „the pull request queue“ and „existing own pull requests come first, at most
+  four own“; the slotting-in of Renovate pull requests → „the Renovate pull
+  requests“ and „Renovate as packages“; parents, children and what was
+  started → „sub-issues: parent, children, priority“; the topics of idle work
+  and their order → „the idle work“; open questions and stale items → „the
+  open owner questions and the stale items“.
+* **[E]** The context pack of a package (owner, 2026-12-03, #697, second and
+  third round): the script writes `.loop/context/<package>.md` (gitignored)
+  and the subagents read it instead of whole issue threads. It holds (1)
+  only the „Geklärt“ comments (without the footer of the account) and the
+  section „Acceptance“ of each issue, no discussion and no bot comment; (2)
+  the paths of the OKF pages that the issues and their „Geklärt“ comments
+  link (`okf/…md`) and the page of the domain, paths only; (3) the files the
+  issues name (paths under `src`, `scripts`, `docs`, `ratchets`, `docker`,
+  `website`, `e2e`, `.github`, `.claude` and backticked file names), for an
+  existing pull request its diff, and the lines of `ratchets/*.txt`,
+  `name-floors.txt`, `core-single-use.txt` and `budgets.json` that name those
+  files; (4) for an existing pull request: its open review threads, the
+  first red job with the last lines of its log that name an error, and its
+  conflict status. The domain pages are **[V]** (the domains have no page
+  of their own): delivery `ops/branching-release.md`, architecture
+  `architecture/system.md`, security `security/review.md`, performance
+  `architecture/performance-audit.md`, ui `features/interface.md`, gameplay
+  and social the entry `index.md`. Size: the script estimates the tokens
+  (characters / 4), keeps at most 40 files and gate lines, and warns above
+  about 3,000 tokens (`PACK_TOKEN_WARN`; tested). `--json` is terse: the
+  phase, the packages with issues, stage, reason and pack path, and the pull
+  request queue, the builders, the release state, the issues to clarify, the
+  questions and the stale items; the Markdown is for people. Tokens per
+  package before and after #697 are recorded with the loop metrics of #612,
+  where visible, else „not visible“. A subagent returns only the result
+  (what was done, open points, evidence), about 1,000 to 2,000 tokens, no
+  full traces ([Briefs for subagents](/ops/subagent-briefs.md)). A page of
+  pitfalls per domain that the pack carries is a separate issue.
   The prompt went from 338 to about 280 lines; what stays is how to build,
   test, review, merge and ask, and „Never“.
 * **[E]** Labels instead of milestones (owner, 2026-11-14), so issues can

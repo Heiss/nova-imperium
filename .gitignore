@@ -38,3 +38,6 @@ website/src/content/docs/operations/
 /src/core/guild-rights/rights.gen.ts
 /src/client/logic/overview-cards/lines.gen.ts
 /src/client/sdk.gen.ts
+
+# Context packs of the loop queue (scripts/loop-context.ts, #697)
+/.loop/

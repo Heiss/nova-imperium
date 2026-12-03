@@ -7,79 +7,21 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   buildQueue,
-  BUNDLE_LIMIT,
+  renderMarkdown,
+  updateKind,
+} from '../../scripts/loop-queue.ts';
+import { issue, MOMENT, pull, ready, snapshot } from './loop-fixtures.ts';
+import {
   fetchSnapshot,
+  repoOf,
+  type RestApi,
+} from '../../scripts/loop-github.ts';
+import {
   IDLE_TOPICS,
   OWN_PULL_LIMIT,
-  renderMarkdown,
-  repoOf,
-  updateKind,
-  type RestApi,
-  type Issue,
   type Pull,
   type Snapshot,
-} from '../../scripts/loop-queue.ts';
-
-const MOMENT = '2026-12-03T12:00:00Z';
-
-function issue(
-  number: number,
-  labels: string[],
-  extra: Partial<Issue> = {},
-): Issue {
-  return {
-    number,
-    title: `Issue ${number}`,
-    labels,
-    createdAt: '2026-11-01T00:00:00Z',
-    geklaert: null,
-    blockedBy: [],
-    question: null,
-    ...extra,
-  };
-}
-
-/** A `ready` issue clarified on a day of November 2026. */
-const ready = (
-  number: number,
-  date: string,
-  labels: string[] = [],
-  extra: Partial<Issue> = {},
-): Issue =>
-  issue(number, ['ready', ...labels], {
-    geklaert: `2026-11-${date}T10:00:00Z`,
-    ...extra,
-  });
-
-function pull(number: number, extra: Partial<Pull> = {}): Pull {
-  return {
-    number,
-    title: `Pull ${number}`,
-    branch: `claude/pull-${number}`,
-    author: 'Heiss',
-    draft: false,
-    createdAt: '2026-12-01T00:00:00Z',
-    ciGate: 'success',
-    state: 'clean',
-    closes: [],
-    update: null,
-    security: false,
-    ...extra,
-  };
-}
-
-function snapshot(extra: Partial<Snapshot> = {}): Snapshot {
-  return {
-    moment: MOMENT,
-    issues: [],
-    pulls: [],
-    closed: [],
-    nightly: [],
-    releasePull: false,
-    release: { version: null, tags: [], retroFiles: [] },
-    ...extra,
-  };
-}
+} from '../../scripts/loop-model.ts';
 
 const order = (data: Snapshot): number[] =>
   buildQueue(data).buildable.map((entry) => entry.number as number);
@@ -320,84 +262,6 @@ describe('what is not buildable, with the reason', () => {
       141: ['pull request #601'],
       142: ['pull request #602'],
     });
-  });
-});
-
-describe('the bundles of the first stage with entries', () => {
-  it('groups the buildable issues of the first stage by their domain labels, in the order of the list', () => {
-    const data = snapshot({
-      issues: [
-        ready(201, '10', ['domain:delivery']),
-        ready(202, '11', ['domain:delivery', 'domain:security']),
-        ready(203, '12', ['domain:security']),
-        ready(204, '13', ['domain:ui']),
-        issue(205, ['prio:niedrig', 'ready', 'domain:delivery'], {
-          geklaert: '2026-11-01T00:00:00Z',
-        }),
-      ],
-    });
-    expect(buildQueue(data).bundles).toEqual([
-      { domain: 'delivery', numbers: [201, 202] },
-      { domain: 'security', numbers: [202, 203] },
-    ]);
-  });
-
-  it('looks only at the first stage that has entries', () => {
-    const data = snapshot({
-      issues: [
-        issue(211, ['prio:hoch', 'ready', 'domain:ui'], {
-          geklaert: '2026-11-20T00:00:00Z',
-        }),
-        issue(212, ['prio:hoch', 'ready', 'domain:ui'], {
-          geklaert: '2026-11-21T00:00:00Z',
-        }),
-        ready(213, '10', ['domain:ui']),
-        ready(214, '11', ['domain:ui']),
-      ],
-    });
-    expect(buildQueue(data).bundles).toEqual([
-      { domain: 'ui', numbers: [211, 212] },
-    ]);
-  });
-
-  it('bundles a migration like any other issue (the migration rules of #606 are dropped)', () => {
-    const data = snapshot({
-      issues: [
-        ready(221, '10', ['domain:architecture'], {
-          title: 'Schema: a new migration',
-        }),
-        ready(222, '11', ['domain:architecture', 'migration']),
-        ready(223, '12', ['domain:gameplay']),
-      ],
-    });
-    expect(buildQueue(data).bundles).toEqual([
-      { domain: 'architecture', numbers: [221, 222] },
-    ]);
-  });
-
-  it('suggests nothing for a single issue and puts at most four issues into a bundle', () => {
-    const single = snapshot({ issues: [ready(231, '10', ['domain:ui'])] });
-    expect(buildQueue(single).bundles).toEqual([]);
-    const crowded = snapshot({
-      issues: [
-        ready(241, '10', ['domain:ui']),
-        ready(242, '11', ['domain:ui']),
-        ready(243, '12', ['domain:ui']),
-        ready(244, '13', ['domain:ui']),
-        ready(245, '14', ['domain:ui']),
-        ready(246, '15', ['domain:ui']),
-        ready(247, '16', ['domain:ui']),
-      ],
-    });
-    expect(BUNDLE_LIMIT).toBe(4);
-    expect(buildQueue(crowded).bundles).toEqual([
-      { domain: 'ui', numbers: [241, 242, 243, 244] },
-      { domain: 'ui', numbers: [245, 246, 247] },
-    ]);
-    const rest = snapshot({ issues: crowded.issues.slice(0, 5) });
-    expect(buildQueue(rest).bundles).toEqual([
-      { domain: 'ui', numbers: [241, 242, 243, 244] },
-    ]);
   });
 });
 
@@ -774,11 +638,10 @@ describe('the Markdown', () => {
 
   it('names the next entry and every section', () => {
     const text = renderMarkdown(buildQueue(data));
-    expect(text).toContain('Next: #480');
+    expect(text).toContain('Next: package issue-480');
     for (const heading of [
-      '## Order',
+      '## Packages (at most 3)',
       '## Not buildable',
-      '## Bundles',
       '## Pull requests',
       '## Renovate',
       '## Open owner questions',
@@ -951,8 +814,23 @@ describe('the loop prompt', () => {
       'then the lowest number',
       'when no open issue has the label `ready`',
       'next issue with `ready` and a `Geklärt` comment',
+      // The bundling rules of the prose (#697, second round): the script cuts the packages.
+      'Not bundled',
+      'Take\nthe bundle',
+      'bundles it suggests',
+      'a migration',
+      'at most 4 issues',
+      'the entry of the stage that comes first',
     ])
       expect(prompt, phrase).not.toContain(phrase);
+  });
+
+  it('names the packages and the context pack', () => {
+    expect(prompt).toContain('pnpm loop:queue --json');
+    expect(prompt).toContain('.loop/context/<package>.md');
+    expect(prompt).toContain('at most three **packages**');
+    expect(okfText).toContain('.loop/context/<package>.md');
+    expect(okfText).toContain('at most three work\n  packages');
   });
 
   it('names the script as the only source of the order, and the script is in package.json', () => {

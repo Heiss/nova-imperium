@@ -12,26 +12,30 @@ interface is German.
 
 ## What comes next: the script
 
-Run `pnpm loop:queue` (`--json` for a parser); take the first buildable
-entry; if the order is wrong, change `scripts/loop-queue.ts` with a test in
-`src/test/loop-queue.test.ts` (owner, 2026-12-03, #697). No rule about the
-order is written in this file: the script reads GitHub (REST only) and
+Run `pnpm loop:queue --json` (without `--json` for the Markdown); implement
+the packages it names, the first one first; if the order is wrong, change
+`scripts/loop-queue.ts` (or `loop-packages.ts`, `loop-context.ts`) with a
+test in `src/test/` (owner, 2026-12-03, #697). No rule about the order or the
+bundling is written in this file: the script reads GitHub (REST only) and
 decides. Its answer holds:
 
 - the **phase**: `tag` (a release is being tagged: wait for the tag, nothing
-  else), `build` (take the next entry), `idle` (nothing may be built: the
+  else), `build` (implement the packages), `idle` (nothing may be built: the
   idle work below), `release` (no issue is ready or taken: the release
   section below);
-- the **order** with the stage of every entry (0 release housekeeping such as
-  a missing retrospective, 1 a red CI or a security bug, 2 `prio:hoch`, 3
-  `ready` with „Geklärt“, 4 `prio:niedrig` and the updates of Renovate) and,
-  separately, what is **not buildable** with the reason;
-- the **bundles** it suggests, the issues to **clarify** first, the **pull
-  request queue** with the limits (four own pull requests, two builders),
-  every **Renovate** pull request with its action, the open **owner
-  questions**, the **stale** items, the **nightly runs** and the **idle work**.
+- at most three **packages**, each one pull request: an existing own pull
+  request (finish it) or a new one with its proposed branch, the issues it
+  closes, its stage, why its issues are together, and the path of its
+  **context pack** (`.loop/context/<package>.md`). You decide how a package
+  is split among the subagents and give each one the pack, not the issue
+  threads;
+- the **pull request queue** with the limits (four own pull requests, two
+  builders), the issues to **clarify** first, the open **owner questions**
+  and the **stale** items; the Markdown adds what is **not buildable** with
+  the reason, every **Renovate** pull request with its action and the
+  **nightly runs**.
 
-What the script cannot judge stays with you: a bundle that grows hard to
+What the script cannot judge stays with you: a package that grows hard to
 review is split, and what a review thread says.
 
 ## Every iteration
@@ -42,12 +46,11 @@ review is split, and what a review thread says.
    Dashboard“ (major and 0.x minor updates get no pull request before the
    owner's tick there), the Dependabot alerts that have no Renovate
    security pull request.
-2. Do what the phase says: the entry of the stage that comes first, or the
-   release section. A step that needs the owner does not wait (owner,
+2. Do what the phase says: the first package, or the release section. A step that needs the owner does not wait (owner,
    2026-11-30, #547): write the questions into the body of the issue as a
    section „Offene Fragen“ (numbered, 3 to 5 options each, the recommended
    one first and marked), set the label `frage-owner`, remove `ready`, and go
-   on with the next entry. The owner answers in another session, which
+   on with the next package. The owner answers in another session, which
    writes the decisions into the body, adds the comment „Geklärt“ and sets
    `ready` again. The owner reviews no pull request (2026-12-01): you merge
    a pull request once your own review with the code-review skill found
@@ -111,9 +114,9 @@ goes into the queue (the section „Merge queue of main“ of
 `okf/ops/branching-release.md`).
 
 **Subagents** (owner, 2026-11-16 and later): they build, you supervise; only
-you wait, you do not build yourself. A subagent builds an entry in its own git
+you wait, you do not build yourself. A subagent builds a package in its own git
 worktree and you review its diff before you open its pull request. When one
-finishes, start the next entry at once, also while you wait on CI or a review.
+finishes, start the next package at once, also while you wait on CI or a review.
 Meanwhile you finish the open pull requests, clean up (worktrees, labels),
 look for new issues, get the owner's decisions so that the next issues become
 `ready`, and keep both agents building. You see best where the code still
@@ -167,14 +170,13 @@ body of the issue too (owner, 2026-11-27, 203b): the check „Linked Issues“ o
 CodeRabbit reads only the body. The comment is the gate of the script; it ends
 this step for the issue.
 
-**Build an entry** in one pull request from `main` (branch `claude/…`). Take
-the bundle the script suggests when that is cheaper than two pull requests
-(owner, 2026-12-01). Not bundled: parts that would make the pull request
-hard to review, and issues still waiting for the owner. A bundle saves CI runs, since one run tests all of it; split it when
-it grows hard to review or a red run cannot be traced to one part. The pull
-request names every issue it closes (`Closes #a`, `Closes #b`); a bundled issue
-that is only partly done stays open with what remains. Every new issue gets at
-least one domain label. A `pilot-fog` issue is cut into parts by verifiable
+**Build a package** in one pull request from `main` (branch `claude/…`, the
+name the script proposes) or in the existing pull request it names. A package
+saves CI runs, since one run tests all of it; split it when it grows hard to
+review or a red run cannot be traced to one part. The pull request names every
+issue it closes (`Closes #a`, `Closes #b`); an issue that is only partly done
+stays open with what remains. Every new issue gets at least one domain label.
+A `pilot-fog` issue is cut into parts by verifiable
 behaviour, and before its pull request is marked ready a read-only subagent
 audits the decisions made while building (`okf/ops/fog-pilot.md` parts B and
 C); a tipped assumption that changes game behaviour, stored data or acceptance
@@ -245,7 +247,7 @@ pull request that goes through the usual finishing and merge under O4 [V].
 request is open. Ask the owner what the release should bring:
 
 - list the open issues, offer 3 to 5 bundles with a recommendation and the
-  reason (the script's bundles and its order are the base);
+  reason (the script's packages and its order are the base);
 - mention what the open release pull request already holds;
 - give the chosen issues the label `ready` (and remove `in discussion`). Wait
   for the answer; never pick on your own.

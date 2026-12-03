@@ -1,166 +1,53 @@
 // The order of the work of the release loop as a script (#697; owner,
 // 2026-12-03): "you plan with me, the loop gets the order of the issues from a
 // script, and what does not fit goes into the script". The loop runs
-// `pnpm loop:queue` and takes the first buildable entry; a wrong order is a
-// change of this file with a test (src/test/loop-queue.test.ts), never a rule
-// in .claude/loop.md.
+// `pnpm loop:queue --json` and implements the packages it names; a wrong order
+// is a change of this file with a test (src/test/loop-queue.test.ts and
+// loop-packages.test.ts), never a rule in .claude/loop.md.
 //
 //   pnpm loop:queue            Markdown for reading
-//   pnpm loop:queue --json     the same as JSON for the loop
+//   pnpm loop:queue --json     the terse list for the loop: the packages and the pull request queue
 //
-// Data: GitHub REST through `gh api` only (GraphQL is refused in the
-// sessions): open issues and pull requests, the first „Geklärt“ comment, the
-// native dependencies (`blocked_by`), the check runs of the heads, the
-// nightly runs, VERSION, the tags and the retrospectives. The core
-// `buildQueue` is a pure function of that data (same data, same list; the
-// issue number is the last tie-break); fetching is a thin layer around it.
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
-
-export interface Issue {
-  number: number;
-  title: string;
-  labels: readonly string[];
-  createdAt: string;
-  /** The date of the first comment that starts with „Geklärt“, or null. */
-  geklaert: string | null;
-  /** The open issues that block it (native „blocked by“). */
-  blockedBy: readonly number[];
-  /** The start of the last question of a `frage-owner` issue, or null. */
-  question: string | null;
-}
-
-export interface Pull {
-  number: number;
-  title: string;
-  branch: string;
-  author: string;
-  draft: boolean;
-  createdAt: string;
-  /** The result of the check run „CI Gate“ on the head. */
-  ciGate: 'success' | 'failure' | 'pending' | 'none';
-  /** The merge state of GitHub: dirty = conflict, behind = head behind main. */
-  state: 'clean' | 'behind' | 'dirty' | 'blocked' | 'unknown';
-  /** The issues the pull request closes („Closes #n“ in its description). */
-  closes: readonly number[];
-  /** The versions of a Renovate update, from its description. */
-  update: { from: string; to: string } | null;
-  /** A security update of Renovate („[SECURITY]“ at the end of the title). */
-  security: boolean;
-}
-
-export interface Nightly {
-  workflow: string;
-  conclusion: 'success' | 'failure' | 'none';
-  url: string;
-}
-
-export interface Snapshot {
-  moment: string;
-  issues: readonly Issue[];
-  pulls: readonly Pull[];
-  /** Closed issues that pull requests name. */
-  closed: readonly number[];
-  nightly: readonly Nightly[];
-  /** Whether a release pull request (branch release/main) is open. */
-  releasePull: boolean;
-  release: {
-    /** The content of `VERSION` on main. */
-    version: string | null;
-    /** The names of the release tags. */
-    tags: readonly string[];
-    /** The file names under okf/log that hold „-retro-“. */
-    retroFiles: readonly string[];
-  };
-}
-
-export type Stage = 0 | 1 | 2 | 3 | 4;
-
-export interface Entry {
-  kind: 'issue' | 'nightly' | 'security-pull' | 'renovate' | 'retro';
-  number: number | null;
-  title: string;
-  stage: Stage;
-  reason: string;
-  /** What the entries of a stage are sorted by: the date of „Geklärt“, else of creation. */
-  date: string;
-  domains: string[];
-}
-
-export interface Blocked {
-  number: number;
-  title: string;
-  reasons: string[];
-}
-
-export interface Bundle {
-  domain: string;
-  numbers: number[];
-}
-
-export type PullStatus =
-  | 'draft'
-  | 'conflict'
-  | 'ci red'
-  | 'ci pending'
-  | 'behind main'
-  | 'no ci'
-  | 'design study'
-  | 'ready to merge';
-
-export interface PullLine {
-  number: number;
-  title: string;
-  status: PullStatus;
-}
-
-export type UpdateKind = 'patch' | 'minor' | 'major' | 'digest';
-export type RenovateAction =
-  'merge' | 'rebase' | 'wait' | 'owner' | 'repair' | 'skip: red';
-
-export interface RenovateLine {
-  number: number;
-  title: string;
-  kind: UpdateKind;
-  action: RenovateAction;
-}
-
-export interface Queue {
-  /** tag: a release is being tagged, wait; build: take the next entry; idle: nothing may be built; release: no issue is ready or taken. */
-  phase: 'tag' | 'build' | 'idle' | 'release';
-  next: Entry | null;
-  buildable: Entry[];
-  blocked: Blocked[];
-  bundles: Bundle[];
-  toClarify: number[];
-  releasePull: boolean;
-  release: { version: string | null; missingRetros: string[] };
-  pulls: {
-    owned: number;
-    limit: number;
-    room: boolean;
-    next: number | null;
-    lines: PullLine[];
-  };
-  builders: { active: number; limit: number; free: number };
-  renovate: RenovateLine[];
-  questions: { number: number; title: string; start: string }[];
-  stale: {
-    issues: { number: number; days: number }[];
-    pulls: { number: number; closes: number[] }[];
-  };
-  nightly: Nightly[];
-  idle: string[];
-}
-
-/** Up to four own pull requests may be open at a time (owner, 2026-11-16). */
-export const OWN_PULL_LIMIT = 4;
-
-/** At most four issues in one bundle [V] (owner, 2026-12-03: bundles by domain label only). */
-export const BUNDLE_LIMIT = 4;
-
-/** At most two subagents build at the same time (owner, 2026-11-16). */
-export const BUILDER_LIMIT = 2;
+// The core `buildQueue` is a pure function of the data of GitHub (same data,
+// same list; the issue number is the last tie-break). `loop-github.ts` reads
+// the data (REST through `gh api` only), `loop-packages.ts` cuts the packages,
+// `loop-context.ts` writes their context packs.
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { ghApi, fetchSnapshot, repoOf } from './loop-github.ts';
+import { PACK_FOLDER, packagesOf } from './loop-packages.ts';
+import { readGates, withContexts, writeContexts } from './loop-context.ts';
+import {
+  BUILDER_LIMIT,
+  compareNumbers,
+  compareText,
+  domainsOf,
+  hasLabel,
+  isDesignStudy,
+  isOwn,
+  isRenovate,
+  IDLE_TOPICS,
+  NO_FAMILY,
+  numbersText,
+  OWN_PULL_LIMIT,
+  PACKAGE_LIMIT,
+  pullStatus,
+  stageOf,
+  takenBy,
+} from './loop-model.ts';
+import type {
+  Blocked,
+  Entry,
+  Issue,
+  Package,
+  Pull,
+  Queue,
+  RenovateAction,
+  RenovateLine,
+  Snapshot,
+  Stage,
+  UpdateKind,
+} from './loop-model.ts';
 
 /** Days after „Geklärt“ from which a `ready` issue without a pull request is stale (#697). */
 const STALE_DAYS = 3;
@@ -170,95 +57,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Every release tag from this version on needs its retrospective (owner, 2026-11-22). */
 const FIRST_RETRO = '26.11.25';
 
-/** The domain labels, in the order the loop looked them up (the bundling rule). */
-const DOMAINS = [
-  'delivery',
-  'architecture',
-  'security',
-  'performance',
-  'gameplay',
-  'social',
-  'ui',
-] as const;
-
 /** Infrastructure comes first when issues are clarified (CI, release, security, operation). */
 const INFRASTRUCTURE = ['domain:security', 'domain:delivery'];
-
-/**
- * What the subagents do while no issue may be built, in this order [V]; the
- * result is an issue and, for a small finding, a prepared branch.
- */
-export const IDLE_TOPICS: readonly string[] = [
-  'Review with the code-review skill of code nobody touched lately',
-  'Cleanup and structure: duplicated rules, hand-kept lists, files that grow, ratchets that could fall',
-  'Design patterns that raise quality, technical debt, performance ideas (with a measurement where one is cheap)',
-  'The weekly DORA and loop metrics: merges per day, waiting time, red runs and their causes, tokens',
-  'OKF hygiene: contradicting [E], dead links, stale „not built yet“, the prompt behind OKF',
-  'Surviving mutants, recurring causes of old retrospectives and red runs turned into gates',
-  'The slowest tests, the Lexicanum against the code, the operator docs against the CLI',
-  'A balance simulation of economy and battle (the owner decides the values)',
-  'The backlog: duplicates, done and stale ideas proposed for closing; the updates waiting for the owner',
-  'Tests that look superfluous are only proposed in an issue, never removed',
-  'Gaps and new questions for the owner (frage-owner)',
-  'Ideas that fit the existing features and research on technologies that help the game or the loop (idea, with sources)',
-  'Preparation of the next issues: decisions, red team, acceptance criteria',
-];
-
-const hasLabel = (issue: Issue, label: string): boolean =>
-  issue.labels.includes(label);
-
-const domainsOf = (issue: Issue): string[] =>
-  issue.labels
-    .filter((label) => label.startsWith('domain:'))
-    .map((label) => label.slice('domain:'.length))
-    .sort();
-
-/** The stage of an issue by its labels, or null when it is no candidate. */
-function stageOf(issue: Issue): { stage: Stage; reason: string } | null {
-  if (hasLabel(issue, 'blocks-ci')) return { stage: 1, reason: 'blocks-ci' };
-  if (hasLabel(issue, 'bug') && hasLabel(issue, 'domain:security'))
-    return { stage: 1, reason: 'security bug' };
-  if (hasLabel(issue, 'prio:hoch')) return { stage: 2, reason: 'prio:hoch' };
-  if (hasLabel(issue, 'prio:niedrig'))
-    return { stage: 4, reason: 'prio:niedrig' };
-  if (hasLabel(issue, 'ready')) return { stage: 3, reason: 'ready, Geklärt' };
-  return null;
-}
-
-const isOwn = (pull: Pull): boolean => pull.branch.startsWith('claude/');
-const isRenovate = (pull: Pull): boolean => pull.author === 'renovate[bot]';
-
-/** A design study (`docs/design`) does not count toward the limit of open pull requests (owner, 2026-11-16). */
-const isDesignStudy = (pull: Pull): boolean =>
-  /design stud|^docs:/i.test(pull.title);
-
-const compareText = (left: string, right: string): number =>
-  left < right ? -1 : left > right ? 1 : 0;
-
-const compareNumbers = (left: number, right: number): number => left - right;
-
-/** The numbers an own pull request names: its description, its title and its branch. */
-function namedBy(pull: Pull): number[] {
-  const numbers = new Set<number>(pull.closes);
-  if (isOwn(pull)) {
-    for (const found of pull.title.matchAll(/#(\d+)/g))
-      numbers.add(Number(found[1]));
-    const tail = /-(\d+)$/.exec(pull.branch);
-    if (tail) numbers.add(Number(tail[1]));
-  }
-  return [...numbers];
-}
-
-/** The pull requests that name each issue, the lowest number first. */
-function takenBy(pulls: readonly Pull[]): Map<number, number[]> {
-  const taken = new Map<number, number[]>();
-  for (const pull of [...pulls].sort(
-    (left, right) => left.number - right.number,
-  ))
-    for (const number of namedBy(pull))
-      taken.set(number, [...(taken.get(number) ?? []), pull.number]);
-  return taken;
-}
 
 /** The kind of an update: patch, minor, major, or digest when a version is no number. */
 export function updateKind(from: string, target: string): UpdateKind {
@@ -318,16 +118,6 @@ function renovateSection(pulls: readonly Pull[]): RenovateLine[] {
     );
 }
 
-function pullStatus(pull: Pull): PullStatus {
-  if (isDesignStudy(pull)) return 'design study';
-  if (pull.draft) return 'draft';
-  if (pull.state === 'dirty') return 'conflict';
-  if (pull.ciGate === 'failure') return 'ci red';
-  if (pull.ciGate === 'pending') return 'ci pending';
-  if (pull.state === 'behind') return 'behind main';
-  return pull.ciGate === 'none' ? 'no ci' : 'ready to merge';
-}
-
 /** The own pull requests, the limit, and the next one to merge (the oldest that is ready). */
 function pullSection(pulls: readonly Pull[]): Queue['pulls'] {
   const claude = pulls
@@ -376,11 +166,50 @@ function reasonsOf(
     if (hasLabel(issue, label)) reasons.push(label);
   for (const blocker of [...issue.blockedBy].sort(compareNumbers))
     reasons.push(`blocked by #${blocker}`);
+  const open = issue.children
+    .filter((child) => !child.closed)
+    .map((child) => child.number)
+    .sort(compareNumbers);
+  // A parent is its own last package: it waits for all its children.
+  if (open.length) reasons.push(`children open: ${numbersText(open)}`);
   // A failing CI and a security bug are their own reason to start [V].
   if (stage > 1 && issue.geklaert === null) reasons.push('no Geklärt');
   for (const number of taken.get(issue.number) ?? [])
     reasons.push(`pull request #${number}`);
   return reasons;
+}
+
+const PRIORITY_LABELS = ['prio:hoch', 'prio:niedrig'];
+
+/** A child without a priority of its own takes the priority of its parent (owner, 2026-12-03). */
+function inheritingPriority(issues: readonly Issue[]): Issue[] {
+  const byNumber = new Map(issues.map((issue) => [issue.number, issue]));
+  return issues.map((issue) => {
+    const parent = byNumber.get(issue.parent ?? 0);
+    if (!parent || PRIORITY_LABELS.some((label) => hasLabel(issue, label)))
+      return issue;
+    const inherited = PRIORITY_LABELS.filter((label) =>
+      hasLabel(parent, label),
+    );
+    return { ...issue, labels: [...issue.labels, ...inherited] };
+  });
+}
+
+/** The parents with a child that is merged (closed) or in progress: what was started comes first. */
+function startedParents(
+  issues: readonly Issue[],
+  taken: ReadonlyMap<number, number[]>,
+): Set<number> {
+  const started = new Set<number>();
+  for (const issue of issues) {
+    const busy =
+      hasLabel(issue, 'in progress') ||
+      hasLabel(issue, 'in review') ||
+      taken.has(issue.number);
+    if (issue.parent !== null && busy) started.add(issue.parent);
+    if (issue.children.some((child) => child.closed)) started.add(issue.number);
+  }
+  return started;
 }
 
 /** The entries of the issues, and the issues that may not be built with the reasons. */
@@ -390,7 +219,8 @@ function issueEntries(
 ): { entries: Entry[]; blocked: Blocked[] } {
   const entries: Entry[] = [];
   const blocked: Blocked[] = [];
-  for (const issue of issues) {
+  const started = startedParents(issues, taken);
+  for (const issue of inheritingPriority(issues)) {
     const found = stageOf(issue);
     if (!found) continue;
     const reasons = reasonsOf(issue, found.stage, taken);
@@ -401,11 +231,15 @@ function issueEntries(
     entries.push({
       kind: 'issue',
       number: issue.number,
+      key: String(issue.number),
       title: issue.title,
       stage: found.stage,
       reason: found.reason,
       date: issue.geklaert ?? issue.createdAt,
       domains: domainsOf(issue),
+      parent: issue.parent,
+      started: issue.parent !== null && started.has(issue.parent),
+      closing: issue.children.length > 0,
     });
   }
   blocked.sort((left, right) => left.number - right.number);
@@ -420,11 +254,13 @@ function nightlyEntries(data: Snapshot): Entry[] {
     .map((night) => ({
       kind: 'nightly',
       number: null,
+      key: night.workflow,
       title: `Nightly run red: ${night.workflow} (${night.url})`,
       stage: 1,
       reason: 'nightly failure',
       date: data.moment,
       domains: [],
+      ...NO_FAMILY,
     }));
 }
 
@@ -472,6 +308,7 @@ function retroEntries(missing: readonly string[]): Entry[] {
   return missing.map((version) => ({
     kind: 'retro',
     number: null,
+    key: dashed(version),
     title: `Write the retrospective of ${version} (okf/log/<date>-retro-${dashed(version)}.md)`,
     stage: 0,
     reason: 'retrospective',
@@ -479,6 +316,7 @@ function retroEntries(missing: readonly string[]): Entry[] {
       .map((part) => String(part).padStart(4, '0'))
       .join('.'),
     domains: [],
+    ...NO_FAMILY,
   }));
 }
 
@@ -489,9 +327,11 @@ function renovateEntries(pulls: readonly Pull[]): Entry[] {
     const line = renovateLine(pull);
     const common = {
       number: pull.number,
+      key: String(pull.number),
       title: pull.title,
       date: pull.createdAt,
       domains: [],
+      ...NO_FAMILY,
     };
     if (line.action === 'repair')
       entries.push({
@@ -511,11 +351,12 @@ function renovateEntries(pulls: readonly Pull[]): Entry[] {
   return entries;
 }
 
-/** Within a stage: the entries of the first kind come first, then by the date, then by the number. */
+/** Within a stage: blocks-ci and the red updates, then security bugs; later stages: started parents, the others, Renovate. */
 function rankOf(entry: Entry): number {
   if (entry.stage === 1)
     return entry.kind === 'issue' && entry.reason !== 'blocks-ci' ? 1 : 0;
-  return entry.kind === 'renovate' ? 1 : 0;
+  if (entry.kind === 'renovate') return 2;
+  return entry.started ? 0 : 1;
 }
 
 function orderEntries(entries: readonly Entry[]): Entry[] {
@@ -526,25 +367,6 @@ function orderEntries(entries: readonly Entry[]): Entry[] {
       compareText(left.date, right.date) ||
       (left.number ?? 0) - (right.number ?? 0),
   );
-}
-
-/** Bundles of the first stage with entries by their domains, at most BUNDLE_LIMIT issues each. */
-function bundlesOf(entries: readonly Entry[]): Bundle[] {
-  const first = entries[0]?.stage;
-  const bundled = entries.filter(
-    (entry) => entry.stage === first && entry.kind === 'issue',
-  );
-  const bundles: Bundle[] = [];
-  for (const domain of DOMAINS) {
-    const numbers = bundled
-      .filter((entry) => entry.domains.includes(domain))
-      .map((entry) => entry.number!);
-    for (let start = 0; start < numbers.length; start += BUNDLE_LIMIT) {
-      const part = numbers.slice(start, start + BUNDLE_LIMIT);
-      if (part.length > 1) bundles.push({ domain, numbers: part });
-    }
-  }
-  return bundles;
 }
 
 /** The ready issues without „Geklärt“, infrastructure first, then the lowest number. */
@@ -612,11 +434,11 @@ function staleSection(
 
 function phaseOf(
   awaitingTag: boolean,
-  buildable: readonly Entry[],
+  packages: readonly Package[],
   issues: readonly Issue[],
 ): Queue['phase'] {
   if (awaitingTag) return 'tag';
-  if (buildable.length) return 'build';
+  if (packages.length) return 'build';
   const taking = issues.some((issue) =>
     ['ready', 'in progress', 'in review'].some((label) =>
       hasLabel(issue, label),
@@ -625,7 +447,7 @@ function phaseOf(
   return taking ? 'idle' : 'release';
 }
 
-/** The order of the work, from the data of GitHub. A pure function. */
+/** The order of the work and the packages, from the data of GitHub. A pure function. */
 export function buildQueue(data: Snapshot): Queue {
   const taken = takenBy(data.pulls);
   const { entries, blocked } = issueEntries(data.issues, taken);
@@ -641,12 +463,17 @@ export function buildQueue(data: Snapshot): Queue {
         ...retroEntries(retros),
         ...renovateEntries(data.pulls),
       ]);
+  const { packages, contexts } = withContexts(
+    awaitingTag ? [] : packagesOf(buildable, data.pulls),
+    data,
+  );
   return {
-    phase: phaseOf(awaitingTag, buildable, data.issues),
+    phase: phaseOf(awaitingTag, packages, data.issues),
     next: buildable[0] ?? null,
     buildable,
+    packages,
+    contexts,
     blocked,
-    bundles: bundlesOf(buildable),
     toClarify: clarifyList(data.issues),
     releasePull: data.releasePull,
     release: { version, missingRetros: retros },
@@ -660,11 +487,35 @@ export function buildQueue(data: Snapshot): Queue {
   };
 }
 
-const numberText = (entry: { number: number | null }): string =>
-  entry.number === null ? '' : `#${entry.number} `;
+/** What the loop reads with `--json`: the packages and the pull request queue, no more. */
+export interface Terse {
+  phase: Queue['phase'];
+  packages: Package[];
+  pulls: Queue['pulls'];
+  builders: Queue['builders'];
+  releasePull: boolean;
+  release: Queue['release'];
+  toClarify: number[];
+  questions: Queue['questions'];
+  stale: Queue['stale'];
+  /** The topics of idle work, only while the phase is idle. */
+  idle: string[];
+}
 
-const numbersText = (numbers: readonly number[]): string =>
-  numbers.map((number) => `#${number}`).join(', ');
+export function terseOf(queue: Queue): Terse {
+  return {
+    phase: queue.phase,
+    packages: queue.packages,
+    pulls: queue.pulls,
+    builders: queue.builders,
+    releasePull: queue.releasePull,
+    release: queue.release,
+    toClarify: queue.toClarify,
+    questions: queue.questions,
+    stale: queue.stale,
+    idle: queue.phase === 'idle' ? queue.idle : [],
+  };
+}
 
 /** A section of the Markdown: its heading, its rows, and a line for no rows. */
 function section(
@@ -675,12 +526,30 @@ function section(
   return ['', `## ${title}`, '', ...(rows.length ? rows : [empty])];
 }
 
+/** One line for what a package is: an existing pull request, a new branch or the Renovate pull requests. */
+function packageTarget(work: Package): string {
+  if (work.kind === 'pull')
+    return `pull request #${work.pull} (${work.branch})`;
+  if (work.kind === 'renovate') return `Renovate ${numbersText(work.pulls)}`;
+  return `new branch ${work.branch}`;
+}
+
+function packageLines(queue: Queue): string[] {
+  return queue.packages.flatMap((work, index) => [
+    `${index + 1}. **${work.name}**: ${packageTarget(work)}${work.issues.length ? `, Closes ${numbersText(work.issues)}` : ''}`,
+    `   - rank: ${work.stage === null ? 'finish it first' : `stage ${work.stage}`}, ${work.reason}`,
+    `   - note: ${work.note}`,
+    `   - context pack: ${work.pack} (about ${work.tokens} tokens)${work.warning ? `, WARNING: ${work.warning}` : ''}`,
+  ]);
+}
+
 function headerLines(queue: Queue): string[] {
+  const first = queue.packages[0];
   const next =
     queue.phase === 'tag'
       ? `Next: wait for the tag of ${queue.release.version} (tag.yml tags it after the green push run; if that run or the tag workflow failed, treat it as red CI)`
-      : queue.next
-        ? `Next: ${numberText(queue.next)}${queue.next.title} (stage ${queue.next.stage}: ${queue.next.reason})`
+      : first
+        ? `Next: package ${first.name} (${first.reason})`
         : 'Next: nothing to build';
   const release = queue.releasePull
     ? ' (a release pull request is open: tell the owner, wait)'
@@ -699,7 +568,7 @@ function pullLines(queue: Queue): string[] {
   const room = pulls.room ? ' (room for one more)' : ' (no room)';
   const next = pulls.next === null ? 'none' : `#${pulls.next}`;
   const free = builders.free
-    ? `, ${builders.free} free: start the next entry`
+    ? `, ${builders.free} free: start the next package`
     : ', none free';
   return [
     `Own pull requests: ${pulls.owned} of ${pulls.limit}${room}, design studies not counted; next to merge: ${next}`,
@@ -723,16 +592,13 @@ function staleLines(queue: Queue): string[] {
   ];
 }
 
-/** The order, what is not buildable and what to clarify first. */
+/** The packages, what is not buildable and what to clarify first. */
 function orderLines(queue: Queue): string[] {
   const lines = [
     ...section(
-      'Order',
-      queue.buildable.map(
-        (entry, index) =>
-          `${index + 1}. stage ${entry.stage} ${numberText(entry)}${entry.title} (${entry.reason})`,
-      ),
-      'Nothing is buildable.',
+      `Packages (at most ${PACKAGE_LIMIT})`,
+      packageLines(queue),
+      'No package.',
     ),
     ...section(
       'Not buildable',
@@ -750,16 +616,9 @@ function orderLines(queue: Queue): string[] {
   return lines;
 }
 
-/** The bundles, the pull request queue and Renovate. */
+/** The pull request queue and Renovate. */
 function queueLines(queue: Queue): string[] {
   return [
-    ...section(
-      'Bundles',
-      queue.bundles.map(
-        (bundle) => `- ${bundle.domain}: ${numbersText(bundle.numbers)}`,
-      ),
-      'No suggestion.',
-    ),
     ...section('Pull requests', pullLines(queue), 'None.'),
     ...section(
       'Renovate',
@@ -811,312 +670,25 @@ export function renderMarkdown(queue: Queue): string {
   return `${lines.join('\n')}\n`;
 }
 
-/** One call of the REST API: the parsed answer. */
-export type RestApi = (path: string) => Promise<unknown>;
-
-const execFileAsync = promisify(execFile);
-
-/** The REST API through gh (GH_TOKEN). */
-export const ghApi: RestApi = async (path) =>
-  JSON.parse(
-    (
-      await execFileAsync('gh', ['api', '--method', 'GET', path], {
-        encoding: 'utf8',
-        maxBuffer: 64 * 1024 * 1024,
-      })
-    ).stdout,
-  );
-
-/** The results of `work` over the items, at most `limit` at a time, in the order of the items. */
-async function inParallel<Item, Result>(
-  items: readonly Item[],
-  work: (item: Item) => Promise<Result>,
-  limit = 8,
-): Promise<Result[]> {
-  const results: Result[] = new Array(items.length);
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await work(items[index]!);
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, worker),
-  );
-  return results;
-}
-
-/** `owner/name` from the address of a remote. */
-export function repoOf(remote: string): string {
-  // No regular expression for the trailing slashes: it would be polynomial.
-  let cleaned = remote;
-  while (cleaned.endsWith('/')) cleaned = cleaned.slice(0, -1);
-  if (cleaned.endsWith('.git')) cleaned = cleaned.slice(0, -'.git'.length);
-  const parts = cleaned.split(/[/:]/);
-  return `${parts.at(-2)}/${parts.at(-1)}`;
-}
-
-interface IssueRecord {
-  number: number;
-  title: string;
-  labels: { name: string }[];
-  created_at: string;
-  comments: number;
-  body: string | null;
-  pull_request?: unknown;
-}
-
-async function pages<Record>(github: RestApi, path: string): Promise<Record[]> {
-  const records: Record[] = [];
-  for (let page = 1; ; page++) {
-    const batch = (await github(`${path}&page=${page}`)) as Record[];
-    if (!batch.length) return records;
-    records.push(...batch);
-  }
-}
-
-/** The start of the last numbered question in the section „Offene Fragen“ of a body. */
-function questionOf(body: string): string | null {
-  const start = body.indexOf('## Offene Fragen');
-  if (start < 0) return null;
-  const rest = body.slice(start + '## Offene Fragen'.length);
-  const finish = rest.search(/\n## /);
-  const questions = (finish < 0 ? rest : rest.slice(0, finish))
-    .split('\n')
-    .filter((line) => /^\d+\.\s/.test(line.trim()));
-  const last = questions.at(-1)?.trim();
-  return last ? last.slice(0, 160) : null;
-}
-
-const NIGHTLY = ['ci.yml', 'mutation.yml', 'migrations-nightly.yml'];
-
-/** The date of the first comment that starts with „Geklärt“. */
-async function geklaertOf(
-  github: RestApi,
-  base: string,
-  number: number,
-): Promise<string | null> {
-  const comments = (await github(
-    `${base}/issues/${number}/comments?per_page=100`,
-  )) as { body: string; created_at: string }[];
-  const found = comments.find((comment) =>
-    comment.body.trimStart().startsWith('Geklärt'),
-  );
-  return found?.created_at ?? null;
-}
-
-/** The open issues that block an issue (native „blocked by“). */
-async function blockersOf(
-  github: RestApi,
-  base: string,
-  number: number,
-): Promise<number[]> {
-  const blockers = (await github(
-    `${base}/issues/${number}/dependencies/blocked_by`,
-  )) as { number: number; state: string }[];
-  return blockers
-    .filter((blocker) => blocker.state === 'open')
-    .map((blocker) => blocker.number);
-}
-
-async function fetchIssue(
-  github: RestApi,
-  base: string,
-  record: IssueRecord,
-): Promise<Issue> {
-  const labels = record.labels.map((label) => label.name);
-  const fields = {
-    number: record.number,
-    title: record.title,
-    labels,
-    createdAt: record.created_at,
-  };
-  const empty = { ...fields, geklaert: null, blockedBy: [], question: null };
-  const candidate = stageOf(empty) !== null;
-  const taken = ['frage-owner', 'in progress', 'in review'].some((label) =>
-    labels.includes(label),
-  );
-  const [geklaert, blockedBy] = await Promise.all([
-    candidate && record.comments > 0
-      ? geklaertOf(github, base, record.number)
-      : Promise.resolve(null),
-    candidate && !taken
-      ? blockersOf(github, base, record.number)
-      : Promise.resolve([]),
-  ]);
-  const question = labels.includes('frage-owner')
-    ? questionOf(record.body ?? '')
-    : null;
-  return { ...fields, geklaert, blockedBy, question };
-}
-
-/** The result of the check run „CI Gate“ among the check runs of a head. */
-function ciGateOf(
-  checks: { name: string; status: string; conclusion: string | null }[],
-): Pull['ciGate'] {
-  const gate = checks.find((check) => check.name === 'CI Gate');
-  if (!gate) return 'none';
-  if (gate.status !== 'completed') return 'pending';
-  return gate.conclusion === 'success' ? 'success' : 'failure';
-}
-
-interface PullDetail {
-  number: number;
-  title: string;
-  body: string | null;
-  draft: boolean;
-  created_at: string;
-  user: { login: string };
-  head: { ref: string; sha: string };
-  mergeable_state: string;
-}
-
-const MERGE_STATES = ['clean', 'behind', 'dirty', 'blocked'];
-
-function pullOf(full: PullDetail, ciGate: Pull['ciGate']): Pull {
-  const body = full.body ?? '';
-  const versions = /`([^`]+)`\s*→\s*`([^`]+)`/.exec(body);
-  const closing = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi;
-  return {
-    number: full.number,
-    title: full.title,
-    branch: full.head.ref,
-    author: full.user.login,
-    draft: full.draft,
-    createdAt: full.created_at,
-    ciGate,
-    state: (MERGE_STATES.includes(full.mergeable_state)
-      ? full.mergeable_state
-      : 'unknown') as Pull['state'],
-    closes: [...body.matchAll(closing)].map((found) => Number(found[1])),
-    update: versions ? { from: versions[1]!, to: versions[2]! } : null,
-    security: /\[SECURITY\]\s*$/.test(full.title),
-  };
-}
-
-async function fetchPull(
-  github: RestApi,
-  base: string,
-  number: number,
-): Promise<Pull> {
-  const full = (await github(`${base}/pulls/${number}`)) as PullDetail;
-  const checks = (await github(
-    `${base}/commits/${full.head.sha}/check-runs?per_page=100`,
-  )) as {
-    check_runs: { name: string; status: string; conclusion: string | null }[];
-  };
-  return pullOf(full, ciGateOf(checks.check_runs));
-}
-
-async function fetchNightly(
-  github: RestApi,
-  base: string,
-  workflow: string,
-): Promise<Nightly> {
-  const answer = (await github(
-    `${base}/actions/workflows/${workflow}/runs?branch=main&event=schedule&per_page=1`,
-  )) as {
-    workflow_runs: {
-      conclusion: string | null;
-      html_url: string;
-      status: string;
-    }[];
-  };
-  const latest = answer.workflow_runs[0];
-  if (latest?.status !== 'completed')
-    return { workflow, conclusion: 'none', url: '' };
-  return {
-    workflow,
-    conclusion: latest.conclusion === 'success' ? 'success' : 'failure',
-    url: latest.html_url,
-  };
-}
-
-/** VERSION on main, the release tags and the retrospectives of okf/log. */
-async function fetchRelease(
-  github: RestApi,
-  base: string,
-): Promise<Snapshot['release']> {
-  const [file, tags, files] = await Promise.all([
-    github(`${base}/contents/VERSION?ref=main`) as Promise<{ content: string }>,
-    pages<{ name: string }>(github, `${base}/tags?per_page=100`),
-    github(`${base}/contents/okf/log?ref=main`) as Promise<{ name: string }[]>,
-  ]);
-  return {
-    version:
-      Buffer.from(file.content, 'base64').toString('utf8').trim() || null,
-    tags: tags.map((entry) => entry.name),
-    retroFiles: files
-      .map((item) => item.name)
-      .filter((name) => name.includes('-retro-')),
-  };
-}
-
-/** The numbers of the closed issues among the ones the pull requests name. */
-async function closedAmong(
-  github: RestApi,
-  base: string,
-  numbers: readonly number[],
-): Promise<number[]> {
-  const states = await inParallel(numbers, async (number) => ({
-    number,
-    state: ((await github(`${base}/issues/${number}`)) as { state: string })
-      .state,
-  }));
-  return states
-    .filter((item) => item.state === 'closed')
-    .map((item) => item.number)
-    .sort(compareNumbers);
-}
-
-/** Everything the core needs, by REST only, many calls at once. */
-export async function fetchSnapshot(
-  github: RestApi,
-  repo: string,
-  moment: string,
-): Promise<Snapshot> {
-  const base = `repos/${repo}`;
-  const [records, listed, nightly, release] = await Promise.all([
-    pages<IssueRecord>(github, `${base}/issues?state=open&per_page=100`),
-    pages<{ number: number }>(github, `${base}/pulls?state=open&per_page=100`),
-    inParallel(NIGHTLY, (workflow) => fetchNightly(github, base, workflow)),
-    fetchRelease(github, base),
-  ]);
-  const [issues, pulls] = await Promise.all([
-    inParallel(
-      records.filter((record) => record.pull_request === undefined),
-      (record) => fetchIssue(github, base, record),
-    ),
-    inParallel(listed, (record) => fetchPull(github, base, record.number)),
-  ]);
-  const open = new Set(issues.map((issue) => issue.number));
-  const named = [...new Set(pulls.flatMap((pull) => pull.closes))].filter(
-    (number) => !open.has(number),
-  );
-  return {
-    moment,
-    issues,
-    pulls,
-    closed: await closedAmong(github, base, named),
-    nightly,
-    releasePull: pulls.some((pull) => pull.branch === 'release/main'),
-    release,
-  };
-}
-
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const remote = execFileSync('git', ['remote', 'get-url', 'origin'], {
     encoding: 'utf8',
   }).trim();
   const repo = process.env.GITHUB_REPOSITORY ?? repoOf(remote);
+  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+    encoding: 'utf8',
+  }).trim();
   const queue = buildQueue(
-    await fetchSnapshot(ghApi, repo, new Date().toISOString()),
+    await fetchSnapshot(ghApi, repo, new Date().toISOString(), readGates(root)),
   );
+  writeContexts(join(root, PACK_FOLDER), queue.contexts);
+  for (const work of queue.packages)
+    if (work.warning)
+      console.error(`warning: package ${work.name}: ${work.warning}`);
   process.stdout.write(
     args.includes('--json')
-      ? `${JSON.stringify(queue, null, 2)}\n`
+      ? `${JSON.stringify(terseOf(queue), null, 2)}\n`
       : renderMarkdown(queue),
   );
   return 0;
