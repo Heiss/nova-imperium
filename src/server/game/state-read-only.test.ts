@@ -12,9 +12,9 @@
 import { describe, expect, it } from 'vitest';
 import { rewardDayOf } from '../../core/daily-reward.ts';
 import { settle, settleR } from '../../core/settle.ts';
-import { startSession } from '../auth.ts';
+import { sessionUser, startSession } from '../auth.ts';
 import { addPlanet, addUser, testConfig, testCtx } from '../test-helpers.ts';
-import { achievementState, keepPeak, recordLoginDay } from './achievements.ts';
+import { achievementState, keepPeak, recordVisitDay } from './achievements.ts';
 import { tick } from './arrival.ts';
 import { universe } from './context.ts';
 import { runAction } from './dispatch.ts';
@@ -202,7 +202,7 @@ describe('the same progress and streak as before, over a sequence', () => {
     expect(look(game, playerId).progress['buildings:metal']).toBe(3);
   });
 
-  it('an action counts the day without a look; a claim and a login too', () => {
+  it('an action counts the day without a look; a claim and a request of the session too', () => {
     const { game, playerId } = world();
     runAction(game, playerId, order(1));
     const stored = (): unknown =>
@@ -210,7 +210,7 @@ describe('the same progress and streak as before, over a sequence', () => {
     const today = rewardDayOf(game.now());
     expect(stored()).toEqual({ streak: 1, last_day: today });
     advance(game, ONE_DAY);
-    recordLoginDay(game, playerId);
+    recordVisitDay(game, playerId);
     expect(stored()).toEqual({ streak: 2, last_day: today + 1 });
     advance(game, ONE_DAY);
     runAction(game, playerId, { type: 'claimDailyReward' });
@@ -233,30 +233,47 @@ describe('the same progress and streak as before, over a sequence', () => {
       ['roundDaily', 0],
     ]);
     runAction(game, playerId, order(1));
-    recordLoginDay(game, playerId);
+    recordVisitDay(game, playerId);
     expect(countOf(game, 'achievement_progress')).toBe(0);
     expect(countOf(game, 'daily_rewards')).toBe(0);
   });
 
-  it('KNOWN DIFFERENCE: days on which the player only looks, with no login and no action, no longer count (a read does not write)', () => {
+  it('days on which the player only looks count through the session: the first authenticated request of a day, one write per day', () => {
     const { game, playerId } = world();
     const before = new Legacy();
-    runAction(game, playerId, order(1));
+    const token = startSession(game, testConfig(), playerId);
     before.look(game, playerId);
-    // The next day is shown as before: the day after the last one counted.
+    const changes = (): number =>
+      game.db.prepare('SELECT total_changes()').pluck().get() as number;
+    for (let counter = 0; counter < 3; counter++) {
+      advance(game, ONE_DAY);
+      // The request of the session counts the day; a look is no write.
+      const start = changes();
+      expect(sessionUser(game, token)).not.toBeNull();
+      const counted = changes() - start;
+      // The row of the streak is the one write of the day; the activity of
+      // the session may not write at all.
+      expect(counted).toBeLessThanOrEqual(1);
+      expect(sessionUser(game, token)).not.toBeNull();
+      expect(changes() - start).toBe(counted);
+      const shown = look(game, playerId);
+      expect(shown.daily!.streak).toBe(before.look(game, playerId).streak);
+      expect(shown.daily!.streak).toBe(counter + 2);
+      expect(
+        game.db.prepare('SELECT streak FROM daily_rewards').pluck().get(),
+      ).toBe(counter + 2);
+    }
+  });
+
+  it('a request in a round with the daily reward off counts nothing', () => {
+    const { game, playerId } = world();
+    const token = startSession(game, testConfig(), playerId);
+    game.admin.putSettings([['roundDaily', 0]]);
     advance(game, ONE_DAY);
-    expect(look(game, playerId).daily!.streak).toBe(
-      before.look(game, playerId).streak,
-    );
-    expect(look(game, playerId).daily!.streak).toBe(2);
-    // Another day on, the old rule has counted both days; the stored day is
-    // still the first, so the streak starts again at 1 until an action, a
-    // claim or a login counts the day.
-    advance(game, ONE_DAY);
-    expect(before.look(game, playerId).streak).toBe(3);
-    expect(look(game, playerId).daily!.streak).toBe(1);
-    runAction(game, playerId, { type: 'claimDailyReward' });
-    expect(look(game, playerId).daily!.streak).toBe(1);
+    sessionUser(game, token);
+    expect(
+      game.db.prepare('SELECT last_day FROM daily_rewards').pluck().get(),
+    ).toBe(rewardDayOf(MORNING));
   });
 });
 
@@ -290,13 +307,10 @@ describe('an action keeps the peak before it lowers it', () => {
 });
 
 describe('the clock writes the peak before it lowers the main planet', () => {
-  it('keepPeak keeps the values of the main planet and only of it, until the next action stores them', () => {
+  it('keepPeak stores the values of the main planet and only of it', () => {
     const { game, playerId } = world();
     const home = game.planets.home(playerId)!;
     keepPeak(game, settle(home, game.now(), universe(game)));
-    // Kept in memory: the table has nothing, the look shows it.
-    expect(countOf(game, 'achievement_progress')).toBe(0);
-    runAction(game, playerId, { type: 'read' });
     const stored = (metric: string): unknown =>
       game.db
         .prepare('SELECT value FROM achievement_progress WHERE metric = ?')
@@ -318,7 +332,7 @@ describe('the clock writes the peak before it lowers the main planet', () => {
     expect(stored('buildings:crystal')).toBeUndefined();
   });
 
-  it('a battle lowers the defense of the main planet and leaves its peak to the owner, who never looked', () => {
+  it('a battle lowers the defense of the main planet and the clock stores its peak for the owner, who never looked', () => {
     const game = testCtx(1_000_000, 42);
     addUser(game, 'Anna');
     addUser(game, 'Bert');
@@ -365,11 +379,9 @@ describe('the clock writes the peak before it lowers the main planet', () => {
     ) as unknown as Parameters<typeof raid>[2];
     raid(game, fleet, arrival);
     expect(game.planets.get(target.id)!.def.rl ?? 0).toBeLessThan(2);
-    // The clock stores nothing (the table stays as the frozen reference has
-    // it); the read shows the peak and the next action of Bert stores it.
-    expect(countOf(game, 'achievement_progress')).toBe(0);
+    // The clock stores the peak before the battle lowers it, in the table
+    // and not in memory (owner, 2026-12-03): a restart does not lose it.
     expect(look(game, 'u_Bert').progress['defense:rl']).toBe(2);
-    runAction(game, 'u_Bert', { type: 'read' });
     expect(
       game.db
         .prepare(
@@ -431,7 +443,7 @@ describe('the clock writes the peak before it lowers the main planet', () => {
     expect(look(game, 'u_Bert').progress['defense:abm']).toBe(3);
   });
 
-  it('a missile that lowers the defense of the main planet leaves its peak to the owner, who never looked', () => {
+  it('a missile that lowers the defense of the main planet: the clock stores its peak for the owner, who never looked', () => {
     const game = testCtx(1_000_000, 54);
     const anna = addUser(game, 'Anna', { research: { impulse: 1 } });
     addUser(game, 'Bert', { research: { energy: 12 } });
@@ -466,16 +478,15 @@ describe('the clock writes the peak before it lowers the main planet', () => {
     advance(game, 10 * HOUR);
     tick(game);
     expect(game.planets.home('u_Bert')!.def.rl ?? 0).toBeLessThan(100);
-    // Bert never looked; his peak was kept at the strike, not lost with the defense.
+    // Bert never looked; his peak was stored at the strike, not lost with the defense.
     expect(look(game, 'u_Bert').progress['defense:rl']).toBe(100);
-    // Anna's own action stored hers; the strike stored nothing for Bert.
     expect(
       game.db
         .prepare(
-          "SELECT count(*) FROM achievement_progress WHERE user_id = 'u_Bert'",
+          "SELECT value FROM achievement_progress WHERE user_id = 'u_Bert' AND metric = 'defense:rl'",
         )
         .pluck()
         .get(),
-    ).toBe(0);
+    ).toBe(100);
   });
 });

@@ -583,17 +583,19 @@ universe settings) and their ranges are not decided yet.
 * **[E]** A read never writes (#480 D3, owner, 2026-11-28): `GET /api/state`
   stores neither the progress of the achievements nor the day of the streak;
   it shows the higher of the stored and the present values, and today as a day
-  of the streak as the rule would count it. They are written by a **login**, by
-  every **action** of the player (at its start, before it can lower a value)
-  and by a **claim**; before a battle or a missile lowers the main planet,
-  the clock keeps its values **in memory** (`keepPeak`, no write, so the
-  frozen reference of the missions stays as it is): a read shows them and the
-  next action or claim of the player stores them. **[V]** A restart of the
-  server between the strike and that action loses them. **[V]** Difference
-  that follows: a day on which the player only looks, with no login, no action
-  and no claim, counts in the display of that day but is not stored, so the
-  streak of someone who only looks on two days in a row without a login falls
-  back to 1 when the stored day is two days old; tested as „KNOWN DIFFERENCE“
+  of the streak as the rule would count it. They are written by **actions**
+  (at their start, before they can lower a value), by **claims**, and: the
+  day of the streak by the **first authenticated request of a reward day** and
+  by a login, in the session layer (`sessionUser`, `startSession`), never in
+  the state; at most one write per player and day, since the stored day tells
+  whether it is counted, no state is kept in memory, and a day on which the
+  player only looks counts as before (owner, 2026-12-03). Before a battle or a
+  missile lowers the main planet, the clock **stores** its highest levels in
+  the table of the progress (`keepPeak`, only the rows that rise; owner,
+  2026-12-03: no state in memory, a restart loses nothing); the frozen
+  reference of the missions differs in exactly those rows, which
+  `src/server/game/missions-reference.test.ts` checks on their own (each row
+  is a level the player had before the flight) and nowhere else.
   in `src/server/game/state-read-only.test.ts`.
 * **[V]** Taken as recommended when building #220: rounding to the nearest
   whole minute (the owner's list named 61 for day 6, which is the value cut

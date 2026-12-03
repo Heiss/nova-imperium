@@ -13,7 +13,7 @@ import type { Invitation } from './db/repos/invitations.ts';
 import type { User } from './db/repos/players.ts';
 import { type Ctx, fail, int, str } from './game/context.ts';
 import { recordActivity } from './game/activity.ts';
-import { recordLoginDay } from './game/achievements.ts';
+import { recordVisitDay } from './game/achievements.ts';
 import { nameTaken } from './name-key.ts';
 import { ensureActive, suspension } from './game/moderation.ts';
 import { placePlanet } from './game/planets.ts';
@@ -212,7 +212,7 @@ export function startSession(
   ensureActive(ctx, uid);
   // A login sets activity on the main planet (#229) and counts as a day of the streak (D3 of #480).
   recordActivity(ctx, ctx.players.get(uid)!, 'login');
-  recordLoginDay(ctx, uid);
+  recordVisitDay(ctx, uid);
   const token = newToken();
   ctx.players.addSession(
     hashToken(token),
@@ -225,7 +225,10 @@ export function startSession(
 export function sessionUser(ctx: Ctx, token: string | undefined): User | null {
   if (!token) return null;
   const uid = ctx.players.sessionUser(hashToken(token), ctx.now());
-  return uid && !suspension(ctx, uid) ? ctx.players.get(uid) : null;
+  if (!uid || suspension(ctx, uid)) return null;
+  // The first authenticated request of a day counts it for the streak (D3 of #480).
+  recordVisitDay(ctx, uid);
+  return ctx.players.get(uid);
 }
 
 export function endSession(ctx: Ctx, token: string | undefined): void {
