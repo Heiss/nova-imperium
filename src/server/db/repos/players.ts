@@ -76,11 +76,13 @@ class SqlitePlayers implements Players {
     this.db = db;
   }
 
-  private userOf(r: Row | undefined): User | null {
+  private userOf(r: Row | undefined, given?: Row[]): User | null {
     if (!r) return null;
-    const research = this.db
-      .prepare('SELECT key, level FROM user_research WHERE user_id = ?')
-      .all(r.id) as Row[];
+    const research =
+      given ??
+      (this.db
+        .prepare('SELECT key, level FROM user_research WHERE user_id = ?')
+        .all(r.id) as Row[]);
     return {
       id: r.id as string,
       name: r.name as string,
@@ -125,7 +127,21 @@ class SqlitePlayers implements Players {
     const rows = this.db
       .prepare('SELECT * FROM users ORDER BY created, id')
       .all() as Row[];
-    return rows.map((r) => this.userOf(r)!);
+    // The research of everybody in one query, in the order of the targeted one
+    // (the primary key: user, key).
+    const research = new Map<string, Row[]>();
+    const stored = this.db
+      .prepare(
+        'SELECT user_id, key, level FROM user_research ORDER BY user_id, key',
+      )
+      .all() as Row[];
+    for (const entry of stored) {
+      const user = String(entry.user_id);
+      research.set(user, [...(research.get(user) ?? []), entry]);
+    }
+    return rows.flatMap(
+      (entry) => this.userOf(entry, research.get(String(entry.id)) ?? []) ?? [],
+    );
   }
 
   save(u: User): void {

@@ -35,6 +35,34 @@ describe('planets repository', () => {
       { kind: 'defense', key: 'rl', count: 4 },
     ]);
     expect(ctx.planets.get('none')).toBeNull();
+    // All planets read as each one does, in the same key order (#480, D2).
+    expect(JSON.stringify(ctx.planets.all())).toBe(
+      JSON.stringify([ctx.planets.get(p.id)]),
+    );
+    // Two units of a kind, saved against the order of their keys.
+    ctx.planets.save({
+      ...p,
+      ships: Object.fromEntries([
+        ['sc', 1],
+        ['lf', 2],
+      ]),
+    });
+    expect(JSON.stringify(ctx.planets.all())).toBe(
+      JSON.stringify([ctx.planets.get(p.id)]),
+    );
+    // The places carry the coordinates and the owner, nothing of the parts.
+    expect(ctx.planets.places()).toEqual([
+      {
+        id: p.id,
+        kind: p.kind,
+        name: p.name,
+        g: p.g,
+        s: p.s,
+        p: p.p,
+        temp: p.temp,
+        owner: p.owner,
+      },
+    ]);
   });
 
   it('replaces the parts of a planet on save', () => {
