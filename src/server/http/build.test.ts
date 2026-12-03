@@ -68,27 +68,74 @@ describe('the build check (#560)', () => {
     expect(STALE_TEXT).toBe('Eine neue Version ist da.');
   });
 
-  it('counts a call of another build in the log, one line each, with the shape of the ids only', async () => {
-    const logs: string[] = [];
+  describe('the line of the log that counts the stale builds (#482 D1, Q39)', () => {
     const served = 'nova-build-0123456789abcdef';
-    const { call } = await start({ build: served, logs });
     const previous = 'nova-build-fedcba9876543210';
-    await call('GET', '/api/state', undefined, { [BUILD_HEADER]: previous });
-    await call('POST', '/api/action', {}, { [BUILD_HEADER]: previous });
-    await call('GET', '/api/state', undefined, {
-      [BUILD_HEADER]: 'forged value; another line',
+    const other = 'nova-build-00000000000000aa';
+
+    it('logs the first refused call of a pair of build ids and no later one', async () => {
+      const logs: string[] = [];
+      const { call } = await start({ build: served, logs });
+      await call('GET', '/api/state', undefined, { [BUILD_HEADER]: previous });
+      await call('GET', '/api/state', undefined, { [BUILD_HEADER]: previous });
+      await call('POST', '/api/action', {}, { [BUILD_HEADER]: previous });
+      expect(logs).toEqual([
+        `Stale build: GET /api/state (page ${previous}, served ${served})`,
+      ]);
     });
-    expect(logs).toEqual([
-      `Stale build: GET /api/state (page ${previous}, served ${served})`,
-      `Stale build: POST /api/action (page ${previous}, served ${served})`,
-      `Stale build: GET /api/state (page unknown, served ${served})`,
-    ]);
-    // A call of this build and a call without the header are no stale build.
-    await call('GET', '/healthz');
-    await call('GET', '/api/account/policy', undefined, {
-      [BUILD_HEADER]: served,
+
+    it('logs a new pair once more', async () => {
+      const logs: string[] = [];
+      const { call } = await start({ build: served, logs });
+      await call('GET', '/api/state', undefined, { [BUILD_HEADER]: previous });
+      await call('POST', '/api/action', {}, { [BUILD_HEADER]: other });
+      await call('POST', '/api/action', {}, { [BUILD_HEADER]: other });
+      expect(logs).toEqual([
+        `Stale build: GET /api/state (page ${previous}, served ${served})`,
+        `Stale build: POST /api/action (page ${other}, served ${served})`,
+      ]);
     });
-    expect(logs).toHaveLength(3);
+
+    it('logs a header that has not the shape of an id as unknown, once, whatever it says', async () => {
+      const logs: string[] = [];
+      const { call } = await start({ build: served, logs });
+      await call('GET', '/api/state', undefined, {
+        [BUILD_HEADER]: 'forged value; another line',
+      });
+      await call('GET', '/api/state', undefined, {
+        [BUILD_HEADER]: 'something else',
+      });
+      expect(logs).toEqual([
+        `Stale build: GET /api/state (page unknown, served ${served})`,
+      ]);
+    });
+
+    it('logs nothing for a call of this build, without the header, or of /healthz', async () => {
+      const logs: string[] = [];
+      const { call } = await start({ build: served, logs });
+      await call('GET', '/healthz');
+      await call('GET', '/api/account/policy');
+      await call('GET', '/api/account/policy', undefined, {
+        [BUILD_HEADER]: served,
+      });
+      expect(logs).toEqual([]);
+    });
+
+    it('keeps at most 50 pairs: ids forged in the right shape cannot grow the set or the log, one line says so', async () => {
+      const logs: string[] = [];
+      const { call } = await start({ build: served, logs });
+      for (let index = 0; index < 80; index++)
+        await call('GET', '/api/state', undefined, {
+          [BUILD_HEADER]: `nova-build-${index.toString(16).padStart(16, '0')}`,
+        });
+      expect(logs).toHaveLength(51);
+      expect(logs[49]).toContain(
+        'Stale build: GET /api/state (page nova-build-',
+      );
+      expect(logs[50]).toBe(
+        'Stale build: more than 50 pairs of builds seen, no more lines until the server restarts',
+      );
+    });
   });
 
   it('lets a call without the header pass: a tab of before the deploy, and a browser that reports on its own', async () => {

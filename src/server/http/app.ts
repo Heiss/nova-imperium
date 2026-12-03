@@ -645,6 +645,41 @@ async function invite(
   return { json: { ok: true, msg, link, mailed, state: stateFor(d.ctx, u) } };
 }
 
+/** How many pairs of build ids one server logs (a forged id of the right shape is a new pair). */
+const STALE_PAIRS = 50;
+
+/** The pairs of build ids whose first stale call is logged already, per app: they start again with the server. */
+const staleLogged = new WeakMap<AppDeps, Set<string>>();
+
+/**
+ * Counted for the operator (#482 D1, Q39; owner, 2026-12-03, relay decision
+ * (a)): the first call of an older build, per pair of the page's build id and
+ * the served one, is a line of the log that `docker logs` shows, the next
+ * calls of that pair are not (a tab of the old build asks every 4 s until it
+ * has loaded the page again): the lines count the builds still open after a
+ * deploy, not the polls. The pairs are kept in memory until the server
+ * restarts; an id that has not the shape of one is `unknown`, and at most
+ * STALE_PAIRS pairs are kept, so a client that forges ids of the right shape
+ * can neither grow the set nor the log: the line after the last pair says so.
+ */
+function logStaleOnce(
+  deps: AppDeps,
+  request: IncomingMessage,
+  path: string,
+): void {
+  if (!deps.log) return;
+  let seen = staleLogged.get(deps);
+  if (!seen) staleLogged.set(deps, (seen = new Set()));
+  const pair = `${sentBuild(request)} ${deps.build}`;
+  if (seen.has(pair) || seen.size > STALE_PAIRS) return;
+  seen.add(pair);
+  deps.log(
+    seen.size > STALE_PAIRS
+      ? `Stale build: more than ${STALE_PAIRS} pairs of builds seen, no more lines until the server restarts`
+      : `Stale build: ${request.method} ${path.slice(0, 80)} (page ${sentBuild(request)}, served ${deps.build})`,
+  );
+}
+
 /** The refusal of a request before its handler runs: from another site, or from a build gone stale (#560). */
 function refusedBeforeHandler(
   d: AppDeps,
@@ -655,13 +690,7 @@ function refusedBeforeHandler(
   if (route !== CSP_REPORT_ROUTE && crossSite(req, d.cfg))
     return { status: 403, json: { error: 'Anfrage abgelehnt.' } };
   if (path.startsWith('/api/') && staleBuild(d.build ?? null, req)) {
-    // Counted for the operator (#482 D1, Q39; owner, 2026-12-03): one line
-    // per refused call, which `docker logs` shows. A tab of the old build asks
-    // again every 4 s until it has loaded the page again, so a tab that stays
-    // open on the note adds a line per poll.
-    d.log?.(
-      `Stale build: ${req.method} ${path.slice(0, 80)} (page ${sentBuild(req)}, served ${d.build})`,
-    );
+    logStaleOnce(d, req, path);
     return { status: 409, json: { error: STALE_TEXT, code: STALE_BUILD } };
   }
   return null;
