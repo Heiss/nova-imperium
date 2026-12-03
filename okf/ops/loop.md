@@ -449,6 +449,14 @@ tasks).
   and a hand-back to the owner after two failed attempts at one problem.
 * **[V]** While the loop waits on CI or a review it wakes every 20 to 30
   minutes; GitHub events of subscribed pull requests wake it earlier.
+* **[V]** The fallback wake is explicit (owner's review of the night,
+  2026-12-03, relayed; no comment on GitHub found to cite): (a) a
+  session-local cron (`/loop`, `CronCreate`, `ScheduleWakeup`) does not count
+  as a wake, it is lost when the session restarts; (b) before every turn end
+  the main agent arms one server-side `send_later` wake of about 50 minutes
+  unless one is pending; (c) while an owner answer is pending, both builders
+  take the topics of step 4 at once and the main agent goes on with
+  everything the question does not block.
 * **[E]** Labels are set with the GitHub tools of the session (issue
   update with the full list of labels, so the other labels stay); a label
   that does not exist yet is created by GitHub on first use.
