@@ -42,6 +42,19 @@ export const requestIdOf = (error: unknown): string | null =>
 /** The pause before a busy action is sent once more, in milliseconds. */
 export const RETRY_AFTER_MS = 300;
 
+/**
+ * How long a call may take until its answer is read, by its kind (#482, D2;
+ * owner, 2026-11-28): a poll (a call without a body) 8 s, an action (a call
+ * with a body) 15 s. The time runs for each try, the one more try of a busy
+ * action has its own. The browser stops waiting; the server finishes what it
+ * began, which the key of #450 answers on a repeat.
+ */
+const POLL_TIMEOUT_MS = 8000;
+const ACTION_TIMEOUT_MS = 15000;
+
+/** What a call that gets no answer in time says (the words of an answer that is no JSON). */
+export const NO_ANSWER = 'Keine Antwort vom Server.';
+
 export interface TransportDeps {
   fetch: typeof fetch;
   /** Reports a failed call to the error log. */
@@ -79,6 +92,14 @@ const isRetryableAction = (
 ): boolean =>
   retry && response.status === 503 && body.code === 'ACTION_DB_BUSY';
 
+/** Rejects with the words of no answer when the call is stopped. */
+const stopped = (signal: AbortSignal): Promise<never> =>
+  new Promise((_resolve, reject) => {
+    const fail = () => reject(new ApiError(NO_ANSWER, null));
+    if (signal.aborted) fail();
+    else signal.addEventListener('abort', fail, { once: true });
+  });
+
 /** The error of a refusal: the server's words, a server error with its id in the text. */
 function apiError(response: Response, error: unknown): ApiError {
   const id = response.headers.get('x-request-id');
@@ -92,6 +113,7 @@ async function request(
   url: string,
   body: unknown,
   key: string | undefined,
+  signal: AbortSignal,
 ): Promise<Response> {
   try {
     return await deps.fetch(url, {
@@ -105,55 +127,83 @@ async function request(
         : { [BUILD_HEADER]: deps.build },
       body: body ? JSON.stringify(body) : undefined,
       credentials: 'same-origin',
+      signal,
     });
   } catch (error) {
     deps.report(apiFailure(url, null));
+    // Our own stop is no answer in time, in words; any other failure stays as it is.
+    if (signal.aborted) throw new ApiError(NO_ANSWER, null);
     throw error;
   }
+}
+
+/** One try of a call under its time: the answer and the reading of its body. */
+async function attempt(
+  deps: TransportDeps,
+  address: string,
+  body: unknown,
+  retryBusy: boolean,
+  callKey: string | undefined,
+): Promise<Body> {
+  const stop = new AbortController();
+  const timer = setTimeout(
+    () => stop.abort(),
+    body ? ACTION_TIMEOUT_MS : POLL_TIMEOUT_MS,
+  );
+  try {
+    return await answered(deps, address, body, retryBusy, callKey, stop.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function answered(
+  deps: TransportDeps,
+  address: string,
+  body: unknown,
+  retryBusy: boolean,
+  callKey: string | undefined,
+  signal: AbortSignal,
+): Promise<Body> {
+  const r = await request(deps, address, body, callKey, signal);
+  const id = r.headers.get('x-request-id');
+  if (id) deps.requestId(id);
+  // The body is read under the same stop, also when the reading does not end by itself.
+  const j = (await Promise.race([
+    r.json().catch(() => ({ error: NO_ANSWER })),
+    stopped(signal),
+  ])) as Body;
+  const notice = maintenanceNotice(
+    r.status,
+    r.headers.get('nova-maintenance'),
+    j,
+  );
+  if (notice) {
+    deps.maintenance(notice);
+    throw new Error(notice);
+  }
+  if (r.status === 401) deps.signedOut(j.error);
+  if (isStale(r, j)) deps.reload();
+  if (isRetryableAction(r, j, retryBusy)) {
+    await deps.wait(RETRY_AFTER_MS);
+    // The same key: the server runs the action once whatever arrives.
+    return attempt(deps, address, body, false, callKey);
+  }
+  if (!r.ok) {
+    if (failedCall(r.status))
+      deps.report(apiFailure(address, r.status, r.headers.get('x-request-id')));
+    throw apiError(r, j.error);
+  }
+  return j;
 }
 
 /** The call `api(url, body?)`: a GET, or a POST with a body; the answer is the JSON. */
 export function createApi(
   deps: TransportDeps,
 ): (url: string, body?: unknown, retryBusy?: boolean) => Promise<Body> {
-  async function call(
-    url: string,
-    body: unknown,
-    retryBusy: boolean,
-    key: string | undefined,
-  ): Promise<Body> {
-    const r = await request(deps, url, body, key);
-    const id = r.headers.get('x-request-id');
-    if (id) deps.requestId(id);
-    const j = (await r
-      .json()
-      .catch(() => ({ error: 'Keine Antwort vom Server.' }))) as Body;
-    const notice = maintenanceNotice(
-      r.status,
-      r.headers.get('nova-maintenance'),
-      j,
-    );
-    if (notice) {
-      deps.maintenance(notice);
-      throw new Error(notice);
-    }
-    if (r.status === 401) deps.signedOut(j.error);
-    if (isStale(r, j)) deps.reload();
-    if (isRetryableAction(r, j, retryBusy)) {
-      await deps.wait(RETRY_AFTER_MS);
-      // The same key: the server runs the action once whatever arrives.
-      return call(url, body, false, key);
-    }
-    if (!r.ok) {
-      if (failedCall(r.status))
-        deps.report(apiFailure(url, r.status, r.headers.get('x-request-id')));
-      throw apiError(r, j.error);
-    }
-    return j;
-  }
   // One key per call with a body, made before the first try.
   return (url, body, retryBusy = true) =>
-    call(url, body, retryBusy, body ? deps.key() : undefined);
+    attempt(deps, url, body, retryBusy, body ? deps.key() : undefined);
 }
 
 /** The answer's JSON, or the empty object when it has none. */
