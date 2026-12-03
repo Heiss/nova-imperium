@@ -64,8 +64,9 @@ export function onArrive(ctx: Ctx, f: Fleet, at: Arrival): void {
   const interceptors: Levels = {};
   for (const k of INTERCEPTORS) interceptors[k] = guard?.def[k] ?? 0;
   const n = f.ships[STRIKER] ?? 0;
-  // The owners keep what they had before the strike lowers it (D3 of #480); the same planet twice is kept once.
-  keepPeak(ctx, t);
+  // The owner keeps what the main planet had before the strike lowers it (D3
+  // of #480): the guard is the target planet itself, or the planet of a moon
+  // whose Abfangraketen are used; a moon is never the main planet.
   keepPeak(ctx, guard);
   const own = guard === t;
   const s = strike(n, { def: t.def, interceptors, own }, f.aim ?? null, {
