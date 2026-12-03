@@ -131,3 +131,41 @@ describe('a name over the limit is not segmented, and the lookups are complete (
     );
   });
 });
+
+describe('the edges of the lookup (#581, re-review of #663)', () => {
+  it('takes two stored names that differ only by the joiner as ambiguous for a third spelling', () => {
+    const context = testCtx();
+    const father = '\u{1F468}';
+    const woman = '\u{1F469}';
+    const girl = '\u{1F467}';
+    const joined = `Fam${father}\u200d${woman}\u200d${girl}`;
+    const bare = `Fam${father}${woman}${girl}`;
+    const half = `Fam${father}\u200d${woman}${girl}`;
+    addUser(context, joined);
+    addUser(context, bare);
+    expect(playerNamed(context, joined)?.name).toBe(joined);
+    expect(playerNamed(context, bare)?.name).toBe(bare);
+    expect(playerNamed(context, half)).toBeNull();
+  });
+
+  it('asks no query for a name that is too short or too long', () => {
+    const { context, lookup } = world();
+    addUser(context, '\u200d');
+    lookup.mockClear();
+    expect(playerNamed(context, '')).toBeNull();
+    expect(playerNamed(context, 'A')).toBeNull();
+    expect(playerNamed(context, '  ')).toBeNull();
+    expect(playerNamed(context, '\u{1F600}')).toBeNull();
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('shows the open conversation under the stored name of the player', () => {
+    const { context } = world();
+    const open = (name: string) =>
+      privateMessageState(context, 'u_Anna', { name, after: 0 }).open;
+    expect(open('bert')?.with).toBe('Bert');
+    expect(open('Bert')?.with).toBe('Bert');
+    expect(open('Nobody')).toBeUndefined();
+    expect(open('')?.with).toBeNull();
+  });
+});

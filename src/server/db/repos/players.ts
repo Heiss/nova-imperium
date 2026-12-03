@@ -111,7 +111,8 @@ class SqlitePlayers implements Players {
    * The player of the name: the exact name (the index folds the case), else
    * the name without the joiner of emoji against the names without it, so a
    * name made before `clean` kept the joiner is found by the name typed with
-   * it, and the other way round (review of #663).
+   * it, and the other way round (review of #663). Two names that differ by the
+   * joiner alone are ambiguous for a third spelling: nobody (re-review).
    */
   byName(name: string): User | null {
     return (
@@ -123,9 +124,10 @@ class SqlitePlayers implements Players {
     );
   }
 
-  /** The player the query finds for the value, or null. */
+  /** The player the query finds for the value; none, or more than one (two names that differ by the joiner only), is null. */
   private oneBy(query: string, value: string): User | null {
-    return this.userOf(this.db.prepare(query).get(value) as Row);
+    const rows = this.db.prepare(query).all(value) as Row[];
+    return rows.length === 1 ? this.userOf(rows[0]) : null;
   }
 
   byEmail(email: string): User | null {
