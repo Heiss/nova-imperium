@@ -72,3 +72,69 @@ test('a dropped answer is sent again with its key and the order is made once (#4
   expect(await queued()).toBe(3);
   expect(watcher.problems).toEqual([]);
 });
+
+test('after 3 s of a repetition one notice shows which one runs, the button stays locked, and the answer removes it (#482, D3)', async ({
+  page,
+}) => {
+  const watcher = watch(page);
+  await page.clock.install();
+  const name = uniqueName('Hinweis');
+  await register(page, name);
+  // The fields of the seed command are short keys (e2e/seed/).
+  seed({
+    name,
+    ...Object.fromEntries([
+      [
+        'b',
+        Object.fromEntries([
+          ['yard', 2],
+          ['robot', 1],
+        ]),
+      ],
+      [
+        'res',
+        Object.fromEntries([
+          ['m', 100000],
+          ['c', 100000],
+          ['d', 100000],
+        ]),
+      ],
+    ]),
+  });
+  await page.reload();
+  const posts: (string | undefined)[] = [];
+  // The first two requests never get an answer; the third goes to the server.
+  await page.route('**/api/action', async (route) => {
+    posts.push(route.request().headers()['idempotency-key']);
+    if (posts.length > 2) return route.continue();
+  });
+  await nav(page, 'shipyard');
+  await page.fill('#q_sat', '3');
+  const order = page.locator('[data-act=order][data-k=sat]');
+  const note = page.locator('#resend-note');
+  await order.click();
+  await expect.poll(() => posts.length).toBe(1);
+  // The first try (15 s) and the pause (2 s): repetition 1 starts, no notice yet.
+  await page.clock.fastForward(15000);
+  await page.clock.fastForward(2000);
+  await expect.poll(() => posts.length).toBe(2);
+  // The exact second is in the unit tests: the clock of the page also runs by itself.
+  await page.clock.fastForward(2000);
+  await expect(note).toHaveCount(0);
+  await page.clock.fastForward(1500);
+  await expect(note).toHaveCount(1);
+  await expect(note).toHaveText('Wird erneut gesendet … (Versuch 1 von 3)');
+  // The button is locked and keeps its text: another click sends nothing.
+  await order.click();
+  expect(posts).toHaveLength(2);
+  // Repetition 1 ends after 8 s, 5 s of pause, repetition 2 is answered.
+  await page.clock.fastForward(5000);
+  await page.clock.fastForward(5000);
+  await expect.poll(() => posts.length).toBe(3);
+  await expect(page.locator('.toast').last()).toContainText(
+    'in Auftrag gegeben.',
+  );
+  await expect(note).toHaveCount(0);
+  expect(new Set(posts).size).toBe(1);
+  expect(watcher.problems).toEqual([]);
+});

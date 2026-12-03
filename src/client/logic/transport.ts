@@ -67,6 +67,9 @@ export const RESEND_AFTER_MS: readonly number[] = [2000, 5000, 10000];
 /** The time of each repeated try: 8 s, as the owner's comment of 2026-11-28 says (the first try keeps the 15 s of an action). */
 export const RESEND_TIMEOUT_MS = 8000;
 
+/** A repetition that has run this long shows the notice of it (#482, D3; owner, 2026-12-03). */
+export const RESEND_NOTICE_AFTER_MS = 3000;
+
 /** What a call that gets no answer in time says (the words of an answer that is no JSON). */
 export const NO_ANSWER = 'Keine Antwort vom Server.';
 
@@ -85,8 +88,10 @@ export interface TransportDeps {
   key: () => string;
   /** Whether the server may be reached: false while the browser is offline, so a lost action is not sent again. Default: always. */
   reachable?: () => boolean;
-  /** A lost action is about to be sent again: the number of this try and how many there are at most. The words are another decision (Q36); nothing is shown yet. */
+  /** A repetition of a lost action has run for 3 s: its number and how many there are at most. One notice shows it and is updated by the next repetition. */
   resending?: (attempt: number, of: number) => void;
+  /** The call that showed the notice has ended, with an answer or without: the notice goes. */
+  resendEnded?: () => void;
   /** The id of this build (#560), sent with every call. */
   build: string;
   /** The server serves another build: loads the page again. */
@@ -239,24 +244,61 @@ export function createApi(
   return async (url, body, retryBusy = true) => {
     // One key per call with a body, made before the first try and kept for every resend.
     const callKey = body ? deps.key() : undefined;
-    for (let resent = 0; ; resent++) {
-      try {
-        return await attempt(
-          deps,
-          url,
-          body,
-          retryBusy,
-          callKey,
-          resent === 0 ? undefined : RESEND_TIMEOUT_MS,
-        );
-      } catch (error) {
-        const pause = resendPause(deps, callKey, error, resent);
-        if (pause === null) throw error;
-        deps.resending?.(resent + 1, RESEND_AFTER_MS.length);
-        await deps.wait(pause);
+    // Whether this call showed the notice: only it takes it away (a poll that ends meanwhile must not).
+    const noticed = { shown: false };
+    try {
+      for (let tried = 0; ; tried++) {
+        try {
+          return await tryOnce(
+            deps,
+            noticed,
+            [url, body],
+            retryBusy,
+            callKey,
+            tried,
+          );
+        } catch (error) {
+          const pause = resendPause(deps, callKey, error, tried);
+          if (pause === null) throw error;
+          await deps.wait(pause);
+        }
       }
+    } finally {
+      if (noticed.shown) deps.resendEnded?.();
     }
   };
+}
+
+/**
+ * The try after `tried` tries: the first has the time of its kind, a
+ * repetition 8 s and, once it has run 3 s, its notice (one notice for the
+ * call; an answer within the 3 s shows nothing).
+ */
+async function tryOnce(
+  deps: TransportDeps,
+  noticed: { shown: boolean },
+  [address, body]: [string, unknown],
+  retryBusy: boolean,
+  callKey: string | undefined,
+  tried: number,
+): Promise<Body> {
+  if (tried === 0) return attempt(deps, address, body, retryBusy, callKey);
+  const notice = setTimeout(() => {
+    noticed.shown = true;
+    deps.resending?.(tried, RESEND_AFTER_MS.length);
+  }, RESEND_NOTICE_AFTER_MS);
+  try {
+    return await attempt(
+      deps,
+      address,
+      body,
+      retryBusy,
+      callKey,
+      RESEND_TIMEOUT_MS,
+    );
+  } finally {
+    clearTimeout(notice);
+  }
 }
 
 /** The answer's JSON, or the empty object when it has none. */
