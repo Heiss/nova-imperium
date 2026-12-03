@@ -42,7 +42,7 @@
       oninput={(e) => (guildForm.description = e.currentTarget.value)}
     ></textarea>
   </div>
-  <button type="submit"
-    >{form.edit ? 'Profil speichern' : 'Gilde gründen'}</button
-  >
+  <button type="submit">
+    {form.edit ? 'Profil speichern' : 'Gilde gründen'}
+  </button>
 </form>

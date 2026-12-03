@@ -21,8 +21,10 @@
     aria-label={b.label}
     title={b.label}
     disabled={b.disabled}
-    onclick={() => onpage(b.to)}>{b.icon}</button
+    onclick={() => onpage(b.to)}
   >
+    {b.icon}
+  </button>
 {/snippet}
 
 <div class="flex mt" aria-label={pager.group} role="group">

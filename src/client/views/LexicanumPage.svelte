@@ -26,8 +26,10 @@
           class="lx-a"
           href={articleHref(item.id)}
           data-act="lex"
-          data-a={item.id}>{item.title}</a
-        >{#if item.ab}
+          data-a={item.id}
+        >
+          {item.title}
+        </a>{#if item.ab}
           <span class="lx-ab">{item.ab}</span>{/if}
         {#if item.line}<span class="dim"> · {item.line}</span>{/if}
       </li>
@@ -44,8 +46,10 @@
               class="lx-a"
               href={articleHref(crumb.id)}
               data-act="lex"
-              data-a={crumb.id}>{crumb.text}</a
-            >{:else}<b aria-current="page">{crumb.text}</b>{/if}{/each}
+              data-a={crumb.id}
+            >
+              {crumb.text}
+            </a>{:else}<b aria-current="page">{crumb.text}</b>{/if}{/each}
       </div>
       <LexicanumSearch />
     </div>
@@ -64,8 +68,10 @@
               class="lx-cat"
               href={articleHref(tile.id)}
               data-act="lex"
-              data-a={tile.id}><b>{tile.title}</b><span>{tile.note}</span></a
+              data-a={tile.id}
             >
+              <b>{tile.title}</b><span>{tile.note}</span>
+            </a>
           {/each}
         </div>
       </div>
@@ -82,8 +88,10 @@
             <nav class="lx-toc" aria-labelledby="lx-toc-title">
               <b id="lx-toc-title">Auf dieser Seite</b>
               {#each p.article.sections as section (section.id)}{#if section.title}<a
-                    href="#lx-{section.id}">{section.title}</a
-                  >{/if}{/each}
+                    href="#lx-{section.id}"
+                  >
+                    {section.title}
+                  </a>{/if}{/each}
             </nav>
           {/if}
           <nav class="lx-toc" aria-labelledby="lx-kind-title">
@@ -94,8 +102,10 @@
                 class:on={sibling.id === p.article.id}
                 aria-current={sibling.id === p.article.id ? 'page' : undefined}
                 data-act="lex"
-                data-a={sibling.id}>{sibling.title}</a
+                data-a={sibling.id}
               >
+                {sibling.title}
+              </a>
             {/each}
           </nav>
         </aside>

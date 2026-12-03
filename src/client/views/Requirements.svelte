@@ -42,10 +42,13 @@
           class="need {st.ready ? 'ready' : 'missing'}"
         >
           <div>
-            <b class="need-nm">{n.name}</b
-            >{` – Stufe ${n.level} (aktuell ${n.have})`}{#if n.via}{' '}<span
-                class="via">· für {n.via}</span
-              >{/if}
+            <b class="need-nm">
+              {n.name}
+            </b>{` – Stufe ${n.level} (aktuell ${n.have})`}{#if n.via}{' '}<span
+                class="via"
+              >
+                · für {n.via}
+              </span>{/if}
             <div class="why">
               {#if !st.ready}{st.reason}{:else if st.busy}{st.busy}{:else}{`Stufe ${n.have + 1}: `}<Cost
                   cost={st.cost}
@@ -59,8 +62,9 @@
               data-act={n.kind === 'b' ? 'build' : 'research'}
               data-k={n.key}
               disabled={!!st.busy}
-              >{n.kind === 'b' ? 'Jetzt bauen' : 'Jetzt forschen'}</button
-            >{/if}
+            >
+              {n.kind === 'b' ? 'Jetzt bauen' : 'Jetzt forschen'}
+            </button>{/if}
         </li>{/each}
     </ul>
   </div>{/if}
