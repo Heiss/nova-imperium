@@ -24,9 +24,11 @@ import {
   throughNumber,
 } from '../../test/migrations.ts';
 import {
+  isDatabaseBusy,
   migrate,
   openDatabase,
   pendingMigrations,
+  verifyBackup,
   type Db,
 } from './database.ts';
 import { orderViolation } from './migration-history.ts';
@@ -363,10 +365,18 @@ describe('two connections migrating at once', () => {
   // this thread holds the write lock in the middle of the same migration.
   const WORKER = `
     const { parentPort, workerData } = require('node:worker_threads');
-    import(workerData.module).then(({ openDatabase }) => {
+    import(workerData.module).then(({ openDatabase, verifyBackup }) => {
       parentPort.postMessage({ ready: true });
+      // The flag is set before the first connection commits: a copy or a
+      // check by this worker before that ran outside the write lock (#677).
+      const committed = new Int32Array(workerData.committed);
+      const verify = (db, target, version) => {
+        if (Atomics.load(committed, 0) !== 1)
+          throw new Error('verify ran before the first connection committed');
+        verifyBackup(db, target, version);
+      };
       try {
-        const db = openDatabase(workerData.file, workerData.migrations);
+        const db = openDatabase(workerData.file, workerData.migrations, verify);
         const ids = db.prepare('SELECT id FROM schema_migrations ORDER BY id').pluck().all();
         const rows = db.prepare('SELECT count(*) FROM t').pluck().get();
         const version = db.pragma('user_version', { simple: true });
@@ -385,12 +395,14 @@ describe('two connections migrating at once', () => {
     first.pragma('journal_mode = WAL');
     first.pragma('foreign_keys = ON');
     first.exec('BEGIN IMMEDIATE');
+    const committed = new Int32Array(new SharedArrayBuffer(4));
     const worker = new Worker(WORKER, {
       eval: true,
       workerData: {
         module: new URL('./database.ts', import.meta.url).href,
         file,
         migrations: list,
+        committed: committed.buffer,
       },
     });
     const messages: Record<string, unknown>[] = [];
@@ -402,9 +414,12 @@ describe('two connections migrating at once', () => {
     try {
       messages.push(await next());
       const result = next();
-      // The second connection is now waiting for the lock.
-      await new Promise((r) => setTimeout(r, 300));
+      // No sleep: the worker may be waiting for the lock or not yet at it, and
+      // the outcome is the same. What it must never do is copy or check
+      // before the first connection committed (its `verify` fails then); the
+      // test of the lock itself is the next one, without a second thread.
       expect(migrate(first, list)).toBe(1);
+      Atomics.store(committed, 0, 1);
       first.exec('COMMIT');
       messages.push(await result);
     } finally {
@@ -415,6 +430,66 @@ describe('two connections migrating at once', () => {
       { ready: true },
       { ids: [a.id, insert.id], rows: 2, version: 2 },
     ]);
+  });
+
+  // #677: the copy and its check ran before the write lock, so a second
+  // process that migrated in between made a good start fail ("No good
+  // backup") or left a copy of the wrong version. The injected check is the
+  // moment between the copy and its check: another connection that wants to
+  // migrate now must find the lock taken.
+  it('holds the write lock from the decision to the end of the migration', () => {
+    legacyDatabase(file, 1, [a1]).close();
+    const list = [a1, insert];
+    const other = new Database(file);
+    other.pragma('busy_timeout = 0');
+    other.pragma('foreign_keys = ON');
+    let refused: unknown;
+    const opened = openDatabase(file, list, (live, target, version) => {
+      try {
+        migrate(other, list);
+      } catch (e) {
+        refused = e;
+      }
+      verifyBackup(live, target, version);
+    });
+    try {
+      expect(isDatabaseBusy(refused)).toBe(true);
+      expect(
+        opened
+          .prepare('SELECT id FROM schema_migrations ORDER BY id')
+          .pluck()
+          .all(),
+      ).toEqual([a.id, insert.id]);
+      expect(opened.pragma('user_version', { simple: true })).toBe(2);
+      expect(existsSync(`${file}.v1.bak`)).toBe(true);
+      // The copy has the version it is named for.
+      const copy = new Database(`${file}.v1.bak`, { readonly: true });
+      expect(copy.pragma('user_version', { simple: true })).toBe(1);
+      copy.close();
+    } finally {
+      opened.close();
+      other.close();
+    }
+  });
+
+  it('does not hold the write lock after the open, or after a refused one', () => {
+    legacyDatabase(file, 1, [a1]).close();
+    const other = new Database(file);
+    other.pragma('busy_timeout = 0');
+    try {
+      expect(() =>
+        openDatabase(file, [a1, insert], () => {
+          throw new Error('no copy');
+        }),
+      ).toThrow('No good backup');
+      other.exec('BEGIN IMMEDIATE');
+      other.exec('ROLLBACK');
+      openDatabase(file, [a1, insert]).close();
+      other.exec('BEGIN IMMEDIATE');
+      other.exec('ROLLBACK');
+    } finally {
+      other.close();
+    }
   });
 });
 
