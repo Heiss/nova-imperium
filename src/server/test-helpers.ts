@@ -118,7 +118,7 @@ const wholeWord = (name: string): RegExp =>
 function guardParticipants(store: Store): void {
   const reports = store.repos.reports;
   const append = reports.add.bind(reports);
-  const guarded: typeof reports.add = (userId, report, keep) => {
+  reports.add = (userId, report, keep) => {
     const { participants = [], ...rest } = report as typeof report & {
       participants?: readonly string[];
     };
@@ -152,8 +152,6 @@ function guardParticipants(store: Store): void {
       backfilled(store.db, userId, report, keep, append);
     append(userId, report, keep);
   };
-  // The method is replaced by name: `add` is the name of the repository's own method.
-  Reflect.set(reports, 'add', guarded);
 }
 
 /**

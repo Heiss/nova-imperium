@@ -391,8 +391,10 @@ describe('the record of a player', () => {
     answers['delete-account'] = () => ({ msg: 'Konto von Anna gelöscht.' });
     const values = { player: 'u1', reason: 'x', name: 'Anna' };
     await deleteAccountOf(values);
-    expect(calls[0]).toMatchObject({ body: values });
-    expect(Reflect.get(calls[0]!, 'url')).toBe('/api/admin/delete-account');
+    expect(calls[0]).toEqual({
+      url: '/api/admin/delete-account',
+      body: values,
+    });
     expect(toast).toHaveBeenCalledWith('Konto von Anna gelöscht.');
     expect(urls().slice(1)).toEqual(['stats']);
     expect(panels.record).toBeNull();

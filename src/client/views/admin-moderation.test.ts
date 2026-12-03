@@ -14,7 +14,7 @@ const html = () =>
   );
 
 const show = (admin: number) => {
-  Reflect.set(panels, 'tab', 'players');
+  panels.tab = 'players';
   panels.record = {
     person: { id: 'u_Anna', name: 'Anna', admin } as PlayerStats,
     detail: { days: [], suspension: null, planets: [] },
@@ -23,7 +23,7 @@ const show = (admin: number) => {
 
 afterEach(() => {
   panels.record = null;
-  Reflect.set(panels, 'tab', 'events');
+  panels.tab = 'events';
 });
 
 describe('the form „Eingriff“ (#541)', () => {
