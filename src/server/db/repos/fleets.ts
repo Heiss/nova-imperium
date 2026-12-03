@@ -1,5 +1,6 @@
 // Fleets (#117): a fleet in flight with its ships and cargo.
 import type { AccountDeletion } from '../account-deletion.ts';
+import { dueAt } from '../../../core/holding.ts';
 import { missionRules } from '../../../core/missions.ts';
 import type { Coords, Fleet } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
@@ -80,21 +81,25 @@ const extraColumns = (f: Fleet): Record<string, string | number> => ({
 const jsonOf = (list?: readonly string[]): string | null =>
   list ? JSON.stringify(list) : null;
 
+/** The stored time of the next event of a fleet, written by `save` from `dueAt` (#480, D4). */
+const DUE_COLUMN = 'due';
+
 /**
  * The due fleets in the order they happen (#556, 3; owner, 2026-12-01): by
- * the time; at the same time a return before the end of a holding before an
+ * the time, the column `due` that `save` writes from `dueAt` (#480, D4: the
+ * index `fleets_due` finds them; the rule is `dueAt` of src/core/holding.ts); at the same time a return before the end of a holding before an
  * arrival, then the earlier start, then the sequence number: the order the
  * fleets were written in: a column of its own, set by the trigger
  * `fleets_seq` on insert and kept by the upsert of `save` (owner,
  * 2026-12-01: not the rowid, which VACUUM may renumber).
  */
-const DUE_FROM = `SELECT *, CASE state WHEN 'out' THEN arr WHEN 'hold' THEN arr + hold ELSE ret END AS at
-  FROM fleets WHERE at <= ?`;
-const DUE_ORDER = `ORDER BY at, CASE state WHEN 'back' THEN 0 WHEN 'hold' THEN 1 ELSE 2 END, dep, seq, id`;
+const DUE_FROM = `SELECT * FROM fleets WHERE due <= ?`;
+const DUE_ORDER = `ORDER BY due, CASE state WHEN 'back' THEN 0 WHEN 'hold' THEN 1 ELSE 2 END, dep, seq, id`;
 const DUE = `${DUE_FROM} ${DUE_ORDER}`;
 
 class SqliteFleets implements Fleets {
   private readonly db: Db;
+  private dueColumn = false;
   constructor(db: Db) {
     this.db = db;
   }
@@ -232,17 +237,31 @@ class SqliteFleets implements Fleets {
       .run(union, id);
   }
 
+  /**
+   * Whether the table has its column `due` (#480, D4): the upgrade tests of
+   * the migrations before it still save fleets. Known once it is there.
+   */
+  private hasDue(): boolean {
+    this.dueColumn ||=
+      this.db
+        .prepare("SELECT 1 FROM pragma_table_info('fleets') WHERE name = 'due'")
+        .pluck()
+        .get() === 1;
+    return this.dueColumn;
+  }
+
   save(f: Fleet): void {
     const extra = extraColumns(f);
     const names = Object.keys(extra);
+    const withDue = this.hasDue();
     this.db
       .prepare(
         `INSERT INTO fleets (id, owner, from_planet, from_g, from_s, from_p, to_planet, to_g, to_s, to_p,
-           mission, cargo_m, cargo_c, cargo_d, dep, arr, ret, state, recalled, fuel${names.map((k) => `, ${k}`).join('')})
+           mission, cargo_m, cargo_c, cargo_d, dep, arr, ret, state, recalled, fuel${withDue ? ', due' : ''}${names.map((k) => `, ${k}`).join('')})
          VALUES (@id, @owner, @from, @from_g, @from_s, @from_p, @to, @to_g, @to_s, @to_p,
-           @mission, @cargo_m, @cargo_c, @cargo_d, @dep, @arr, @ret, @state, @recalled, @fuel${names.map((k) => `, @${k}`).join('')})
+           @mission, @cargo_m, @cargo_c, @cargo_d, @dep, @arr, @ret, @state, @recalled, @fuel${withDue ? ', @due' : ''}${names.map((k) => `, @${k}`).join('')})
          ON CONFLICT(id) DO UPDATE SET cargo_m = excluded.cargo_m, cargo_c = excluded.cargo_c,
-           cargo_d = excluded.cargo_d, ret = excluded.ret, state = excluded.state, recalled = excluded.recalled`,
+           cargo_d = excluded.cargo_d, ret = excluded.ret, state = excluded.state, recalled = excluded.recalled${withDue ? ', due = excluded.due' : ''}`,
       )
       .run({
         id: f.id,
@@ -262,6 +281,7 @@ class SqliteFleets implements Fleets {
         dep: f.dep,
         arr: f.arr,
         ret: f.ret,
+        ...(withDue && { [DUE_COLUMN]: dueAt(f) }),
         state: f.state,
         recalled: f.recalled ? 1 : 0,
         fuel: f.fuel,
