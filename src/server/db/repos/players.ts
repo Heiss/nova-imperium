@@ -137,7 +137,9 @@ class SqlitePlayers implements Players {
       .all() as Row[];
     for (const entry of stored) {
       const user = String(entry.user_id);
-      research.set(user, [...(research.get(user) ?? []), entry]);
+      const list = research.get(user) ?? [];
+      list.push(entry);
+      research.set(user, list);
     }
     return rows.flatMap(
       (entry) => this.userOf(entry, research.get(String(entry.id)) ?? []) ?? [],
