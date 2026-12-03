@@ -135,10 +135,10 @@ async function progressSinceOf(
     created_at: string;
     label?: { name: string };
   }>(github, `${base}/issues/${number}/events?per_page=100`);
-  const put = events.filter(
+  const labeled = events.filter(
     (item) => item.event === 'labeled' && item.label?.name === 'in progress',
   );
-  return put.at(-1)?.created_at ?? null;
+  return labeled.at(-1)?.created_at ?? null;
 }
 
 /** The number of the parent issue from its address, or null. */

@@ -57,7 +57,7 @@ function fake(
     [`${base}/tags?per_page=100&page=1`]: [],
     [`${base}/contents/okf/log?ref=main`]: [],
     [`${base}/git/matching-refs/heads/claude?per_page=100&page=1`]: [
-      { ref: 'refs/heads/claude/work-on-it-105' },
+      { ['ref']: 'refs/heads/claude/work-on-it-105' },
     ],
     [`${base}/git/matching-refs/heads/claude?per_page=100&page=2`]: [],
     ...Object.fromEntries(
