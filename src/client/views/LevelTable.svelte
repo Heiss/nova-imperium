@@ -38,9 +38,9 @@
         <th scope="col">Kosten</th>
         <th scope="col" class="n">{table.timeLabel}</th>
         {#each table.effects as head (head.label)}
-          <th scope="col" class="n"
-            >{head.label}{#if overview}{' '}(Δ zu heute){/if}</th
-          >
+          <th scope="col" class="n">
+            {head.label}{#if overview}{' '}(Δ zu heute){/if}
+          </th>
         {/each}
         {#if opens}<th scope="col">Schaltet frei</th>{/if}
       </tr>
@@ -53,23 +53,24 @@
           </tr>
         {/if}
         <tr class:lx-cur={row.current} class:lx-big={overview && row.big}>
-          <th scope="row"
-            >{row.level}{#if row.current}<span class="lx-me-tag">
-                · deine Stufe</span
-              >{/if}</th
-          >
+          <th scope="row">
+            {row.level}{#if row.current}<span class="lx-me-tag">
+                · deine Stufe
+              </span>{/if}
+          </th>
           <td><Cost cost={row.cost} {P} /></td>
           <td class="n">{dur(row.time)}</td>
           {#each table.effects as head, i (head.label)}
             {@const delta = overview
               ? deltaText(row.deltas[i]!, head)
               : undefined}
-            <td class="n"
-              >{effectText(row.values[i]!, head)}{#if delta}{' '}<span
+            <td class="n">
+              {effectText(row.values[i]!, head)}{#if delta}{' '}<span
                   class={better(row.deltas[i]!, head.cost) ? 'good' : 'bad'}
-                  >({delta})</span
-                >{/if}</td
-            >
+                >
+                  ({delta})
+                </span>{/if}
+            </td>
           {/each}
           {#if opens}<td>{row.unlocks?.join(', ') || '–'}</td>{/if}
         </tr>

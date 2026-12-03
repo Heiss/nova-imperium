@@ -36,23 +36,13 @@
   oninput={(e) => (panels.range = fieldsOf(e.currentTarget))}
   onsubmit={lockedSubmit(() => downloadErrorRange())}
 >
-  <label
-    >Zeitraum von
-    <input
-      type="date"
-      name="since"
-      value={panels.range.since}
-      required
-    /></label
-  >
-  <label
-    >bis <input
-      type="date"
-      name="until"
-      value={panels.range.until}
-      required
-    /></label
-  >
+  <label>
+    Zeitraum von
+    <input type="date" name="since" value={panels.range.since} required />
+  </label>
+  <label>
+    bis <input type="date" name="until" value={panels.range.until} required />
+  </label>
   <button type="submit">Herunterladen</button>
 </form>
 <p class="dim">
@@ -68,25 +58,29 @@
   }}
   onsubmit={(e) => e.preventDefault()}
 >
-  <label
-    >Art
-    <select name="kind"
-      ><option value="">Alle</option
-      >{#each kinds as [value, label] (value)}<option
+  <label>
+    Art
+    <select name="kind">
+      <option value="">
+        Alle
+      </option>{#each kinds as [value, label] (value)}<option
           {value}
-          selected={panels.errorFields.kind === value}>{label}</option
-        >{/each}</select
-    ></label
-  >
-  <label
-    >Anzahl je Seite
-    <select name="limit"
-      >{#each limits as limit (limit)}<option
+          selected={panels.errorFields.kind === value}
+        >
+          {label}
+        </option>{/each}
+    </select>
+  </label>
+  <label>
+    Anzahl je Seite
+    <select name="limit">
+      {#each limits as limit (limit)}<option
           selected={limit !== limits[0] && panels.errorFields.limit === limit}
-          >{limit}</option
-        >{/each}</select
-    ></label
-  >
+        >
+          {limit}
+        </option>{/each}
+    </select>
+  </label>
 </form>
 <p class="notice" role="status" hidden={panels.errorNotice === null}>
   {panels.errorNotice ?? ''}

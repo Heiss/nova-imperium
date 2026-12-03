@@ -40,8 +40,10 @@
     type="button"
     data-diagnostics="reference"
     data-reference={id}
-    onclick={() => filterByReference(id)}>{label}</button
+    onclick={() => filterByReference(id)}
   >
+    {label}
+  </button>
 {/snippet}
 
 {#if table.rows.length}
@@ -49,8 +51,9 @@
     <table class="mini">
       <thead>
         <tr>
-          {#each table.headers as header (header)}<th scope="col">{header}</th
-            >{/each}
+          {#each table.headers as header (header)}<th scope="col">
+              {header}
+            </th>{/each}
         </tr>
       </thead>
       <tbody>
@@ -66,8 +69,9 @@
                     data-diagnostics="player"
                     data-player={cell.id}
                     onclick={() => openAdminTab('players', cell.id)}
-                    >{cell.name}</button
                   >
+                    {cell.name}
+                  </button>
                 {:else if cell.kind === 'reference'}
                   {@render reference(cell.id, cell.id)}
                 {:else if cell.kind === 'event'}
@@ -77,9 +81,10 @@
                     ontoggle={(ev) =>
                       panels.setOpen(`event:${e.id}`, ev.currentTarget.open)}
                   >
-                    <summary onclick={(ev) => flip(ev, `event:${e.id}`)}
-                      >{e.title} {e.id}</summary
-                    >{#if e.request}<div>
+                    <summary onclick={(ev) => flip(ev, `event:${e.id}`)}>
+                      {e.title}
+                      {e.id}
+                    </summary>{#if e.request}<div>
                         Vorgang <code>{e.request}</code>
                       </div>{/if}<code>{e.raw}</code>
                     <div class="flex">
@@ -96,9 +101,9 @@
                     ontoggle={(ev) =>
                       panels.setOpen(`error:${e.id}`, ev.currentTarget.open)}
                   >
-                    <summary onclick={(ev) => flip(ev, `error:${e.id}`)}
-                      >Eintrag {e.id}</summary
-                    >
+                    <summary onclick={(ev) => flip(ev, `error:${e.id}`)}>
+                      Eintrag {e.id}
+                    </summary>
                     {#if e.request}<div>
                         Vorgang <code>{e.request}</code>
                       </div>{/if}
@@ -115,21 +120,21 @@
                       moon(event, cell.planet),
                     )}
                   >
-                    <label
-                      >Mondchance in %
+                    <label>
+                      Mondchance in %
                       <input
                         name="chance"
                         type="number"
                         min={cell.min}
                         max={cell.max}
                         required
-                      /></label
-                    ><button type="submit">Mond anlegen</button>
+                      />
+                    </label><button type="submit">Mond anlegen</button>
                   </form>
                 {:else}
-                  <button class="small red" data-act="revoke" data-id={cell.id}
-                    >Widerrufen</button
-                  >
+                  <button class="small red" data-act="revoke" data-id={cell.id}>
+                    Widerrufen
+                  </button>
                 {/if}
               </td>
             {/each}

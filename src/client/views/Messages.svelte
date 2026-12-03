@@ -15,9 +15,9 @@
 <div class="box">
   <div class="hd flex between">
     Berichte ({page.count})
-    {#if page.count}<button class="small red" data-act="delall"
-        >Alle löschen</button
-      >{/if}
+    {#if page.count}<button class="small red" data-act="delall">
+        Alle löschen
+      </button>{/if}
   </div>
   {#each page.rows as report (report.id)}
     <div
@@ -25,11 +25,10 @@
       id="rep_{report.id}"
     >
       <div class="t" data-act="toggleRep" data-id={report.id}>
-        <b>{report.title}</b><span class="dim"
-          >{report.time}
-          <span class="lnk" data-act="delrep" data-id={report.id}>löschen</span
-          ></span
-        >
+        <b>{report.title}</b><span class="dim">
+          {report.time}
+          <span class="lnk" data-act="delrep" data-id={report.id}>löschen</span>
+        </span>
       </div>
       <div class="b">
         {#if report.body.kind === 'report'}
@@ -40,9 +39,9 @@
                 />{/if}{line}{/each}
           </div>
           <p>
-            <a href={report.body.link} data-act="nav" data-v="news"
-              >Zu den Neuigkeiten</a
-            >
+            <a href={report.body.link} data-act="nav" data-v="news">
+              Zu den Neuigkeiten
+            </a>
           </p>
         {:else}
           <div>{report.body.text}</div>

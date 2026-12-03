@@ -19,7 +19,8 @@
   class={bell.on ? 'on' : ''}
   aria-current={bell.on ? 'page' : undefined}
   aria-label={label}
-  >{@html TAB_GLYPHS.bell}{#if bell.unread}<span class="badge"
-      >{bell.unread > 99 ? '99+' : bell.unread}</span
-    >{/if}</a
 >
+  {@html TAB_GLYPHS.bell}{#if bell.unread}<span class="badge">
+      {bell.unread > 99 ? '99+' : bell.unread}
+    </span>{/if}
+</a>

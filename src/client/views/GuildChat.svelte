@@ -37,6 +37,6 @@
     </form>{/if}
 {/snippet}
 
-{#if place === 'window'}{@render body()}{:else}<Box title="Chat"
-    >{@render body()}</Box
-  >{/if}
+{#if place === 'window'}{@render body()}{:else}<Box title="Chat">
+    {@render body()}
+  </Box>{/if}

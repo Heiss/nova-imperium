@@ -50,13 +50,13 @@
 </script>
 
 <div class="cost">
-  {#each parts as x (x.key)}<span
-      ><img
+  {#each parts as x (x.key)}<span>
+      <img
         class="ri"
         src={resourceIconURL(x.key)}
         alt={x.name}
         width="20"
         height="20"
-      /><b class={x.have >= x.amount ? '' : 'bad'}>{fmt(x.amount)}</b></span
-    >{/each}
+      /><b class={x.have >= x.amount ? '' : 'bad'}>{fmt(x.amount)}</b>
+    </span>{/each}
 </div>
