@@ -65,7 +65,7 @@ describe('the references of the scripts to each other', () => {
       ),
     ).toBe(`import("./assets/LevelOverview.${id}.js")`);
     // A script of assets/ names one beside it without the folder (the bug of
-    // D1: the page of a lazy view failed with a 404 on `./LevelTable-Dd3Ee4Ff.js`).
+    // D1: the page of a lazy view failed with a 404 on the old name of the neighbour).
     expect(
       renameReferences(
         'import("./LevelTable-Dd3Ee4Ff.js")',
