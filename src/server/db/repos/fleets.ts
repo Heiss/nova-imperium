@@ -1,5 +1,6 @@
 // Fleets (#117): a fleet in flight with its ships and cargo.
 import type { AccountDeletion } from '../account-deletion.ts';
+import { dueAt } from '../../../core/holding.ts';
 import { missionRules } from '../../../core/missions.ts';
 import type { Coords, Fleet } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
@@ -22,6 +23,15 @@ export interface Fleets {
   due(now: number): Fleet[];
   /** The first of `due` but the fleets of `skip`, or null when none is due (#556, 2). */
   nextDue(now: number, skip: readonly string[]): Fleet | null;
+  /** `due` but the fleets of `skip`: the list the tick works through (#480). */
+  dueExcept(time: number, skip: readonly string[]): Fleet[];
+  /**
+   * When the earliest of the fleets saved since the last call is due (its
+   * `dueAt`), and forgets them; `Infinity` when none was saved. The tick
+   * asks it after a run to see whether the run wrote an event that has to
+   * run before the rest of its list (#480).
+   */
+  takeWrittenDue(): number;
   /** The fleets flying to a place or holding there (#55), by departure. */
   at(place: string): Fleet[];
   /**
@@ -91,7 +101,6 @@ const jsonOf = (list?: readonly string[]): string | null =>
 const DUE_FROM = `SELECT *, CASE state WHEN 'out' THEN arr WHEN 'hold' THEN arr + hold ELSE ret END AS at
   FROM fleets WHERE at <= ?`;
 const DUE_ORDER = `ORDER BY at, CASE state WHEN 'back' THEN 0 WHEN 'hold' THEN 1 ELSE 2 END, dep, seq, id`;
-const DUE = `${DUE_FROM} ${DUE_ORDER}`;
 
 class SqliteFleets implements Fleets {
   private readonly db: Db;
@@ -169,8 +178,25 @@ class SqliteFleets implements Fleets {
   }
 
   due(now: number): Fleet[] {
-    const rows = this.db.prepare(DUE).all(now) as Row[];
-    return rows.map((r) => this.fleetOf(r)!);
+    return this.dueExcept(now, []);
+  }
+
+  /** The earliest due time of a fleet saved since the last `takeWrittenDue`. */
+  private writtenDue = Infinity;
+
+  takeWrittenDue(): number {
+    const written = this.writtenDue;
+    this.writtenDue = Infinity;
+    return written;
+  }
+
+  dueExcept(time: number, skip: readonly string[]): Fleet[] {
+    const rows = this.db
+      .prepare(
+        `${DUE_FROM} AND id NOT IN (SELECT value FROM json_each(?)) ${DUE_ORDER}`,
+      )
+      .all(time, JSON.stringify(skip)) as Row[];
+    return rows.flatMap((found) => this.fleetOf(found) ?? []);
   }
 
   nextDue(now: number, skip: readonly string[]): Fleet | null {
@@ -233,6 +259,7 @@ class SqliteFleets implements Fleets {
   }
 
   save(f: Fleet): void {
+    this.writtenDue = Math.min(this.writtenDue, dueAt(f));
     const extra = extraColumns(f);
     const names = Object.keys(extra);
     this.db

@@ -45,6 +45,11 @@ export interface Unions {
   save(u: Union): void;
   /** The unions whose planned start is at or before `now`, the earliest first (#478). */
   dueStarts(now: number): Union[];
+  /**
+   * The earliest planned start of a union saved since the last call, and
+   * forgets them; `Infinity` when none was saved (#480, the tick).
+   */
+  takeWrittenStart(): number;
   /** The planned starts from the planet `planet`, of every union (#478). */
   startsFrom(planet: string): Union[];
   /** The IDs of the unions `uid` leads, by arrival. */
@@ -89,7 +94,17 @@ class SqliteUnions implements Unions {
     return row ? unionOf(row) : null;
   }
 
+  /** The earliest planned start of a union saved since the last `takeWrittenStart`. */
+  private writtenStart = Infinity;
+
+  takeWrittenStart(): number {
+    const written = this.writtenStart;
+    this.writtenStart = Infinity;
+    return written;
+  }
+
   save(u: Union): void {
+    if (u.start) this.writtenStart = Math.min(this.writtenStart, u.start.at);
     this.db
       .prepare(
         `INSERT INTO attack_unions (id, leader, lead, target, to_g, to_s, to_p, arr,

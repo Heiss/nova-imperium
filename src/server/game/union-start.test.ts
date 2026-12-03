@@ -15,10 +15,11 @@ import {
   addPlanet,
   addUser,
   queuedPushes,
+  setClock,
   subscribePush,
   testCtx,
 } from '../test-helpers.ts';
-import { tick } from './arrival.ts';
+import { tick, tickOneByOne } from './arrival.ts';
 import { runAction } from './dispatch.ts';
 import { pickedShips, send } from './fleet-actions.ts';
 import { stateFor } from './state.ts';
@@ -336,6 +337,47 @@ describe('night protection for attack unions', () => {
 });
 
 describe('the start of a planned fleet (#478)', () => {
+  it('runs the planned start after the fleets of its own second and before the later ones, as the loop that asks one by one (#556, 3; #480)', () => {
+    const orders: string[][] = [];
+    const worlds = [setup(), setup()];
+    for (const context of worlds) {
+      const { id, start } = planned(context);
+      const bert = bertJoins(context, id);
+      for (const [name, moved] of [
+        ['early', start - 1000],
+        ['same', start],
+        ['late', start + 1000],
+      ] as const)
+        context.fleets.save({
+          ...bert,
+          id: name,
+          arr: moved,
+          ret: moved + HOUR,
+          union: undefined,
+        });
+      setClock(context, start + 5000);
+      // The order the events take their rows in: each one reads its own first.
+      const order: string[] = [];
+      const fleets = context.fleets.get.bind(context.fleets);
+      vi.spyOn(context.fleets, 'get').mockImplementation((found) => {
+        if (['early', 'same', 'late'].includes(found)) order.push(found);
+        return fleets(found);
+      });
+      const unions = context.unions.get.bind(context.unions);
+      vi.spyOn(context.unions, 'get').mockImplementation((found) => {
+        if (found === id) order.push('start');
+        return unions(found);
+      });
+      orders.push(order);
+    }
+    const [reference, listed] = worlds as [TestCtx, TestCtx];
+    expect(tick(listed)).toBe(tickOneByOne(reference));
+    const [first, second] = orders as [string[], string[]];
+    expect(second).toEqual(first);
+    // The fleets of the second of the start come before it, the later ones after it.
+    expect([...new Set(second)]).toEqual(['early', 'same', 'start', 'late']);
+  });
+
   it('starts by itself at its time with the planned ships, pays the fuel then and arrives at X with the union', () => {
     const ctx = setup();
     const { id, arr, start } = planned(ctx);

@@ -165,7 +165,8 @@ function runFleet(
   try {
     ctx.tx(() => {
       const live = ctx.fleets.get(f.id);
-      if (!live || dueAt(live) > now) {
+      // Still due, and still the step that was listed: a batch may be behind.
+      if (!live || dueAt(live) > now || stepOf(live) !== stepOf(f)) {
         run = 'skipped';
         return;
       }
@@ -213,6 +214,32 @@ interface Stuck {
   starts: Set<string>;
 }
 
+/** The event of a due fleet. */
+const fleetEvent = (
+  context: Ctx,
+  fleet: Fleet,
+  time: number,
+  logger: (message: string, error: unknown) => void,
+): DueEvent => ({
+  key: `fleet ${stepOf(fleet)}`,
+  id: fleet.id,
+  start: false,
+  run: () => runFleet(context, fleet, time, logger),
+});
+
+/** The event of a due planned start of a union. */
+const startEvent = (
+  context: Ctx,
+  union: string,
+  time: number,
+  logger: (message: string, error: unknown) => void,
+): DueEvent => ({
+  key: `union ${union} start`,
+  id: union,
+  start: true,
+  run: () => runStart(context, union, time, logger),
+});
+
 /** The earliest due event but the stuck ones; a planned start after the fleets of the same second (#556, 3). */
 function nextEvent(
   ctx: Ctx,
@@ -223,19 +250,8 @@ function nextEvent(
   const f = ctx.fleets.nextDue(now, stuck.fleets);
   const start = ctx.unions.dueStarts(now).find((u) => !stuck.starts.has(u.id));
   if (start && (!f || start.start!.at < dueAt(f)))
-    return {
-      key: `union ${start.id} start`,
-      id: start.id,
-      start: true,
-      run: () => runStart(ctx, start.id, now, log),
-    };
-  if (!f) return null;
-  return {
-    key: `fleet ${stepOf(f)}`,
-    id: f.id,
-    start: false,
-    run: () => runFleet(ctx, f, now, log),
-  };
+    return startEvent(ctx, start.id, now, log);
+  return f ? fleetEvent(ctx, f, now, log) : null;
 }
 
 /**
@@ -260,43 +276,163 @@ function passOver(
   );
 }
 
+/** The events due now, in the order they run, without the stuck ones. */
+type Fetch = (
+  context: Ctx,
+  time: number,
+  logger: (message: string, error: unknown) => void,
+  stuck: Stuck,
+) => DueEvent[];
+
+/**
+ * Runs the due events of a tick as `fetch` lists them, each in its own
+ * transaction, and answers the number that ran. The list is fetched again when
+ * an event ended without running (the list was behind), when a run wrote an
+ * event that is due now (a return at once, a planned start: it runs at its
+ * place in time), and when the list is done, for what became due meanwhile
+ * (#480; owner, 2026-12-03). An event that ran and is due again unchanged is
+ * passed over for the rest of the tick and kept, and the admin gets an alarm in
+ * the error log, once (owner, 2026-12-01).
+ */
+function drain(
+  context: Ctx,
+  logger: (message: string, error: unknown) => void,
+  fetch: Fetch,
+): number {
+  const time = context.now();
+  const seen = new Map<string, Run>();
+  const stuck: Stuck = { fleets: [], starts: new Set() };
+  let done = 0;
+  for (;;) {
+    const list = fetch(context, time, logger, stuck);
+    if (list.length === 0) return done;
+    // What was saved before the list was fetched is in it.
+    context.fleets.takeWrittenDue();
+    context.unions.takeWrittenStart();
+    const worked = workThrough(context, list, time, logger, seen, stuck);
+    done += worked.counted;
+    if (worked.then === 'stop') return done;
+  }
+}
+
+/** Works through the list until it ends, is behind (`again`) or the tick has to stop. */
+function workThrough(
+  context: Ctx,
+  list: readonly DueEvent[],
+  time: number,
+  logger: (message: string, error: unknown) => void,
+  seen: Map<string, Run>,
+  stuck: Stuck,
+): { counted: number; then: 'on' | 'again' | 'stop' } {
+  let counted = 0;
+  for (const event of list) {
+    const step = runListed(context, event, time, logger, seen, stuck);
+    if (step.ended) counted++;
+    if (step.then !== 'on') return { counted, then: step.then };
+  }
+  return { counted, then: 'on' };
+}
+
+/** What a tick does after an event of its list: go on, fetch the list again or stop. */
+interface Step {
+  ended: boolean;
+  then: 'on' | 'again' | 'stop';
+}
+
+/** One event of the list: skipped as stuck, or run, and what that asks of the list. */
+function runListed(
+  context: Ctx,
+  event: DueEvent,
+  time: number,
+  logger: (message: string, error: unknown) => void,
+  seen: Map<string, Run>,
+  stuck: Stuck,
+): Step {
+  const before = seen.get(event.key);
+  // Listed again after it was no longer due: the list is behind, stop.
+  if (before === 'skipped') return { ended: false, then: 'stop' };
+  if (before === 'ran') {
+    passOver(event, stuck, logger);
+    return { ended: false, then: 'on' };
+  }
+  const outcome = event.run();
+  if (outcome === 'busy') return { ended: false, then: 'stop' };
+  seen.set(event.key, outcome);
+  const written = Math.min(
+    context.fleets.takeWrittenDue(),
+    context.unions.takeWrittenStart(),
+  );
+  // Skipped, or an event that is due now was written: the list is behind.
+  return {
+    ended: outcome === 'ran',
+    then: outcome === 'skipped' || written <= time ? 'again' : 'on',
+  };
+}
+
+/** The earliest due event alone: a list of one, so the loop asks again after each (#556, 2). */
+const oneByOne: Fetch = (context, time, logger, stuck) => {
+  const event = nextEvent(context, time, logger, stuck);
+  return event ? [event] : [];
+};
+
+/**
+ * The due events as a list, in the order `nextEvent` gives them one by one:
+ * the fleets by their time and rank, a planned start before the fleets of a
+ * later second and after those of the same one (#556, 3), without the stuck
+ * ones.
+ */
+const dueList: Fetch = (context, time, logger, stuck) => {
+  const fleets = context.fleets.dueExcept(time, stuck.fleets);
+  const starts = context.unions
+    .dueStarts(time)
+    .filter((union) => !stuck.starts.has(union.id));
+  const list: DueEvent[] = [];
+  let next = 0;
+  for (const start of starts) {
+    const begins = start.start?.at ?? Infinity;
+    for (
+      let head = fleets[next];
+      head && dueAt(head) <= begins;
+      head = fleets[++next]
+    )
+      list.push(fleetEvent(context, head, time, logger));
+    list.push(startEvent(context, start.id, time, logger));
+  }
+  for (let head = fleets[next]; head; head = fleets[++next])
+    list.push(fleetEvent(context, head, time, logger));
+  return list;
+};
+
 /**
  * Processes everything due by now in time order, one event at a time: after
  * each, the earliest due event is read again, so an event that one creates
  * (a return started by an arrival) runs in this tick at its place in time
  * (#556, 2). The planned starts of attack unions (#478) go in the order of
  * time with the fleets, after the fleets of the same second (#556, 3). A
- * broken fleet is logged and removed. An event that ran and is due again
- * unchanged is passed over for the rest of this tick and kept, and the admin
- * gets an alarm in the error log, once (owner, 2026-12-01). Answers the
- * number of events that ran.
+ * broken fleet is logged and removed. Answers the number of events that ran.
+ *
+ * This is the loop that asks for the earliest event again after each one.
+ * `tick` works through a list and gives the same events in the same order;
+ * this one stays as the reference its test compares with (#480).
+ */
+export function tickOneByOne(
+  ctx: Ctx,
+  log: (msg: string, e: unknown) => void = console.error,
+): number {
+  return drain(ctx, log, oneByOne);
+}
+
+/**
+ * Processes everything due by now in time order, like `tickOneByOne`, from a
+ * list of the due events fetched in one query: each event runs in its own
+ * transaction that checks again that it is still due and unchanged
+ * (#480; owner, 2026-12-03). Answers the number of events that ran.
  */
 export function tick(
   ctx: Ctx,
   log: (msg: string, e: unknown) => void = console.error,
 ): number {
-  const now = ctx.now();
-  const seen = new Map<string, Run>();
-  const stuck: Stuck = { fleets: [], starts: new Set() };
-  let done = 0;
-  for (
-    let e = nextEvent(ctx, now, log, stuck);
-    e;
-    e = nextEvent(ctx, now, log, stuck)
-  ) {
-    const before = seen.get(e.key);
-    // Listed again after it was no longer due: the list is behind, stop.
-    if (before === 'skipped') return done;
-    if (before === 'ran') {
-      passOver(e, stuck, log);
-      continue;
-    }
-    const run = e.run();
-    if (run === 'busy') return done;
-    seen.set(e.key, run);
-    if (run === 'ran') done++;
-  }
-  return done;
+  return drain(ctx, log, dueList);
 }
 
 /**

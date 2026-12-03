@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { settle } from '../../core/settle.ts';
 import type { Fleet } from '../../core/types.ts';
 import {
@@ -16,6 +16,7 @@ import {
   rebuild,
   spyScore,
   tick,
+  tickOneByOne,
 } from './arrival.ts';
 import { causePending } from './journal.ts';
 
@@ -510,4 +511,112 @@ describe('tick', () => {
     expect(ctx.reports.ofPlayer('u_Anna')).toEqual([]);
     expect(ctx.fleets.get('f1')).not.toBeNull();
   });
+});
+
+// The tick fetches the due events in one query and works through the list
+// (#480, the addition of the owner of 2026-12-03 to D4): the earliest due event
+// was asked again for every event, a scan of the table of the fleets each time.
+// The conditions: the same events in the same order as the loop that asks one by
+// one (`tickOneByOne`, the reference), the list fetched again when a run writes
+// an event that is due, and one transaction per event.
+describe('tick from a list of the due events (#480)', () => {
+  /** A sequence of numbers by its seed, the same every time. */
+  const sequence = (seed: number): (() => number) => {
+    let state = seed;
+    return () =>
+      (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648;
+  };
+
+  /**
+   * Anna and Bert, and `count` fleets of Anna on their way to Bert or coming
+   * back, due before now and a little after: the returns of some of them are
+   * due at once, between the others, or later.
+   */
+  function crowded(seed: number, count: number) {
+    const world = setup();
+    const random = sequence(seed);
+    for (let index = 0; index < count; index++) {
+      const arrival =
+        world.ctx.now() - 600_000 + Math.floor(random() * 650_000);
+      const kind = random();
+      fleet(world.ctx, {
+        id: `f${index}`,
+        mission: kind < 0.8 ? 'transport' : 'attack',
+        cargo: { m: 10, c: 5, d: 1 },
+        dep: arrival - 120_000,
+        arr: arrival - (index % 5) * 1000,
+        ret: arrival + Math.floor(random() * 700_000),
+        state: kind < 0.15 ? 'back' : 'out',
+      });
+    }
+    return world;
+  }
+
+  /** What a tick leaves: the places, the fleets, the reports and the events of the journal, in order. */
+  const left = (world: ReturnType<typeof setup>): string =>
+    JSON.stringify({
+      planets: world.ctx.planets.all(),
+      fleets: world.ctx.fleets.all(),
+      anna: world.ctx.reports.ofPlayer('u_Anna'),
+      bert: world.ctx.reports.ofPlayer('u_Bert'),
+      events: world.ctx.db
+        .prepare('SELECT * FROM round_events ORDER BY id')
+        .all(),
+    });
+
+  it('runs the same events in the same order as the loop that asks one by one', () => {
+    const counts: number[] = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const reference = crowded(seed, 60);
+      const listed = crowded(seed, 60);
+      const ended = tickOneByOne(reference.ctx);
+      expect([seed, tick(listed.ctx)]).toEqual([seed, ended]);
+      expect([seed, left(listed)]).toEqual([seed, left(reference)]);
+      counts.push(ended);
+    }
+    // The worlds run something, and returns that are due at once among them.
+    expect(Math.min(...counts)).toBeGreaterThan(20);
+  }, 60_000);
+
+  it('fetches the list again when a run writes an event that is due, and not for one that is not', () => {
+    const reference = setup();
+    const listed = setup();
+    for (const world of [reference, listed])
+      for (const [id, arrival, back] of [
+        ['early', -1000, -500],
+        ['middle', -800, 5_000],
+        ['late', -100, 9_000],
+      ] as const)
+        fleet(world.ctx, {
+          id,
+          mission: 'transport',
+          dep: world.ctx.now() + arrival - 60_000,
+          arr: world.ctx.now() + arrival,
+          ret: world.ctx.now() + back,
+        });
+    const asked = vi.spyOn(listed.ctx.fleets, 'dueExcept');
+    expect(tick(listed.ctx)).toBe(tickOneByOne(reference.ctx));
+    expect(left(listed)).toBe(left(reference));
+    // The first list, the list after the return of "early" that was due at
+    // once, and the list that found nothing more: not one for each event.
+    expect(asked.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(asked.mock.calls.length).toBeLessThanOrEqual(4);
+  });
+
+  it('asks the table of the fleets for the due events a few times for 1000 arrivals, not once for each', () => {
+    const world = setup();
+    for (let index = 0; index < 1000; index++)
+      fleet(world.ctx, {
+        id: `g${index}`,
+        mission: 'transport',
+        dep: world.ctx.now() - 120_000,
+        arr: world.ctx.now() - 60_000 + index,
+        ret: world.ctx.now() + 600_000,
+      });
+    const asked = vi.spyOn(world.ctx.fleets, 'dueExcept');
+    const alone = vi.spyOn(world.ctx.fleets, 'nextDue');
+    expect(tick(world.ctx)).toBe(1000);
+    expect(alone).not.toHaveBeenCalled();
+    expect(asked.mock.calls.length).toBeLessThan(10);
+  }, 60_000);
 });
