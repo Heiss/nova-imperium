@@ -17,7 +17,7 @@ const NEW_VERSION = 'Eine neue Version ist da.';
 const RELOAD_NOW = 'Jetzt neu laden';
 
 /** Loads the page again, with the forms and drafts the player typed (logic/reload-keep.ts). */
-function reloadKeeping(): void {
+export function reloadKeeping(): void {
   keep(tabStore(), { forms: snapshotForms(), drafts: drafts.snapshot() });
   location.reload();
 }
