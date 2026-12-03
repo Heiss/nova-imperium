@@ -9,10 +9,11 @@ import type { Statement } from 'better-sqlite3';
 import type { Db } from '../database.ts';
 
 /**
- * Most texts that are kept. Almost all statements are fixed text; a list in
- * `IN (?, ?, …)` makes a text for each length, and a database that sees many
- * of them must not grow without bound. Beyond the limit a statement is
- * compiled for the call, as before.
+ * Most texts that are kept. All statements of the repositories are of fixed
+ * text or of a few fixed ones (the `IN (?, ?, …)` list of `rounds.ts` has the
+ * length of `EVENT_KIND`), so the limit is only a guard: a text built per
+ * input must not make the cache grow without bound. Beyond the limit a
+ * statement is compiled for the call, as before.
  */
 const MAX_KEPT = 2000;
 
