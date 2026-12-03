@@ -107,6 +107,14 @@ comment.
   read never writes; an indexed column `due` for fleets; the settings cached
   per database and dropped on `PRAGMA data_version`; the SQL of the state
   and action paths moved into repositories; target `main`.
+  First slice built (D1, 2026-12-03, [V]): the repositories get a view of the
+  connection whose `prepare` keeps each statement by its text for the life of
+  the database (`src/server/db/repos/kept-statements.ts`, wired in
+  `assembleRepositories`), instead of an edit of the 270 call sites; a
+  statement is compiled on its first use, not in `make`. Prepares of one
+  `stateFor` 1,096 → 7 (the 7 are SQL outside the repositories, D7), the
+  statements run unchanged (1,095), `stateFor` with a shown system 21–25 ms →
+  9–10 ms (same machine), the arrivals test of #684 20 s → 14 s.
 * **#481** The registries first: password, vacation and audit as entries of
   each action, the consequences of a mission with the mission, a guard;
   then the SQL by area; `http/app.ts` split by route group; the pure battle
