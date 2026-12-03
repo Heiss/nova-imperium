@@ -84,6 +84,17 @@ the server's security depending on the client.
   `dist/build-id`, which `src/server/main.ts` reads
   (`src/server/http/build.ts`). A server without that file (the unit tests,
   a server without a built client) checks nothing.
+* **[E]** The build id is the suffix of the names of the scripts (#482 D1; owner,
+  2026-12-03): `app.<id>.js` and `assets/<Name>.<id>.js`, the 16 hex digits of
+  the id, set by `vite.config.ts` after the hash is made (the scripts name each
+  other, so every script of a build gets the suffix: a chunk that names
+  `../app.<id>.js` is another file when the entry is another). `index.html`
+  names the entry; `scripts/budgets.ts` keeps the sizes by the name without the
+  id. **[V]** The server sends such a script with `Cache-Control: public,
+  max-age=31536000, immutable`; every other file found (the page, `style.css`,
+  the fonts, the worker of Web Push) with `no-cache` and an ETag, and answers
+  304 to a request that has it (`cachedStatic` of `src/server/http/static.ts`).
+  `style.css`, the fonts and the worker keep their names for now.
 * **[E]** On that 409 the page loads again by itself and keeps what was
   typed: the forms (`formState`, now under a name) and the drafts go into
   the storage of the tab and are put back as their modules start

@@ -1,4 +1,5 @@
 // Static files of the client from the built folder (dist/public).
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -40,6 +41,56 @@ export interface StaticFile {
   status: number;
   type: string;
   body: Buffer | string;
+}
+
+/**
+ * A script of the build that carries the build id in its name
+ * (`/app.<id>.js`, `/assets/<Name>.<id>.js`, scripts of vite.config.ts): the
+ * same name is the same bytes for ever.
+ */
+export const IMMUTABLE = /^\/(?:app|assets\/[\w-]+)\.[0-9a-f]{16}\.js$/;
+
+/** The year a script of a build may be kept (#482 D1; owner, 2026-12-03). */
+const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
+
+/** The ETag of a body: a strong one, its SHA-256 (the first 27 characters of base64url). */
+const etagOf = (body: Buffer | string): string =>
+  `"${createHash('sha256').update(body).digest('base64url').slice(0, 27)}"`;
+
+/** Whether an `If-None-Match` names the ETag (a list, weak validators, `*`). */
+function matches(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  return header
+    .split(',')
+    .map((part) => part.trim().replace(/^W\//, ''))
+    .some((part) => part === '*' || part === etag);
+}
+
+export interface CachedFile extends StaticFile {
+  headers: Record<string, string>;
+}
+
+/**
+ * A static file with its caching (#482 D1; owner, 2026-12-03): a script that
+ * has the build id in its name is `immutable`; any other file found (the
+ * page, the style, the fonts, the worker of Web Push) is `no-cache` with an
+ * ETag, and a request that has that ETag gets 304 without the body. What is
+ * not found has no ETag.
+ */
+export function cachedStatic(
+  file: StaticFile,
+  urlPath: string,
+  ifNoneMatch: string | undefined,
+): CachedFile {
+  if (file.status !== 200)
+    return { ...file, headers: { 'cache-control': 'no-cache' } };
+  if (IMMUTABLE.test(urlPath))
+    return { ...file, headers: { 'cache-control': IMMUTABLE_CACHE } };
+  const etag = etagOf(file.body);
+  const headers = { 'cache-control': 'no-cache', etag };
+  return matches(ifNoneMatch, etag)
+    ? { status: 304, type: file.type, body: '', headers }
+    : { ...file, headers };
 }
 
 export async function loadStatic(

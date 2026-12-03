@@ -203,6 +203,7 @@
         "src/**/*round*",
         "src/**/*security*",
         "src/**/*session*",
+        "src/**/*static-cache*",
         "src/**/*survey*",
         "src/**/*totp*",
         "src/**/*vacation*"
@@ -211,6 +212,7 @@
         "e2e/accounts.spec.ts",
         "e2e/action-key.spec.ts",
         "e2e/bot-brake.spec.ts",
+        "e2e/build-names.spec.ts",
         "e2e/daily-reward.spec.ts",
         "e2e/endzeit.spec.ts",
         "e2e/mail-accounts.spec.ts",

@@ -122,7 +122,7 @@ comment.
   then the SQL by area; `http/app.ts` split by route group; the pure battle
   steps to `core/`; the wrappers of `Store` to `src/test`
   ([Repositories and the Store](/architecture/patterns/08-store.md)).
-* **#482** Hashed names with `immutable`, `index.html` with ETag, an offline
+* **#482** (D1 built 2026-12-03, [V]: the scripts `app.<id>.js` and `assets/<Name>.<id>.js`, immutable; the page and the other files with an ETag and 304) Hashed names with `immutable`, `index.html` with ETag, an offline
   app shell in a service worker; timeouts 8 s (poll) and 15 s (action); up
   to 3 repetitions of a lost action with the key of #450 after 2, 5 and
   10 s, 8 s each, stopped once the server is known unreachable (then O27 of

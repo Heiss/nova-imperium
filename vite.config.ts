@@ -22,26 +22,68 @@ export function buildIdOf(files: [string, string][], sdk: string): string {
   return `nova-build-${hash.digest('hex').slice(0, 16)}`;
 }
 
-/** Hashes the bundle, puts the id into it and writes dist/build-id. */
-const buildId = (): Plugin => ({
-  name: 'nova-build-id',
-  apply: 'build',
-  generateBundle(_options, bundle) {
-    const files = Object.values(bundle).map((file): [string, string] => [
-      file.fileName,
-      file.type === 'chunk' ? file.code : String(file.source),
-    ]);
-    const id = buildIdOf(
-      files,
-      existsSync(SDK) ? readFileSync(SDK, 'utf8') : '',
-    );
-    for (const file of Object.values(bundle))
-      if (file.type === 'chunk')
-        file.code = file.code.replaceAll(PLACEHOLDER, id);
-    mkdirSync('dist', { recursive: true });
-    writeFileSync('dist/build-id', `${id}\n`);
-  },
-});
+/** The part of an id in the names of the files: the hex digits, without the prefix. */
+const suffixOf = (id: string): string => id.slice('nova-build-'.length);
+
+/**
+ * The name of a chunk with the build id as its suffix (#482 D1; owner,
+ * 2026-12-03): `app.js` becomes `app.<id>.js`, `assets/LevelTable-<hash>.js`
+ * becomes `assets/LevelTable.<id>.js`. Every script of a build carries the
+ * id, so a name is never the name of another build's content and the server
+ * may serve them `immutable`.
+ */
+export function withBuildId(fileName: string, id: string): string {
+  return fileName.replace(/(-[\w-]{8})?\.js$/, `.${suffixOf(id)}.js`);
+}
+
+/** The file of the entry in index.html, and the page itself in the built folder. */
+const PAGE = 'dist/public/index.html';
+
+/**
+ * Hashes the bundle, puts the id into it, names every script after it and
+ * writes dist/build-id; index.html names the script of the entry.
+ */
+const buildId = (): Plugin => {
+  let names = new Map<string, string>();
+  return {
+    name: 'nova-build-id',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const files = Object.values(bundle).map((file): [string, string] => [
+        file.fileName,
+        file.type === 'chunk' ? file.code : String(file.source),
+      ]);
+      const id = buildIdOf(
+        files,
+        existsSync(SDK) ? readFileSync(SDK, 'utf8') : '',
+      );
+      names = new Map(
+        Object.values(bundle)
+          .filter((file) => file.type === 'chunk')
+          .map((file) => [file.fileName, withBuildId(file.fileName, id)]),
+      );
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'chunk') continue;
+        let code = file.code.replaceAll(PLACEHOLDER, id);
+        // The scripts name each other relative to their folders: `./app.js`,
+        // `../app.js`, `./assets/X-hash.js`.
+        for (const [before, after] of names)
+          code = code.replaceAll(`/${before}`, `/${after}`);
+        file.code = code;
+      }
+      for (const file of Object.values(bundle))
+        if (file.type === 'chunk') file.fileName = names.get(file.fileName)!;
+      mkdirSync('dist', { recursive: true });
+      writeFileSync('dist/build-id', `${id}\n`);
+    },
+    writeBundle() {
+      const entry = names.get('app.js');
+      if (!entry || !existsSync(PAGE)) return;
+      const page = readFileSync(PAGE, 'utf8');
+      writeFileSync(PAGE, page.replaceAll('/app.js', `/${entry}`));
+    },
+  };
+};
 
 export default defineConfig({
   plugins: [svelte(), buildId()],

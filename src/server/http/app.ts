@@ -44,7 +44,7 @@ import { SECURITY_HEADERS } from './security.ts';
 import { adminRoutes } from './admin.ts';
 import { CSP_REPORT_ROUTE, errorRoutes } from './errors.ts';
 import { playtimeRoutes } from './playtime.ts';
-import { loadStatic } from './static.ts';
+import { cachedStatic, loadStatic } from './static.ts';
 import { hasAuthenticator } from '../authenticator.ts';
 import { authenticatorRoutes } from './authenticator.ts';
 import { beginAppLogin, beginLogin, loginCodeRoutes } from './login-code.ts';
@@ -768,10 +768,12 @@ function requestHandler(
       }
       if (req.method !== 'GET' && req.method !== 'HEAD')
         return json(res, 405, { error: 'Nicht erlaubt.' });
-      const file = await loadStatic(d.publicDir, path);
-      send(res, file.status, file.type, file.body, {
-        'cache-control': 'no-cache',
-      });
+      const file = cachedStatic(
+        await loadStatic(d.publicDir, path),
+        path,
+        req.headers['if-none-match'],
+      );
+      send(res, file.status, file.type, file.body, file.headers);
     } catch (e) {
       fault(d, req, res, e, { requestId, path });
     }

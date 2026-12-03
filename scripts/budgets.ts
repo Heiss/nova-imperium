@@ -63,7 +63,7 @@ export interface Budgets {
 
 /** The name of a file of the build without the hash of a chunk. */
 export const chunkName = (file: string): string =>
-  file.replace(/-[\w-]{8}(?=\.(?:js|css)$)/, '');
+  file.replace(/(?:-[\w-]{8}|\.[0-9a-f]{16})(?=\.(?:js|css)$)/, '');
 
 function filesOf(dir: string, under = ''): string[] {
   return readdirSync(path.join(dir, under), { withFileTypes: true }).flatMap(
