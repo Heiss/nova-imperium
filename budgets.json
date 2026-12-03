@@ -18,6 +18,10 @@
     "ms": 20,
     "heavyMs": 30
   },
+  "image": {
+    "fullBytes": 58944095,
+    "updateBytes": 3629256
+  },
   "bundle": {
     "app.js": 185994,
     "assets/LevelOverview.js": 688,

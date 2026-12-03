@@ -105,6 +105,7 @@
     "src/test/hidden-characters.test.ts",
     "src/test/hotfix-back.test.ts",
     "src/test/html-sinks.test.ts",
+    "src/test/image-layers.test.ts",
     "src/test/image-no-tests.test.ts",
     "src/test/image-pins.test.ts",
     "src/test/jsdoc-blocks.test.ts",

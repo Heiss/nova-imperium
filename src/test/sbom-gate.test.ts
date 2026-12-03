@@ -32,7 +32,7 @@ describe('the sbom stage of the Dockerfile', () => {
     // One list of libraries feeds the copy and the owner records.
     expect(files).toContain('sort -u > /tmp/libs.txt');
     expect(files).toContain(
-      'cp --parents -L "$lib" /out; done < /tmp/libs.txt',
+      'cp --parents -L "$lib" /out/libs; done < /tmp/libs.txt',
     );
     expect(files).toContain('sh /os-owners.sh /tmp/libs.txt /sbom');
   });
@@ -49,7 +49,8 @@ describe('the sbom stage of the Dockerfile', () => {
     expect(app).not.toContain('sbom');
     expect(app).not.toContain('os-owners');
     // The copies into the image still come from /out, not from /sbom.
-    expect(app).toContain('COPY --from=node-files /out/ /');
+    expect(app).toContain('COPY --from=node-files /out/node/ /');
+    expect(app).toContain('COPY --from=node-files /out/libs/ /');
   });
 });
 
