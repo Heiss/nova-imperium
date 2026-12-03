@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "vitest",
   "plugins": ["@stryker-mutator/vitest-runner"],
-  "vitest": { "configFile": "vitest.config.ts" },
+  "vitest": { "configFile": "vitest.stryker.config.ts" },
   "mutate": [
     "src/core/**/*.ts",
     "src/features/**/*.ts",
@@ -28,6 +28,7 @@
     "!src/core/state.gen.ts",
     "!src/server/features.gen.ts",
     "!src/server/round-reset.gen.ts",
+    "!src/server/account-deletion.gen.ts",
     "!src/server/db/repos/repositories.gen.ts",
     "!src/client/views/views.gen.ts",
     "!src/client/views/options/boxes.gen.ts",

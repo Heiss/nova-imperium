@@ -3,7 +3,9 @@
 // Before a migration of an existing database file, a copy with the old schema
 // version is kept next to it (`nova.sqlite.v8.bak`), the newest three stay.
 // The copy is checked before the migration runs; without a good copy the
-// server does not start and the database stays as it is (fail closed).
+// server does not start and the database stays as it is (fail closed). The
+// write lock is taken before the decision and the copy and held until the
+// migration is done (#677).
 import { readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -219,20 +221,27 @@ function backup(
   return target;
 }
 
-function migrateWithBackup(
-  db: Db,
+/**
+ * Decides, copies, checks and migrates one database while it holds the write
+ * lock (`lock` is the connection that holds it, or `db` itself for a database
+ * in memory). Nothing else can commit between these steps, so what is decided
+ * is what is copied and what is checked (#677).
+ */
+function decideAndMigrate(
+  source: Db,
+  lock: Db,
   file: string,
   migrations: readonly Migration[],
   verify: VerifyBackup,
 ): void {
-  const from = schemaVersion(db);
+  const from = schemaVersion(source);
   // Refuses a database this server cannot migrate before any copy. Starting
   // the table of run migrations changes the schema too, so it gets a copy.
   const changes =
-    pendingMigrations(db, migrations).length > 0 || !hasHistory(db);
-  const saved = changes ? backup(db, file, from, verify) : null;
+    pendingMigrations(source, migrations).length > 0 || !hasHistory(source);
+  const saved = changes ? backup(source, file, from, verify) : null;
   try {
-    migrate(db, migrations);
+    migrate(lock, migrations);
   } catch (e) {
     if (!saved) throw e;
     throw new Error(
@@ -242,6 +251,45 @@ function migrateWithBackup(
         `copy it over ${file}, delete ${file}-wal and ${file}-shm and start the previous version.`,
       { cause: e },
     );
+  }
+}
+
+/**
+ * The write lock comes before the decision and the copy and stays until the
+ * migration is done (#677): `VACUUM INTO` cannot run inside a transaction of
+ * its connection, so a second connection to the file holds the lock (BEGIN
+ * IMMEDIATE, waiting up to its busy timeout) and runs the migration; `db`
+ * reads and copies meanwhile, which WAL allows. Another process that migrates
+ * waits for the lock and then finds nothing to do. A database in memory has
+ * no second process and no copy.
+ */
+function migrateWithBackup(
+  db: Db,
+  file: string,
+  migrations: readonly Migration[],
+  verify: VerifyBackup,
+): void {
+  if (file === ':memory:') {
+    decideAndMigrate(db, db, file, migrations, verify);
+    return;
+  }
+  const lock = new Database(file);
+  try {
+    lock.pragma('busy_timeout = 5000');
+    lock.pragma('synchronous = NORMAL');
+    lock.pragma('foreign_keys = ON');
+    lock.exec('BEGIN IMMEDIATE');
+    decideAndMigrate(db, lock, file, migrations, verify);
+    lock.exec('COMMIT');
+  } finally {
+    try {
+      if (lock.inTransaction) lock.exec('ROLLBACK');
+    } catch {
+      // The error above is the one to report, and closing the connection ends
+      // the transaction (#683).
+    } finally {
+      lock.close();
+    }
   }
 }
 

@@ -108,8 +108,9 @@
         aria-expanded={prefs.open}
         bind:this={opener}
         onclick={() => void toggle(!prefs.open)}
-        >{prefs.open ? CHAT_WINDOW_LABELS.close : page.button}</button
       >
+        {prefs.open ? CHAT_WINDOW_LABELS.close : page.button}
+      </button>
     </div>
     {#if prefs.open}<div id="chatwin-body" class="chatwin-body">
         <div
@@ -126,8 +127,10 @@
               aria-controls="chatwin-panel-{t.key}"
               tabindex={tab === t.key ? 0 : -1}
               onclick={() => keep({ tab: t.key })}
-              onkeydown={move}>{t.label}</button
+              onkeydown={move}
             >
+              {t.label}
+            </button>
           {/each}
         </div>
         <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->

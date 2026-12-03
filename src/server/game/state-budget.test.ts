@@ -86,7 +86,7 @@ function heavier(ctx: TestCtx): void {
   for (let i = 1; i <= PLAYERS; i++)
     for (let n = 0; n < 5; n++) ctx.fleets.save(fleet(ctx, i, n));
   for (let k = 0; k < 50; k++)
-    ctx.reports.add(
+    ctx.reports.addReport(
       'u_P1',
       {
         id: `r${k}`,

@@ -449,6 +449,14 @@ tasks).
   and a hand-back to the owner after two failed attempts at one problem.
 * **[V]** While the loop waits on CI or a review it wakes every 20 to 30
   minutes; GitHub events of subscribed pull requests wake it earlier.
+* **[V]** The fallback wake is explicit (owner's review of the night,
+  2026-12-03, relayed; no comment on GitHub found to cite): (a) a
+  session-local cron (`/loop`, `CronCreate`, `ScheduleWakeup`) does not count
+  as a wake, it is lost when the session restarts; (b) before every turn end
+  the main agent arms one server-side `send_later` wake of about 50 minutes
+  unless one is pending; (c) while an owner answer is pending, both builders
+  take the topics of step 4 at once and the main agent goes on with
+  everything the question does not block.
 * **[E]** Labels are set with the GitHub tools of the session (issue
   update with the full list of labels, so the other labels stay); a label
   that does not exist yet is created by GitHub on first use.
@@ -481,9 +489,14 @@ tasks).
 * **[E]** Bundling (owner, 2026-12-01): before the loop starts an issue it
   looks for other `ready` issues on the same files or area and builds them
   in one pull request when that is cheaper (e.g. #594 with #484 and the
-  pinning of #622). A migration stays alone (#606); issues waiting for the
+  pinning of #622). Issues waiting for the
   owner and parts that make the pull request hard to review are not
   bundled; the pull request closes every issue it finishes.
+* **[E]** Migrations are bundled like any other change (owner, 2026-12-03,
+  replaces the migration rules of #606 of 2026-12-01: one migration per
+  release, a migration in its own pull request): the IDs, the append-only
+  gate, the checked backup before each migration and the tested way back
+  protect enough.
 * **[E]** Domains (owner, 2026-12-01): every open issue carries one or more
   of the labels `domain:delivery` (loop, CI, tests, release, image, docs,
   metrics), `domain:architecture` (structure, registries, typed access,

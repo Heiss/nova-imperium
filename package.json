@@ -59,7 +59,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/web-push": "3.6.4",
     "@vitest/coverage-v8": "^5.1.0",
-    "dependency-cruiser": "18.8.0",
+    "dependency-cruiser": "18.9.0",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-redos": "4.6.2",
@@ -67,15 +67,15 @@
     "fast-check": "^4.11.0",
     "globals": "^17.14.0",
     "jscpd": "5.4.3",
-    "knip": "6.48.0",
+    "knip": "6.49.0",
     "prettier": "^3.9.10",
-    "prettier-plugin-svelte": "4.1.1",
+    "prettier-plugin-svelte": "4.2.0",
     "smtp-server": "3.21.7",
     "svelte": "5.59.1",
     "svelte-check": "4.7.8",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.1",
-    "vite": "8.3.8",
+    "vite": "8.4.0",
     "vitest": "^5.1.0"
   }
 }

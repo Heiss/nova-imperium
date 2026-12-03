@@ -65,14 +65,17 @@
       {#each list.rows as row (row.id)}
         <p>
           <b>{row.to}</b> <span class="dim">{row.time}</span><br /><span
-            class="chat-text">{row.text}</span
+            class="chat-text"
           >
+            {row.text}
+          </span>
           <button
             type="button"
             class="small red"
             onclick={(e) => void remove(e.currentTarget, row.id)}
-            >{PM_LABELS.remove}</button
           >
+            {PM_LABELS.remove}
+          </button>
         </p>
       {:else}
         <p class="dim">{PM_LABELS.noSent}</p>
@@ -84,8 +87,10 @@
             class="small"
             id="pm-sent-older"
             disabled={loading}
-            onclick={loadOlder}>{PM_LABELS.older}</button
+            onclick={loadOlder}
           >
+            {PM_LABELS.older}
+          </button>
         </p>
       {/if}
     {/if}

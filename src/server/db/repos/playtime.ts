@@ -1,6 +1,7 @@
 // The accepted intervals of the estimated active play time (#232): the table
 // `playtime_events` of migration 20261119T1815-playtime-events. Append only;
 // a total is derived from the rows by src/core/playtime.ts, never stored.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { MeasuredInterval } from '../../../core/round-report.ts';
 import type {
   Interval,
@@ -217,3 +218,12 @@ export const repository = {
 export const roundReset = [
   { keeps: ['playtime_events'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'playtime_events',
+    handling: 'cascade',
+    reason: 'the play time of the account',
+  },
+] satisfies readonly AccountDeletion[];

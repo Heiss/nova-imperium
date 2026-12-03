@@ -15,8 +15,8 @@ describe('reports repository', () => {
     const ctx = testCtx();
     addUser(ctx, 'Anna');
     addUser(ctx, 'Bert');
-    ctx.reports.add('u_Bert', report(9), 1);
-    for (let i = 1; i <= 5; i++) ctx.reports.add('u_Anna', report(i), 3);
+    ctx.reports.addReport('u_Bert', report(9), 1);
+    for (let i = 1; i <= 5; i++) ctx.reports.addReport('u_Anna', report(i), 3);
     expect(ctx.reports.ofPlayer('u_Anna')).toEqual([
       report(5),
       report(4),
@@ -30,9 +30,9 @@ describe('reports repository', () => {
     const ctx = testCtx();
     addUser(ctx, 'Anna');
     addUser(ctx, 'Bert');
-    ctx.reports.add('u_Bert', report(1), 10);
-    ctx.reports.add('u_Anna', report(2), 10);
-    ctx.reports.add('u_Anna', { ...report(3), time: 500 }, 10);
+    ctx.reports.addReport('u_Bert', report(1), 10);
+    ctx.reports.addReport('u_Anna', report(2), 10);
+    ctx.reports.addReport('u_Anna', { ...report(3), time: 500 }, 10);
     expect(
       ctx.db.prepare('SELECT id, seq FROM reports ORDER BY id').all(),
     ).toEqual([
@@ -50,8 +50,8 @@ describe('reports repository', () => {
     const ctx = testCtx();
     addUser(ctx, 'Anna');
     addUser(ctx, 'Bert');
-    for (let i = 1; i <= 3; i++) ctx.reports.add('u_Anna', report(i), 10);
-    ctx.reports.add('u_Bert', report(4), 10);
+    for (let i = 1; i <= 3; i++) ctx.reports.addReport('u_Anna', report(i), 10);
+    ctx.reports.addReport('u_Bert', report(4), 10);
     ctx.reports.delete('u_Bert', 'r2');
     ctx.reports.delete('u_Anna', 'r2');
     expect(ctx.reports.ofPlayer('u_Anna').map((r) => r.id)).toEqual([

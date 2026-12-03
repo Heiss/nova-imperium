@@ -73,6 +73,7 @@ export function onArrive(ctx: Ctx, f: Fleet): void {
       time: f.arr,
       type: 'survey',
       title: `Vermessungsbericht ${coords(f.toC)}`,
+      participants: [],
       coords: f.toC,
       survey: values.id,
       ...findings,

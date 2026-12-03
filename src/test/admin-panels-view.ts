@@ -36,7 +36,7 @@ export interface Shown {
 
 export const diagnosticsView = (players: Players, x: Shown): string => {
   Object.assign(panels, {
-    tab: x.tab,
+    activeTab: x.tab,
     fields: x.fields ?? { ...EVENT_FIELDS },
     events: x.events ?? null,
     stats: x.stats ?? null,

@@ -2,6 +2,7 @@
 // 20261118T2230-friendships, one row per pair, an open request or a
 // friendship. The rules are those of src/core/friends.ts; the table refuses
 // a second row for a pair in either direction.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { FriendLink } from '../../../core/friends.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -77,3 +78,12 @@ export const repository = {
 export const roundReset = [
   { keeps: ['friendships'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'friendships',
+    handling: 'cascade',
+    reason: 'the friendships of the account, both sides',
+  },
+] satisfies readonly AccountDeletion[];

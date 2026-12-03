@@ -127,8 +127,10 @@
     {#if quote !== undefined}
       <blockquote class="pm-quote">
         <span class="dim">{quoteHeading(to ?? '')}</span><br /><span
-          class="chat-text">{quote}</span
+          class="chat-text"
         >
+          {quote}
+        </span>
       </blockquote>
     {/if}
   {:else}
@@ -159,23 +161,28 @@
             class="small"
             aria-describedby="pm-quick-recent"
             aria-pressed={recipient === who}
-            onclick={() => pick(who)}>{who}</button
+            onclick={() => pick(who)}
           >
+            {who}
+          </button>
         {/each}
       </p>
     {/if}
     {#if quick.friends.length}
       <p class="pm-quick">
-        <span class="dim" id="pm-quick-friends">{PM_DIALOG_LABELS.friends}</span
-        >
+        <span class="dim" id="pm-quick-friends">
+          {PM_DIALOG_LABELS.friends}
+        </span>
         {#each quick.friends as friend (friend)}
           <button
             type="button"
             class="small"
             aria-describedby="pm-quick-friends"
             aria-pressed={recipient === friend}
-            onclick={() => pick(friend)}>{friend}</button
+            onclick={() => pick(friend)}
           >
+            {friend}
+          </button>
         {/each}
       </p>
     {/if}
@@ -200,11 +207,11 @@
   </div>
   {#if refusal}<p class="pm-refusal" role="alert">{refusal}</p>{/if}
   <div class="pm-buttons">
-    <button type="button" disabled={busy} onclick={cancel}
-      >{PM_DIALOG_LABELS.cancel}</button
-    >
-    <button type="submit" disabled={busy}
-      >{reply ? PM_LABELS.reply : PM_LABELS.send}</button
-    >
+    <button type="button" disabled={busy} onclick={cancel}>
+      {PM_DIALOG_LABELS.cancel}
+    </button>
+    <button type="submit" disabled={busy}>
+      {reply ? PM_LABELS.reply : PM_LABELS.send}
+    </button>
   </div>
 </form>

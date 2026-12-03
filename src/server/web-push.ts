@@ -1,3 +1,4 @@
+import type { AccountDeletion } from './db/account-deletion.ts';
 import { createHash } from 'node:crypto';
 import { generateVAPIDKeys, sendNotification } from 'web-push';
 import { settle } from '../core/settle.ts';
@@ -288,3 +289,17 @@ export function startPushDelivery(
 export const roundReset = [
   { keeps: ['push_keys', 'push_subscriptions'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'push_keys',
+    handling: 'keepAnonymised',
+    reason: 'the keys of the server',
+  },
+  {
+    table: 'push_subscriptions',
+    handling: 'cascade',
+    reason: 'the push subscriptions of the account',
+  },
+] satisfies readonly AccountDeletion[];

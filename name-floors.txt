@@ -124,7 +124,7 @@ e2e/vacation.spec.ts 8
 e2e/views-fresh.spec.ts 13
 e2e/views-kept.spec.ts 14
 eslint.config.js 2
-playwright.config.ts 7
+playwright.config.ts 5
 scripts/already-tested.ts 53
 scripts/budgets.ts 20
 scripts/changelog.ts 33
@@ -260,8 +260,8 @@ src/client/logic/admin-explain.test.ts 14
 src/client/logic/admin-explain.ts 13
 src/client/logic/admin-groups.svelte.test.ts 1
 src/client/logic/admin-groups.svelte.ts 7
-src/client/logic/admin-panels.svelte.test.ts 29
-src/client/logic/admin-panels.svelte.ts 13
+src/client/logic/admin-panels.svelte.test.ts 23
+src/client/logic/admin-panels.svelte.ts 10
 src/client/logic/admin-panels.test.ts 22
 src/client/logic/admin-panels.ts 25
 src/client/logic/admin.test.ts 74
@@ -1005,7 +1005,7 @@ src/server/db/repos/players.ts 21
 src/server/db/repos/playtime.ts 20
 src/server/db/repos/private-messages.ts 31
 src/server/db/repos/reports.test.ts 8
-src/server/db/repos/reports.ts 12
+src/server/db/repos/reports.ts 11
 src/server/db/repos/rounds.ts 14
 src/server/db/repos/rows.ts 14
 src/server/db/repos/score-pass.ts 7
@@ -1065,8 +1065,8 @@ src/server/db/upgrades/migration-19.test.ts 24
 src/server/db/upgrades/migration-20.test.ts 49
 src/server/db/upgrades/migration-7.test.ts 1
 src/server/db/upgrades/migration-9.test.ts 4
-src/server/delete-account.test.ts 21
-src/server/delete-account.ts 7
+src/server/delete-account.test.ts 19
+src/server/delete-account.ts 1
 src/server/docs.test.ts 10
 src/server/error-export.test.ts 8
 src/server/error-export.ts 12
@@ -1141,7 +1141,7 @@ src/server/game/journal-facts.test.ts 110
 src/server/game/journal-input.test.ts 63
 src/server/game/journal-input.ts 16
 src/server/game/journal.test.ts 97
-src/server/game/journal.ts 54
+src/server/game/journal.ts 53
 src/server/game/jump-gate.test.ts 93
 src/server/game/jump-gate.ts 17
 src/server/game/main-planet.test.ts 39
@@ -1161,7 +1161,7 @@ src/server/game/moons.test.ts 79
 src/server/game/moons.ts 27
 src/server/game/phalanx.test.ts 39
 src/server/game/phalanx.ts 5
-src/server/game/planets.ts 33
+src/server/game/planets.ts 31
 src/server/game/playtime-limit.test.ts 60
 src/server/game/playtime.test.ts 156
 src/server/game/playtime.ts 27
@@ -1187,7 +1187,7 @@ src/server/game/round-events.ts 11
 src/server/game/round-playtime.test.ts 62
 src/server/game/round-report.test.ts 138
 src/server/game/round-report.ts 78
-src/server/game/round-reset.test.ts 35
+src/server/game/round-reset.test.ts 20
 src/server/game/round-rewind-consumption.test.ts 37
 src/server/game/round-rewind-events.test.ts 21
 src/server/game/round-rewind-seat-filter.test.ts 41
@@ -1202,7 +1202,7 @@ src/server/game/state.test.ts 30
 src/server/game/state.ts 51
 src/server/game/surveys.ts 1
 src/server/game/trading-post-off.test.ts 35
-src/server/game/union-start.test.ts 219
+src/server/game/union-start.test.ts 218
 src/server/game/union-start.ts 42
 src/server/game/union.test.ts 263
 src/server/game/union.ts 97
@@ -1284,8 +1284,8 @@ src/test/achievements-reference.test.ts 41
 src/test/achievements-view.ts 1
 src/test/admin-panels-frozen.ts 18
 src/test/admin-panels-reference.test.ts 38
-src/test/admin-panels-view.ts 3
-src/test/admin-reference.test.ts 75
+src/test/admin-panels-view.ts 2
+src/test/admin-reference.test.ts 74
 src/test/admin-view.ts 3
 src/test/already-tested.test.ts 33
 src/test/archive-frozen.ts 20
@@ -1391,7 +1391,7 @@ src/test/round-rewind-view.test.ts 16
 src/test/sbom-gate.test.ts 5
 src/test/scrypt-memo.ts 1
 src/test/security-622.test.ts 7
-src/test/security-automerge.test.ts 32
+src/test/security-automerge.test.ts 29
 src/test/security-hotfix.test.ts 25
 src/test/seed-relocate.test.ts 17
 src/test/size-ratchet.test.ts 20

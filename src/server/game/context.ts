@@ -85,8 +85,15 @@ export const fmt = (n: number): string =>
 export const resLine = (r: Resources): string =>
   `Adamant ${fmt(r.m)} · Psikristall ${fmt(r.c)} · Promethium ${fmt(r.d)}`;
 
-export type ReportInput = Pick<Report, 'time' | 'type' | 'title'> &
-  Record<string, unknown>;
+/**
+ * A report as a producer writes it. `participants` are the ids of the
+ * players the report names besides its recipient (owner, 2026-12-01, #578):
+ * the deletion of an account finds its reports only by them, never by a
+ * title or a name; a report that names nobody else gives `[]`.
+ */
+export type ReportInput = Pick<Report, 'time' | 'type' | 'title'> & {
+  participants: readonly string[];
+} & Record<string, unknown>;
 
 /** The push of a report: its kind (#192), the view („Nachrichten“ unless named) and its text. */
 export type ReportPush = Pick<PushJob, 'topic'> &
@@ -100,6 +107,10 @@ export function addReport(
 ): void {
   if (!ctx.players.get(uid)) return;
   const id = ctx.id();
-  ctx.reports.add(uid, { ...report, id } as Report, universe(ctx).maxReports);
+  ctx.reports.addReport(
+    uid,
+    { ...report, id } as Report,
+    universe(ctx).maxReports,
+  );
   queuePush(ctx, uid, { kind: 'messages', ...push, key: id, due: ctx.now() });
 }

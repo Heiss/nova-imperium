@@ -9,9 +9,9 @@
 
 <table class="kv">
   <tbody>
-    {#each p.lines as line, i (i)}<tr
-        ><td>{line.label}</td><td>{line.value}</td></tr
-      >{/each}
+    {#each p.lines as line, i (i)}<tr>
+        <td>{line.label}</td><td>{line.value}</td>
+      </tr>{/each}
   </tbody>
 </table>
 {#if p.note}<p class={p.ok ? 'dim' : 'bad'}>{p.note}</p>{/if}

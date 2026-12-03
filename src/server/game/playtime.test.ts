@@ -2,7 +2,12 @@
 // the browser, the intervals they become and the sums derived from them.
 import { describe, expect, it } from 'vitest';
 import { DAY_MS } from '../../core/activity.ts';
-import { METHOD_VERSION, type Report } from '../../core/playtime.ts';
+import {
+  activeMs,
+  type Interval,
+  METHOD_VERSION,
+  type Report,
+} from '../../core/playtime.ts';
 import { EVENT_KIND } from '../../core/round-events.ts';
 import { record } from '../audit.ts';
 import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
@@ -10,7 +15,7 @@ import { GameError } from './context.ts';
 import { runAction } from './dispatch.ts';
 import { addMoon } from './moons.ts';
 import { playerDetail, playerStats } from './diagnostics.ts';
-import { ownActivity, recordPlaytime } from './playtime.ts';
+import { ownActivity, recordPlaytime, weekMs } from './playtime.ts';
 
 const START = 10 * DAY_MS + 12 * 3600_000;
 const PAGE = 'page-0001';
@@ -536,5 +541,74 @@ describe('the admin sums', () => {
       { activeMs: 0, lastSeen: 9 * DAY_MS + 77 },
     ]);
     expect(playerDetail(ctx, a.id).days).toEqual([]);
+  });
+});
+
+describe('weekMs: the sum of every player over the week (#670)', () => {
+  /**
+   * `count` intervals of `users` players in the table, as the server keeps
+   * them: of different lengths, overlapping, touching and before the week.
+   */
+  const seeded = (count: number, users: number): TestCtx => {
+    const context = testCtx(START);
+    const players = [...Array(users).keys()].map((index) =>
+      addUser(context, `Player${index}`),
+    );
+    const insert = context.db.prepare(
+      `INSERT INTO playtime_events
+         (user_id, round, play_session, instance, seq, state, reason, start_ms, end_ms, method)
+       VALUES (?, 1, 1, 'page-0001', ?, 'active', 'heartbeat', ?, ?, ?)`,
+    );
+    context.db.transaction(() => {
+      for (let index = 0; index < count; index++) {
+        const first = START - 9 * DAY_MS + ((index * 7919) % 8_000_000) * 100;
+        insert.run(
+          players[index % users]!.id,
+          index,
+          first,
+          first + 30_000 + ((index * 104_729) % 90_000),
+          METHOD_VERSION,
+        );
+      }
+    })();
+    return context;
+  };
+
+  /** The sum as it was before #670: a list copied for every interval. */
+  const before = (context: TestCtx) => {
+    const from = START - (START % DAY_MS) - 6 * DAY_MS;
+    const byUser = new Map<string, Interval[]>();
+    for (const [user, interval] of context.playtime.activeOfAll(
+      from,
+      Number.MAX_SAFE_INTEGER,
+    ))
+      byUser.set(user, [...(byUser.get(user) ?? []), interval]);
+    return new Map(
+      [...byUser].map(([user, found]) => [
+        user,
+        activeMs(found, from, Number.MAX_SAFE_INTEGER),
+      ]),
+    );
+  };
+
+  it('gives every player the same sum as before', () => {
+    const context = seeded(600, 7);
+    const sums = weekMs(context);
+    expect(sums.size).toBe(7);
+    expect([...sums.values()].every((total) => total > 0)).toBe(true);
+    expect(sums).toEqual(before(context));
+    expect(weekMs(seeded(0, 0))).toEqual(new Map());
+  });
+
+  it('takes the intervals of one player in a time that does not grow with their square', () => {
+    // 80,000 intervals of one player: copying the list for each one took
+    // about 4.5 s on the development machine, a list that is added to takes
+    // a few tens of ms.
+    const context = seeded(80_000, 1);
+    const started = performance.now();
+    const sums = weekMs(context);
+    const took = performance.now() - started;
+    expect(sums.size).toBe(1);
+    expect(took).toBeLessThan(1500);
   });
 });

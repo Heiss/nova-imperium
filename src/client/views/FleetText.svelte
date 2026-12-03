@@ -4,5 +4,6 @@
   let { parts }: { parts: { text: string; bold: boolean }[] } = $props();
 </script>
 
-{#each parts as part, i (i)}{#if part.bold}<b>{part.text}</b
-    >{:else}{part.text}{/if}{/each}
+{#each parts as part, i (i)}{#if part.bold}<b>
+      {part.text}
+    </b>{:else}{part.text}{/if}{/each}

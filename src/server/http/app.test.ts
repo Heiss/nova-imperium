@@ -478,6 +478,14 @@ describe('http', () => {
     ).toMatchObject([
       { kind: 'Gebäude', player: u.id, item: 'metal', id: 'p1_1_6' },
     ]);
+    // Another player's orders are not among them; without a player, all.
+    expect(
+      (await call('POST', '/api/admin/orders', { player: 'u_Boss' })).json!
+        .orders,
+    ).toEqual([]);
+    expect(
+      (await call('POST', '/api/admin/orders', {})).json!.orders,
+    ).toMatchObject([{ player: u.id, item: 'metal' }]);
     const log = await call('POST', '/api/admin/events', { player: u.id });
     expect(log.json!.events).toEqual(
       expect.arrayContaining([
@@ -651,7 +659,7 @@ describe('account security', () => {
     ctx.guilds.create('g', 'TAG', 'Guild', '', boss.id);
     ctx.guilds.apply(member.id, 'g');
     ctx.guilds.accept(member.id);
-    ctx.reports.add(
+    ctx.reports.addReport(
       member.id,
       {
         id: 'related',
@@ -662,7 +670,7 @@ describe('account security', () => {
       },
       10,
     );
-    ctx.reports.add(
+    ctx.reports.addReport(
       member.id,
       { id: 'unrelated', title: 'Other report', time: 2, type: 'info' },
       10,

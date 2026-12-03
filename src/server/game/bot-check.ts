@@ -90,7 +90,7 @@ function brakeReport(ctx: Ctx, uid: string): void {
   addReport(
     ctx,
     uid,
-    { time: ctx.now(), type: 'info', ...BRAKE_REPORT },
+    { time: ctx.now(), type: 'info', participants: [], ...BRAKE_REPORT },
     { topic: 'announcement', body: BRAKE_REPORT.text },
   );
 }

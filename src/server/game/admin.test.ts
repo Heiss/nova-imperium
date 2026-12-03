@@ -72,7 +72,11 @@ describe('admin', () => {
     });
     const b = addUser(ctx, 'Bert');
     addPlanet(ctx, a.id, { b: { metal: 9 } });
-    ctx.reports.add(b.id, { id: 'r', time: 1, type: 'info', title: 't' }, 60);
+    ctx.reports.addReport(
+      b.id,
+      { id: 'r', time: 1, type: 'info', title: 't' },
+      60,
+    );
     expect(reset(ctx, a, {})).toContain('Neue Runde');
     expect(ctx.players.get(a.id)).toMatchObject({
       research: {},
@@ -95,6 +99,25 @@ describe('admin', () => {
       reset(ctx, a, {});
       expect(ctx.planets.home(a.id)).toMatchObject({ name: 'Heimatplanet', g });
     }
+  });
+
+  it('a new round takes the names of deleted accounts out of the audit log (#541)', () => {
+    const context = testCtx();
+    const first = addUser(context, 'Anna', { admin: true });
+    context.db
+      .prepare(
+        "INSERT INTO audit_events (time, actor, category, action, outcome, target, detail) VALUES (1, ?, 'admin.write', 'deleteAccount', 'ok', 'u_Gone', ?)",
+      )
+      .run(first.id, JSON.stringify({ reason: 'R', name: 'Gone' }));
+    reset(context, first, {});
+    expect(
+      context.db
+        .prepare(
+          "SELECT detail FROM audit_events WHERE action = 'deleteAccount'",
+        )
+        .pluck()
+        .get(),
+    ).toBe('{"reason":"R"}');
   });
 
   it('a new round clears the Trümmerfelder (#45)', () => {

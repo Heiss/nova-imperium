@@ -18,8 +18,10 @@
       type="button"
       data-act="highscore"
       data-cat={button.key}
-      aria-pressed={button.pressed}>{button.label}</button
+      aria-pressed={button.pressed}
     >
+      {button.label}
+    </button>
   {/each}
 </div>
 <!-- „Stand“ next to the table, above it on a phone (owner, 2026-11-26, B of #418). -->
@@ -28,15 +30,16 @@
     <table class="scores">
       <tbody>
         <tr>
-          <th class="n">Platz</th><th>Spieler</th><th>Hauptplanet</th><th
-            class="n">Punkte</th
-          >
+          <th class="n">Platz</th>
+          <th>Spieler</th>
+          <th>Hauptplanet</th>
+          <th class="n">Punkte</th>
         </tr>
         {#each page.rows as row (row.id)}
           <tr class={row.me ? 'me' : ''}>
-            <td class="n">{row.rank}</td><td>{row.name}</td><td
-              ><HomeCell home={row.home} /></td
-            ><td class="n">{row.points}</td>
+            <td class="n">{row.rank}</td><td>{row.name}</td><td>
+              <HomeCell home={row.home} />
+            </td><td class="n">{row.points}</td>
           </tr>
         {/each}
       </tbody>

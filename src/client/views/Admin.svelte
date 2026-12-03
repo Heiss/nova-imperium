@@ -39,7 +39,7 @@
   let { page }: { page: AdminPage | null } = $props();
   /** The panel the tab shows. */
   const shown = $derived(
-    diagnosticTab(panels.tab) ? 'diagnostics' : panels.tab,
+    diagnosticTab(panels.activeTab) ? 'diagnostics' : panels.activeTab,
   );
 </script>
 
@@ -50,8 +50,10 @@
         <tr>
           <td>
             <label for="set_{row.key}">{row.label}</label>{#if row.mark}<span
-                class="mark mark-{row.mark.kind}">{row.mark.label}</span
-              >{/if}
+                class="mark mark-{row.mark.kind}"
+              >
+                {row.mark.label}
+              </span>{/if}
             <button
               type="button"
               class="exq"
@@ -62,8 +64,10 @@
               aria-controls={EXPLAIN_PANEL_ID}
               aria-expanded={adminExplain.opener ===
                 explainButtonId(row.key, 'u')}
-              aria-label="Erklärung">?</button
+              aria-label="Erklärung"
             >
+              ?
+            </button>
           </td>
           <td>
             {#if row.choices}
@@ -73,9 +77,9 @@
                 aria-invalid={isInvalid(`set_${row.key}`) || undefined}
               >
                 {#each row.choices as choice (choice.value)}
-                  <option value={choice.value} selected={choice.selected}
-                    >{choice.label}</option
-                  >
+                  <option value={choice.value} selected={choice.selected}>
+                    {choice.label}
+                  </option>
                 {/each}
               </select>
             {:else}
@@ -109,12 +113,14 @@
         id="admin-tab-{tab.key}"
         type="button"
         role="tab"
-        aria-selected={panels.tab === tab.key}
+        aria-selected={panels.activeTab === tab.key}
         aria-controls="admin-panel-{tab.panel}"
-        tabindex={panels.tab === tab.key ? 0 : -1}
+        tabindex={panels.activeTab === tab.key ? 0 : -1}
         data-act="adminTab"
-        data-tab={tab.key}>{tab.label}</button
+        data-tab={tab.key}
       >
+        {tab.label}
+      </button>
     {/each}
   </div>
   <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
@@ -122,16 +128,16 @@
     id="admin-panel-diagnostics"
     role="tabpanel"
     aria-labelledby={shown === 'diagnostics'
-      ? `admin-tab-${panels.tab}`
+      ? `admin-tab-${panels.activeTab}`
       : undefined}
     hidden={shown !== 'diagnostics'}
   >
-    <Box title="Diagnose und Protokoll"
-      ><div id="admin-diagnostics">
+    <Box title="Diagnose und Protokoll">
+      <div id="admin-diagnostics">
         <AdminDiagnostics players={page.players} moonCap={page.moonCap} />
       </div>
-      <AdminBotCheck /><AdminTotp /></Box
-    >
+      <AdminBotCheck /><AdminTotp />
+    </Box>
   </section>
   <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
   <section
@@ -245,12 +251,12 @@
     aria-labelledby="admin-tab-automation"
     hidden={shown !== 'automation'}
   >
-    <Box title="Automatisierung"
-      ><AdminAutomation
+    <Box title="Automatisierung">
+      <AdminAutomation
         specs={page.automation?.specs ?? []}
         values={page.automation?.values ?? {}}
-      /></Box
-    >
+      />
+    </Box>
   </section>
   <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
   <section
@@ -259,9 +265,9 @@
     aria-labelledby="admin-tab-accounts"
     hidden={shown !== 'accounts'}
   >
-    <Box title="Mehrfachkonten"
-      ><AdminAccounts watch={page.accounts ?? null} /></Box
-    >
+    <Box title="Mehrfachkonten">
+      <AdminAccounts watch={page.accounts ?? null} />
+    </Box>
   </section>
   <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
   <section

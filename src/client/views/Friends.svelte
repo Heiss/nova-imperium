@@ -25,20 +25,24 @@
         </tr>
         {#each page.rows as friend (friend.id)}
           <tr>
-            <td>{friend.name}</td><td>{friend.tag}</td><td
-              ><HomeCell home={friend.home} /></td
-            ><td
-              >{#if friend.online}<span class="good">online</span>{:else}<span
-                  class="dim">offline</span
-                >{/if}</td
-            ><td
-              ><button
+            <td>{friend.name}</td><td>{friend.tag}</td><td>
+              <HomeCell home={friend.home} />
+            </td><td>
+              {#if friend.online}<span class="good">online</span>{:else}<span
+                  class="dim"
+                >
+                  offline
+                </span>{/if}
+            </td><td>
+              <button
                 class="small red"
                 data-act="friend"
                 data-op="remove"
-                data-uid={friend.id}>Freundschaft beenden</button
-              ></td
-            >
+                data-uid={friend.id}
+              >
+                Freundschaft beenden
+              </button>
+            </td>
           </tr>
         {/each}
       </tbody>
@@ -55,14 +59,18 @@
         class="small"
         data-act="friend"
         data-op="accept"
-        data-uid={player.id}>Annehmen</button
+        data-uid={player.id}
       >
+        Annehmen
+      </button>
       <button
         class="small"
         data-act="friend"
         data-op="refuse"
-        data-uid={player.id}>Ablehnen</button
+        data-uid={player.id}
       >
+        Ablehnen
+      </button>
     </p>
   {:else}
     <p>Keine offenen Anfragen.</p>
@@ -77,8 +85,10 @@
           class="small"
           data-act="friend"
           data-op="cancel"
-          data-uid={player.id}>Anfrage zurückziehen</button
+          data-uid={player.id}
         >
+          Anfrage zurückziehen
+        </button>
       </p>
     {/each}
   </Box>
