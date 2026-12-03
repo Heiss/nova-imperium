@@ -166,6 +166,17 @@ pull requests that each add a migration no longer renumber one of them:
   check of the release applies to the migrations new in a change only
   (neither in the base nor in the release); those of the base were checked
   when they came.
+* **[V]** The write lock also covers the decision, the copy and its check
+  (#677, the coordinator, 2026-12-03): a second connection to the file holds
+  `BEGIN IMMEDIATE` from before the decision until the migration has
+  committed, because `VACUUM INTO` cannot run in a transaction of its own
+  connection (it runs on the first connection, which WAL lets read while the
+  lock is held). Without it a second process that migrated between the copy
+  and its check made a good start fail ("No good backup … has 2 rows, the
+  backup no", the failure of #675) or left a copy named for a version it
+  does not hold. A database in memory has no second process. The operator
+  command `backup` against a running server has the same gap and is not
+  covered by this.
 * **[V]** The server runs the migrations in one `BEGIN IMMEDIATE`
   transaction (CodeRabbit on #238): the write lock comes before the record
   is read, so a second process on the same file (a restart while the old
