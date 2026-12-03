@@ -8,7 +8,6 @@ src/server/db/round-reset.ts 1
 src/server/error-export.ts 4
 src/server/error-log.ts 8
 src/server/game/abandon.ts 2
-src/server/game/achievements.ts 18
 src/server/game/admin.ts 1
 src/server/game/diagnostics.ts 4
 src/server/game/playtime.ts 6

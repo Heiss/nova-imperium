@@ -1075,7 +1075,7 @@ src/server/error-log.ts 25
 src/server/game/abandon.test.ts 94
 src/server/game/abandon.ts 11
 src/server/game/achievements.test.ts 82
-src/server/game/achievements.ts 70
+src/server/game/achievements.ts 62
 src/server/game/action-contract.test.ts 2
 src/server/game/actions.test.ts 522
 src/server/game/actions.ts 117

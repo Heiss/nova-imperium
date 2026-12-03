@@ -24,6 +24,7 @@ import {
 import { production } from '../../core/economy.ts';
 import { settle, settleR } from '../../core/settle.ts';
 import type { Cost, Levels, Planet } from '../../core/types.ts';
+import type { StoredDay } from '../db/repos/achievements.ts';
 import type { RewardDay } from '../db/repos/daily-reward-days.ts';
 import type { User } from '../db/repos/players.ts';
 import type { Handler } from './actions.ts';
@@ -38,33 +39,12 @@ import type { RoundReset } from '../db/round-reset.ts';
 // The day of the reward changes at 00:05 UTC (#479): the streak and the claim.
 const dayOf = (ctx: Ctx): number => rewardDayOf(ctx.now());
 
-interface Daily {
-  streak: number;
-  claimed_day: number | null;
-  last_day: number;
-}
+type Daily = StoredDay;
 
 function recordDay(ctx: Ctx, uid: string, day: number): Daily {
-  const db = ctx.db;
-  db.prepare(
-    `
-    INSERT INTO daily_rewards (user_id, last_day, streak) VALUES (?, ?, 1)
-    ON CONFLICT(user_id) DO UPDATE SET
-      streak = CASE WHEN excluded.last_day = last_day + 1 THEN streak + 1 ELSE 1 END,
-      last_day = excluded.last_day
-    WHERE excluded.last_day > last_day
-  `,
-  ).run(uid, day);
-  return storedDay(ctx, uid)!;
+  ctx.achievements.countDay(uid, day);
+  return ctx.achievements.stored(uid)!;
 }
-
-/** The streak as it stands, without counting the day; none before the first visit. */
-const storedDay = (ctx: Ctx, uid: string): Daily | undefined =>
-  ctx.db
-    .prepare(
-      'SELECT streak, claimed_day, last_day FROM daily_rewards WHERE user_id = ?',
-    )
-    .get(uid) as Daily | undefined;
 
 /**
  * The streak a look shows on `day`, worked out from what is stored and not
@@ -80,13 +60,6 @@ function shownDay(stored: Daily | undefined, today: number): Daily {
     claimed_day: stored.claimed_day,
     last_day: today,
   };
-}
-
-function progressOf(ctx: Ctx, uid: string): Record<string, number> {
-  const rows = ctx.db
-    .prepare('SELECT metric, value FROM achievement_progress WHERE user_id = ?')
-    .all(uid) as { metric: string; value: number }[];
-  return Object.fromEntries(rows.map((r) => [r.metric, r.value]));
 }
 
 /** What the player has now: the research and, of the main planet, the buildings, the ships and the defense. */
@@ -134,7 +107,7 @@ const peakKey = (context: Ctx, playerId: string): string =>
   `${roundRules(context).number}:${playerId}`;
 
 const peaksOf = (context: Ctx, playerId: string): Record<string, number> =>
-  keptPeaks.get(context.db)?.get(peakKey(context, playerId)) ?? {};
+  keptPeaks.get(context.achievements)?.get(peakKey(context, playerId)) ?? {};
 
 /** Writes the progress: only what is higher than stored. A read never calls this (D3 of #480). */
 function recordProgress(
@@ -142,17 +115,14 @@ function recordProgress(
   u: User,
   p: Planet | null,
 ): Record<string, number> {
-  const stored = progressOf(ctx, u.id);
+  const stored = ctx.achievements.progress(u.id);
   const merged = highWater(
     highWater(stored, valuesOf(ctx, u, p)),
     peaksOf(ctx, u.id),
   );
-  const put = ctx.db.prepare(`
-    INSERT INTO achievement_progress VALUES (?, ?, ?)
-    ON CONFLICT(user_id, metric) DO UPDATE SET value = max(value, excluded.value)
-  `);
   for (const [metric, value] of Object.entries(merged))
-    if (value > (stored[metric] ?? 0)) put.run(u.id, metric, value);
+    if (value > (stored[metric] ?? 0))
+      ctx.achievements.raise(u.id, metric, value);
   return merged;
 }
 
@@ -249,9 +219,9 @@ const RETRY_MS = 60_000;
 export function dailyBeat(ctx: Ctx): void {
   const now = ctx.now();
   if (ctx.rewardDays.get(rewardDayOf(now))) return;
-  const last = tried.get(ctx.db);
+  const last = tried.get(ctx.achievements);
   if (last !== undefined && now - last < RETRY_MS && now >= last) return;
-  tried.set(ctx.db, now);
+  tried.set(ctx.achievements, now);
   if (roundRules(ctx).daily) ctx.tx(() => fixedMedian(ctx));
 }
 
@@ -270,7 +240,7 @@ function dailyState(
   const at = live.now();
   const ctx: Ctx = { ...live, now: () => at };
   const day = dayOf(ctx);
-  const stored = storedDay(ctx, uid);
+  const stored = ctx.achievements.stored(uid);
   // Switched on, today counts in what is shown, but nothing is written here.
   const daily = on ? shownDay(stored, day) : stored;
   if (!daily) return null;
@@ -296,19 +266,16 @@ export function achievementState(
 ): AchievementState {
   // Switched off, the progress is kept as it stands and not counted on;
   // the claims and the streak stay (owner, 2026-12-01, #579).
-  const stored = progressOf(ctx, u.id);
+  const stored = ctx.achievements.progress(u.id);
   const progress = achievementsOn(rules)
     ? highWater(
         highWater(stored, valuesOf(ctx, u, settledPlanet(ctx, u.id))),
         peaksOf(ctx, u.id),
       )
     : stored;
-  const rows = ctx.db
-    .prepare('SELECT achievement_id FROM achievement_claims WHERE user_id = ?')
-    .all(u.id) as { achievement_id: string }[];
   return {
     progress,
-    claimed: rows.map((row) => row.achievement_id),
+    claimed: ctx.achievements.claimed(u.id),
     daily: dailyState(ctx, u.id, dailyOn(rules)),
   };
 }
@@ -342,12 +309,12 @@ export function keepPeak(context: Ctx, planet: Planet | null): void {
   if (!planet || !achievementsOn(roundRules(context))) return;
   const owner = context.players.get(planet.owner);
   if (!owner || context.planets.home(owner.id)?.id !== planet.id) return;
-  const byPlayer = keptPeaks.get(context.db) ?? new Map();
+  const byPlayer = keptPeaks.get(context.achievements) ?? new Map();
   byPlayer.set(
     peakKey(context, owner.id),
     highWater(peaksOf(context, owner.id), valuesOf(context, owner, planet)),
   );
-  keptPeaks.set(context.db, byPlayer);
+  keptPeaks.set(context.achievements, byPlayer);
 }
 
 function credit(ctx: Ctx, p: Planet, reward: Cost): void {
@@ -381,10 +348,8 @@ const claimAchievement: Handler<'claimAchievement'> = (ctx, u, data) => {
   const progress = p ? recordProgress(ctx, u, p) : {};
   const error = claimError(achievement, p !== null, progress);
   if (error) fail(CLAIM_ERROR[error]);
-  const insert = ctx.db
-    .prepare('INSERT OR IGNORE INTO achievement_claims VALUES (?, ?)')
-    .run(u.id, achievement!.id);
-  if (!insert.changes) fail('Diese Belohnung wurde schon abgeholt.');
+  if (!ctx.achievements.claim(u.id, achievement!.id))
+    fail('Diese Belohnung wurde schon abgeholt.');
   credit(ctx, p!, achievement!.reward);
   return 'Achievement-Belohnung abgeholt.';
 };
@@ -399,15 +364,8 @@ export const claimDailyReward: Handler<'claimDailyReward'> = (live, u) => {
   if (error) fail(DAILY_ERROR[error]);
   const day = dayOf(ctx);
   recordDay(ctx, u.id, day);
-  const update = ctx.db
-    .prepare(
-      `
-    UPDATE daily_rewards SET claimed_day = ?
-    WHERE user_id = ? AND last_day = ? AND (claimed_day IS NULL OR claimed_day < ?)
-  `,
-    )
-    .run(day, u.id, day, day);
-  if (!update.changes) fail('Die heutige Belohnung wurde schon abgeholt.');
+  if (!ctx.achievements.claimDay(u.id, day))
+    fail('Die heutige Belohnung wurde schon abgeholt.');
   // The streak no longer changes the reward (#220 D3).
   credit(ctx, p!, rewardNow(ctx).reward);
   return 'Tägliche Belohnung abgeholt.';
@@ -421,14 +379,7 @@ export function recordAchievementAction(
   const metric =
     action === 'send' ? 'fleet:send' : action === 'order' ? 'yard:order' : null;
   if (!metric || !roundRules(ctx).achievements) return;
-  ctx.db
-    .prepare(
-      `
-    INSERT INTO achievement_progress VALUES (?, ?, 1)
-    ON CONFLICT(user_id, metric) DO UPDATE SET value = value + 1
-  `,
-    )
-    .run(uid, metric);
+  ctx.achievements.count(uid, metric);
 }
 
 export const serverFeature = {
