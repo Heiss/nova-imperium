@@ -21,7 +21,9 @@
           )
         )
           void resetTotp(record.person.id, record.person.name);
-      }}>Authenticator-App zurücksetzen</button
+      }}
     >
+      Authenticator-App zurücksetzen
+    </button>
   </section>
 {/if}

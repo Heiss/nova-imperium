@@ -125,10 +125,10 @@
     {#if shown}
       <div class="lx-rf" role="status">
         <span>{hitsLabel(hits.length)}</span>
-        <span aria-hidden="true"
-          ><kbd>↑</kbd><kbd>↓</kbd> wählen · <kbd>Enter</kbd> öffnen ·
-          <kbd>Esc</kbd> schließen</span
-        >
+        <span aria-hidden="true">
+          <kbd>↑</kbd><kbd>↓</kbd> wählen · <kbd>Enter</kbd> öffnen ·
+          <kbd>Esc</kbd> schließen
+        </span>
       </div>
     {/if}
   </div>

@@ -61,6 +61,7 @@ describe('the selection of the unit tests', () => {
     always: ['src/meta.test.ts'],
     reads: { 'src/docs.test.ts': ['docs/**'] },
     isolated: [],
+    stryker: { excluded: [], robust: [] },
   };
 
   it('follows the imports to the tests of a changed file, and adds the always set', () => {

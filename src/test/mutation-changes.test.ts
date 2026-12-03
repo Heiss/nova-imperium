@@ -108,6 +108,8 @@ describe('mutation changes: the files', () => {
       'mutation-standard.json',
       'mutation-floors.txt',
       'vitest.config.ts',
+      'vitest.stryker.config.ts',
+      'ci-scope.json',
       'scripts/mutation-gate.ts',
       'scripts/mutation-shards.ts',
       'scripts/mutation-changes.ts',

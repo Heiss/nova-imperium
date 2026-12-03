@@ -12,6 +12,8 @@
     class="lx-a"
     href={page.universe.href}
     data-act="lex"
-    data-a={page.universe.article}>Dieses Universum</a
-  >.
+    data-a={page.universe.article}
+  >
+    Dieses Universum
+  </a>.
 </p>

@@ -14,6 +14,7 @@
     „Teilen“ und wähle „Zum Home-Bildschirm“ und „Als Web-App öffnen“. Zum
     Spielen brauchst du eine Internetverbindung.
   </p>
-  <button data-act="installApp" id="pwa-install" hidden>App installieren</button
-  >
+  <button data-act="installApp" id="pwa-install" hidden>
+    App installieren
+  </button>
 </Box>
