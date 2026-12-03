@@ -378,7 +378,7 @@ describe('the bundles of the first stage with entries', () => {
   it('suggests nothing for a single issue and puts at most four issues into a bundle', () => {
     const single = snapshot({ issues: [ready(231, '10', ['domain:ui'])] });
     expect(buildQueue(single).bundles).toEqual([]);
-    const six = snapshot({
+    const crowded = snapshot({
       issues: [
         ready(241, '10', ['domain:ui']),
         ready(242, '11', ['domain:ui']),
@@ -390,11 +390,11 @@ describe('the bundles of the first stage with entries', () => {
       ],
     });
     expect(BUNDLE_LIMIT).toBe(4);
-    expect(buildQueue(six).bundles).toEqual([
+    expect(buildQueue(crowded).bundles).toEqual([
       { domain: 'ui', numbers: [241, 242, 243, 244] },
       { domain: 'ui', numbers: [245, 246, 247] },
     ]);
-    const rest = snapshot({ issues: six.issues.slice(0, 5) });
+    const rest = snapshot({ issues: crowded.issues.slice(0, 5) });
     expect(buildQueue(rest).bundles).toEqual([
       { domain: 'ui', numbers: [241, 242, 243, 244] },
     ]);
