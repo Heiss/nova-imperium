@@ -74,11 +74,8 @@
   <label>
     Anzahl je Seite
     <select name="limit">
-      {#each limits as limit (limit)}<option
-          selected={limit !== limits[0] && panels.errorFields.limit === limit}
-        >
-          {limit}
-        </option>{/each}
+      {#each limits as limit (limit)}<!-- prettier-ignore -->
+        <option selected={limit !== limits[0] && panels.errorFields.limit === limit}>{limit}</option>{/each}
     </select>
   </label>
 </form>

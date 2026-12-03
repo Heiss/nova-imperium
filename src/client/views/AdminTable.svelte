@@ -82,8 +82,7 @@
                       panels.setOpen(`event:${e.id}`, ev.currentTarget.open)}
                   >
                     <summary onclick={(ev) => flip(ev, `event:${e.id}`)}>
-                      {e.title}
-                      {e.id}
+                      {e.title}{' '}{e.id}
                     </summary>{#if e.request}<div>
                         Vorgang <code>{e.request}</code>
                       </div>{/if}<code>{e.raw}</code>

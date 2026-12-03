@@ -136,11 +136,8 @@
     <label>
       Pro Seite
       <select name="limit" onchange={() => void showEvents()}>
-        {#each limits as limit (limit)}<option
-            selected={limit !== limits[0] && fields.limit === limit}
-          >
-            {limit}
-          </option>{/each}
+        {#each limits as limit (limit)}<!-- prettier-ignore -->
+          <option selected={limit !== limits[0] && fields.limit === limit}>{limit}</option>{/each}
       </select>
     </label>
     <button type="submit">Anzeigen</button>
