@@ -345,20 +345,27 @@ describe('`nova config check` lists the settings of config.ts (review of #635)',
 });
 
 describe('the audit entry of a command while the server holds the database (review of #635)', () => {
-  /** Holds the write lock of the database in another process for `ms`. */
-  async function holdLock(ms: number): Promise<() => Promise<void>> {
+  /**
+   * Holds the write lock of the database in another process: for `ms`, or
+   * without it until the returned function is called, which commits at once.
+   */
+  async function holdLock(ms?: number): Promise<() => Promise<void>> {
     const child = spawn(
       process.execPath,
       [
         '-e',
-        `const D = require('better-sqlite3'); const d = new D(${JSON.stringify(file)}); d.exec('BEGIN IMMEDIATE'); console.log('locked'); setTimeout(() => { d.exec('COMMIT'); d.close(); }, ${ms});`,
+        `const D = require('better-sqlite3'); const d = new D(${JSON.stringify(file)}); d.exec('BEGIN IMMEDIATE'); console.log('locked'); const done = () => { d.exec('COMMIT'); d.close(); }; ${ms === undefined ? "process.stdin.on('end', done).resume();" : `setTimeout(done, ${ms});`}`,
       ],
-      { stdio: ['ignore', 'pipe', 'inherit'] },
+      { stdio: ['pipe', 'pipe', 'inherit'] },
     );
     await new Promise<void>((resolve) =>
       child.stdout.once('data', () => resolve()),
     );
-    return () => new Promise((resolve) => child.once('exit', () => resolve()));
+    return () =>
+      new Promise((resolve) => {
+        child.once('exit', () => resolve());
+        if (ms === undefined) child.stdin.end();
+      });
   }
 
   it('waits for the lock and then writes the entry', async () => {
@@ -373,7 +380,7 @@ describe('the audit entry of a command while the server holds the database (revi
 
   it('names the real cause when the lock does not go in time, not a missing table', async () => {
     seed();
-    const released = await holdLock(1500);
+    const released = await holdLock();
     const r = await run(['stats'], { busyMs: 50 });
     await released();
     expect(r.code).toBe(0);
