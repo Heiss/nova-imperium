@@ -16,7 +16,59 @@ tasks).
 
 * **[E]** One step per iteration, chosen from the state on GitHub in this
   order: finish the own open pull request, make the release ready, plan
-  the release, clarify the next issue, build it (owner, 2026-11-12).
+  the release, clarify the next issue, build it (owner, 2026-11-12). Since
+  #697 the script decides the order, the next bullet.
+* **[E]** The order of the work is a script (owner, 2026-12-03, #697, the
+  comment „Geklärt“ and its addition): „you plan with me, the loop gets the
+  order of the issues from a script, and what does not fit goes into the
+  script.“ The loop runs `pnpm loop:queue` (`scripts/loop-queue.ts`, `--json`
+  for the loop), takes the first buildable entry, and changes the script with
+  a test in `src/test/loop-queue.test.ts` when the order is wrong; no rule
+  about the order is written in `.claude/loop.md` (a test checks the phrases
+  of the old rules are gone). Priorities and dependencies come from GitHub:
+  the labels `prio:hoch`, `prio:niedrig`, `blocks-ci` and the native „blocked
+  by“ (`/issues/{n}/dependencies/blocked_by`); only the REST API is used
+  (`gh api`). The details of the order are **[V]** from the coordinator:
+  * stage 0 release housekeeping: wait for the tag when `VERSION` on `main`
+    has none (phase `tag`, nothing else), the missing retrospectives of the
+    tags from 26.11.25 on, oldest first;
+  * stage 1 a red nightly run (unless a `blocks-ci` issue stands for it), a
+    red security update of Renovate, `blocks-ci`, and `bug` with
+    `domain:security` (security findings first, owner 2026-12-01); these start
+    without „Geklärt“ [V];
+  * stage 2 `prio:hoch`; stage 3 `ready` with „Geklärt“, the oldest „Geklärt“
+    first; stage 4 `prio:niedrig`, then the Renovate updates the loop may bring
+    on; within a stage by the date, and the issue number is the last tie-break;
+  * not buildable, with the reason: `frage-owner`, `in progress`, `in review`,
+    an open `blocked_by`, no „Geklärt“, an open pull request that names the
+    issue (its description, its title or its `claude/…-<n>` branch);
+  * bundles of the first stage with entries by the `domain:*` labels, never a
+    migration; the issues to clarify first (infrastructure first, then the
+    lowest number); the pull request queue with the limits of four own pull
+    requests (design studies not counted, owner 2026-11-16) and two builders;
+    Renovate with its action; open owner questions; stale items (`ready` for
+    three days after „Geklärt“ without a pull request, a pull request whose
+    issues are closed); the idle work in its order.
+  Not implemented, and therefore dropped from the prompt: „a small bug or
+  cleanup issue may go before the next feature“ (stage and date decide; if it
+  is wanted, it is a change of the script with a test).
+  Where a rule of the prose went (each is covered by a test of
+  `src/test/loop-queue.test.ts`): issues by labels, the stages, the tie-break
+  and „#480 before the Renovate updates“ → „the stages of the order“; „what
+  `frage-owner` blocks“, an open blocker, a pull request or an issue being
+  built → „what is not buildable, with the reason“; „nightly failures first“
+  and the security pull request of Renovate → the two tests of the first
+  stage; the tag and the retrospectives (the former step 2) → „the state of the
+  releases“; release when nothing is ready or taken, and plan the release →
+  „the issues to clarify and the phase“; clarify the next issue →
+  „orders ready issues without Geklärt“; bundles, the domain lookup and „a
+  migration is never bundled“ → „the bundles of the first stage with
+  entries“; the limits of pull requests and builders → „the pull request
+  queue“; the slotting-in of Renovate pull requests → „the Renovate pull
+  requests“; the topics of idle work and their order → „the idle work“; open
+  questions and stale items → „the open owner questions and the stale items“.
+  The prompt went from 338 to about 280 lines; what stays is how to build,
+  test, review, merge and ask, and „Never“.
 * **[E]** Labels instead of milestones (owner, 2026-11-14), so issues can
   be filtered and a GitHub Project can group them; titles stay as they
   are:
