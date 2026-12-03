@@ -120,7 +120,7 @@ export class Store {
   // ----- reports -----
 
   addReport(uid: string, report: Report, keep: number): void {
-    this.repos.reports.add(uid, report, keep);
+    this.repos.reports.addReport(uid, report, keep);
   }
 
   /** The newest report first (the order in which they were written). */

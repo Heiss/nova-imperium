@@ -114,7 +114,13 @@ export const endzeit: Handler<'endzeit'> = (ctx, u, d, event) => {
     addReport(
       ctx,
       player.id,
-      { time: dep, type: 'info', title: 'Endzeit', text: START_TEXT },
+      {
+        time: dep,
+        type: 'info',
+        title: 'Endzeit',
+        text: START_TEXT,
+        participants: [],
+      },
       { topic: 'announcement' },
     );
     recipients++;
@@ -198,7 +204,13 @@ export function giftArrive(ctx: Ctx, f: Fleet, t: Planet): void {
   addReport(
     ctx,
     f.owner,
-    { time: f.arr, type: 'info', title: ARRIVAL_TEXT, text: ARRIVAL_TEXT },
+    {
+      time: f.arr,
+      type: 'info',
+      title: ARRIVAL_TEXT,
+      text: ARRIVAL_TEXT,
+      participants: [],
+    },
     { topic: 'fleet' },
   );
   ctx.fleets.delete(f.id);

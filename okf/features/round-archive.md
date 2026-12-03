@@ -34,7 +34,12 @@ complete, tested and pushed.
 * **[E]** D4: a deleted account is pseudonymised in archives („Gelöschter
   Spieler“ as an example); the numbers stay (2026-11-17).
 * **[E]** Lifetime: an archive stays until the admin deletes that round;
-  #231 and #232 tie their retention to this (2026-11-17).
+  #231 and #232 tie their retention to this (2026-11-17). **[V]** „Runde
+  löschen“ refuses the round the game is still in, also when it is closed
+  (#669; owner, 2026-12-03, Geklärt): after „Runde abschließen“ the game goes
+  on in that round until „Neue Runde“, and its row would come back as a
+  partial one with the next event. Older closed rounds stay deletable; the
+  refusal text is a proposal.
 * **[E]** An incomplete event archive prevents the destructive reset; the
   close records `round.closed` only when the history is complete (issue,
   section 2: **[V]** in the text, but the acceptance criterion „incomplete

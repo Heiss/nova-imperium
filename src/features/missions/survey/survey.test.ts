@@ -176,6 +176,7 @@ describe('survey', () => {
       time: f.arr,
       type: 'survey',
       title: 'Vermessungsbericht [1:42:9]',
+      participants: [],
       coords: FREE,
       survey: stored.id,
       tier: 'rough',
@@ -380,7 +381,7 @@ describe('the cleanup of surveys after 30 days (D1)', () => {
     const { ctx, f } = setup(1, 1, 1);
     keep(ctx);
     onArrive(ctx, f);
-    ctx.reports.add(
+    ctx.reports.addReport(
       'u_Anna',
       { id: 'other', time: 1, type: 'info', title: 'Anderes' },
       50,

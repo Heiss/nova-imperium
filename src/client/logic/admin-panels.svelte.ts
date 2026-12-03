@@ -53,7 +53,7 @@ interface PlayerRecord {
 class AdminPanels {
   /** The admin the panels were made for; null while none is shown. */
   user: string | null = null;
-  tab = $state<AdminTab>('events');
+  activeTab = $state<AdminTab>('events');
 
   // The diagnostics.
   fields = $state.raw<Fields>({ ...EVENT_FIELDS });
@@ -120,7 +120,7 @@ export function forgetAdminPanel(): void {
 
 function reset(user: string, now: number): void {
   panels.user = user;
-  panels.tab = 'events';
+  panels.activeTab = 'events';
   panels.fields = { ...EVENT_FIELDS };
   panels.notice = null;
   panels.events = panels.stats = panels.record = panels.orders = null;
@@ -244,6 +244,16 @@ export const resetTotp = (player: string, name: string): Promise<void> =>
     await loadPlayers();
   });
 
+/** „Konto löschen“ of the open record (#541): the note of the server, then the list without the record. */
+export const deleteAccountOf = (
+  values: Record<string, unknown>,
+): Promise<void> =>
+  run(async () => {
+    const result = await call('delete-account', values);
+    deps?.toast(String(result.msg));
+    await loadPlayers('');
+  });
+
 /** A moderation of the open record (revoke the sessions, ban, unban), then the record again. */
 export const moderate = (values: Record<string, unknown>): Promise<void> =>
   run(async () => {
@@ -335,7 +345,7 @@ export async function refreshMessageReports(): Promise<void> {
 /** Shows the tab and loads what it needs. */
 export function openAdminTab(tab: AdminTab, value?: string): void {
   if (panels.user === null) return;
-  panels.tab = tab;
+  panels.activeTab = tab;
   if (diagnosticTab(tab)) {
     void run(() =>
       tab === 'events'
@@ -357,7 +367,7 @@ export function adminTabKey(event: KeyboardEvent): void {
   );
   if (!selectedTab) return;
   const tabs = Object.keys(ADMIN_TABS) as AdminTab[];
-  const index = tabs.indexOf(panels.tab);
+  const index = tabs.indexOf(panels.activeTab);
   const moves: Record<string, number> = {
     ArrowLeft: index - 1,
     ArrowRight: index + 1,

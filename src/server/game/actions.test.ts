@@ -973,8 +973,16 @@ describe('planet settings', () => {
 describe('reports', () => {
   it('are marked read, deleted one by one or all', () => {
     const { ctx, u, me } = setup();
-    ctx.reports.add(u.id, { id: 'r1', time: 50, type: 'info', title: 'a' }, 60);
-    ctx.reports.add(u.id, { id: 'r2', time: 70, type: 'info', title: 'b' }, 60);
+    ctx.reports.addReport(
+      u.id,
+      { id: 'r1', time: 50, type: 'info', title: 'a' },
+      60,
+    );
+    ctx.reports.addReport(
+      u.id,
+      { id: 'r2', time: 70, type: 'info', title: 'b' },
+      60,
+    );
     A.read(ctx, u, {});
     expect(me().readAt).toBe(70);
     A.delrep(ctx, u, { id: 'r1' });

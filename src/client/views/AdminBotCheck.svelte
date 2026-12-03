@@ -10,7 +10,9 @@
   import { botCheckBlock } from '../logic/admin-panels.ts';
   import { panels, switchBotCheck } from '../logic/admin-panels.svelte.ts';
 
-  const record = $derived(panels.tab === 'players' ? panels.record : null);
+  const record = $derived(
+    panels.activeTab === 'players' ? panels.record : null,
+  );
   const check = $derived(
     record?.detail.botCheck ? botCheckBlock(record.detail.botCheck) : null,
   );

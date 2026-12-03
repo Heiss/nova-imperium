@@ -53,6 +53,16 @@ describe('pattern 2, texts apart from rules', () => {
       expect(count(2, "export const a = 'schön';", file), file).toBe(0);
   });
 
+  it('reads no migration, which is frozen, but every other file of the server (owner, 2026-12-02)', () => {
+    const code = "export const a = 'Kampfbericht von der Schlacht';";
+    expect(count(2, code, 'src/server/db/migrations/578/migrations.ts')).toBe(
+      0,
+    );
+    expect(count(2, code, 'src/server/db/upgrades/x.ts')).toBe(1);
+    expect(count(2, code, 'src/server/db/migration-files.ts')).toBe(1);
+    expect(count(2, code, 'src/server/delete-account.ts')).toBe(1);
+  });
+
   it('reads the Svelte files: markup, attribute values and script strings (owner, 2026-12-01)', () => {
     const svelte = [
       '<script lang="ts">',

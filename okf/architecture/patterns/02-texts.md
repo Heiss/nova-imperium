@@ -60,5 +60,5 @@ description: 'Display texts live in their own files per entry, apart from the ru
 
 ## Checked by
 
-* `scripts/pattern-checks.ts`, ratchet `ratchets/pattern-02-texts.txt`: German strings outside the text files, Svelte files included (#546; owner, 2026-12-01).
+* `scripts/pattern-checks.ts`, ratchet `ratchets/pattern-02-texts.txt`: German strings outside the text files, Svelte files included (#546; owner, 2026-12-01). The migrations `src/server/db/migrations/` are not read: they are frozen and match the stored data as it was written (owner, 2026-12-02).
 * `src/core/text.test.ts`: the texts of the entries.

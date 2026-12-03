@@ -5,6 +5,7 @@
 // The secret is stored sealed (#620, replacing 127a) in the table `totp`
 // that no reader of `users` sees; it never leaves the server but once, as
 // the address of the QR code at the setup.
+import type { AccountDeletion } from './db/account-deletion.ts';
 import { passwordMatches } from './auth.ts';
 import type { User } from './db/repos/players.ts';
 import type { RoundReset } from './db/round-reset.ts';
@@ -129,3 +130,12 @@ export function resetAuthenticator(ctx: Ctx, uid: string): void {
 
 /** The app of an account stays across rounds, as the account does. */
 export const roundReset = [{ keeps: ['totp'] }] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'totp',
+    handling: 'cascade',
+    reason: 'the authenticator of the account',
+  },
+] satisfies readonly AccountDeletion[];

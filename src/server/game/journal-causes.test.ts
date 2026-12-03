@@ -275,8 +275,12 @@ describe('the reports a cause wrote', () => {
       debris: { m: 4, c: 5, d: 6 },
     };
     beginCause();
-    ctx.reports.add('u_Anna', report({ id: 'r1', ...facts, name: 'Alpha' }), 9);
-    ctx.reports.add(
+    ctx.reports.addReport(
+      'u_Anna',
+      report({ id: 'r1', ...facts, name: 'Alpha' }),
+      9,
+    );
+    ctx.reports.addReport(
       'u_Bert',
       report({ id: 'r2', rounds: 99, winner: 'def' }),
       9,
@@ -293,8 +297,12 @@ describe('the reports a cause wrote', () => {
     // The battle is part of an arrival event, with the nine numbers and no name.
     const f = fleetFor(ctx);
     beginCause();
-    ctx.reports.add('u_Anna', report({ id: 'r3', ...facts, name: 'Alpha' }), 9);
-    ctx.reports.add('u_Bert', report({ id: 'r4', rounds: 99 }), 9);
+    ctx.reports.addReport(
+      'u_Anna',
+      report({ id: 'r3', ...facts, name: 'Alpha' }),
+      9,
+    );
+    ctx.reports.addReport('u_Bert', report({ id: 'r4', rounds: 99 }), 9);
     journalFleet(ctx, EVENT_KIND.arrival, f, ctx.now(), fleetBefore(ctx, f));
     const [a] = payloads(ctx, EVENT_KIND.arrival);
     expect(a!.battle).toEqual(facts);
@@ -309,14 +317,22 @@ describe('the reports a cause wrote', () => {
     addPlanet(ctx, 'u_Anna', { p: 5 });
     const f = fleetFor(ctx);
     beginCause();
-    ctx.reports.add('u_Anna', report({ id: 's1', type: 'spy', rounds: 5 }), 9);
-    ctx.reports.add('u_Anna', report({ id: 'b1', rounds: 2 }), 9);
-    ctx.reports.add('u_Anna', report({ id: 'b2', rounds: 7 }), 9);
+    ctx.reports.addReport(
+      'u_Anna',
+      report({ id: 's1', type: 'spy', rounds: 5 }),
+      9,
+    );
+    ctx.reports.addReport('u_Anna', report({ id: 'b1', rounds: 2 }), 9);
+    ctx.reports.addReport('u_Anna', report({ id: 'b2', rounds: 7 }), 9);
     journalFleet(ctx, EVENT_KIND.arrival, f, ctx.now(), fleetBefore(ctx, f));
     const [a] = payloads(ctx, EVENT_KIND.arrival);
     expect(a!.battle).toEqual({ rounds: 2 });
     beginCause();
-    ctx.reports.add('u_Anna', report({ id: 's2', type: 'spy', rounds: 5 }), 9);
+    ctx.reports.addReport(
+      'u_Anna',
+      report({ id: 's2', type: 'spy', rounds: 5 }),
+      9,
+    );
     journalFleet(ctx, EVENT_KIND.arrival, f, ctx.now(), fleetBefore(ctx, f));
     expect(payloads(ctx, EVENT_KIND.arrival)[1]).not.toHaveProperty('battle');
   });
@@ -325,7 +341,7 @@ describe('the reports a cause wrote', () => {
     const ctx = setup();
     addPlanet(ctx, 'u_Anna', { p: 5 });
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    ctx.reports.add('u_Anna', report(), 9);
+    ctx.reports.addReport('u_Anna', report(), 9);
     expect(err).not.toHaveBeenCalled();
   });
 });
@@ -493,7 +509,7 @@ describe('the event of a fleet', () => {
     const { later } = advanced(ctx, { p: 8 });
     beginCause();
     ctx.planets.save(later);
-    ctx.reports.add('u_Anna', report({ type: 'info' }), 9);
+    ctx.reports.addReport('u_Anna', report({ type: 'info' }), 9);
     journalFleet(ctx, EVENT_KIND.arrival, f, 1, fleetBefore(ctx, f));
     const second = payloads(ctx, EVENT_KIND.arrival)[1] as unknown as {
       prod: unknown[];

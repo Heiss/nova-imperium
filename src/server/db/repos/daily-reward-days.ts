@@ -3,6 +3,7 @@
 // reward. The first fix of a day wins; a later one changes nothing, so the
 // clock and a reader at the same time keep one value.
 import type { Cost } from '../../../core/types.ts';
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -88,6 +89,15 @@ export const repository = {
   key: 'rewardDays',
   make: (db: Db): RewardDays => new SqliteRewardDays(db),
 } as const satisfies RepositoryModule;
+
+/** The fixed medians hold no player, so they stay with the account gone (#578). */
+export const accountDeletion = [
+  {
+    table: 'daily_reward_days',
+    handling: 'keepAnonymised',
+    reason: 'the daily medians of all players hold no player',
+  },
+] satisfies readonly AccountDeletion[];
 
 /** A new round starts without a fixed median (#479). */
 export const roundReset = [
