@@ -148,15 +148,17 @@ describe('the edges of the lookup (#581, re-review of #663)', () => {
     expect(playerNamed(context, half)).toBeNull();
   });
 
-  it('asks no query for a name that is too short or too long', () => {
+  it('asks no query for an empty name, but for a short one, as before #581', () => {
     const { context, lookup } = world();
     addUser(context, '\u200d');
+    addUser(context, '\u{1F600}');
     lookup.mockClear();
     expect(playerNamed(context, '')).toBeNull();
-    expect(playerNamed(context, 'A')).toBeNull();
-    expect(playerNamed(context, '  ')).toBeNull();
-    expect(playerNamed(context, '\u{1F600}')).toBeNull();
+    expect(playerNamed(context, '   ')).toBeNull();
     expect(lookup).not.toHaveBeenCalled();
+    expect(playerNamed(context, '\u{1F600}')?.name).toBe('\u{1F600}');
+    expect(playerNamed(context, 'A')).toBeNull();
+    expect(lookup).toHaveBeenCalledTimes(2);
   });
 
   it('shows the open conversation under the stored name of the player', () => {
