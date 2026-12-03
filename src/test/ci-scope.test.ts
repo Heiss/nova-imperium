@@ -335,4 +335,27 @@ describe('the workflow uses the selection (#655)', () => {
       /- run: pnpm test:coverage\n\s+if: needs\.changes\.outputs\.scope != 'selected'/,
     );
   });
+
+  it('caches the browsers of Playwright by its version and installs the system libraries every time, in both E2E jobs (#483)', () => {
+    // The system libraries and the download only without a cache.
+    expect(
+      workflowText.match(
+        /playwright install-deps chromium\n\s+if: steps\.browsers\.outputs\.cache-hit == 'true'/g,
+      ),
+    ).toHaveLength(2);
+    expect(
+      workflowText.match(
+        /playwright install --with-deps chromium\n\s+if: steps\.browsers\.outputs\.cache-hit != 'true'/g,
+      ),
+    ).toHaveLength(2);
+    expect(
+      workflowText.match(
+        /key: playwright-\$\{\{ runner\.os \}\}-\$\{\{ steps\.playwright\.outputs\.version \}\}/g,
+      ),
+    ).toHaveLength(2);
+    // No install without a condition is left.
+    expect(workflowText).not.toMatch(
+      /- run: pnpm exec playwright install --with-deps chromium\n(?!\s+if:)/,
+    );
+  });
 });
