@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
 import {
   existsSync,
   mkdirSync,
@@ -36,6 +37,31 @@ export function buildIdOf(
   }
   hash.update(sdk);
   return `nova-build-${hash.digest('hex').slice(0, 16)}`;
+}
+
+/** The path of a file as a script of `from` writes it: `./X.js`, `../app.js`, `./assets/X.js`. */
+const relativeTo = (from: string, file: string): string => {
+  const path = posix.relative(posix.dirname(from), file);
+  return path.startsWith('.') ? path : `./${path}`;
+};
+
+/**
+ * The code of the chunk `fileName` with the names of the chunks it refers to
+ * renamed. The scripts name each other relative to their own folders, so one
+ * file is named differently by each: `./assets/X-hash.js` by the entry,
+ * `./X-hash.js` by a script beside it, `../app.js` by one in `assets/`.
+ */
+export function renameReferences(
+  code: string,
+  fileName: string,
+  names: ReadonlyMap<string, string>,
+): string {
+  let renamed = code;
+  for (const [before, after] of names)
+    renamed = renamed
+      .replaceAll(relativeTo(fileName, before), relativeTo(fileName, after))
+      .replaceAll(`/${before}`, `/${after}`);
+  return renamed;
 }
 
 /** The part of an id in the names of the files: the hex digits, without the prefix. */
@@ -180,12 +206,11 @@ const buildId = (): Plugin => {
       );
       for (const file of Object.values(bundle)) {
         if (file.type !== 'chunk') continue;
-        let code = file.code.replaceAll(PLACEHOLDER, id);
-        // The scripts name each other relative to their folders: `./app.js`,
-        // `../app.js`, `./assets/X-hash.js`.
-        for (const [before, after] of names)
-          code = code.replaceAll(`/${before}`, `/${after}`);
-        file.code = code;
+        file.code = renameReferences(
+          file.code.replaceAll(PLACEHOLDER, id),
+          file.fileName,
+          names,
+        );
       }
       for (const file of Object.values(bundle))
         if (file.type === 'chunk') file.fileName = names.get(file.fileName)!;
