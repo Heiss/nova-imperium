@@ -36,9 +36,6 @@ function world(): TestCtx {
   return ctx;
 }
 
-/** The key of the clock of the test, by its meaning. */
-const CLOCK = 't';
-
 /** A planet of a player at [galaxy, system, position]. */
 const planetAt = (
   game: TestCtx,
@@ -146,7 +143,7 @@ describe('choosing the main planet', () => {
   it('publishes the effective main planet for every player in the highscore', () => {
     const game = world();
     // These colonies are listed before the older planets on the galaxy map.
-    game.clock[CLOCK] += 1;
+    game.clock.t += 1;
     planetAt(game, 'u_Anna', [1, 1, 1]);
     // A later colony with an ID that sorts before the original planet's.
     planetAt(game, 'u_Anna', [1, 10, 2]);

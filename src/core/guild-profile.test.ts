@@ -6,7 +6,7 @@ import { PROFILE_ERROR } from './guild-checks-texts.ts';
 
 /** A profile as the form or the server has it: the tag, the name and the description. */
 const profileOf = <T>(kuerzel: T, name: T, description: T) => ({
-  ['tag' as const]: kuerzel,
+  tag: kuerzel,
   name,
   description,
 });

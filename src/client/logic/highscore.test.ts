@@ -25,9 +25,6 @@ const players: Players = {
 const order = (cat: HighscoreCategory): string[] =>
   highscoreRanking(players, cat).map(([id]) => id);
 
-/** The key of the text of a home, by its meaning. */
-const PLACE_TEXT = 'at';
-
 /** A place of the galaxy; without a position it is a system only. */
 const placeAt = (galaxy: number, system: number, position?: number) => ({
   g: galaxy,
@@ -252,7 +249,7 @@ describe('the page of the highscore', () => {
       name: 'Heimat',
       ...placeAt(1, 2),
     });
-    expect(anna.home?.[PLACE_TEXT]).toBe('[1:2:5]');
+    expect(anna.home?.at).toBe('[1:2:5]');
     expect(JSON.stringify(page)).not.toContain('Mond');
   });
 

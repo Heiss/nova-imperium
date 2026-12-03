@@ -12,6 +12,7 @@ import { type Config, MAX_PASSWORD, NUMBERS } from './config.ts';
 import type { Invitation } from './db/repos/invitations.ts';
 import type { User } from './db/repos/players.ts';
 import { clean, type Ctx, fail, int, str } from './game/context.ts';
+import { playerNamed } from './game/player-named.ts';
 import { recordActivity } from './game/activity.ts';
 import { nameTaken } from './name-key.ts';
 import { ensureActive, suspension } from './game/moderation.ts';
@@ -179,7 +180,7 @@ export function register(
 }
 
 export function login(ctx: Ctx, name: unknown, password: unknown): User {
-  const account = ctx.players.byName(clean(name));
+  const account = playerNamed(ctx, name);
   const pw = String(password ?? '');
   if (!account) {
     if (pw.length <= MAX_PASSWORD * 2) hashPassword(pw, 'unknown-account');

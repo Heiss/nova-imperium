@@ -30,7 +30,11 @@ sends.
   `PLAYER_NAME_ERROR`. A shorter or longer name is refused with a message,
   by the registration form before it sends and by the server, never cut
   (owner, 2026-12-01). A lookup by name (login, friends, private messages,
-  the attack union) takes the name uncut, so a longer one names nobody.
+  the attack union) takes the name uncut, so a longer one names nobody:
+  `playerNamed` (`src/server/game/player-named.ts`, owner, 2026-12-03) answers
+  a name over the limit like an unknown one, without a database query; the
+  friend request, the private messages, the attack union, the login and the
+  journal input all use it.
 * **[E]** Names count grapheme clusters, not UTF-16 units (#581 option 2,
   owner, 2026-12-02): `graphemeCount` in `src/core/graphemes.ts`
   (`Intl.Segmenter`) is used by `playerNameError` and `planetNameError`, on

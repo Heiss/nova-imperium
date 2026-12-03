@@ -19,6 +19,7 @@
 import type { JournalField } from '../../core/action-input.ts';
 import { type ActionName, DECLARED_ACTIONS } from '../../core/actions.ts';
 import type { Ctx } from './context.ts';
+import { playerNamed } from './player-named.ts';
 
 type Field = JournalField;
 /** `scalars`: every field of the input that is a number or a switch (the rules of a round, the settings). */
@@ -77,7 +78,7 @@ function storedField(
   if (how === 'length') return value.length;
   if (how === 'seat') return seatOf(value);
   if (how === 'seatByName') {
-    const other = ctx.players.byName(value);
+    const other = playerNamed(ctx, value);
     return other ? seatOf(other.id) : null;
   }
   return undefined;

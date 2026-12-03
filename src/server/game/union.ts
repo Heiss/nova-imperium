@@ -30,15 +30,9 @@ import {
 import type { Union } from '../db/repos/unions.ts';
 import type { Fleet, Levels } from '../../core/types.ts';
 import type { Handler } from './actions.ts';
-import {
-  addReport,
-  clean,
-  coords,
-  fail,
-  universe,
-  type Ctx,
-} from './context.ts';
+import { addReport, coords, fail, universe, type Ctx } from './context.ts';
 import { isAllyOf } from './holding.ts';
+import { playerNamed } from './player-named.ts';
 import { roundRules } from './round.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 import type { StateShape, UnionState } from '../../core/state/union.ts';
@@ -139,7 +133,7 @@ const inviteUnion: Handler<'inviteUnion'> = (ctx, u, d) => {
   const { row } = union;
   if (row.leader !== u.id)
     return fail('Nur der Anführer lädt zum Angriffsverband ein.');
-  const invitee = ctx.players.byName(clean(d.name));
+  const invitee = playerNamed(ctx, d.name);
   if (!invitee) return fail('Spieler nicht gefunden.');
   if (invitee.id === u.id) return fail('Das bist du selbst.');
   if (ctx.planets.get(row.target)?.owner === invitee.id)
