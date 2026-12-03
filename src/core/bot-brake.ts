@@ -6,6 +6,10 @@
 // „Nachricht bei Bremse“ are server-wide settings of the admin in the tab
 // „Automatisierung“: kept across rounds, untouched by a preset and by „Neue
 // Runde“ (coordinator, 2026-11-28, B1).
+import {
+  ACCOUNT_DETECT_EXPLAIN,
+  ACCOUNT_DETECT_LABEL,
+} from './account-watch-texts.ts';
 import { rangeError } from './round.ts';
 
 /** The stages of the check (owner, decision 3): none, checked, light or strong brake. */
@@ -41,10 +45,24 @@ export interface BotSetting {
   explain: string;
 }
 
+/** The switch of the account watch (#540), off by default; the label is [V]. */
+export const ACCOUNT_DETECT = 'accountDetect';
+
 const SWITCH = [
   { value: 1, label: 'An' },
   { value: 0, label: 'Aus' },
 ] as const;
+
+/** A setting that is on or off, off at the start. */
+const onOff = (name: string, label: string, explain: string): BotSetting => ({
+  key: name,
+  label,
+  min: 0,
+  max: 1,
+  def: 0,
+  choices: SWITCH,
+  explain,
+});
 
 /**
  * The settings with their starting values [V] (the issue's examples: light
@@ -88,16 +106,12 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     explain:
       'So viele Sekunden müssen bei starker Bremse mindestens zwischen zwei angenommenen Aktionen liegen; 0 heißt ohne Mindestabstand.',
   },
-  {
-    key: 'botBrakeMessage',
-    label: 'Nachricht bei Bremse',
-    min: 0,
-    max: 1,
-    def: 0,
-    choices: SWITCH,
-    explain:
-      'An: Der Spieler erhält einen Bericht, wenn eine Bremse eingeschaltet wird, und eine abgelehnte Aktion nennt die Bremse. Aus: Eine abgelehnte Aktion zeigt nur den allgemeinen Hinweis auf zu viele Aktionen; nichts verrät die Bremse.',
-  },
+  onOff(
+    'botBrakeMessage',
+    'Nachricht bei Bremse',
+    'An: Der Spieler erhält einen Bericht, wenn eine Bremse eingeschaltet wird, und eine abgelehnte Aktion nennt die Bremse. Aus: Eine abgelehnte Aktion zeigt nur den allgemeinen Hinweis auf zu viele Aktionen; nichts verrät die Bremse.',
+  ),
+  onOff(ACCOUNT_DETECT, ACCOUNT_DETECT_LABEL, ACCOUNT_DETECT_EXPLAIN),
 ];
 
 /** The values of the settings by key. */
