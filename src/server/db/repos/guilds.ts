@@ -17,6 +17,7 @@ import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { RoundRules } from '../../../core/round.ts';
 import type { RoundReset } from '../round-reset.ts';
+import { once } from './rows.ts';
 
 export interface Guild {
   id: string;
@@ -166,45 +167,197 @@ interface RankRow {
 const order = (a: GuildRight, b: GuildRight): number =>
   GUILD_RIGHTS.indexOf(a) - GUILD_RIGHTS.indexOf(b);
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly getStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM guilds WHERE id = ?'),
+  );
+  readonly allStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM guilds ORDER BY rowid'),
+  );
+  readonly players = once(() =>
+    this.preparing.prepare(
+      'SELECT u.id, u.name, m.guild_id, m.status, m.rank_id FROM guild_members m JOIN users u ON u.id = m.user_id ORDER BY m.rowid',
+    ),
+  );
+  readonly membership = once(() =>
+    this.preparing.prepare('SELECT * FROM guild_members WHERE user_id = ?'),
+  );
+  readonly taken = once(() =>
+    this.preparing.prepare(
+      'SELECT 1 FROM guilds WHERE id != ? AND (tag = ? OR name = ?)',
+    ),
+  );
+  readonly create = once(() =>
+    this.preparing.prepare(
+      'INSERT INTO guilds (id, tag, name, description, founder) VALUES (?, ?, ?, ?, ?)',
+    ),
+  );
+  readonly createSecond = once(() =>
+    this.preparing.prepare(
+      'INSERT INTO guild_ranks (id, guild_id, name, position) VALUES (?, ?, ?, ?)',
+    ),
+  );
+  readonly createThird = once(() =>
+    this.preparing.prepare(
+      "INSERT INTO guild_members (user_id, guild_id, status, rank_id) VALUES (?, ?, 'member', ?)",
+    ),
+  );
+  readonly update = once(() =>
+    this.preparing.prepare(
+      'UPDATE guilds SET tag = ?, name = ?, description = ? WHERE id = ?',
+    ),
+  );
+  readonly delete = once(() =>
+    this.preparing.prepare('DELETE FROM guilds WHERE id = ?'),
+  );
+  readonly deleteAll = once(() => this.preparing.prepare('DELETE FROM guilds'));
+  readonly transfer = once(() =>
+    this.preparing.prepare(`UPDATE guild_members SET rank_id = ?
+         WHERE user_id = (SELECT founder FROM guilds WHERE id = ?)`),
+  );
+  readonly transferSecond = once(() =>
+    this.preparing.prepare(`UPDATE guild_members SET rank_id =
+           (SELECT id FROM guild_ranks WHERE guild_id = ? AND position = 0)
+         WHERE user_id = ?`),
+  );
+  readonly transferThird = once(() =>
+    this.preparing.prepare('UPDATE guilds SET founder = ? WHERE id = ?'),
+  );
+  readonly apply = once(() =>
+    this.preparing.prepare(
+      "INSERT INTO guild_members (user_id, guild_id, status) VALUES (?, ?, 'pending')",
+    ),
+  );
+  readonly accept = once(() =>
+    this.preparing.prepare(`UPDATE guild_members SET status = 'member',
+           rank_id = (SELECT default_rank FROM guilds WHERE id = guild_members.guild_id)
+         WHERE user_id = ?`),
+  );
+  readonly removeMember = once(() =>
+    this.preparing.prepare('DELETE FROM guild_members WHERE user_id = ?'),
+  );
+  readonly hasOtherMembers = once(() =>
+    this.preparing.prepare(
+      "SELECT 1 FROM guild_members WHERE guild_id = ? AND user_id != ? AND status = 'member'",
+    ),
+  );
+  readonly rights = once(() =>
+    this.preparing
+      .prepare('SELECT right_key FROM guild_rank_rights WHERE rank_id = ?')
+      .pluck(),
+  );
+  readonly ranks = once(() =>
+    this.preparing.prepare(
+      'SELECT * FROM guild_ranks WHERE guild_id = ? ORDER BY position',
+    ),
+  );
+  readonly rank = once(() =>
+    this.preparing.prepare('SELECT * FROM guild_ranks WHERE id = ?'),
+  );
+  readonly addRank = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO guild_ranks (id, guild_id, name, position)
+         SELECT ?, ?, ?, MAX(position) + 1 FROM guild_ranks WHERE guild_id = ?`),
+  );
+  readonly renameRank = once(() =>
+    this.preparing.prepare('UPDATE guild_ranks SET name = ? WHERE id = ?'),
+  );
+  readonly setRights = once(() =>
+    this.preparing.prepare('DELETE FROM guild_rank_rights WHERE rank_id = ?'),
+  );
+  readonly setRightsSecond = once(() =>
+    this.preparing.prepare(
+      'INSERT OR IGNORE INTO guild_rank_rights (rank_id, right_key) VALUES (?, ?)',
+    ),
+  );
+  readonly swapRanks = once(() =>
+    this.preparing.prepare('UPDATE guild_ranks SET position = ? WHERE id = ?'),
+  );
+  readonly deleteRank = once(() =>
+    this.preparing.prepare(
+      'UPDATE guild_members SET rank_id = ? WHERE rank_id = ?',
+    ),
+  );
+  readonly deleteRankSecond = once(() =>
+    this.preparing.prepare('DELETE FROM guild_ranks WHERE id = ?'),
+  );
+  readonly setDefaultRank = once(() =>
+    this.preparing.prepare('UPDATE guilds SET default_rank = ? WHERE id = ?'),
+  );
+  readonly setRank = once(() =>
+    this.preparing.prepare(
+      'UPDATE guild_members SET rank_id = ? WHERE user_id = ?',
+    ),
+  );
+  readonly rankHasMembers = once(() =>
+    this.preparing.prepare('SELECT 1 FROM guild_members WHERE rank_id = ?'),
+  );
+  readonly addChat = once(() =>
+    this.preparing.prepare(
+      'INSERT INTO guild_chat (guild_id, author, time, text) VALUES (?, ?, ?, ?)',
+    ),
+  );
+  readonly addChatEvent = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO guild_chat (guild_id, time, kind, text, member, attacker, arrival)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`),
+  );
+  readonly keep = once(() =>
+    this.preparing
+      .prepare(`DELETE FROM guild_chat WHERE guild_id = ? AND id NOT IN (
+           SELECT id FROM guild_chat WHERE guild_id = ? ORDER BY id DESC LIMIT ?)`),
+  );
+  readonly seeChat = once(() =>
+    this.preparing.prepare(
+      'UPDATE guild_members SET chat_seen = max(chat_seen, ?) WHERE user_id = ?',
+    ),
+  );
+  readonly deleteChat = once(() =>
+    this.preparing.prepare('DELETE FROM guild_chat WHERE id = ?'),
+  );
+  readonly lastChat = once(() =>
+    this.preparing
+      .prepare('SELECT MAX(time) FROM guild_chat WHERE author = ?')
+      .pluck(),
+  );
+  readonly clearChats = once(() =>
+    this.preparing.prepare('DELETE FROM guild_chat'),
+  );
+}
+
 class SqliteGuilds implements Guilds {
   private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
     this.db = db;
+    this.statements = new Statements(db);
   }
 
   get(id: string): Guild | undefined {
-    return this.db.prepare('SELECT * FROM guilds WHERE id = ?').get(id) as
-      Guild | undefined;
+    return this.statements.getStatement().get(id) as Guild | undefined;
   }
 
   // The lists in the order the rows were written, which has no time column
   // here: the rowid (#556, 8) [V].
   all(): Guild[] {
-    return this.db
-      .prepare('SELECT * FROM guilds ORDER BY rowid')
-      .all() as Guild[];
+    return this.statements.allStatement().all() as Guild[];
   }
 
   players(): GuildPlayer[] {
-    return this.db
-      .prepare(
-        'SELECT u.id, u.name, m.guild_id, m.status, m.rank_id FROM guild_members m JOIN users u ON u.id = m.user_id ORDER BY m.rowid',
-      )
-      .all() as GuildPlayer[];
+    return this.statements.players().all() as GuildPlayer[];
   }
 
   membership(uid: string): Membership | undefined {
-    return this.db
-      .prepare('SELECT * FROM guild_members WHERE user_id = ?')
-      .get(uid) as Membership | undefined;
+    return this.statements.membership().get(uid) as Membership | undefined;
   }
 
   taken(except: string, tag: string, name: string): boolean {
-    return (
-      this.db
-        .prepare('SELECT 1 FROM guilds WHERE id != ? AND (tag = ? OR name = ?)')
-        .get(except, tag, name) !== undefined
-    );
+    return this.statements.taken().get(except, tag, name) !== undefined;
   }
 
   create(
@@ -216,176 +369,102 @@ class SqliteGuilds implements Guilds {
   ): void {
     const lead = `r0_${id}`;
     const member = `r1_${id}`;
-    this.db
-      .prepare(
-        'INSERT INTO guilds (id, tag, name, description, founder) VALUES (?, ?, ?, ?, ?)',
-      )
-      .run(id, tag, name, description, founder);
-    const rank = this.db.prepare(
-      'INSERT INTO guild_ranks (id, guild_id, name, position) VALUES (?, ?, ?, ?)',
-    );
+    this.statements.create().run(id, tag, name, description, founder);
+    const rank = this.statements.createSecond();
     rank.run(lead, id, 'Leitung', 0);
     rank.run(member, id, 'Mitglied', 1);
     this.setRights(member, MEMBER_RIGHTS);
     this.setDefaultRank(id, member);
-    this.db
-      .prepare(
-        "INSERT INTO guild_members (user_id, guild_id, status, rank_id) VALUES (?, ?, 'member', ?)",
-      )
-      .run(founder, id, lead);
+    this.statements.createThird().run(founder, id, lead);
   }
 
   update(id: string, tag: string, name: string, description: string): void {
-    this.db
-      .prepare(
-        'UPDATE guilds SET tag = ?, name = ?, description = ? WHERE id = ?',
-      )
-      .run(tag, name, description, id);
+    this.statements.update().run(tag, name, description, id);
   }
 
   delete(id: string): void {
-    this.db.prepare('DELETE FROM guilds WHERE id = ?').run(id);
+    this.statements.delete().run(id);
   }
 
   deleteAll(): void {
-    this.db.prepare('DELETE FROM guilds').run();
+    this.statements.deleteAll().run();
   }
 
   transfer(id: string, founder: string, rank: string): void {
-    this.db
-      .prepare(
-        `UPDATE guild_members SET rank_id = ?
-         WHERE user_id = (SELECT founder FROM guilds WHERE id = ?)`,
-      )
-      .run(rank, id);
-    this.db
-      .prepare(
-        `UPDATE guild_members SET rank_id =
-           (SELECT id FROM guild_ranks WHERE guild_id = ? AND position = 0)
-         WHERE user_id = ?`,
-      )
-      .run(id, founder);
-    this.db
-      .prepare('UPDATE guilds SET founder = ? WHERE id = ?')
-      .run(founder, id);
+    this.statements.transfer().run(rank, id);
+    this.statements.transferSecond().run(id, founder);
+    this.statements.transferThird().run(founder, id);
   }
 
   apply(uid: string, id: string): void {
-    this.db
-      .prepare(
-        "INSERT INTO guild_members (user_id, guild_id, status) VALUES (?, ?, 'pending')",
-      )
-      .run(uid, id);
+    this.statements.apply().run(uid, id);
   }
 
   accept(uid: string): void {
-    this.db
-      .prepare(
-        `UPDATE guild_members SET status = 'member',
-           rank_id = (SELECT default_rank FROM guilds WHERE id = guild_members.guild_id)
-         WHERE user_id = ?`,
-      )
-      .run(uid);
+    this.statements.accept().run(uid);
   }
 
   removeMember(uid: string): void {
-    this.db.prepare('DELETE FROM guild_members WHERE user_id = ?').run(uid);
+    this.statements.removeMember().run(uid);
   }
 
   hasOtherMembers(id: string, uid: string): boolean {
-    return (
-      this.db
-        .prepare(
-          "SELECT 1 FROM guild_members WHERE guild_id = ? AND user_id != ? AND status = 'member'",
-        )
-        .get(id, uid) !== undefined
-    );
+    return this.statements.hasOtherMembers().get(id, uid) !== undefined;
   }
 
   private rights(id: string): GuildRight[] {
-    return (
-      this.db
-        .prepare('SELECT right_key FROM guild_rank_rights WHERE rank_id = ?')
-        .pluck()
-        .all(id) as GuildRight[]
-    ).sort(order);
+    return (this.statements.rights().all(id) as GuildRight[]).sort(order);
   }
 
   ranks(id: string): Rank[] {
-    return (
-      this.db
-        .prepare(
-          'SELECT * FROM guild_ranks WHERE guild_id = ? ORDER BY position',
-        )
-        .all(id) as RankRow[]
-    ).map((r) => ({ ...r, rights: this.rights(r.id) }));
+    return (this.statements.ranks().all(id) as RankRow[]).map((r) => ({
+      ...r,
+      rights: this.rights(r.id),
+    }));
   }
 
   rank(id: string): Rank | undefined {
-    const row = this.db
-      .prepare('SELECT * FROM guild_ranks WHERE id = ?')
-      .get(id) as RankRow | undefined;
+    const row = this.statements.rank().get(id) as RankRow | undefined;
     return row && { ...row, rights: this.rights(id) };
   }
 
   addRank(id: string, guild: string, name: string): void {
-    this.db
-      .prepare(
-        `INSERT INTO guild_ranks (id, guild_id, name, position)
-         SELECT ?, ?, ?, MAX(position) + 1 FROM guild_ranks WHERE guild_id = ?`,
-      )
-      .run(id, guild, name, guild);
+    this.statements.addRank().run(id, guild, name, guild);
   }
 
   renameRank(id: string, name: string): void {
-    this.db
-      .prepare('UPDATE guild_ranks SET name = ? WHERE id = ?')
-      .run(name, id);
+    this.statements.renameRank().run(name, id);
   }
 
   setRights(id: string, rights: readonly GuildRight[]): void {
-    this.db.prepare('DELETE FROM guild_rank_rights WHERE rank_id = ?').run(id);
-    const add = this.db.prepare(
-      'INSERT OR IGNORE INTO guild_rank_rights (rank_id, right_key) VALUES (?, ?)',
-    );
+    this.statements.setRights().run(id);
+    const add = this.statements.setRightsSecond();
     for (const right of rights) add.run(id, right);
   }
 
   swapRanks(a: Rank, b: Rank): void {
     // UNIQUE (guild_id, position): a waits on -1 while b takes its place.
-    const move = this.db.prepare(
-      'UPDATE guild_ranks SET position = ? WHERE id = ?',
-    );
+    const move = this.statements.swapRanks();
     move.run(-1, a.id);
     move.run(a.position, b.id);
     move.run(b.position, a.id);
   }
 
   deleteRank(id: string, fallback: string): void {
-    this.db
-      .prepare('UPDATE guild_members SET rank_id = ? WHERE rank_id = ?')
-      .run(fallback, id);
-    this.db.prepare('DELETE FROM guild_ranks WHERE id = ?').run(id);
+    this.statements.deleteRank().run(fallback, id);
+    this.statements.deleteRankSecond().run(id);
   }
 
   setDefaultRank(id: string, rank: string): void {
-    this.db
-      .prepare('UPDATE guilds SET default_rank = ? WHERE id = ?')
-      .run(rank, id);
+    this.statements.setDefaultRank().run(rank, id);
   }
 
   setRank(uid: string, rank: string): void {
-    this.db
-      .prepare('UPDATE guild_members SET rank_id = ? WHERE user_id = ?')
-      .run(rank, uid);
+    this.statements.setRank().run(rank, uid);
   }
 
   rankHasMembers(rank: string): boolean {
-    return (
-      this.db
-        .prepare('SELECT 1 FROM guild_members WHERE rank_id = ?')
-        .get(rank) !== undefined
-    );
+    return this.statements.rankHasMembers().get(rank) !== undefined;
   }
 
   chat(id: string): ChatMessage[] {
@@ -400,20 +479,13 @@ class SqliteGuilds implements Guilds {
   }
 
   addChat(id: string, author: string, time: number, text: string): number {
-    const added = this.db
-      .prepare(
-        'INSERT INTO guild_chat (guild_id, author, time, text) VALUES (?, ?, ?, ?)',
-      )
-      .run(id, author, time, text);
+    const added = this.statements.addChat().run(id, author, time, text);
     return this.keep(id, Number(added.lastInsertRowid));
   }
 
   addChatEvent(id: string, time: number, e: ChatEventRow): number {
-    const added = this.db
-      .prepare(
-        `INSERT INTO guild_chat (guild_id, time, kind, text, member, attacker, arrival)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      )
+    const added = this.statements
+      .addChatEvent()
       .run(
         id,
         time,
@@ -428,37 +500,25 @@ class SqliteGuilds implements Guilds {
 
   /** Keeps the newest CHAT_HISTORY entries of the guild; returns `added`. */
   private keep(id: string, added: number): number {
-    this.db
-      .prepare(
-        `DELETE FROM guild_chat WHERE guild_id = ? AND id NOT IN (
-           SELECT id FROM guild_chat WHERE guild_id = ? ORDER BY id DESC LIMIT ?)`,
-      )
-      .run(id, id, CHAT_HISTORY);
+    this.statements.keep().run(id, id, CHAT_HISTORY);
     return added;
   }
 
   seeChat(uid: string, id: number): void {
-    this.db
-      .prepare(
-        'UPDATE guild_members SET chat_seen = max(chat_seen, ?) WHERE user_id = ?',
-      )
-      .run(id, uid);
+    this.statements.seeChat().run(id, uid);
   }
 
   deleteChat(id: number): void {
-    this.db.prepare('DELETE FROM guild_chat WHERE id = ?').run(id);
+    this.statements.deleteChat().run(id);
   }
 
   lastChat(uid: string): number | undefined {
-    const time = this.db
-      .prepare('SELECT MAX(time) FROM guild_chat WHERE author = ?')
-      .pluck()
-      .get(uid) as number | null;
+    const time = this.statements.lastChat().get(uid) as number | null;
     return time ?? undefined;
   }
 
   clearChats(): void {
-    this.db.prepare('DELETE FROM guild_chat').run();
+    this.statements.clearChats().run();
   }
 }
 

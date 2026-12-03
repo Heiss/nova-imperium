@@ -11,7 +11,7 @@ import {
 } from '../../../core/round-report.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { once, type Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface RoundRow {
@@ -121,113 +121,147 @@ const eventOf = (r: Row): RoundEvent => ({
   payload: JSON.parse(r.payload as string) as Record<string, unknown>,
 });
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly getStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM rounds WHERE number = ?'),
+  );
+  readonly allStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM rounds ORDER BY number DESC'),
+  );
+  readonly open = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO rounds (number, status, started, closed, coverage, rules, events)
+         VALUES (?, 'active', ?, NULL, ?, ?, NULL)`),
+  );
+  readonly close = once(() =>
+    this.preparing
+      .prepare(`UPDATE rounds SET status = 'closed', closed = ?, rules = ?, events = ?
+         WHERE number = ? AND status = 'active'`),
+  );
+  readonly delete = once(() =>
+    this.preparing.prepare('DELETE FROM rounds WHERE number = ?'),
+  );
+  readonly addParticipant = once(() =>
+    this.preparing.prepare(
+      'INSERT INTO round_participants (round, seat, player, name) VALUES (?, ?, ?, ?)',
+    ),
+  );
+  readonly isActive = once(() =>
+    this.preparing
+      .prepare("SELECT 1 FROM rounds WHERE number = ? AND status = 'active'")
+      .pluck(),
+  );
+  readonly seatOf = once(() =>
+    this.preparing
+      .prepare(
+        'SELECT seat FROM round_participants WHERE round = ? AND player = ?',
+      )
+      .pluck(),
+  );
+  readonly nextSeat = once(() =>
+    this.preparing
+      .prepare('SELECT MAX(seat) FROM round_participants WHERE round = ?')
+      .pluck(),
+  );
+  readonly participants = once(() =>
+    this.preparing.prepare(
+      'SELECT * FROM round_participants WHERE round = ? ORDER BY seat',
+    ),
+  );
+  readonly roundsOf = once(() =>
+    this.preparing
+      .prepare(
+        'SELECT round FROM round_participants WHERE player = ? ORDER BY round DESC',
+      )
+      .pluck(),
+  );
+  readonly addEvent = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO round_events (round, at, recorded, kind, seat, version, payload)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`),
+  );
+  readonly events = once(() =>
+    this.preparing
+      .prepare(`SELECT * FROM round_events WHERE round = ? AND (? IS NULL OR kind = ?)
+           ORDER BY at, id`),
+  );
+  readonly countEvents = once(() =>
+    this.preparing
+      .prepare('SELECT COUNT(*) FROM round_events WHERE round = ?')
+      .pluck(),
+  );
+}
+
 class SqliteRounds implements RoundArchive {
   private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
     this.db = db;
+    this.statements = new Statements(db);
   }
 
   get(number: number): RoundRow | null {
-    const r = this.db
-      .prepare('SELECT * FROM rounds WHERE number = ?')
-      .get(number) as Row | undefined;
+    const r = this.statements.getStatement().get(number) as Row | undefined;
     return r ? rowOf(r) : null;
   }
 
   all(): RoundRow[] {
-    return (
-      this.db
-        .prepare('SELECT * FROM rounds ORDER BY number DESC')
-        .all() as Row[]
-    ).map(rowOf);
+    return (this.statements.allStatement().all() as Row[]).map(rowOf);
   }
 
   open(
     r: Pick<RoundRow, 'number' | 'started' | 'coverage'> & { rules: object },
   ): void {
-    this.db
-      .prepare(
-        `INSERT INTO rounds (number, status, started, closed, coverage, rules, events)
-         VALUES (?, 'active', ?, NULL, ?, ?, NULL)`,
-      )
+    this.statements
+      .open()
       .run(r.number, r.started, r.coverage, JSON.stringify(r.rules));
   }
 
   close(number: number, closed: number, rules: object, events: number): void {
-    this.db
-      .prepare(
-        `UPDATE rounds SET status = 'closed', closed = ?, rules = ?, events = ?
-         WHERE number = ? AND status = 'active'`,
-      )
-      .run(closed, JSON.stringify(rules), events, number);
+    this.statements.close().run(closed, JSON.stringify(rules), events, number);
   }
 
   delete(number: number): void {
-    this.db.prepare('DELETE FROM rounds WHERE number = ?').run(number);
+    this.statements.delete().run(number);
   }
 
   addParticipant(p: Participant): void {
-    this.db
-      .prepare(
-        'INSERT INTO round_participants (round, seat, player, name) VALUES (?, ?, ?, ?)',
-      )
-      .run(p.round, p.seat, p.player, p.name);
+    this.statements.addParticipant().run(p.round, p.seat, p.player, p.name);
   }
 
   isActive(number: number): boolean {
-    return (
-      this.db
-        .prepare("SELECT 1 FROM rounds WHERE number = ? AND status = 'active'")
-        .pluck()
-        .get(number) !== undefined
-    );
+    return this.statements.isActive().get(number) !== undefined;
   }
 
   seatOf(round: number, player: string): number | null {
     return (
-      (this.db
-        .prepare(
-          'SELECT seat FROM round_participants WHERE round = ? AND player = ?',
-        )
-        .pluck()
-        .get(round, player) as number | undefined) ?? null
+      (this.statements.seatOf().get(round, player) as number | undefined) ??
+      null
     );
   }
 
   nextSeat(round: number): number {
-    return (
-      ((this.db
-        .prepare('SELECT MAX(seat) FROM round_participants WHERE round = ?')
-        .pluck()
-        .get(round) as number | null) ?? 0) + 1
-    );
+    return ((this.statements.nextSeat().get(round) as number | null) ?? 0) + 1;
   }
 
   participants(round: number): Participant[] {
-    return (
-      this.db
-        .prepare(
-          'SELECT * FROM round_participants WHERE round = ? ORDER BY seat',
-        )
-        .all(round) as Row[]
-    ).map(participantOf);
+    return (this.statements.participants().all(round) as Row[]).map(
+      participantOf,
+    );
   }
 
   roundsOf(player: string): number[] {
-    return this.db
-      .prepare(
-        'SELECT round FROM round_participants WHERE player = ? ORDER BY round DESC',
-      )
-      .pluck()
-      .all(player) as number[];
+    return this.statements.roundsOf().all(player) as number[];
   }
 
   addEvent(round: number, recorded: number, e: NewRoundEvent): void {
-    this.db
-      .prepare(
-        `INSERT INTO round_events (round, at, recorded, kind, seat, version, payload)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      )
+    this.statements
+      .addEvent()
       .run(
         round,
         e.at,
@@ -241,12 +275,7 @@ class SqliteRounds implements RoundArchive {
 
   events(round: number, kind?: string): RoundEvent[] {
     return (
-      this.db
-        .prepare(
-          `SELECT * FROM round_events WHERE round = ? AND (? IS NULL OR kind = ?)
-           ORDER BY at, id`,
-        )
-        .all(round, kind ?? null, kind ?? null) as Row[]
+      this.statements.events().all(round, kind ?? null, kind ?? null) as Row[]
     ).map(eventOf);
   }
 
@@ -292,10 +321,7 @@ class SqliteRounds implements RoundArchive {
   }
 
   countEvents(round: number): number {
-    return this.db
-      .prepare('SELECT COUNT(*) FROM round_events WHERE round = ?')
-      .pluck()
-      .get(round) as number;
+    return this.statements.countEvents().get(round) as number;
   }
 }
 

@@ -6,6 +6,7 @@ import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
+import { once } from './rows.ts';
 
 export interface ActionKeyRows {
   /** The outcome of the key, kept since `since` or later, or null. */
@@ -26,17 +27,42 @@ export interface ActionKeyRows {
   purge(before: number): number;
 }
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly getStatement = once(() =>
+    this.preparing.prepare(
+      'SELECT outcome FROM action_keys WHERE player = ? AND route = ? AND key = ? AND at >= ?',
+    ),
+  );
+  readonly putStatement = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO action_keys (player, route, key, outcome, at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (player, route, key) DO UPDATE SET outcome = excluded.outcome, at = excluded.at`),
+  );
+  readonly putStatementSecond = once(() =>
+    this.preparing
+      .prepare(`DELETE FROM action_keys WHERE player = ? AND rowid NOT IN (
+           SELECT rowid FROM action_keys WHERE player = ?
+           ORDER BY at DESC, rowid DESC LIMIT CAST(? AS INTEGER))`),
+  );
+  readonly purge = once(() =>
+    this.preparing.prepare('DELETE FROM action_keys WHERE at < ?'),
+  );
+}
+
 class SqliteActionKeys implements ActionKeyRows {
-  private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
-    this.db = db;
+    this.statements = new Statements(db);
   }
 
   get(player: string, route: string, key: string, since: number) {
-    const row = this.db
-      .prepare(
-        'SELECT outcome FROM action_keys WHERE player = ? AND route = ? AND key = ? AND at >= ?',
-      )
+    const row = this.statements
+      .getStatement()
       .get(player, route, key, since) as { outcome: string } | undefined;
     return row?.outcome ?? null;
   }
@@ -49,24 +75,12 @@ class SqliteActionKeys implements ActionKeyRows {
     at: number,
     max: number,
   ) {
-    this.db
-      .prepare(
-        `INSERT INTO action_keys (player, route, key, outcome, at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (player, route, key) DO UPDATE SET outcome = excluded.outcome, at = excluded.at`,
-      )
-      .run(player, route, key, outcome, at);
-    this.db
-      .prepare(
-        `DELETE FROM action_keys WHERE player = ? AND rowid NOT IN (
-           SELECT rowid FROM action_keys WHERE player = ?
-           ORDER BY at DESC, rowid DESC LIMIT CAST(? AS INTEGER))`,
-      )
-      .run(player, player, max);
+    this.statements.putStatement().run(player, route, key, outcome, at);
+    this.statements.putStatementSecond().run(player, player, max);
   }
 
   purge(before: number): number {
-    return this.db.prepare('DELETE FROM action_keys WHERE at < ?').run(before)
-      .changes;
+    return this.statements.purge().run(before).changes;
   }
 }
 

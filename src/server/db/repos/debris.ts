@@ -8,7 +8,7 @@ import { placeId } from '../../../core/place.ts';
 import type { Coords } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { once, type Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface DebrisFields {
@@ -33,48 +33,68 @@ const fieldOf = (r: Row): DebrisField => ({
   c: r.res_c as number,
 });
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly getStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM debris WHERE id = ?'),
+  );
+  readonly allStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM debris ORDER BY g, s, p'),
+  );
+  readonly addStatement = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO debris (id, g, s, p, res_m, res_c) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET res_m = res_m + excluded.res_m,
+           res_c = res_c + excluded.res_c`),
+  );
+  readonly save = once(() =>
+    this.preparing.prepare(
+      'UPDATE debris SET res_m = ?, res_c = ? WHERE id = ?',
+    ),
+  );
+  readonly delete = once(() =>
+    this.preparing.prepare('DELETE FROM debris WHERE id = ?'),
+  );
+  readonly deleteAll = once(() => this.preparing.prepare('DELETE FROM debris'));
+}
+
 class SqliteDebris implements DebrisFields {
-  private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
-    this.db = db;
+    this.statements = new Statements(db);
   }
 
   get(id: string): DebrisField | null {
-    const r = this.db.prepare('SELECT * FROM debris WHERE id = ?').get(id) as
-      Row | undefined;
+    const r = this.statements.getStatement().get(id) as Row | undefined;
     return r ? fieldOf(r) : null;
   }
 
   all(): DebrisField[] {
-    const rows = this.db
-      .prepare('SELECT * FROM debris ORDER BY g, s, p')
-      .all() as Row[];
+    const rows = this.statements.allStatement().all() as Row[];
     return rows.map(fieldOf);
   }
 
   add(at: Coords, d: Debris): void {
     const { g, s, p } = at;
-    this.db
-      .prepare(
-        `INSERT INTO debris (id, g, s, p, res_m, res_c) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET res_m = res_m + excluded.res_m,
-           res_c = res_c + excluded.res_c`,
-      )
+    this.statements
+      .addStatement()
       .run(placeId({ g, s, p, kind: 'debris' }), g, s, p, d.m, d.c);
   }
 
   save(f: DebrisField): void {
-    this.db
-      .prepare('UPDATE debris SET res_m = ?, res_c = ? WHERE id = ?')
-      .run(f.m, f.c, f.id);
+    this.statements.save().run(f.m, f.c, f.id);
   }
 
   delete(id: string): void {
-    this.db.prepare('DELETE FROM debris WHERE id = ?').run(id);
+    this.statements.delete().run(id);
   }
 
   deleteAll(): void {
-    this.db.prepare('DELETE FROM debris').run();
+    this.statements.deleteAll().run();
   }
 }
 

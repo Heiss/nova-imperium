@@ -12,6 +12,7 @@ import type {
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { RoundReset } from '../round-reset.ts';
+import { once } from './rows.ts';
 
 /** A row to append. */
 export interface PlaytimeEvent extends Interval {
@@ -71,18 +72,14 @@ type Row = {
   method?: number;
 };
 
-class SqlitePlaytime implements Playtime {
-  private readonly db: Db;
-  constructor(db: Db) {
-    this.db = db;
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
   }
-
-  lastOfInstance(user: string, instance: string): Last | null {
-    // The interval of the last row: its start row is the page's latest one of
-    // the reason `start`; the rows after it are the heartbeats and the stop.
-    const row = this.db
-      .prepare(
-        `WITH opened AS (
+  readonly lastOfInstance = once(() =>
+    this.preparing.prepare(`WITH opened AS (
            SELECT seq, end_ms FROM playtime_events
            WHERE user_id = @user AND instance = @instance AND reason = 'start'
            ORDER BY seq DESC LIMIT 1
@@ -94,30 +91,82 @@ class SqlitePlaytime implements Playtime {
                    AND b.seq > COALESCE((SELECT seq FROM opened), e.seq)) AS beats
          FROM playtime_events e
          WHERE e.user_id = @user AND e.instance = @instance
-         ORDER BY e.seq DESC LIMIT 1`,
-      )
-      .get({ user, instance }) as Last | undefined;
+         ORDER BY e.seq DESC LIMIT 1`),
+  );
+  readonly lastOfPlayer = once(() =>
+    this.preparing
+      .prepare(`SELECT play_session AS session, end_ms AS end, round FROM playtime_events
+         WHERE user_id = ? ORDER BY end_ms DESC, id DESC LIMIT 1`),
+  );
+  readonly append = once(() =>
+    this.preparing.prepare(`INSERT OR IGNORE INTO playtime_events
+           (user_id, round, play_session, instance, seq, state, reason, start_ms, end_ms, method)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+  );
+  readonly active = once(() =>
+    this.preparing
+      .prepare(`SELECT start_ms AS start, end_ms AS end FROM playtime_events
+         WHERE user_id = @user AND end_ms > start_ms
+           AND end_ms > @from AND start_ms < @to
+           AND (@round IS NULL OR round = @round)
+         ORDER BY start_ms`),
+  );
+  readonly activeOfAll = once(() =>
+    this.preparing
+      .prepare(`SELECT user_id AS user, start_ms AS start, end_ms AS end FROM playtime_events
+         WHERE end_ms > start_ms AND end_ms > ? AND start_ms < ?
+         ORDER BY user_id, start_ms`),
+  );
+  readonly activeInRound = once(() =>
+    this.preparing
+      .prepare(`SELECT user_id AS user, start_ms AS start, end_ms AS end, method
+         FROM playtime_events
+         WHERE round = ? AND end_ms > start_ms AND start_ms < ?
+         ORDER BY user_id, start_ms`),
+  );
+  readonly deleteRound = once(() =>
+    this.preparing.prepare('DELETE FROM playtime_events WHERE round = ?'),
+  );
+  readonly firstStart = once(() =>
+    this.preparing.prepare(
+      'SELECT MIN(start_ms) AS first FROM playtime_events WHERE user_id = ?',
+    ),
+  );
+  readonly lastActiveEnd = once(() =>
+    this.preparing.prepare(`SELECT MAX(end_ms) AS last FROM playtime_events
+         WHERE user_id = ? AND (state = 'active' OR end_ms > start_ms)`),
+  );
+  readonly lastActiveEnds = once(() =>
+    this.preparing
+      .prepare(`SELECT user_id AS user, MAX(end_ms) AS last FROM playtime_events
+         WHERE state = 'active' OR end_ms > start_ms GROUP BY user_id`),
+  );
+}
+
+class SqlitePlaytime implements Playtime {
+  private readonly statements: Statements;
+  constructor(db: Db) {
+    this.statements = new Statements(db);
+  }
+
+  lastOfInstance(user: string, instance: string): Last | null {
+    // The interval of the last row: its start row is the page's latest one of
+    // the reason `start`; the rows after it are the heartbeats and the stop.
+    const row = this.statements.lastOfInstance().get({ user, instance }) as
+      Last | undefined;
     return row ?? null;
   }
 
   lastOfPlayer(user: string): LastOfPlayer | null {
-    const row = this.db
-      .prepare(
-        `SELECT play_session AS session, end_ms AS end, round FROM playtime_events
-         WHERE user_id = ? ORDER BY end_ms DESC, id DESC LIMIT 1`,
-      )
-      .get(user) as LastOfPlayer | undefined;
+    const row = this.statements.lastOfPlayer().get(user) as
+      LastOfPlayer | undefined;
     return row ?? null;
   }
 
   append(e: PlaytimeEvent): boolean {
     return (
-      this.db
-        .prepare(
-          `INSERT OR IGNORE INTO playtime_events
-           (user_id, round, play_session, instance, seq, state, reason, start_ms, end_ms, method)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
+      this.statements
+        .append()
         .run(
           e.user,
           e.round,
@@ -134,38 +183,19 @@ class SqlitePlaytime implements Playtime {
   }
 
   active(user: string, from: number, to: number, round?: number): Interval[] {
-    const rows = this.db
-      .prepare(
-        `SELECT start_ms AS start, end_ms AS end FROM playtime_events
-         WHERE user_id = @user AND end_ms > start_ms
-           AND end_ms > @from AND start_ms < @to
-           AND (@round IS NULL OR round = @round)
-         ORDER BY start_ms`,
-      )
+    const rows = this.statements
+      .active()
       .all({ user, from, to, round: round ?? null }) as Row[];
     return rows.map(({ start, end }) => ({ start, end }));
   }
 
   activeOfAll(from: number, to: number): [string, Interval][] {
-    const rows = this.db
-      .prepare(
-        `SELECT user_id AS user, start_ms AS start, end_ms AS end FROM playtime_events
-         WHERE end_ms > start_ms AND end_ms > ? AND start_ms < ?
-         ORDER BY user_id, start_ms`,
-      )
-      .all(from, to) as Row[];
+    const rows = this.statements.activeOfAll().all(from, to) as Row[];
     return rows.map((r) => [r.user!, { start: r.start, end: r.end }]);
   }
 
   activeInRound(round: number, to: number): [string, MeasuredInterval][] {
-    const rows = this.db
-      .prepare(
-        `SELECT user_id AS user, start_ms AS start, end_ms AS end, method
-         FROM playtime_events
-         WHERE round = ? AND end_ms > start_ms AND start_ms < ?
-         ORDER BY user_id, start_ms`,
-      )
-      .all(round, to) as Row[];
+    const rows = this.statements.activeInRound().all(round, to) as Row[];
     return rows.map((r) => [
       r.user!,
       { start: r.start, end: r.end, method: r.method! },
@@ -173,37 +203,28 @@ class SqlitePlaytime implements Playtime {
   }
 
   deleteRound(round: number): number {
-    return this.db
-      .prepare('DELETE FROM playtime_events WHERE round = ?')
-      .run(round).changes;
+    return this.statements.deleteRound().run(round).changes;
   }
 
   firstStart(user: string): number | null {
-    const row = this.db
-      .prepare(
-        'SELECT MIN(start_ms) AS first FROM playtime_events WHERE user_id = ?',
-      )
-      .get(user) as { first: number | null };
+    const row = this.statements.firstStart().get(user) as {
+      first: number | null;
+    };
     return row.first;
   }
 
   lastActiveEnd(user: string): number | null {
-    const row = this.db
-      .prepare(
-        `SELECT MAX(end_ms) AS last FROM playtime_events
-         WHERE user_id = ? AND (state = 'active' OR end_ms > start_ms)`,
-      )
-      .get(user) as { last: number | null };
+    const row = this.statements.lastActiveEnd().get(user) as {
+      last: number | null;
+    };
     return row.last;
   }
 
   lastActiveEnds(): Record<string, number> {
-    const rows = this.db
-      .prepare(
-        `SELECT user_id AS user, MAX(end_ms) AS last FROM playtime_events
-         WHERE state = 'active' OR end_ms > start_ms GROUP BY user_id`,
-      )
-      .all() as { user: string; last: number }[];
+    const rows = this.statements.lastActiveEnds().all() as {
+      user: string;
+      last: number;
+    }[];
     return Object.fromEntries(rows.map((r) => [r.user, r.last]));
   }
 }

@@ -5,6 +5,7 @@
 import type { Db } from '../database.ts';
 import { readRows } from '../typed-rows.ts';
 import type { RepositoryModule } from './contract.ts';
+import { once } from './rows.ts';
 
 /** A stored report of a server message. */
 interface StoredMessage {
@@ -30,42 +31,59 @@ export interface Announcements {
   setPush(row: number, body: string): void;
 }
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly messages = once(() =>
+    this.preparing.prepare(
+      "SELECT id, user_id AS user, body FROM reports WHERE type = 'info' AND title = ?",
+    ),
+  );
+  readonly setMessage = once(() =>
+    this.preparing.prepare(
+      'UPDATE reports SET body = ? WHERE id = ? AND user_id = ?',
+    ),
+  );
+  readonly pushes = once(() =>
+    this.preparing.prepare(
+      'SELECT rowid AS entry, body FROM push_jobs WHERE topic = ?',
+    ),
+  );
+  readonly setPush = once(() =>
+    this.preparing.prepare('UPDATE push_jobs SET body = ? WHERE rowid = ?'),
+  );
+}
+
 class SqliteAnnouncements implements Announcements {
-  private readonly database: Db;
+  private readonly statements: Statements;
   constructor(database: Db) {
-    this.database = database;
+    this.statements = new Statements(database);
   }
 
   messages(title: string): StoredMessage[] {
-    return readRows(
-      this.database
-        .prepare(
-          "SELECT id, user_id AS user, body FROM reports WHERE type = 'info' AND title = ?",
-        )
-        .all(title),
-      { id: 'string', user: 'string', body: 'string' },
-    );
+    return readRows(this.statements.messages().all(title), {
+      id: 'string',
+      user: 'string',
+      body: 'string',
+    });
   }
 
   setMessage(user: string, id: string, body: string): void {
-    this.database
-      .prepare('UPDATE reports SET body = ? WHERE id = ? AND user_id = ?')
-      .run(body, id, user);
+    this.statements.setMessage().run(body, id, user);
   }
 
   pushes(topic: string): WaitingPush[] {
-    return readRows(
-      this.database
-        .prepare('SELECT rowid AS entry, body FROM push_jobs WHERE topic = ?')
-        .all(topic),
-      { entry: 'number', body: 'string' },
-    );
+    return readRows(this.statements.pushes().all(topic), {
+      entry: 'number',
+      body: 'string',
+    });
   }
 
   setPush(record: number, body: string): void {
-    this.database
-      .prepare('UPDATE push_jobs SET body = ? WHERE rowid = ?')
-      .run(body, record);
+    this.statements.setPush().run(body, record);
   }
 }
 

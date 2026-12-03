@@ -4,7 +4,7 @@ import { missionRules } from '../../../core/missions.ts';
 import type { Coords, Fleet } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import { levels, type Row } from './rows.ts';
+import { levels, type Row, once } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface Fleets {
@@ -93,19 +93,99 @@ const DUE_FROM = `SELECT *, CASE state WHEN 'out' THEN arr WHEN 'hold' THEN arr 
 const DUE_ORDER = `ORDER BY at, CASE state WHEN 'back' THEN 0 WHEN 'hold' THEN 1 ELSE 2 END, dep, seq, id`;
 const DUE = `${DUE_FROM} ${DUE_ORDER}`;
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly fleetOf = once(() =>
+    this.preparing.prepare(
+      'SELECT key, count FROM fleet_ships WHERE fleet_id = ? ORDER BY key',
+    ),
+  );
+  readonly getStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM fleets WHERE id = ?'),
+  );
+  readonly allStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM fleets ORDER BY dep, id'),
+  );
+  readonly count = once(() =>
+    this.preparing
+      .prepare(`SELECT COUNT(*) AS n FROM fleets WHERE owner = ? AND gift = 0
+         AND mission NOT IN (SELECT value FROM json_each(?))`),
+  );
+  readonly countMission = once(() =>
+    this.preparing.prepare(
+      'SELECT COUNT(*) AS n FROM fleets WHERE owner = ? AND mission = ?',
+    ),
+  );
+  readonly atStatement = once(() =>
+    this.preparing.prepare(
+      "SELECT * FROM fleets WHERE to_planet = ? AND state != 'back' ORDER BY dep, id",
+    ),
+  );
+  readonly ofUnion = once(() =>
+    this.preparing.prepare(
+      "SELECT * FROM fleets WHERE union_id = ? AND state = 'out' ORDER BY dep, id",
+    ),
+  );
+  readonly invited = once(() =>
+    this.preparing.prepare(
+      'SELECT user_id FROM attack_union_invites WHERE union_id = ? ORDER BY rowid',
+    ),
+  );
+  readonly invitedTo = once(() =>
+    this.preparing.prepare(
+      'SELECT union_id FROM attack_union_invites WHERE user_id = ? ORDER BY rowid',
+    ),
+  );
+  readonly invite = once(() =>
+    this.preparing.prepare(
+      'INSERT OR IGNORE INTO attack_union_invites (union_id, user_id) VALUES (?, ?)',
+    ),
+  );
+  readonly setUnion = once(() =>
+    this.preparing.prepare('UPDATE fleets SET union_id = ? WHERE id = ?'),
+  );
+  readonly save = once(() =>
+    this.preparing.prepare('DELETE FROM fleet_ships WHERE fleet_id = ?'),
+  );
+  readonly saveSecond = once(() =>
+    this.preparing.prepare('INSERT INTO fleet_ships VALUES (?, ?, ?)'),
+  );
+  readonly pointHome = once(() =>
+    this.preparing
+      .prepare(`UPDATE fleets SET to_planet = from_planet, to_g = from_g, to_s = from_s,
+           to_p = from_p WHERE id = ?`),
+  );
+  readonly delete = once(() =>
+    this.preparing.prepare('DELETE FROM fleets WHERE id = ?'),
+  );
+  readonly deleteAll = once(() => this.preparing.prepare('DELETE FROM fleets'));
+  readonly reroute = once(() =>
+    this.preparing
+      .prepare(`UPDATE fleets SET to_planet = ? WHERE to_planet = ? AND state IN ('out', 'hold')
+         AND mission NOT IN (SELECT value FROM json_each(?))`),
+  );
+  readonly rerouteSecond = once(() =>
+    this.preparing.prepare(
+      'UPDATE fleets SET from_planet = ? WHERE from_planet = ?',
+    ),
+  );
+}
+
 class SqliteFleets implements Fleets {
   private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
     this.db = db;
+    this.statements = new Statements(db);
   }
 
   private fleetOf(r: Row | undefined): Fleet | null {
     if (!r) return null;
-    const ships = this.db
-      .prepare(
-        'SELECT key, count FROM fleet_ships WHERE fleet_id = ? ORDER BY key',
-      )
-      .all(r.id) as Row[];
+    const ships = this.statements.fleetOf().all(r.id) as Row[];
     return {
       id: r.id as string,
       owner: r.owner as string,
@@ -137,34 +217,21 @@ class SqliteFleets implements Fleets {
   }
 
   get(id: string): Fleet | null {
-    return this.fleetOf(
-      this.db.prepare('SELECT * FROM fleets WHERE id = ?').get(id) as Row,
-    );
+    return this.fleetOf(this.statements.getStatement().get(id) as Row);
   }
 
   all(): Fleet[] {
-    const rows = this.db
-      .prepare('SELECT * FROM fleets ORDER BY dep, id')
-      .all() as Row[];
+    const rows = this.statements.allStatement().all() as Row[];
     return rows.map((r) => this.fleetOf(r)!);
   }
 
   count(owner: string, without?: readonly string[]): number {
-    const r = this.db
-      .prepare(
-        `SELECT COUNT(*) AS n FROM fleets WHERE owner = ? AND gift = 0
-         AND mission NOT IN (SELECT value FROM json_each(?))`,
-      )
-      .get(owner, jsonOf(without)) as Row;
+    const r = this.statements.count().get(owner, jsonOf(without)) as Row;
     return r.n as number;
   }
 
   countMission(owner: string, mission: string): number {
-    const r = this.db
-      .prepare(
-        'SELECT COUNT(*) AS n FROM fleets WHERE owner = ? AND mission = ?',
-      )
-      .get(owner, mission) as Row;
+    const r = this.statements.countMission().get(owner, mission) as Row;
     return r.n as number;
   }
 
@@ -183,53 +250,31 @@ class SqliteFleets implements Fleets {
   }
 
   at(place: string): Fleet[] {
-    const rows = this.db
-      .prepare(
-        "SELECT * FROM fleets WHERE to_planet = ? AND state != 'back' ORDER BY dep, id",
-      )
-      .all(place) as Row[];
+    const rows = this.statements.atStatement().all(place) as Row[];
     return rows.map((r) => this.fleetOf(r)!);
   }
 
   ofUnion(union: string): Fleet[] {
-    const rows = this.db
-      .prepare(
-        "SELECT * FROM fleets WHERE union_id = ? AND state = 'out' ORDER BY dep, id",
-      )
-      .all(union) as Row[];
+    const rows = this.statements.ofUnion().all(union) as Row[];
     return rows.map((r) => this.fleetOf(r)!);
   }
 
   invited(union: string): string[] {
-    const rows = this.db
-      .prepare(
-        'SELECT user_id FROM attack_union_invites WHERE union_id = ? ORDER BY rowid',
-      )
-      .all(union) as Row[];
+    const rows = this.statements.invited().all(union) as Row[];
     return rows.map((r) => r.user_id as string);
   }
 
   invitedTo(uid: string): string[] {
-    const rows = this.db
-      .prepare(
-        'SELECT union_id FROM attack_union_invites WHERE user_id = ? ORDER BY rowid',
-      )
-      .all(uid) as Row[];
+    const rows = this.statements.invitedTo().all(uid) as Row[];
     return rows.map((r) => r.union_id as string);
   }
 
   invite(union: string, uid: string): void {
-    this.db
-      .prepare(
-        'INSERT OR IGNORE INTO attack_union_invites (union_id, user_id) VALUES (?, ?)',
-      )
-      .run(union, uid);
+    this.statements.invite().run(union, uid);
   }
 
   setUnion(id: string, union: string | null): void {
-    this.db
-      .prepare('UPDATE fleets SET union_id = ? WHERE id = ?')
-      .run(union, id);
+    this.statements.setUnion().run(union, id);
   }
 
   save(f: Fleet): void {
@@ -267,39 +312,27 @@ class SqliteFleets implements Fleets {
         fuel: f.fuel,
         ...extra,
       });
-    this.db.prepare('DELETE FROM fleet_ships WHERE fleet_id = ?').run(f.id);
-    const put = this.db.prepare('INSERT INTO fleet_ships VALUES (?, ?, ?)');
+    this.statements.save().run(f.id);
+    const put = this.statements.saveSecond();
     for (const [k, n] of Object.entries(f.ships))
       if (n > 0) put.run(f.id, k, n);
   }
 
   pointHome(id: string): void {
-    this.db
-      .prepare(
-        `UPDATE fleets SET to_planet = from_planet, to_g = from_g, to_s = from_s,
-           to_p = from_p WHERE id = ?`,
-      )
-      .run(id);
+    this.statements.pointHome().run(id);
   }
 
   delete(id: string): void {
-    this.db.prepare('DELETE FROM fleets WHERE id = ?').run(id);
+    this.statements.delete().run(id);
   }
 
   deleteAll(): void {
-    this.db.prepare('DELETE FROM fleets').run();
+    this.statements.deleteAll().run();
   }
 
   reroute(from: string, to: string, keep?: readonly string[]): void {
-    this.db
-      .prepare(
-        `UPDATE fleets SET to_planet = ? WHERE to_planet = ? AND state IN ('out', 'hold')
-         AND mission NOT IN (SELECT value FROM json_each(?))`,
-      )
-      .run(to, from, jsonOf(keep));
-    this.db
-      .prepare('UPDATE fleets SET from_planet = ? WHERE from_planet = ?')
-      .run(to, from);
+    this.statements.reroute().run(to, from, jsonOf(keep));
+    this.statements.rerouteSecond().run(to, from);
   }
 }
 

@@ -15,6 +15,7 @@ import {
   readRows,
   type Typed,
 } from '../typed-rows.ts';
+import { once } from './rows.ts';
 
 /** The hashes of one action of a player in one minute. */
 export interface Mark {
@@ -239,29 +240,173 @@ function withoutSender(saved: string, player: string): string {
   return JSON.stringify(detail);
 }
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly mark = once(() =>
+    this.preparing.prepare(
+      'INSERT OR IGNORE INTO access_marks VALUES (?, ?, ?, ?, ?)',
+    ),
+  );
+  readonly marksAt = once(() =>
+    this.preparing.prepare(`SELECT session, address, device FROM access_marks
+         WHERE player = ? AND minute = ? ORDER BY session, address, device`),
+  );
+  readonly knows = once(() =>
+    this.preparing.prepare(
+      'SELECT 1 FROM access_marks WHERE player = ? AND device = ? AND minute >= ? AND minute < ? LIMIT 1',
+    ),
+  );
+  readonly contact = once(() =>
+    this.preparing.prepare(
+      'INSERT INTO account_contacts (sender, receiver, kind, at) VALUES (?, ?, ?, ?)',
+    ),
+  );
+  readonly sharedContacts = once(() =>
+    this.preparing
+      .prepare(`SELECT rowid AS id, sender, receiver, kind, at AS moment FROM account_contacts AS contact
+         WHERE reported IS NULL AND at >= ? AND EXISTS (
+           SELECT 1 FROM access_marks AS one
+           JOIN access_marks AS other ON other.address = one.address
+           WHERE one.player = contact.sender AND other.player = contact.receiver
+             AND one.minute >= ? AND other.minute >= ?)
+         ORDER BY at, sender, receiver, kind`),
+  );
+  readonly reported = once(() =>
+    this.preparing.prepare(
+      'UPDATE account_contacts SET reported = ? WHERE rowid = ?',
+    ),
+  );
+  readonly report = once(() =>
+    this.preparing.prepare(
+      'SELECT id, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL',
+    ),
+  );
+  readonly reportSecond = once(() =>
+    this.preparing.prepare(
+      'UPDATE account_cases SET last = ?, times = times + 1, detail = ? WHERE id = ?',
+    ),
+  );
+  readonly reportThird = once(() =>
+    this.preparing.prepare(
+      'INSERT INTO account_cases (kind, members, first, last, times, detail) VALUES (?, ?, ?, ?, 1, ?)',
+    ),
+  );
+  readonly cases = once(() =>
+    this.preparing.prepare(
+      'SELECT * FROM account_cases ORDER BY closed IS NOT NULL, last DESC, id DESC',
+    ),
+  );
+  readonly close = once(() =>
+    this.preparing.prepare(
+      'UPDATE account_cases SET closed = ? WHERE id = ? AND closed IS NULL',
+    ),
+  );
+  readonly connection = once(() =>
+    this.preparing.prepare(
+      'SELECT low AS lower, high, asker, asked, agreed, confirmed, refused FROM shared_connections WHERE low = ? AND high = ?',
+    ),
+  );
+  readonly connectionsOf = once(() =>
+    this.preparing.prepare(
+      'SELECT low AS lower, high, asker, asked, agreed, confirmed, refused FROM shared_connections WHERE (low = ? OR high = ?) AND refused IS NULL ORDER BY asked, low, high',
+    ),
+  );
+  readonly agreedConnections = once(() =>
+    this.preparing.prepare(
+      'SELECT low AS lower, high, asker, asked, agreed, confirmed, refused FROM shared_connections WHERE agreed IS NOT NULL AND refused IS NULL ORDER BY confirmed IS NOT NULL, agreed, low, high',
+    ),
+  );
+  readonly request = once(() =>
+    this.preparing.prepare(
+      'INSERT OR IGNORE INTO shared_connections (low, high, asker, asked) VALUES (?, ?, ?, ?)',
+    ),
+  );
+  readonly finish = once(() =>
+    this.preparing.prepare(
+      'DELETE FROM shared_connections WHERE low = ? AND high = ?',
+    ),
+  );
+  readonly refuse = once(() =>
+    this.preparing.prepare(
+      'UPDATE shared_connections SET refused = ? WHERE low = ? AND high = ?',
+    ),
+  );
+  readonly openAsks = once(() =>
+    this.preparing.prepare(`SELECT COUNT(*) AS open FROM shared_connections
+         WHERE asker = ? AND agreed IS NULL AND refused IS NULL`),
+  );
+  readonly openCases = once(() =>
+    this.preparing.prepare(
+      'SELECT id, kind, members, first, last, times, detail FROM account_cases WHERE closed IS NULL ORDER BY id',
+    ),
+  );
+  readonly forget = once(() =>
+    this.preparing.prepare(
+      'SELECT id, first, last, times, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL AND id <> ?',
+    ),
+  );
+  readonly forgetSecond = once(() =>
+    this.preparing.prepare(
+      'UPDATE account_cases SET first = ?, last = ?, times = ?, detail = ? WHERE id = ?',
+    ),
+  );
+  readonly forgetThird = once(() =>
+    this.preparing.prepare('DELETE FROM account_cases WHERE id = ?'),
+  );
+  readonly forgetFourth = once(() =>
+    this.preparing.prepare(
+      'UPDATE account_cases SET members = ?, detail = ?, closed = ? WHERE id = ?',
+    ),
+  );
+  readonly purge = once(() =>
+    this.preparing.prepare('DELETE FROM access_marks WHERE minute < ?'),
+  );
+  readonly purgeSecond = once(() =>
+    this.preparing.prepare('DELETE FROM account_contacts WHERE at < ?'),
+  );
+  readonly purgeThird = once(() =>
+    this.preparing.prepare(
+      'DELETE FROM account_cases WHERE closed IS NOT NULL AND closed < ?',
+    ),
+  );
+  readonly purgeFourth = once(() =>
+    this.preparing.prepare(
+      'DELETE FROM shared_connections WHERE refused IS NOT NULL AND refused < ?',
+    ),
+  );
+  readonly caseLines = once(() =>
+    this.preparing.prepare(`SELECT id, target, detail FROM audit_events
+           WHERE action IN ('accountCase', 'confirmSharedConnection')
+             AND (target = ? OR instr(detail, ?) > 0)`),
+  );
+  readonly setCaseLine = once(() =>
+    this.preparing.prepare(
+      'UPDATE audit_events SET target = ?, detail = ? WHERE id = ?',
+    ),
+  );
+}
+
 class SqliteAccountWatch implements AccountWatch {
   private readonly database: Db;
+  private readonly statements: Statements;
 
   constructor(database: Db) {
     this.database = database;
+    this.statements = new Statements(database);
   }
 
   mark(player: string, minute: number, mark: Mark): void {
-    this.database
-      .prepare('INSERT OR IGNORE INTO access_marks VALUES (?, ?, ?, ?, ?)')
+    this.statements
+      .mark()
       .run(player, minute, mark.session, mark.address, mark.device);
   }
 
   marksAt(player: string, minute: number): Mark[] {
-    return readRows(
-      this.database
-        .prepare(
-          `SELECT session, address, device FROM access_marks
-         WHERE player = ? AND minute = ? ORDER BY session, address, device`,
-        )
-        .all(player, minute),
-      MARK,
-    );
+    return readRows(this.statements.marksAt().all(player, minute), MARK);
   }
 
   knows(
@@ -271,11 +416,7 @@ class SqliteAccountWatch implements AccountWatch {
     before: number,
   ): boolean {
     return (
-      this.database
-        .prepare(
-          'SELECT 1 FROM access_marks WHERE player = ? AND device = ? AND minute >= ? AND minute < ? LIMIT 1',
-        )
-        .get(player, device, since, before) !== undefined
+      this.statements.knows().get(player, device, since, before) !== undefined
     );
   }
 
@@ -293,34 +434,20 @@ class SqliteAccountWatch implements AccountWatch {
   }
 
   contact(contact: Contact): void {
-    this.database
-      .prepare(
-        'INSERT INTO account_contacts (sender, receiver, kind, at) VALUES (?, ?, ?, ?)',
-      )
+    this.statements
+      .contact()
       .run(contact.sender, contact.receiver, contact.kind, contact.moment);
   }
 
   sharedContacts(since: number): StoredContact[] {
     return readRows(
-      this.database
-        .prepare(
-          `SELECT rowid AS id, sender, receiver, kind, at AS moment FROM account_contacts AS contact
-         WHERE reported IS NULL AND at >= ? AND EXISTS (
-           SELECT 1 FROM access_marks AS one
-           JOIN access_marks AS other ON other.address = one.address
-           WHERE one.player = contact.sender AND other.player = contact.receiver
-             AND one.minute >= ? AND other.minute >= ?)
-         ORDER BY at, sender, receiver, kind`,
-        )
-        .all(since, since, since),
+      this.statements.sharedContacts().all(since, since, since),
       CONTACT,
     );
   }
 
   reported(numbers: readonly number[], moment: number): void {
-    const mark = this.database.prepare(
-      'UPDATE account_contacts SET reported = ? WHERE rowid = ?',
-    );
+    const mark = this.statements.reported();
     for (const id of numbers) mark.run(moment, id);
   }
 
@@ -332,39 +459,22 @@ class SqliteAccountWatch implements AccountWatch {
   ): boolean {
     const label = [...members].sort().join(' ');
     const text = JSON.stringify(detail);
-    const open = readRow(
-      this.database
-        .prepare(
-          'SELECT id, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL',
-        )
-        .get(kind, label),
-      { id: 'number', detail: 'string' },
-    );
+    const open = readRow(this.statements.report().get(kind, label), {
+      id: 'number',
+      detail: 'string',
+    });
     if (open) {
-      this.database
-        .prepare(
-          'UPDATE account_cases SET last = ?, times = times + 1, detail = ? WHERE id = ?',
-        )
+      this.statements
+        .reportSecond()
         .run(moment, JSON.stringify(joined(open.detail, detail)), open.id);
       return false;
     }
-    this.database
-      .prepare(
-        'INSERT INTO account_cases (kind, members, first, last, times, detail) VALUES (?, ?, ?, ?, 1, ?)',
-      )
-      .run(kind, label, moment, moment, text);
+    this.statements.reportThird().run(kind, label, moment, moment, text);
     return true;
   }
 
   cases(): AccountCase[] {
-    const rows = readRows(
-      this.database
-        .prepare(
-          'SELECT * FROM account_cases ORDER BY closed IS NOT NULL, last DESC, id DESC',
-        )
-        .all(),
-      CASE,
-    );
+    const rows = readRows(this.statements.cases().all(), CASE);
     return rows.map((record) => ({
       ...record,
       members: record.members.split(' '),
@@ -373,56 +483,31 @@ class SqliteAccountWatch implements AccountWatch {
   }
 
   close(id: number, moment: number): boolean {
-    return (
-      this.database
-        .prepare(
-          'UPDATE account_cases SET closed = ? WHERE id = ? AND closed IS NULL',
-        )
-        .run(moment, id).changes > 0
-    );
+    return this.statements.close().run(moment, id).changes > 0;
   }
 
   connection(first: string, other: string): SharedConnection | undefined {
     return readRow(
-      this.database
-        .prepare(
-          'SELECT low AS lower, high, asker, asked, agreed, confirmed, refused FROM shared_connections WHERE low = ? AND high = ?',
-        )
-        .get(...pair(first, other)),
+      this.statements.connection().get(...pair(first, other)),
       CONNECTION,
     );
   }
 
   connectionsOf(player: string): SharedConnection[] {
     return readRows(
-      this.database
-        .prepare(
-          'SELECT low AS lower, high, asker, asked, agreed, confirmed, refused FROM shared_connections WHERE (low = ? OR high = ?) AND refused IS NULL ORDER BY asked, low, high',
-        )
-        .all(player, player),
+      this.statements.connectionsOf().all(player, player),
       CONNECTION,
     );
   }
 
   agreedConnections(): AgreedConnection[] {
-    return readRows(
-      this.database
-        .prepare(
-          'SELECT low AS lower, high, asker, asked, agreed, confirmed, refused FROM shared_connections WHERE agreed IS NOT NULL AND refused IS NULL ORDER BY confirmed IS NOT NULL, agreed, low, high',
-        )
-        .all(),
-      AGREED,
-    );
+    return readRows(this.statements.agreedConnections().all(), AGREED);
   }
 
   request(asker: string, other: string, moment: number): boolean {
     const [lower, high] = pair(asker, other);
     return (
-      this.database
-        .prepare(
-          'INSERT OR IGNORE INTO shared_connections (low, high, asker, asked) VALUES (?, ?, ?, ?)',
-        )
-        .run(lower, high, asker, moment).changes > 0
+      this.statements.request().run(lower, high, asker, moment).changes > 0
     );
   }
 
@@ -441,44 +526,23 @@ class SqliteAccountWatch implements AccountWatch {
   }
 
   finish(first: string, other: string): boolean {
-    return (
-      this.database
-        .prepare('DELETE FROM shared_connections WHERE low = ? AND high = ?')
-        .run(...pair(first, other)).changes > 0
-    );
+    return this.statements.finish().run(...pair(first, other)).changes > 0;
   }
 
   refuse(first: string, other: string, moment: number): void {
-    this.database
-      .prepare(
-        'UPDATE shared_connections SET refused = ? WHERE low = ? AND high = ?',
-      )
-      .run(moment, ...pair(first, other));
+    this.statements.refuse().run(moment, ...pair(first, other));
   }
 
   openAsks(player: string): number {
-    const record = readOne(
-      this.database
-        .prepare(
-          `SELECT COUNT(*) AS open FROM shared_connections
-         WHERE asker = ? AND agreed IS NULL AND refused IS NULL`,
-        )
-        .get(player),
-      { open: 'number' },
-    );
+    const record = readOne(this.statements.openAsks().get(player), {
+      open: 'number',
+    });
     return record.open;
   }
 
   /** The open cases, oldest first. */
   private openCases(): CaseRow[] {
-    return readRows(
-      this.database
-        .prepare(
-          'SELECT id, kind, members, first, last, times, detail FROM account_cases WHERE closed IS NULL ORDER BY id',
-        )
-        .all(),
-      CASE_OPEN,
-    );
+    return readRows(this.statements.openCases().all(), CASE_OPEN);
   }
 
   forget(player: string, moment: number): void {
@@ -491,11 +555,7 @@ class SqliteAccountWatch implements AccountWatch {
       const living = rest.filter((member) => member !== GONE).length;
       const detail = withoutSender(record.detail, player);
       const twin = readRow(
-        this.database
-          .prepare(
-            'SELECT id, first, last, times, detail FROM account_cases WHERE kind = ? AND members = ? AND closed IS NULL AND id <> ?',
-          )
-          .get(record.kind, rest.join(' '), record.id),
+        this.statements.forget().get(record.kind, rest.join(' '), record.id),
         TWIN,
       );
       if (twin && living >= 2) {
@@ -503,10 +563,8 @@ class SqliteAccountWatch implements AccountWatch {
         const first = Math.min(twin.first, record.first);
         const last = Math.max(twin.last, record.last);
         const merged = joined(twin.detail, parsePlain(detail));
-        this.database
-          .prepare(
-            'UPDATE account_cases SET first = ?, last = ?, times = ?, detail = ? WHERE id = ?',
-          )
+        this.statements
+          .forgetSecond()
           .run(
             first,
             last,
@@ -514,47 +572,27 @@ class SqliteAccountWatch implements AccountWatch {
             JSON.stringify(merged),
             twin.id,
           );
-        this.database
-          .prepare('DELETE FROM account_cases WHERE id = ?')
-          .run(record.id);
+        this.statements.forgetThird().run(record.id);
         continue;
       }
       // A closed twin is no clash: only open cases are unique.
-      this.database
-        .prepare(
-          'UPDATE account_cases SET members = ?, detail = ?, closed = ? WHERE id = ?',
-        )
+      this.statements
+        .forgetFourth()
         .run(rest.join(' '), detail, living < 2 ? moment : null, record.id);
     }
   }
 
   purge(before: number): void {
-    this.database
-      .prepare('DELETE FROM access_marks WHERE minute < ?')
-      .run(before);
-    this.database
-      .prepare('DELETE FROM account_contacts WHERE at < ?')
-      .run(before);
-    this.database
-      .prepare(
-        'DELETE FROM account_cases WHERE closed IS NOT NULL AND closed < ?',
-      )
-      .run(before);
-    this.database
-      .prepare(
-        'DELETE FROM shared_connections WHERE refused IS NOT NULL AND refused < ?',
-      )
-      .run(before);
+    this.statements.purge().run(before);
+    this.statements.purgeSecond().run(before);
+    this.statements.purgeThird().run(before);
+    this.statements.purgeFourth().run(before);
   }
 
   caseLines(id: string): CaseLine[] {
     return readRows(
-      this.database
-        .prepare(
-          `SELECT id, target, detail FROM audit_events
-           WHERE action IN ('accountCase', 'confirmSharedConnection')
-             AND (target = ? OR instr(detail, ?) > 0)`,
-        )
+      this.statements
+        .caseLines()
         // The id as the JSON of the detail writes it, quotes included: one
         // id is never a part of a longer one, and `_` is no wildcard here.
         .all(id, JSON.stringify(id)),
@@ -563,9 +601,7 @@ class SqliteAccountWatch implements AccountWatch {
   }
 
   setCaseLine(line: number, target: string | null, detail: string): void {
-    this.database
-      .prepare('UPDATE audit_events SET target = ?, detail = ? WHERE id = ?')
-      .run(target, detail, line);
+    this.statements.setCaseLine().run(target, detail, line);
   }
 }
 

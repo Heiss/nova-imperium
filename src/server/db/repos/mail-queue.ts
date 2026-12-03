@@ -6,6 +6,7 @@ import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import { readRows } from '../typed-rows.ts';
 import type { RepositoryModule } from './contract.ts';
+import { once } from './rows.ts';
 
 /** A mail waiting in the queue. */
 export interface QueuedMail {
@@ -37,10 +38,41 @@ export interface MailQueueRows {
   retry(id: number, due: number): void;
 }
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly append = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO mail_queue (recipient, subject, text, purpose, created, due)
+         VALUES (?, ?, ?, ?, ?, ?)`),
+  );
+  readonly claim = once(() =>
+    this.preparing.prepare(
+      'SELECT id, recipient, subject, text, purpose, created FROM mail_queue WHERE due <= ? ORDER BY due, id',
+    ),
+  );
+  readonly claimSecond = once(() =>
+    this.preparing.prepare('UPDATE mail_queue SET due = ? WHERE id = ?'),
+  );
+  readonly remove = once(() =>
+    this.preparing.prepare('DELETE FROM mail_queue WHERE id = ?'),
+  );
+  readonly retry = once(() =>
+    this.preparing.prepare(
+      'UPDATE mail_queue SET due = ?, attempts = attempts + 1 WHERE id = ?',
+    ),
+  );
+}
+
 class SqliteMailQueue implements MailQueueRows {
   private readonly database: Db;
+  private readonly statements: Statements;
   constructor(database: Db) {
     this.database = database;
+    this.statements = new Statements(database);
   }
 
   append(
@@ -48,35 +80,23 @@ class SqliteMailQueue implements MailQueueRows {
     purpose: string,
     current: number,
   ): void {
-    this.database
-      .prepare(
-        `INSERT INTO mail_queue (recipient, subject, text, purpose, created, due)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
+    this.statements
+      .append()
       .run(mail.to, mail.subject, mail.text, purpose, current, current);
   }
 
   claim(current: number, later: number): QueuedMail[] {
     return this.database
       .transaction(() => {
-        const rows = readRows(
-          this.database
-            .prepare(
-              'SELECT id, recipient, subject, text, purpose, created FROM mail_queue WHERE due <= ? ORDER BY due, id',
-            )
-            .all(current),
-          {
-            id: 'number',
-            recipient: 'string',
-            subject: 'string',
-            text: 'string',
-            purpose: 'string',
-            created: 'number',
-          },
-        );
-        const push = this.database.prepare(
-          'UPDATE mail_queue SET due = ? WHERE id = ?',
-        );
+        const rows = readRows(this.statements.claim().all(current), {
+          id: 'number',
+          recipient: 'string',
+          subject: 'string',
+          text: 'string',
+          purpose: 'string',
+          created: 'number',
+        });
+        const push = this.statements.claimSecond();
         for (const result of rows) push.run(later, result.id);
         return rows;
       })
@@ -84,15 +104,11 @@ class SqliteMailQueue implements MailQueueRows {
   }
 
   remove(id: number): void {
-    this.database.prepare('DELETE FROM mail_queue WHERE id = ?').run(id);
+    this.statements.remove().run(id);
   }
 
   retry(id: number, deadline: number): void {
-    this.database
-      .prepare(
-        'UPDATE mail_queue SET due = ?, attempts = attempts + 1 WHERE id = ?',
-      )
-      .run(deadline, id);
+    this.statements.retry().run(deadline, id);
   }
 }
 

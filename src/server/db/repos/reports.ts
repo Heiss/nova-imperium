@@ -3,7 +3,7 @@ import type { ReportType } from '../../../core/report-types.ts';
 import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { once, type Row } from './rows.ts';
 
 export interface Report {
   id: string;
@@ -24,36 +24,61 @@ export interface Reports {
   deleteSurveys(surveys: readonly string[]): void;
 }
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly addReport = once(() =>
+    this.preparing.prepare(
+      'SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM reports WHERE user_id = ?',
+    ),
+  );
+  readonly addReportSecond = once(() =>
+    this.preparing.prepare(
+      'INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ),
+  );
+  readonly addReportThird = once(() =>
+    this.preparing.prepare(`DELETE FROM reports WHERE user_id = ? AND id NOT IN
+         (SELECT id FROM reports WHERE user_id = ? ORDER BY seq DESC LIMIT ?)`),
+  );
+  readonly ofPlayer = once(() =>
+    this.preparing.prepare(
+      'SELECT * FROM reports WHERE user_id = ? ORDER BY seq DESC',
+    ),
+  );
+  readonly delete = once(() =>
+    this.preparing.prepare('DELETE FROM reports WHERE user_id = ? AND id = ?'),
+  );
+  readonly deleteAll = once(() =>
+    this.preparing.prepare('DELETE FROM reports WHERE user_id = ?'),
+  );
+  readonly deleteSurveys = once(() =>
+    this.preparing.prepare(
+      "DELETE FROM reports WHERE type = 'survey' AND json_extract(body, '$.survey') = ?",
+    ),
+  );
+}
+
 class SqliteReports implements Reports {
-  private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
-    this.db = db;
+    this.statements = new Statements(db);
   }
 
   addReport(uid: string, report: Report, keep: number): void {
     const { id, time, type, title, ...body } = report;
-    const seq = this.db
-      .prepare(
-        'SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM reports WHERE user_id = ?',
-      )
-      .get(uid) as Row;
-    this.db
-      .prepare(
-        'INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      )
+    const seq = this.statements.addReport().get(uid) as Row;
+    this.statements
+      .addReportSecond()
       .run(id, uid, time, seq.n, type, title, JSON.stringify(body));
-    this.db
-      .prepare(
-        `DELETE FROM reports WHERE user_id = ? AND id NOT IN
-         (SELECT id FROM reports WHERE user_id = ? ORDER BY seq DESC LIMIT ?)`,
-      )
-      .run(uid, uid, keep);
+    this.statements.addReportThird().run(uid, uid, keep);
   }
 
   ofPlayer(uid: string): Report[] {
-    const rows = this.db
-      .prepare('SELECT * FROM reports WHERE user_id = ? ORDER BY seq DESC')
-      .all(uid) as Row[];
+    const rows = this.statements.ofPlayer().all(uid) as Row[];
     return rows.map((r) => ({
       ...(JSON.parse(r.body as string) as Record<string, unknown>),
       id: r.id as string,
@@ -64,19 +89,15 @@ class SqliteReports implements Reports {
   }
 
   delete(uid: string, id: string): void {
-    this.db
-      .prepare('DELETE FROM reports WHERE user_id = ? AND id = ?')
-      .run(uid, id);
+    this.statements.delete().run(uid, id);
   }
 
   deleteAll(uid: string): void {
-    this.db.prepare('DELETE FROM reports WHERE user_id = ?').run(uid);
+    this.statements.deleteAll().run(uid);
   }
 
   deleteSurveys(surveys: readonly string[]): void {
-    const del = this.db.prepare(
-      "DELETE FROM reports WHERE type = 'survey' AND json_extract(body, '$.survey') = ?",
-    );
+    const del = this.statements.deleteSurveys();
     for (const id of surveys) del.run(id);
   }
 }

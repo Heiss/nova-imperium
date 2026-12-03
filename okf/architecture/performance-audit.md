@@ -115,6 +115,11 @@ comment.
   `stateFor` 1,096 → 7 (the 7 are SQL outside the repositories, D7), the
   statements run unchanged (1,095), `stateFor` with a shown system 21–25 ms →
   9–10 ms (same machine), the arrivals test of #684 20 s → 14 s.
+  Literal form (#700, first part): the repositories except `planets`, `players`
+  and `admin` hold their statements in a `Statements` class of their own, each
+  prepared on first use (`once`, `rows.ts`), not in `make`: the upgrade tests
+  read old schemas through the repositories. Dynamic SQL stays at its call
+  site and in the view.
 * **#481** The registries first: password, vacation and audit as entries of
   each action, the consequences of a mission with the mission, a guard;
   then the SQL by area; `http/app.ts` split by route group; the pure battle

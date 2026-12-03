@@ -67,3 +67,14 @@ export const buildQueueParams = (q: Queue | null): Row => ({
   bq_back_c: q?.back?.[1] ?? null,
   bq_back_d: q?.back?.[2] ?? null,
 });
+
+/**
+ * A statement of a repository is prepared the first time it is used and kept
+ * for the life of the repository (#480, D1; #700). It is not prepared when
+ * the repository is made: a repository also reads a database of an older
+ * schema (the upgrade tests), where a table of a later migration is missing.
+ */
+export function once<Made>(make: () => Made): () => Made {
+  const held: Made[] = [];
+  return () => held[0] ?? (held[0] = make());
+}

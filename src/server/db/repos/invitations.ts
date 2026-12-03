@@ -2,7 +2,7 @@
 import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { once, type Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface Invitation {
@@ -26,10 +26,36 @@ export interface Invitations {
   use(id: string, now: number): void;
 }
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly addStatement = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO invitations (id, email, token_hash, created_by, created, expires, used_at, revoked_at)
+         VALUES (@id, @email, @tokenHash, @createdBy, @created, @expires, @usedAt, @revokedAt)`),
+  );
+  readonly byToken = once(() =>
+    this.preparing.prepare('SELECT * FROM invitations WHERE token_hash = ?'),
+  );
+  readonly open = once(() =>
+    this.preparing
+      .prepare(`SELECT * FROM invitations WHERE used_at IS NULL AND revoked_at IS NULL AND expires > ?
+         ORDER BY created DESC, id`),
+  );
+  readonly useStatement = once(() =>
+    this.preparing.prepare('UPDATE invitations SET used_at = ? WHERE id = ?'),
+  );
+}
+
 class SqliteInvitations implements Invitations {
   private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
     this.db = db;
+    this.statements = new Statements(db);
   }
 
   private invitationOf(r: Row | undefined): Invitation | null {
@@ -47,29 +73,15 @@ class SqliteInvitations implements Invitations {
   }
 
   add(i: Invitation): void {
-    this.db
-      .prepare(
-        `INSERT INTO invitations (id, email, token_hash, created_by, created, expires, used_at, revoked_at)
-         VALUES (@id, @email, @tokenHash, @createdBy, @created, @expires, @usedAt, @revokedAt)`,
-      )
-      .run(i);
+    this.statements.addStatement().run(i);
   }
 
   byToken(tokenHash: string): Invitation | null {
-    return this.invitationOf(
-      this.db
-        .prepare('SELECT * FROM invitations WHERE token_hash = ?')
-        .get(tokenHash) as Row,
-    );
+    return this.invitationOf(this.statements.byToken().get(tokenHash) as Row);
   }
 
   open(now: number): Invitation[] {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM invitations WHERE used_at IS NULL AND revoked_at IS NULL AND expires > ?
-         ORDER BY created DESC, id`,
-      )
-      .all(now) as Row[];
+    const rows = this.statements.open().all(now) as Row[];
     return rows.map((r) => this.invitationOf(r)!);
   }
 
@@ -81,9 +93,7 @@ class SqliteInvitations implements Invitations {
   }
 
   use(id: string, now: number): void {
-    this.db
-      .prepare('UPDATE invitations SET used_at = ? WHERE id = ?')
-      .run(now, id);
+    this.statements.useStatement().run(now, id);
   }
 }
 

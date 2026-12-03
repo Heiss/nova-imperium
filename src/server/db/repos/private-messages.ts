@@ -9,7 +9,7 @@ import type { AccountDeletion } from '../account-deletion.ts';
 import { PM_HISTORY, PM_PAGE } from '../../../core/private-messages.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { once, type Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** A message as stored; `read` is the mark of the recipient. */
@@ -132,54 +132,36 @@ const messageOf = (r: Row): PrivateMessage => ({
   hiddenRecipient: r.hidden_recipient === 1,
 });
 
-class SqlitePrivateMessages implements PrivateMessages {
-  private readonly db: Db;
-  constructor(db: Db) {
-    this.db = db;
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
   }
-
-  add(sender: string, recipient: string, time: number, text: string): number {
-    const added = this.db
-      .prepare(
-        'INSERT INTO private_messages (sender, recipient, time, text) VALUES (?, ?, ?, ?)',
-      )
-      .run(sender, recipient, time, text);
-    this.db
-      .prepare(
-        `DELETE FROM private_messages WHERE id IN (
+  readonly addStatement = once(() =>
+    this.preparing.prepare(
+      'INSERT INTO private_messages (sender, recipient, time, text) VALUES (?, ?, ?, ?)',
+    ),
+  );
+  readonly addStatementSecond = once(() =>
+    this.preparing.prepare(`DELETE FROM private_messages WHERE id IN (
            SELECT id FROM private_messages
            WHERE min(sender, recipient) = min(?, ?) AND max(sender, recipient) = max(?, ?)
-           ORDER BY id DESC LIMIT -1 OFFSET ?)`,
-      )
-      .run(sender, recipient, sender, recipient, PM_HISTORY);
-    return Number(added.lastInsertRowid);
-  }
-
-  lastSent(uid: string): number | undefined {
-    const time = this.db
+           ORDER BY id DESC LIMIT -1 OFFSET ?)`),
+  );
+  readonly lastSent = once(() =>
+    this.preparing
       .prepare('SELECT MAX(time) FROM private_messages WHERE sender = ?')
-      .pluck()
-      .get(uid) as number | null;
-    return time ?? undefined;
-  }
-
-  visibleTo(uid: string): PrivateMessage[] {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM private_messages
+      .pluck(),
+  );
+  readonly visibleTo = once(() =>
+    this.preparing.prepare(`SELECT * FROM private_messages
          WHERE (sender = ? AND hidden_sender = 0)
             OR (recipient = ? AND hidden_recipient = 0)
-         ORDER BY id`,
-      )
-      .all(uid, uid) as Row[];
-    return rows.map(messageOf);
-  }
-
-  previews(uid: string): ConversationPreview[] {
-    // `other` is the account on the far side; NULLs (deleted accounts) form one partition.
-    const rows = this.db
-      .prepare(
-        `WITH mine AS (
+         ORDER BY id`),
+  );
+  readonly previews = once(() =>
+    this.preparing.prepare(`WITH mine AS (
            SELECT *, IIF(sender = @uid, recipient, sender) AS other
            FROM private_messages
            WHERE (sender = @uid AND hidden_sender = 0)
@@ -191,9 +173,126 @@ class SqlitePrivateMessages implements PrivateMessages {
              SUM(IIF(recipient = @uid AND read = 0, 1, 0)) OVER (PARTITION BY other) AS unread
            FROM mine
          )
-         SELECT * FROM ranked WHERE rn = 1 ORDER BY id DESC`,
-      )
-      .all({ uid }) as Row[];
+         SELECT * FROM ranked WHERE rn = 1 ORDER BY id DESC`),
+  );
+  readonly newer = once(() =>
+    this.preparing.prepare(`SELECT * FROM private_messages
+         WHERE id > @after
+           AND ((sender = @uid AND hidden_sender = 0 AND recipient IS @other)
+             OR (recipient = @uid AND hidden_recipient = 0 AND sender IS @other))
+         ORDER BY id LIMIT @limit`),
+  );
+  readonly sent = once(() =>
+    this.preparing.prepare(`SELECT * FROM private_messages
+         WHERE sender = @uid AND hidden_sender = 0 AND id < @before
+         ORDER BY id DESC LIMIT @limit`),
+  );
+  readonly older = once(() =>
+    this.preparing.prepare(`SELECT * FROM private_messages
+         WHERE id < @before
+           AND ((sender = @uid AND hidden_sender = 0 AND recipient IS @other)
+             OR (recipient = @uid AND hidden_recipient = 0 AND sender IS @other))
+         ORDER BY id DESC LIMIT @limit`),
+  );
+  readonly getStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM private_messages WHERE id = ?'),
+  );
+  readonly markRead = once(() =>
+    this.preparing.prepare(`UPDATE private_messages SET read = 1
+           WHERE recipient = ? AND sender IS ? AND read = 0`),
+  );
+  readonly hide = once(() =>
+    this.preparing.prepare(`UPDATE private_messages SET
+           hidden_sender = IIF(sender = @uid, 1, hidden_sender),
+           hidden_recipient = IIF(recipient = @uid, 1, hidden_recipient)
+         WHERE id = @id`),
+  );
+  readonly hideConversation = once(() =>
+    this.preparing.prepare(`UPDATE private_messages SET
+           hidden_sender = IIF(sender = @uid, 1, hidden_sender),
+           hidden_recipient = IIF(recipient = @uid, 1, hidden_recipient)
+         WHERE (sender = @uid AND recipient IS @other)
+            OR (sender IS @other AND recipient = @uid)`),
+  );
+  readonly sweep = once(() =>
+    this.preparing.prepare(`DELETE FROM private_messages
+         WHERE (hidden_sender = 1 OR sender IS NULL)
+           AND (hidden_recipient = 1 OR recipient IS NULL)`),
+  );
+  readonly report = once(() =>
+    this.preparing.prepare(`INSERT OR IGNORE INTO message_reports
+             (message, sender, recipient, sent, reported, text)
+           VALUES (?, ?, ?, ?, ?, ?)`),
+  );
+  readonly reports = once(() =>
+    this.preparing
+      .prepare(`SELECT r.*, s.name AS sender_name, c.name AS recipient_name
+         FROM message_reports r
+         LEFT JOIN users s ON s.id = r.sender
+         LEFT JOIN users c ON c.id = r.recipient
+         ORDER BY r.id DESC`),
+  );
+  readonly isBlocked = once(() =>
+    this.preparing
+      .prepare('SELECT 1 FROM message_blocks WHERE blocker = ? AND blocked = ?')
+      .pluck(),
+  );
+  readonly blockedBy = once(() =>
+    this.preparing
+      .prepare('SELECT blocked FROM message_blocks WHERE blocker = ?')
+      .pluck(),
+  );
+  readonly block = once(() =>
+    this.preparing.prepare(
+      'INSERT OR IGNORE INTO message_blocks (blocker, blocked) VALUES (?, ?)',
+    ),
+  );
+  readonly unblock = once(() =>
+    this.preparing.prepare(
+      'DELETE FROM message_blocks WHERE blocker = ? AND blocked = ?',
+    ),
+  );
+  readonly friendsOnly = once(() =>
+    this.preparing
+      .prepare('SELECT friends_only FROM message_options WHERE user_id = ?')
+      .pluck(),
+  );
+  readonly setFriendsOnly = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO message_options (user_id, friends_only) VALUES (?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET friends_only = excluded.friends_only`),
+  );
+}
+
+class SqlitePrivateMessages implements PrivateMessages {
+  private readonly statements: Statements;
+  constructor(db: Db) {
+    this.statements = new Statements(db);
+  }
+
+  add(sender: string, recipient: string, time: number, text: string): number {
+    const added = this.statements
+      .addStatement()
+      .run(sender, recipient, time, text);
+    this.statements
+      .addStatementSecond()
+      .run(sender, recipient, sender, recipient, PM_HISTORY);
+    return Number(added.lastInsertRowid);
+  }
+
+  lastSent(uid: string): number | undefined {
+    const time = this.statements.lastSent().get(uid) as number | null;
+    return time ?? undefined;
+  }
+
+  visibleTo(uid: string): PrivateMessage[] {
+    const rows = this.statements.visibleTo().all(uid, uid) as Row[];
+    return rows.map(messageOf);
+  }
+
+  previews(uid: string): ConversationPreview[] {
+    // `other` is the account on the far side; NULLs (deleted accounts) form one partition.
+    const rows = this.statements.previews().all({ uid }) as Row[];
     return rows.map((r) => ({
       other: r.other as string | null,
       unread: r.unread as number,
@@ -210,25 +309,15 @@ class SqlitePrivateMessages implements PrivateMessages {
   }
 
   newer(uid: string, other: string | null, after: number): PrivateMessage[] {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM private_messages
-         WHERE id > @after
-           AND ((sender = @uid AND hidden_sender = 0 AND recipient IS @other)
-             OR (recipient = @uid AND hidden_recipient = 0 AND sender IS @other))
-         ORDER BY id LIMIT @limit`,
-      )
+    const rows = this.statements
+      .newer()
       .all({ uid, other, after, limit: PM_HISTORY }) as Row[];
     return rows.map(messageOf);
   }
 
   sent(uid: string, before: number): SentPage {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM private_messages
-         WHERE sender = @uid AND hidden_sender = 0 AND id < @before
-         ORDER BY id DESC LIMIT @limit`,
-      )
+    const rows = this.statements
+      .sent()
       .all({ uid, before, limit: PM_PAGE + 1 }) as Row[];
     return {
       messages: rows.slice(0, PM_PAGE).map(messageOf),
@@ -241,14 +330,8 @@ class SqlitePrivateMessages implements PrivateMessages {
     other: string | null,
     before: number,
   ): { messages: PrivateMessage[]; more: boolean } {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM private_messages
-         WHERE id < @before
-           AND ((sender = @uid AND hidden_sender = 0 AND recipient IS @other)
-             OR (recipient = @uid AND hidden_recipient = 0 AND sender IS @other))
-         ORDER BY id DESC LIMIT @limit`,
-      )
+    const rows = this.statements
+      .older()
       .all({ uid, other, before, limit: PM_PAGE + 1 }) as Row[];
     return {
       messages: rows.slice(0, PM_PAGE).map(messageOf).reverse(),
@@ -257,81 +340,39 @@ class SqlitePrivateMessages implements PrivateMessages {
   }
 
   get(id: number): PrivateMessage | undefined {
-    const row = this.db
-      .prepare('SELECT * FROM private_messages WHERE id = ?')
-      .get(id) as Row | undefined;
+    const row = this.statements.getStatement().get(id) as Row | undefined;
     return row && messageOf(row);
   }
 
   markRead(uid: string, from: string | null): boolean {
-    return (
-      this.db
-        .prepare(
-          `UPDATE private_messages SET read = 1
-           WHERE recipient = ? AND sender IS ? AND read = 0`,
-        )
-        .run(uid, from).changes > 0
-    );
+    return this.statements.markRead().run(uid, from).changes > 0;
   }
 
   hide(uid: string, id: number): void {
-    this.db
-      .prepare(
-        `UPDATE private_messages SET
-           hidden_sender = IIF(sender = @uid, 1, hidden_sender),
-           hidden_recipient = IIF(recipient = @uid, 1, hidden_recipient)
-         WHERE id = @id`,
-      )
-      .run({ uid, id });
+    this.statements.hide().run({ uid, id });
     this.sweep();
   }
 
   hideConversation(uid: string, other: string | null): void {
-    this.db
-      .prepare(
-        `UPDATE private_messages SET
-           hidden_sender = IIF(sender = @uid, 1, hidden_sender),
-           hidden_recipient = IIF(recipient = @uid, 1, hidden_recipient)
-         WHERE (sender = @uid AND recipient IS @other)
-            OR (sender IS @other AND recipient = @uid)`,
-      )
-      .run({ uid, other });
+    this.statements.hideConversation().run({ uid, other });
     this.sweep();
   }
 
   /** A message both sides hid is deleted; so is one the only side left hid (the other account is deleted). */
   private sweep(): void {
-    this.db
-      .prepare(
-        `DELETE FROM private_messages
-         WHERE (hidden_sender = 1 OR sender IS NULL)
-           AND (hidden_recipient = 1 OR recipient IS NULL)`,
-      )
-      .run();
+    this.statements.sweep().run();
   }
 
   report(m: PrivateMessage, now: number): boolean {
     return (
-      this.db
-        .prepare(
-          `INSERT OR IGNORE INTO message_reports
-             (message, sender, recipient, sent, reported, text)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-        )
+      this.statements
+        .report()
         .run(m.id, m.sender, m.recipient, m.time, now, m.text).changes > 0
     );
   }
 
   reports(): MessageReport[] {
-    const rows = this.db
-      .prepare(
-        `SELECT r.*, s.name AS sender_name, c.name AS recipient_name
-         FROM message_reports r
-         LEFT JOIN users s ON s.id = r.sender
-         LEFT JOIN users c ON c.id = r.recipient
-         ORDER BY r.id DESC`,
-      )
-      .all() as Row[];
+    const rows = this.statements.reports().all() as Row[];
     return rows.map((r) => ({
       id: r.id as number,
       message: r.message as number,
@@ -346,53 +387,27 @@ class SqlitePrivateMessages implements PrivateMessages {
   }
 
   isBlocked(blocker: string, blocked: string): boolean {
-    return (
-      this.db
-        .prepare(
-          'SELECT 1 FROM message_blocks WHERE blocker = ? AND blocked = ?',
-        )
-        .pluck()
-        .get(blocker, blocked) === 1
-    );
+    return this.statements.isBlocked().get(blocker, blocked) === 1;
   }
 
   blockedBy(blocker: string): string[] {
-    return this.db
-      .prepare('SELECT blocked FROM message_blocks WHERE blocker = ?')
-      .pluck()
-      .all(blocker) as string[];
+    return this.statements.blockedBy().all(blocker) as string[];
   }
 
   block(blocker: string, blocked: string): void {
-    this.db
-      .prepare(
-        'INSERT OR IGNORE INTO message_blocks (blocker, blocked) VALUES (?, ?)',
-      )
-      .run(blocker, blocked);
+    this.statements.block().run(blocker, blocked);
   }
 
   unblock(blocker: string, blocked: string): void {
-    this.db
-      .prepare('DELETE FROM message_blocks WHERE blocker = ? AND blocked = ?')
-      .run(blocker, blocked);
+    this.statements.unblock().run(blocker, blocked);
   }
 
   friendsOnly(uid: string): boolean {
-    return (
-      this.db
-        .prepare('SELECT friends_only FROM message_options WHERE user_id = ?')
-        .pluck()
-        .get(uid) === 1
-    );
+    return this.statements.friendsOnly().get(uid) === 1;
   }
 
   setFriendsOnly(uid: string, on: boolean): void {
-    this.db
-      .prepare(
-        `INSERT INTO message_options (user_id, friends_only) VALUES (?, ?)
-         ON CONFLICT (user_id) DO UPDATE SET friends_only = excluded.friends_only`,
-      )
-      .run(uid, on ? 1 : 0);
+    this.statements.setFriendsOnly().run(uid, on ? 1 : 0);
   }
 }
 

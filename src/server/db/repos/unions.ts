@@ -10,7 +10,7 @@ import type { Coords, Levels } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { once, type Row } from './rows.ts';
 
 /** An attack union as its row holds it. */
 export interface Union {
@@ -76,29 +76,65 @@ const unionOf = (r: Row): Union => ({
   }),
 });
 
-class SqliteUnions implements Unions {
-  private readonly db: Db;
-  constructor(db: Db) {
-    this.db = db;
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
   }
-
-  get(id: string): Union | null {
-    const row = this.db
-      .prepare('SELECT * FROM attack_unions WHERE id = ?')
-      .get(id) as Row | undefined;
-    return row ? unionOf(row) : null;
-  }
-
-  save(u: Union): void {
-    this.db
-      .prepare(
-        `INSERT INTO attack_unions (id, leader, lead, target, to_g, to_s, to_p, arr,
+  readonly getStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM attack_unions WHERE id = ?'),
+  );
+  readonly save = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO attack_unions (id, leader, lead, target, to_g, to_s, to_p, arr,
            start_at, start_from, start_ships, start_pct)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET lead = excluded.lead,
            start_at = excluded.start_at, start_from = excluded.start_from,
-           start_ships = excluded.start_ships, start_pct = excluded.start_pct`,
-      )
+           start_ships = excluded.start_ships, start_pct = excluded.start_pct`),
+  );
+  readonly dueStarts = once(() =>
+    this.preparing.prepare(
+      'SELECT * FROM attack_unions WHERE start_at <= ? ORDER BY start_at, id',
+    ),
+  );
+  readonly startsFrom = once(() =>
+    this.preparing.prepare(
+      'SELECT * FROM attack_unions WHERE start_from = ? AND start_at IS NOT NULL ORDER BY start_at, id',
+    ),
+  );
+  readonly ledBy = once(() =>
+    this.preparing.prepare(
+      'SELECT id FROM attack_unions WHERE leader = ? ORDER BY arr, id',
+    ),
+  );
+  readonly delete = once(() =>
+    this.preparing.prepare(
+      'DELETE FROM attack_union_invites WHERE union_id = ?',
+    ),
+  );
+  readonly deleteSecond = once(() =>
+    this.preparing.prepare('DELETE FROM attack_unions WHERE id = ?'),
+  );
+}
+
+class SqliteUnions implements Unions {
+  private readonly db: Db;
+  private readonly statements: Statements;
+  constructor(db: Db) {
+    this.db = db;
+    this.statements = new Statements(db);
+  }
+
+  get(id: string): Union | null {
+    const row = this.statements.getStatement().get(id) as Row | undefined;
+    return row ? unionOf(row) : null;
+  }
+
+  save(u: Union): void {
+    this.statements
+      .save()
       .run(
         u.id,
         u.leader,
@@ -116,35 +152,23 @@ class SqliteUnions implements Unions {
   }
 
   dueStarts(now: number): Union[] {
-    const rows = this.db
-      .prepare(
-        'SELECT * FROM attack_unions WHERE start_at <= ? ORDER BY start_at, id',
-      )
-      .all(now) as Row[];
+    const rows = this.statements.dueStarts().all(now) as Row[];
     return rows.map(unionOf);
   }
 
   startsFrom(planet: string): Union[] {
-    const rows = this.db
-      .prepare(
-        'SELECT * FROM attack_unions WHERE start_from = ? AND start_at IS NOT NULL ORDER BY start_at, id',
-      )
-      .all(planet) as Row[];
+    const rows = this.statements.startsFrom().all(planet) as Row[];
     return rows.map(unionOf);
   }
 
   ledBy(uid: string): string[] {
-    const rows = this.db
-      .prepare('SELECT id FROM attack_unions WHERE leader = ? ORDER BY arr, id')
-      .all(uid) as Row[];
+    const rows = this.statements.ledBy().all(uid) as Row[];
     return rows.map((r) => r.id as string);
   }
 
   delete(id: string): void {
-    this.db
-      .prepare('DELETE FROM attack_union_invites WHERE union_id = ?')
-      .run(id);
-    this.db.prepare('DELETE FROM attack_unions WHERE id = ?').run(id);
+    this.statements.delete().run(id);
+    this.statements.deleteSecond().run(id);
   }
 
   purge(now: number): number {

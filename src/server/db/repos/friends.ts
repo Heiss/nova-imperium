@@ -6,7 +6,7 @@ import type { AccountDeletion } from '../account-deletion.ts';
 import type { FriendLink } from '../../../core/friends.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { once, type Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 export interface Friends {
@@ -26,45 +26,54 @@ const linkOf = (r: Row): FriendLink => ({
   status: r.status as FriendLink['status'],
 });
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly links = once(() =>
+    this.preparing
+      .prepare(`SELECT * FROM friendships WHERE requester = ? OR addressee = ?
+         ORDER BY requester, addressee`),
+  );
+  readonly request = once(() =>
+    this.preparing.prepare(
+      "INSERT INTO friendships (requester, addressee, status) VALUES (?, ?, 'pending')",
+    ),
+  );
+  readonly accept = once(() =>
+    this.preparing.prepare(
+      "UPDATE friendships SET status = 'friend' WHERE requester = ? AND addressee = ?",
+    ),
+  );
+  readonly remove = once(() =>
+    this.preparing.prepare(`DELETE FROM friendships
+         WHERE (requester = ? AND addressee = ?) OR (requester = ? AND addressee = ?)`),
+  );
+}
+
 class SqliteFriends implements Friends {
-  private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
-    this.db = db;
+    this.statements = new Statements(db);
   }
 
   links(uid: string): FriendLink[] {
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM friendships WHERE requester = ? OR addressee = ?
-         ORDER BY requester, addressee`,
-      )
-      .all(uid, uid) as Row[];
+    const rows = this.statements.links().all(uid, uid) as Row[];
     return rows.map(linkOf);
   }
 
   request(from: string, to: string): void {
-    this.db
-      .prepare(
-        "INSERT INTO friendships (requester, addressee, status) VALUES (?, ?, 'pending')",
-      )
-      .run(from, to);
+    this.statements.request().run(from, to);
   }
 
   accept(from: string, to: string): void {
-    this.db
-      .prepare(
-        "UPDATE friendships SET status = 'friend' WHERE requester = ? AND addressee = ?",
-      )
-      .run(from, to);
+    this.statements.accept().run(from, to);
   }
 
   remove(a: string, b: string): void {
-    this.db
-      .prepare(
-        `DELETE FROM friendships
-         WHERE (requester = ? AND addressee = ?) OR (requester = ? AND addressee = ?)`,
-      )
-      .run(a, b, b, a);
+    this.statements.remove().run(a, b, b, a);
   }
 }
 

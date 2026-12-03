@@ -3,7 +3,7 @@
 import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { once, type Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** How many targets are kept per player [V]; the list shows five, the rest fills it up when one drops out. */
@@ -24,18 +24,40 @@ export interface LastTargets {
   deleteAll(): void;
 }
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly ofStatement = once(() =>
+    this.preparing.prepare(
+      'SELECT place, owner, at FROM last_targets WHERE user_id = ? ORDER BY at DESC, place',
+    ),
+  );
+  readonly record = once(() =>
+    this.preparing
+      .prepare(`INSERT INTO last_targets (user_id, place, owner, at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (user_id, place) DO UPDATE SET owner = excluded.owner, at = excluded.at`),
+  );
+  readonly recordSecond = once(() =>
+    this.preparing
+      .prepare(`DELETE FROM last_targets WHERE user_id = ? AND place NOT IN (
+           SELECT place FROM last_targets WHERE user_id = ?
+           ORDER BY at DESC, place LIMIT ?)`),
+  );
+}
+
 class SqliteLastTargets implements LastTargets {
   private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
     this.db = db;
+    this.statements = new Statements(db);
   }
 
   of(uid: string): LastTarget[] {
-    const rows = this.db
-      .prepare(
-        'SELECT place, owner, at FROM last_targets WHERE user_id = ? ORDER BY at DESC, place',
-      )
-      .all(uid) as Row[];
+    const rows = this.statements.ofStatement().all(uid) as Row[];
     return rows.map((r) => ({
       place: r.place as string,
       owner: r.owner as string,
@@ -44,19 +66,8 @@ class SqliteLastTargets implements LastTargets {
   }
 
   record(uid: string, t: LastTarget): void {
-    this.db
-      .prepare(
-        `INSERT INTO last_targets (user_id, place, owner, at) VALUES (?, ?, ?, ?)
-         ON CONFLICT (user_id, place) DO UPDATE SET owner = excluded.owner, at = excluded.at`,
-      )
-      .run(uid, t.place, t.owner, t.at);
-    this.db
-      .prepare(
-        `DELETE FROM last_targets WHERE user_id = ? AND place NOT IN (
-           SELECT place FROM last_targets WHERE user_id = ?
-           ORDER BY at DESC, place LIMIT ?)`,
-      )
-      .run(uid, uid, KEPT_TARGETS);
+    this.statements.record().run(uid, t.place, t.owner, t.at);
+    this.statements.recordSecond().run(uid, uid, KEPT_TARGETS);
   }
 
   deleteAll(): void {

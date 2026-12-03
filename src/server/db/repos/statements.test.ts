@@ -7,6 +7,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { addPlanet, addUser, testCtx } from '../../test-helpers.ts';
 import { stateFor } from '../../game/state.ts';
 import { withKeptStatements } from './kept-statements.ts';
+import { repository as friendsModule } from './friends.ts';
+import { repositories } from './index.ts';
+import { once } from './rows.ts';
 
 /** A context on a database whose `prepare` the test counts, without the cache of the tests. */
 function counted() {
@@ -112,6 +115,38 @@ describe('the limit of the kept texts (#699)', () => {
     expect(beyond.raw().get()).toEqual([3]);
     expect(view.prepare('SELECT 3 AS value').get()).toEqual({ value: 3 });
     expect(view.prepare('SELECT 1').pluck().get()).toBe(1);
+    connection.close();
+  });
+});
+
+describe('the statements a repository prepares itself (#700)', () => {
+  it('are made on first use, once', () => {
+    const make = vi.fn(() => ({ made: true }));
+    const statement = once(make);
+    expect(make).not.toHaveBeenCalled();
+    expect(statement()).toBe(statement());
+    expect(make).toHaveBeenCalledTimes(1);
+  });
+
+  it('prepare nothing when the repositories are made, also on a database without their tables', () => {
+    const connection = new Database(':memory:');
+    const prepared = vi.spyOn(connection, 'prepare');
+    const made = repositories(connection);
+    expect(Object.keys(made).length).toBeGreaterThan(10);
+    expect(prepared).not.toHaveBeenCalled();
+    connection.close();
+  });
+
+  it('are prepared once for any number of calls', () => {
+    const connection = new Database(':memory:');
+    connection.exec(
+      'CREATE TABLE friendships (requester TEXT, addressee TEXT, status TEXT)',
+    );
+    const prepared = vi.spyOn(connection, 'prepare');
+    // On the connection itself, not on the view that keeps statements by text.
+    const friends = friendsModule.make(connection);
+    for (let round = 0; round < 5; round++) friends.links('u_Anna');
+    expect(prepared).toHaveBeenCalledTimes(1);
     connection.close();
   });
 });

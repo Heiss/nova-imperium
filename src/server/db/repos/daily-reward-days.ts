@@ -7,6 +7,7 @@ import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
+import { once } from './rows.ts';
 
 /** The median of one day of the reward, as it was fixed. */
 export interface RewardDay {
@@ -49,27 +50,37 @@ const fromRow = (row: Row): RewardDay => ({
   weakest: row.weakest,
 });
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly getStatement = once(() =>
+    this.preparing.prepare('SELECT * FROM daily_reward_days WHERE day = ?'),
+  );
+  readonly fixStatement = once(() =>
+    this.preparing.prepare(`INSERT OR IGNORE INTO daily_reward_days
+           (day, m, c, d, at, counted, left_out, weakest)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+  );
+}
+
 class SqliteRewardDays implements RewardDays {
-  private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
-    this.db = db;
+    this.statements = new Statements(db);
   }
 
   get(day: number): RewardDay | null {
-    const row = this.db
-      .prepare('SELECT * FROM daily_reward_days WHERE day = ?')
-      .get(day) as Row | undefined;
+    const row = this.statements.getStatement().get(day) as Row | undefined;
     return row ? fromRow(row) : null;
   }
 
   fix(found: RewardDay): RewardDay {
     const [m, c, d] = found.median;
-    this.db
-      .prepare(
-        `INSERT OR IGNORE INTO daily_reward_days
-           (day, m, c, d, at, counted, left_out, weakest)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
+    this.statements
+      .fixStatement()
       .run(
         found.day,
         m,

@@ -6,7 +6,7 @@ import type { SurveyValues } from '../../../core/survey.ts';
 import type { Coords } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import type { Row } from './rows.ts';
+import { once, type Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** The stored values of a position, with the id its reports name. */
@@ -37,42 +37,66 @@ const surveyOf = (r: Row): Survey => ({
   created: r.created as number,
 });
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly getStatement = once(() =>
+    this.preparing.prepare(
+      'SELECT * FROM surveys WHERE g = ? AND s = ? AND p = ?',
+    ),
+  );
+  readonly addStatement = once(() =>
+    this.preparing.prepare(
+      'INSERT INTO surveys (id, g, s, p, temp, diameter, created) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ),
+  );
+  readonly delete = once(() =>
+    this.preparing.prepare(
+      'DELETE FROM surveys WHERE g = ? AND s = ? AND p = ?',
+    ),
+  );
+  readonly expire = once(() =>
+    this.preparing.prepare(
+      'DELETE FROM surveys WHERE created < ? RETURNING id',
+    ),
+  );
+  readonly deleteAll = once(() =>
+    this.preparing.prepare('DELETE FROM surveys'),
+  );
+}
+
 class SqliteSurveys implements Surveys {
-  private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
-    this.db = db;
+    this.statements = new Statements(db);
   }
 
   get(c: Coords): Survey | null {
-    const r = this.db
-      .prepare('SELECT * FROM surveys WHERE g = ? AND s = ? AND p = ?')
-      .get(c.g, c.s, c.p) as Row | undefined;
+    const r = this.statements.getStatement().get(c.g, c.s, c.p) as
+      Row | undefined;
     return r ? surveyOf(r) : null;
   }
 
   add(x: Survey): void {
-    this.db
-      .prepare(
-        'INSERT INTO surveys (id, g, s, p, temp, diameter, created) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      )
+    this.statements
+      .addStatement()
       .run(x.id, x.g, x.s, x.p, x.temp, x.diameter, x.created);
   }
 
   delete(c: Coords): void {
-    this.db
-      .prepare('DELETE FROM surveys WHERE g = ? AND s = ? AND p = ?')
-      .run(c.g, c.s, c.p);
+    this.statements.delete().run(c.g, c.s, c.p);
   }
 
   expire(cutoff: number): string[] {
-    const rows = this.db
-      .prepare('DELETE FROM surveys WHERE created < ? RETURNING id')
-      .all(cutoff) as Row[];
+    const rows = this.statements.expire().all(cutoff) as Row[];
     return rows.map((r) => r.id as string).sort();
   }
 
   deleteAll(): void {
-    this.db.prepare('DELETE FROM surveys').run();
+    this.statements.deleteAll().run();
   }
 }
 

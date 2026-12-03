@@ -5,6 +5,7 @@ import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RoundReset } from '../round-reset.ts';
 import type { RepositoryModule } from './contract.ts';
+import { once } from './rows.ts';
 
 export interface HoldRefusals {
   /** Whether `uid` takes no holds. */
@@ -13,27 +14,38 @@ export interface HoldRefusals {
   set(uid: string, on: boolean): void;
 }
 
+/** The statements of the repository, each prepared once, when it is first used (#700). */
+class Statements {
+  private readonly preparing: Db;
+  constructor(connection: Db) {
+    this.preparing = connection;
+  }
+  readonly refuses = once(() =>
+    this.preparing.prepare('SELECT 1 FROM hold_refusals WHERE user_id = ?'),
+  );
+  readonly setStatement = once(() =>
+    this.preparing.prepare(
+      'INSERT OR IGNORE INTO hold_refusals (user_id) VALUES (?)',
+    ),
+  );
+  readonly setStatementSecond = once(() =>
+    this.preparing.prepare('DELETE FROM hold_refusals WHERE user_id = ?'),
+  );
+}
+
 class SqliteHoldRefusals implements HoldRefusals {
-  private readonly db: Db;
+  private readonly statements: Statements;
   constructor(db: Db) {
-    this.db = db;
+    this.statements = new Statements(db);
   }
 
   refuses(uid: string): boolean {
-    return (
-      this.db
-        .prepare('SELECT 1 FROM hold_refusals WHERE user_id = ?')
-        .get(uid) !== undefined
-    );
+    return this.statements.refuses().get(uid) !== undefined;
   }
 
   set(uid: string, on: boolean): void {
-    if (on)
-      this.db
-        .prepare('INSERT OR IGNORE INTO hold_refusals (user_id) VALUES (?)')
-        .run(uid);
-    else
-      this.db.prepare('DELETE FROM hold_refusals WHERE user_id = ?').run(uid);
+    if (on) this.statements.setStatement().run(uid);
+    else this.statements.setStatementSecond().run(uid);
   }
 }
 
