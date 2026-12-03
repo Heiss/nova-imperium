@@ -495,5 +495,4 @@ description: 'The client as generic Svelte components with a state module, the c
 
 ## Checked by
 
-* `scripts/size-ratchet.ts` and `src/test/size-ratchet.test.ts`: `src/client/main.ts` does not grow.
 * `src/client/views/registry.test.ts`: the views.
