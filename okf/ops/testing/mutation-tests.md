@@ -230,3 +230,22 @@ description: 'Stryker mutation tests, the score that blocks, static mutants, the
 * **[E]** Before the merge of #131, one complete sharded run in its pull
   request is compared with the last nightly run: the total score and every
   file score must match (owner, 2026-11-12).
+
+* **[V]** Tests that compare the real source tree stay out of Stryker's runs
+  (the coordinator, 2026-12-03; nightly run 47005464888 on main 725c84fe):
+  Stryker instruments the files it mutates, so a test that counts the actions
+  of the handlers (`action-keys.answers.test.ts`, #557) or the findings of a
+  pattern against `ratchets/` (`pattern-ratchets.test.ts`, split off
+  `pattern-checks.test.ts`, #652) reads the instrumented copy in the sandbox
+  and fails in the initial dry run, which stops the whole shard (it stops at
+  the first failing test). `ci-scope.json` has the table `stryker`:
+  `excluded` is left out of the Stryker run by `vitest.stryker.config.ts`
+  (`vitest.configFile` of `stryker.config.json`), the normal suite and the CI
+  run it; `robust` are tests that read the tree and passed a dry run with every
+  file instrumented. `src/test/stryker-tests.test.ts` fails for a test that
+  reads the mutated directories or the whole tree and stands in neither list.
+  To classify a new one: `pnpm exec stryker run --dryRunOnly --disableBail
+  --force` (about 11 minutes: every file instrumented, every failing test
+  named; without `--disableBail` it stops at the first). A dry run of a shard
+  runs only the tests that cover its files (the incremental report), so a test
+  fails in one shard and not in the others.
