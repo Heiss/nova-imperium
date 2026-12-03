@@ -1,0 +1,73 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Every view of the game on the volume of the last release, after the upgrade
+// (#653, layer 3). The player is the one docker/upgrade.sh registered with the
+// last release and made admin, so the menu has every view. The test fails on
+// what a player would meet: an error in the console, an exception of the page,
+// an answer 5xx of the server, a toast of an error.
+const MAIL = process.env.UPGRADE_MAIL ?? 'http://localhost:8025';
+const NAME = process.env.UPGRADE_NAME ?? 'upgrade';
+const PASSWORD = process.env.UPGRADE_PASSWORD ?? 'upgrade-test-passphrase';
+
+/** The code of the last mail of Mailpit, as docker/signin.sh finds it. */
+async function mailCode(): Promise<string> {
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const answer = await fetch(`${MAIL}/api/v1/messages`);
+    const found = /Anmeldecode lautet (\d{6})/.exec(await answer.text());
+    if (found?.[1]) return found[1];
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(`No mail with a login code in ${MAIL}.`);
+}
+
+/** The sign-in with the password and, while the mail code is on, the code from the mail. */
+async function signIn(page: Page): Promise<void> {
+  await fetch(`${MAIL}/api/v1/messages`, { method: 'DELETE' }).catch(
+    () => undefined,
+  );
+  await page.goto('/');
+  await page.fill('#a_name', NAME);
+  await page.fill('#a_pw', PASSWORD);
+  await page.click('button[type=submit]');
+  const code = page.locator('#login_code');
+  const menu = page.locator('#menu');
+  await expect(code.or(menu)).toBeVisible();
+  if (await code.isVisible()) {
+    await code.fill(await mailCode());
+    await page.click('button[type=submit]');
+  }
+  await expect(menu).toBeVisible();
+}
+
+test('every view opens on the upgraded volume without an error', async ({
+  page,
+}) => {
+  const problems: string[] = [];
+  await signIn(page);
+  // The page asks the server who is signed in before the sign-in, and gets a 401: only what comes after counts.
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => problems.push(`page: ${error.message}`));
+  page.on('response', (response) => {
+    if (response.status() >= 500)
+      problems.push(`${response.status()} ${response.url()}`);
+  });
+  const entries = page.locator('#menu [data-v]');
+  await expect(entries.first()).toBeVisible();
+  const views = await entries.evaluateAll((links) =>
+    links.map((link) => (link as HTMLElement).dataset.v ?? ''),
+  );
+  expect(views, 'the menu lists the views').toContain('overview');
+  for (const view of views) {
+    await page.click(`#menu [data-v=${view}]`);
+    await expect(page.locator('#menu a.on')).toHaveAttribute('data-v', view);
+    await page.waitForLoadState('networkidle');
+    await expect(
+      page.locator('.toast.err'),
+      `an error toast in ${view}`,
+    ).toHaveCount(0);
+    await expect(page.locator('#view'), `${view} is empty`).not.toBeEmpty();
+  }
+  expect(problems).toEqual([]);
+});

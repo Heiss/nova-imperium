@@ -19,5 +19,5 @@
     "isolatedModules": true,
     "types": ["node"]
   },
-  "include": ["src", "e2e", "scripts", "*.ts"]
+  "include": ["src", "e2e", "e2e-upgrade", "scripts", "*.ts"]
 }
