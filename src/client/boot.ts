@@ -1,11 +1,13 @@
 // The start of the page (formerly in main.ts): the password policy, a link
 // to reset the password or to register with an invitation, then the state of
-// a session that is still there, or the login.
+// a session that is still there, or the login. The policy, the state and the
+// news are asked for together (#482 D5, owner, 2026-11-28): the start waits
+// for the slowest of the three, not for their sum.
 import { api } from './api.ts';
 import { homeSystem, login } from './logic/login.ts';
 import { client } from './logic/state.svelte.ts';
 import type { GameState } from './logic/types.ts';
-import { forgetNews } from './news.ts';
+import { forgetNews, loadNews } from './news.ts';
 import { render } from './render.ts';
 import { session } from './session.ts';
 import { apply, refresh } from './sync.ts';
@@ -106,6 +108,35 @@ async function loadPasswordPolicy(): Promise<void> {
     ui.passwordMinLength = minimum;
 }
 
+/** The state, asked for at once: a refusal is kept for the start to read, not thrown at nobody. */
+function askForState(): Promise<{ state: GameState } | { error: unknown }> {
+  return api('/api/state').then(
+    (j) => ({ state: j as unknown as GameState }),
+    (error: unknown) => ({ error }),
+  );
+}
+
+/** Takes the state of a session that is there, or shows what a visitor starts with: the invitation, the pending sign-in or the login. */
+async function showStart(
+  found: { state: GameState } | { error: unknown },
+): Promise<void> {
+  const invite = inviteToken();
+  let signedIn = false;
+  try {
+    if ('state' in found) {
+      apply(found.state);
+      homeSystem(ui, client.game);
+      signedIn = true;
+    }
+  } catch {
+    // A state that cannot be shown is no session: the login, as before.
+  }
+  if (signedIn) return;
+  if (invite) await openInvite(invite);
+  else ui.auth = await pendingSignIn();
+  ui.auth ??= 'login';
+}
+
 export async function boot(): Promise<void> {
   const policy = loadPasswordPolicy();
   if (openReset()) {
@@ -114,21 +145,18 @@ export async function boot(): Promise<void> {
     render();
     return;
   }
+  // The state and the news start with the policy. The link of a sign-in mail
+  // signs in first, so it asks for no state before. The news of a visitor
+  // without a session are refused (401) and asked for again after the login.
+  const early = /^#code=\d{6}/.test(location.hash) ? null : askForState();
+  if (early) void loadNews();
   await policy;
   if (await openCodeLink()) {
     session.booting = false;
     render(true);
     return;
   }
-  const invite = inviteToken();
-  try {
-    apply((await api('/api/state')) as unknown as GameState);
-    homeSystem(ui, client.game);
-  } catch {
-    if (invite) await openInvite(invite);
-    else ui.auth = await pendingSignIn();
-    ui.auth ??= 'login';
-  }
+  await showStart(await (early ?? askForState()));
   session.booting = false;
   render(true);
 }
