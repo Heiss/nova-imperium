@@ -48,7 +48,7 @@ export interface GuildProfile {
 }
 
 /** A refused profile: the tag, the name, the text, or tag or name taken. */
-export type ProfileError = 'tag' | 'name' | 'text' | 'taken';
+export type ProfileError = 'abbreviation' | 'name' | 'text' | 'taken';
 
 /** The profile of a guild as typed: the tag in upper case, the tag and the name cleaned as on the server, all trimmed. */
 export const typedProfile = (typed: {
@@ -66,7 +66,7 @@ export function profileError(
   p: GuildProfile,
   taken: boolean,
 ): ProfileError | null {
-  if (!TAG.test(p.tag)) return 'tag';
+  if (!TAG.test(p.tag)) return 'abbreviation';
   if (p.name.length < MIN_GUILD_NAME || p.name.length > MAX_GUILD_NAME)
     return 'name';
   if (p.description.length > MAX_GUILD_TEXT) return 'text';

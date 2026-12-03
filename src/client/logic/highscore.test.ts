@@ -25,14 +25,14 @@ const players: Players = {
 const order = (cat: HighscoreCategory): string[] =>
   highscoreRanking(players, cat).map(([id]) => id);
 
-/** The keys of a place of the galaxy and of the text of a home, by their meaning. */
-const [GALAXY, SYSTEM, SLOT, PLACE_TEXT] = ['g', 's', 'p', 'at'] as const;
+/** The key of the text of a home, by its meaning. */
+const PLACE_TEXT = 'at';
 
 /** A place of the galaxy; without a position it is a system only. */
 const placeAt = (galaxy: number, system: number, position?: number) => ({
-  [GALAXY]: galaxy,
-  [SYSTEM]: system,
-  ...(position === undefined ? {} : { [SLOT]: position }),
+  g: galaxy,
+  s: system,
+  ...(position === undefined ? {} : { p: position }),
 });
 
 describe('the categories of the highscore (#422)', () => {

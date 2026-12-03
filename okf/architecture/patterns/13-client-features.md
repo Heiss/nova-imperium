@@ -94,8 +94,8 @@ description: 'A client feature exports its handlers as clientFeature from its ow
   `achievements`, `push` and `install`. What stays in `main.ts` is the frame:
   start, the API call, the state, the rendering, the login and its forms, the
   news and the maintenance banner, the admin panel and the click and key
-  dispatch. Each move lowers the line count of `main.ts`, which is the limit
-  of the next change (`size-ratchet.json` is gone, #317 part 4).
+  dispatch. Each move lowers the line count of `main.ts` (the size ratchet that
+  held it was dropped by the owner on 2026-12-02, #546).
 
 ## Package 8 of #118: what is left of `main.ts` (owner, 2026-11-19)
 

@@ -13,7 +13,7 @@ const profileOf = <T>(kuerzel: T, name: T, description: T) => ({
 
 describe('a guild profile (#581)', () => {
   it('words every refusal with the limits of the constants', () => {
-    expect(PROFILE_ERROR.tag).toBe(
+    expect(PROFILE_ERROR.abbreviation).toBe(
       'Das Kürzel braucht 2 bis 8 Buchstaben oder Ziffern.',
     );
     expect(PROFILE_ERROR.name).toBe('Der Gildenname braucht 3 bis 32 Zeichen.');
@@ -24,7 +24,7 @@ describe('a guild profile (#581)', () => {
       'Das Kürzel oder der Name ist schon vergeben.',
     );
     expect(Object.keys(PROFILE_ERROR).sort()).toEqual(
-      ['name', 'taken', 'tag', 'text'].sort(),
+      ['name', 'taken', 'abbreviation', 'text'].sort(),
     );
   });
 
@@ -41,7 +41,7 @@ describe('a guild profile (#581)', () => {
     const accepted = profileOf('ABC', 'Die Abc', '');
     const withName = (name: string) => profileOf('ABC', name, '');
     expect(profileError(profileOf('ABCDEFGHI', 'Die Abc', ''), false)).toBe(
-      'tag',
+      'abbreviation',
     );
     expect(profileError(withName('x'.repeat(33)), false)).toBe('name');
     expect(

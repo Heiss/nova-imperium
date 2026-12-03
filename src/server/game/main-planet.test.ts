@@ -36,8 +36,8 @@ function world(): TestCtx {
   return ctx;
 }
 
-/** The keys of a place of the galaxy and of the clock of the test, by their meaning. */
-const [GALAXY, SYSTEM, SLOT, CLOCK] = ['g', 's', 'p', 't'] as const;
+/** The key of the clock of the test, by its meaning. */
+const CLOCK = 't';
 
 /** A planet of a player at [galaxy, system, position]. */
 const planetAt = (
@@ -46,9 +46,9 @@ const planetAt = (
   [galaxy, system, position]: readonly [number, number, number],
 ) =>
   addPlanet(game, owner, {
-    [GALAXY]: galaxy,
-    [SYSTEM]: system,
-    [SLOT]: position,
+    g: galaxy,
+    s: system,
+    p: position,
   });
 
 const choose = (ctx: TestCtx, main: unknown, uid = 'u_Anna') =>

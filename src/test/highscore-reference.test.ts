@@ -208,11 +208,9 @@ const HAND_BUILT: [string, V][] = [
   ]),
 ];
 
-/** The galaxy and the system of a place, as keys by their meaning. */
-const [GALAXY, SYSTEM] = ['g', 's'] as const;
 const systemOf = (galaxy: number, system: number) => ({
-  [GALAXY]: galaxy,
-  [SYSTEM]: system,
+  g: galaxy,
+  s: system,
 });
 
 describe('Highscore against the view before #118, bundle 5', () => {

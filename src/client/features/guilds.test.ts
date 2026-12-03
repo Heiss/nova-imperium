@@ -311,7 +311,10 @@ describe('the forms of the guilds', () => {
     fields['#guild_name'] = { value: 'x'.repeat(MAX_GUILD_NAME + 1) };
     await forms(context).guildform!();
     expect(context.act).not.toHaveBeenCalled();
-    expect(context.toast).toHaveBeenNthCalledWith(1, PROFILE_ERROR.tag);
+    expect(context.toast).toHaveBeenNthCalledWith(
+      1,
+      PROFILE_ERROR.abbreviation,
+    );
     expect(context.toast).toHaveBeenNthCalledWith(2, PROFILE_ERROR.name);
     expect(context.toast).toHaveBeenCalledTimes(2);
   });

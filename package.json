@@ -19,7 +19,6 @@
     "lint:dead": "node scripts/gen-features.ts && knip --no-progress",
     "lint:dupes": "jscpd src scripts .github/scripts",
     "lint:deps": "node scripts/gen-features.ts && depcruise src e2e scripts --config .dependency-cruiser.cjs --output-type err",
-    "lint:size": "node scripts/size-ratchet.ts",
     "ci:scope": "node scripts/ci-scope.ts",
     "lint:names": "node scripts/name-ratchet.ts",
     "lint:core": "node scripts/core-single-use.ts",
@@ -35,7 +34,7 @@
     "test:mutation": "node scripts/gen-features.ts && MIGRATION_RUNS=10 stryker run",
     "test:e2e": "playwright test",
     "check:migrations": "node .github/scripts/migrations-gate.mjs --local",
-    "check": "node scripts/gen-features.ts && pnpm check:migrations && pnpm lint:size && pnpm lint:escapes && pnpm lint:names && pnpm lint && pnpm lint:dead && pnpm lint:dupes && pnpm lint:deps && pnpm lint:bounds && pnpm lint:core && pnpm lint:patterns && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build"
+    "check": "node scripts/gen-features.ts && pnpm check:migrations && pnpm lint:escapes && pnpm lint:names && pnpm lint && pnpm lint:dead && pnpm lint:dupes && pnpm lint:deps && pnpm lint:bounds && pnpm lint:core && pnpm lint:patterns && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build"
   },
   "dependencies": {
     "@simplewebauthn/browser": "14.0.0",
