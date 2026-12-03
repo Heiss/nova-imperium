@@ -734,3 +734,36 @@ tests together with an own test for each changing migration).
   only real players produce; a change that hits no generated row is classified
   as additive; other CHECK forms are only met by chance.
 
+
+## Declared changes of a migration (#653, layer 1)
+
+* **[E]** Each migration declares what it does on purpose to the data that
+  exist before it (owner, 2026-12-02): `changes` in its entry, a list of
+  `{ table, kind, reason, … }` with the kinds `drop` (a table, or the
+  `columns` named), `remove` (rows), `transform` (the `columns` whose values
+  change) and `rename` (`into`). The upgrade test compares the data before
+  and after on generated data of the version before it and allows these
+  differences and no other: a row that is lost, a value that changes, a column
+  or a table that goes without a declaration is an error that names the
+  declaration to add. What is new (a table, a column, rows) needs none [V].
+  An empty list says the migration changes nothing that exists.
+* **[V]** The type is `Change` in `src/server/db/migration-files.ts`, the
+  comparison `unexplained` in `src/test/migration-changes.ts`; it takes the
+  declarations as a list and does not know where they come from, so another
+  source (a file next to the migration, a table by ID) replaces only
+  `Migration.changes`. A table without a primary key is compared by all the
+  values that may not change; `key` on a declaration names the columns that
+  identify a row.
+* **[V]** The 56 migrations from before the rule are frozen (append-only) and
+  cannot get the field: their IDs stand in `migration-changes.txt`, a ratchet
+  that may only shrink (`pnpm lint:declared`, `scripts/migration-changes.ts`,
+  in the CI against `HEAD^1`, a raise only with `owner-review`). A new migration
+  that declares no `changes` is a finding and fails; `pnpm new-migration` writes
+  `changes: []` with a comment. `src/server/db/migration-changes.test.ts` runs
+  the comparison for every migration that declares `changes` (100 runs, the
+  seed of the property tests, more and random at night).
+* Tests: `src/test/migration-changes.test.ts` (a small migration of each kind of
+  difference: lost row, changed value, dropped table and column, rename, a
+  table without a key; declared and undeclared). On all 56 existing migrations
+  and generated data the comparison with an empty list finds nothing, so none of
+  them changes data without it being visible in the schema.

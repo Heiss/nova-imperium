@@ -461,6 +461,12 @@ jobs:
       - run: pnpm lint:core HEAD^1
         env:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+      # The migrations without declared changes (scripts/migration-changes.ts,
+      # #653): migration-changes.txt may only shrink, against the base HEAD^1;
+      # a new migration declares its `changes`.
+      - run: pnpm lint:declared HEAD^1
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
       # The older patterns (scripts/pattern-checks.ts, #546): the findings
       # of patterns 2, 3, 4, 5, 6 and 8 per file in ratchets/ may only
       # shrink, against the base HEAD^1; a raise only with "owner-review".

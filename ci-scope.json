@@ -29,6 +29,7 @@
     "src/server/address-salt.test.ts",
     "src/server/auth.limits.test.ts",
     "src/server/db/database.test.ts",
+    "src/server/db/migration-changes.test.ts",
     "src/server/db/migration-files.test.ts",
     "src/server/db/migration-ids.test.ts",
     "src/server/db/migrations.property.test.ts",
@@ -172,6 +173,7 @@
   "stryker": {
     "excluded": [
       "src/server/http/action-keys.answers.test.ts",
+      "src/server/db/migration-changes.test.ts",
       "src/test/core-single-use.test.ts",
       "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts"
