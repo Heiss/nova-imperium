@@ -86,7 +86,7 @@ describe('a new admin', () => {
   it('starts on the event log and reads its first page', async () => {
     enterAdminPanels('u_a', NOV_14);
     await settle();
-    expect(panels.tab).toBe('events');
+    expect(panels.activeTab).toBe('events');
     expect(calls).toEqual([
       {
         url: '/api/admin/events',
@@ -106,7 +106,7 @@ describe('a new admin', () => {
     enterAdminPanels('u_a', 1.8e12);
     await settle();
     expect(calls).toEqual([]);
-    expect(panels.tab).toBe('orders');
+    expect(panels.activeTab).toBe('orders');
     expect(panels.fields.action).toBe('build');
     expect(panels.range.until).toBe('2023-11-14');
   });
@@ -133,7 +133,7 @@ describe('a new admin', () => {
     panels.fields = { ...panels.fields, action: 'build' };
     enterAdminPanels('u_b', 1.7e12);
     await settle();
-    expect(panels.tab).toBe('events');
+    expect(panels.activeTab).toBe('events');
     expect(panels.fields.action).toBe('');
     expect(panels.errors).toBeNull();
     forgetAdminPanel();
@@ -183,7 +183,7 @@ describe('the tabs', () => {
       { url: '/api/admin/orders', body: { reference: 'p1' } },
     ]);
     expect(panels.orders).toEqual({ orders: [], now: 5 });
-    expect(panels.tab).toBe('orders');
+    expect(panels.activeTab).toBe('orders');
   });
 
   it('keep the player that was opened last when „Spieler“ is opened again', async () => {
@@ -224,7 +224,7 @@ describe('the tabs', () => {
     openAdminTab('announce');
     await settle();
     expect(calls).toEqual([]);
-    expect(panels.tab).toBe('announce');
+    expect(panels.activeTab).toBe('announce');
   });
 
   it('do nothing while no panel is shown', async () => {
@@ -232,7 +232,7 @@ describe('the tabs', () => {
     openAdminTab('errors');
     await refreshInvitations();
     expect(calls).toEqual([]);
-    expect(panels.tab).toBe('events');
+    expect(panels.activeTab).toBe('events');
   });
 });
 
@@ -308,7 +308,7 @@ describe('the event log', () => {
     calls = [];
     filterByReference('p1_2_3');
     await settle();
-    expect(panels.tab).toBe('events');
+    expect(panels.activeTab).toBe('events');
     expect(panels.fields.reference).toBe('p1_2_3');
     expect(calls[0]!.body).toMatchObject({ reference: 'p1_2_3', page: 1 });
   });
@@ -536,19 +536,19 @@ describe('the arrow keys on the tabs', () => {
   it('move to the next tab and focus it, the first one being „Ereignisprotokoll“', () => {
     const event = press('ArrowRight');
     expect(event.preventDefault).toHaveBeenCalled();
-    expect(panels.tab).toBe('players');
+    expect(panels.activeTab).toBe('players');
     expect(focused).toEqual(['#admin-tab-players']);
   });
 
   it('go round: left from the first tab to the last, Home to the first, End to the last', () => {
     press('ArrowLeft');
-    expect(panels.tab).toBe('announce');
+    expect(panels.activeTab).toBe('announce');
     press('ArrowRight');
-    expect(panels.tab).toBe('events');
+    expect(panels.activeTab).toBe('events');
     press('End');
-    expect(panels.tab).toBe('announce');
+    expect(panels.activeTab).toBe('announce');
     press('Home');
-    expect(panels.tab).toBe('events');
+    expect(panels.activeTab).toBe('events');
   });
 
   it('read what the tab needs, as a click does', async () => {
@@ -562,7 +562,7 @@ describe('the arrow keys on the tabs', () => {
   it('leave every other key and every other element alone', () => {
     expect(press('a').preventDefault).not.toHaveBeenCalled();
     expect(press('ArrowRight', false).preventDefault).not.toHaveBeenCalled();
-    expect(panels.tab).toBe('events');
+    expect(panels.activeTab).toBe('events');
     expect(focused).toEqual([]);
   });
 });

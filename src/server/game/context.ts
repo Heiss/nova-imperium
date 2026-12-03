@@ -126,6 +126,10 @@ export function addReport(
 ): void {
   if (!ctx.players.get(uid)) return;
   const id = ctx.id();
-  ctx.reports.add(uid, { ...report, id } as Report, universe(ctx).maxReports);
+  ctx.reports.addReport(
+    uid,
+    { ...report, id } as Report,
+    universe(ctx).maxReports,
+  );
   queuePush(ctx, uid, { kind: 'messages', ...push, key: id, due: ctx.now() });
 }

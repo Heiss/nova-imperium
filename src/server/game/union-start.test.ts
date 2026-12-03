@@ -633,7 +633,7 @@ describe('the planned start in the tick (#478)', () => {
       },
     });
     const reports = Object.create(ctx.reports, {
-      add: {
+      addReport: {
         value: () => {
           throw new Error('auch kaputt');
         },

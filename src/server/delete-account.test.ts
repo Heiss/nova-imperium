@@ -69,12 +69,16 @@ describe('deleteAccount', () => {
 
   it('removes the reports that name it by their participants, with their push jobs (#578)', () => {
     const { ctx, gone, stay, home, other } = setup();
-    ctx.reports.add(
+    ctx.reports.addReport(
       stay.id,
       transport('to-gone', '[1:1:4]', [stay.id, gone.id]),
       10,
     );
-    ctx.reports.add(stay.id, transport('to-stay', '[1:1:9]', [stay.id]), 10);
+    ctx.reports.addReport(
+      stay.id,
+      transport('to-stay', '[1:1:9]', [stay.id]),
+      10,
+    );
     const db = ctx.db;
     db.prepare("INSERT INTO push_subscriptions VALUES ('e', ?, 'k', 'a')").run(
       stay.id,
@@ -115,12 +119,12 @@ describe('deleteAccount', () => {
           : 'Eine fremde Flotte wurde gesichtet.',
       participants,
     });
-    ctx.reports.add(
+    ctx.reports.addReport(
       stay.id,
       report('named', 'Auspex-Aktivität', [gone.id]),
       10,
     );
-    ctx.reports.add(
+    ctx.reports.addReport(
       stay.id,
       report('both', 'Kampfbericht', [stay.id, gone.id]),
       10,
@@ -133,7 +137,7 @@ describe('deleteAccount', () => {
         "INSERT INTO reports (id, user_id, time, seq, type, title, body) VALUES ('title-only', ?, 1, 98, 'info', 'Lieferung von Gone', '{\"text\":\"Gone\"}')",
       )
       .run(stay.id);
-    ctx.reports.add(
+    ctx.reports.addReport(
       stay.id,
       report('other', 'Auspex-Aktivität', [stay.id]),
       10,
@@ -306,7 +310,7 @@ function richWorld() {
   const width = setup();
   const boss = addUser(width.ctx, 'Boss', { admin: true });
   const database = width.ctx.db;
-  width.ctx.reports.add(
+  width.ctx.reports.addReport(
     width.stay.id,
     transport('to-gone', '[1:1:4]', [width.stay.id, width.gone.id]),
     10,

@@ -22,7 +22,7 @@ describe('the backfill of the report participants, asked by the test guard (#578
     const anna = addUser(context, 'Anna');
     const bert = addUser(context, 'Bert');
     expect(() =>
-      context.reports.add(
+      context.reports.addReport(
         anna.id,
         report(
           'Einladung zum Verbandsangriff [1:1:4]',
@@ -39,7 +39,7 @@ describe('the backfill of the report participants, asked by the test guard (#578
     const anna = addUser(context, 'Anna');
     const bert = addUser(context, 'Bert');
     expect(() =>
-      context.reports.add(
+      context.reports.addReport(
         anna.id,
         report('Ein neuer Bericht', 'Bert grüßt dich.', [bert.id]),
         10,
@@ -54,7 +54,7 @@ describe('the backfill of the report participants, asked by the test guard (#578
     NEW_REPORT_KINDS.push('Ein neuer Bericht');
     try {
       expect(() =>
-        context.reports.add(
+        context.reports.addReport(
           anna.id,
           report('Ein neuer Bericht', 'Bert grüßt dich.', [bert.id]),
           10,
@@ -69,7 +69,7 @@ describe('the backfill of the report participants, asked by the test guard (#578
     const context = testCtx();
     const anna = addUser(context, 'Anna');
     const bert = addUser(context, 'Bert');
-    context.reports.add(
+    context.reports.addReport(
       anna.id,
       report(
         'Wache unterwegs [1:1:4]',

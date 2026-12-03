@@ -117,8 +117,8 @@ const wholeWord = (name: string): RegExp =>
  */
 function guardParticipants(store: Store): void {
   const reports = store.repos.reports;
-  const append = reports.add.bind(reports);
-  reports.add = (userId, report, keep) => {
+  const append = reports.addReport.bind(reports);
+  reports.addReport = (userId, report, keep) => {
     const { participants = [], ...rest } = report as typeof report & {
       participants?: readonly string[];
     };

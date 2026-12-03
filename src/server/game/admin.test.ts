@@ -72,7 +72,11 @@ describe('admin', () => {
     });
     const b = addUser(ctx, 'Bert');
     addPlanet(ctx, a.id, { b: { metal: 9 } });
-    ctx.reports.add(b.id, { id: 'r', time: 1, type: 'info', title: 't' }, 60);
+    ctx.reports.addReport(
+      b.id,
+      { id: 'r', time: 1, type: 'info', title: 't' },
+      60,
+    );
     expect(reset(ctx, a, {})).toContain('Neue Runde');
     expect(ctx.players.get(a.id)).toMatchObject({
       research: {},

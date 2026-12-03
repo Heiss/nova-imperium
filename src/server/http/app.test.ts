@@ -659,7 +659,7 @@ describe('account security', () => {
     ctx.guilds.create('g', 'TAG', 'Guild', '', boss.id);
     ctx.guilds.apply(member.id, 'g');
     ctx.guilds.accept(member.id);
-    ctx.reports.add(
+    ctx.reports.addReport(
       member.id,
       {
         id: 'related',
@@ -670,7 +670,7 @@ describe('account security', () => {
       },
       10,
     );
-    ctx.reports.add(
+    ctx.reports.addReport(
       member.id,
       { id: 'unrelated', title: 'Other report', time: 2, type: 'info' },
       10,

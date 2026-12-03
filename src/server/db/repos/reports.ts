@@ -15,7 +15,7 @@ export interface Report {
 
 export interface Reports {
   /** Adds a report and keeps only the newest `keep` of the player. */
-  add(uid: string, report: Report, keep: number): void;
+  addReport(uid: string, report: Report, keep: number): void;
   /** The newest report first (the order in which they were written). */
   ofPlayer(uid: string): Report[];
   delete(uid: string, id: string): void;
@@ -30,7 +30,7 @@ class SqliteReports implements Reports {
     this.db = db;
   }
 
-  add(uid: string, report: Report, keep: number): void {
+  addReport(uid: string, report: Report, keep: number): void {
     const { id, time, type, title, ...body } = report;
     const seq = this.db
       .prepare(

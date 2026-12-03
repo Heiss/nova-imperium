@@ -30,7 +30,7 @@
   import AdminTable from './AdminTable.svelte';
 
   let { players, moonCap }: { players: Players; moonCap: number } = $props();
-  const tab = $derived(panels.tab);
+  const tab = $derived(panels.activeTab);
   const events = $derived(panels.events && eventsPage(panels.events, players));
   const record = $derived(
     panels.record &&

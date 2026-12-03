@@ -14,7 +14,7 @@ const html = () =>
   );
 
 const show = (admin: number) => {
-  panels.tab = 'players';
+  panels.activeTab = 'players';
   panels.record = {
     person: { id: 'u_Anna', name: 'Anna', admin } as PlayerStats,
     detail: { days: [], suspension: null, planets: [] },
@@ -23,7 +23,7 @@ const show = (admin: number) => {
 
 afterEach(() => {
   panels.record = null;
-  panels.tab = 'events';
+  panels.activeTab = 'events';
 });
 
 describe('the form „Eingriff“ (#541)', () => {

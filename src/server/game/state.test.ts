@@ -120,12 +120,12 @@ describe('state: fleets and the home planet', () => {
     const a = addUser(ctx, 'Anna');
     const b = addUser(ctx, 'Bert');
     addPlanet(ctx, a.id, { g: 1, s: 1, p: 5 });
-    ctx.reports.add(
+    ctx.reports.addReport(
       a.id,
       { id: 'r_a', time: 1, type: 'info', title: 'Für Anna' },
       10,
     );
-    ctx.reports.add(
+    ctx.reports.addReport(
       b.id,
       { id: 'r_b', time: 1, type: 'info', title: 'Für Bert' },
       10,
