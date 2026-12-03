@@ -891,7 +891,8 @@ describe('the review of #574 (second)', () => {
       context.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON, {
         contacts,
       });
-    report([first]);
+    // Also twice in one report.
+    report([first, first]);
     report([first, second]);
     report([second]);
     expect(context.accountWatch.cases()[0]?.detail).toEqual({
