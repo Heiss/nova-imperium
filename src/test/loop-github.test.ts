@@ -81,10 +81,9 @@ const nightlyPath = (workflow: string): string =>
   `${base}/actions/workflows/${workflow}/runs?branch=main&event=schedule&status=completed&per_page=10`;
 
 const NIGHTLY_ROUTES = Object.fromEntries(
-  ['ci.yml', 'mutation.yml', 'migrations-nightly.yml'].map((workflow) => [
-    nightlyPath(workflow),
-    { workflow_runs: [] },
-  ]),
+  ['ci.yml', 'mutation.yml', 'migrations-nightly.yml', 'unit-nightly.yml'].map(
+    (workflow) => [nightlyPath(workflow), { workflow_runs: [] }],
+  ),
 );
 
 /** The routes every snapshot needs, plus the ones of a test; a function as a route answers anew each time. */
@@ -546,6 +545,7 @@ describe('the nightly runs and the retrospectives', () => {
       { workflow: 'ci.yml', conclusion: 'failure', url: 'x/1' },
       { workflow: 'mutation.yml', conclusion: 'failure', url: 'y/2' },
       { workflow: 'migrations-nightly.yml', conclusion: 'none', url: '' },
+      { workflow: 'unit-nightly.yml', conclusion: 'none', url: '' },
     ]);
     expect(
       calls

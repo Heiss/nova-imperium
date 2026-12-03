@@ -103,7 +103,12 @@ function questionOf(body: string): string | null {
   return last ? last.slice(0, 160) : null;
 }
 
-const NIGHTLY = ['ci.yml', 'mutation.yml', 'migrations-nightly.yml'];
+const NIGHTLY = [
+  'ci.yml',
+  'mutation.yml',
+  'migrations-nightly.yml',
+  'unit-nightly.yml',
+];
 
 /** The first words of a decision of the owner: „Geklärt“, „Clarified“, „Owner decision“ (review of #701). */
 const DECISION_STARTS = ['geklärt', 'clarified', 'owner decision'];
