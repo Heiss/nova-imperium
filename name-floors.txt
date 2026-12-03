@@ -1255,7 +1255,7 @@ src/server/maintenance.ts 5
 src/server/name-key.test.ts 4
 src/server/name-key.ts 7
 src/server/news.test.ts 15
-src/server/news.ts 14
+src/server/news.ts 13
 src/server/operator-accounts.test.ts 35
 src/server/operator-accounts.ts 39
 src/server/operator.test.ts 84
@@ -1272,7 +1272,7 @@ src/server/seal-stored.ts 14
 src/server/sealed-secrets.test.ts 34
 src/server/security-619.test.ts 24
 src/server/server.test.ts 54
-src/server/server.ts 41
+src/server/server.ts 39
 src/server/start.test.ts 16
 src/server/test-helpers.test.ts 12
 src/server/test-helpers.ts 30

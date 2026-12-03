@@ -7,7 +7,7 @@ import { UNIVERSE_SPECS } from '../../../core/universe.ts';
 import type { Universe } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
-import { levels, type Row } from './rows.ts';
+import type { Row } from './rows.ts';
 import type { RoundReset } from '../round-reset.ts';
 
 /** A check of #181 that is on: since when, and its stage (#468: 1 to 3). */
@@ -51,6 +51,13 @@ export interface Admin {
   setting(key: string): number | undefined;
   /** Writes settings in the given order. */
   putSettings(entries: [key: string, value: number][]): void;
+  /**
+   * Drops the kept settings when another connection (the `nova` CLI, a
+   * seed) has committed since the last call: `PRAGMA data_version` changes
+   * only for the commits of other connections (#480, D5). Called at the
+   * start of a request and of a beat of the clock.
+   */
+  noticeOtherWriters(): void;
   addAuditEvent(e: AuditEvent): void;
   auditEvents(filter: AuditFilter, limit: number, offset: number): unknown[];
   lastAuditId(): number;
@@ -93,17 +100,43 @@ class SqliteAdmin implements Admin {
     this.db = db;
   }
 
-  universe(): Universe {
+  /**
+   * The settings as stored, kept until one is written here (#480, D5): a
+   * state build asked for them over a hundred times. Never kept while a
+   * transaction is open, whose writes may still be rolled back.
+   */
+  private kept: ReadonlyMap<string, number> | null = null;
+  /** `data_version` when the settings were last checked against other connections. */
+  private version: unknown = null;
+
+  private settings(): ReadonlyMap<string, number> {
+    if (this.kept) return this.kept;
     const rows = this.db
       .prepare('SELECT key, value FROM settings')
       .all() as Row[];
-    const stored = levels(rows, 'key', 'value');
+    const stored = new Map(
+      rows.map((row) => [String(row.key), Number(row.value)]),
+    );
+    if (!this.db.inTransaction) this.kept = stored;
+    return stored;
+  }
+
+  noticeOtherWriters(): void {
+    const version: unknown = this.db.pragma('data_version', { simple: true });
+    if (version === this.version) return;
+    this.version = version;
+    this.kept = null;
+  }
+
+  universe(): Universe {
+    const stored = this.settings();
     const out: Record<string, number> = {};
-    for (const s of UNIVERSE_SPECS) out[s.key] = stored[s.key] ?? s.def;
+    for (const s of UNIVERSE_SPECS) out[s.key] = stored.get(s.key) ?? s.def;
     return out as unknown as Universe;
   }
 
   saveUniverse(u: Universe): void {
+    this.kept = null;
     const put = this.db.prepare(
       'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     );
@@ -111,13 +144,11 @@ class SqliteAdmin implements Admin {
   }
 
   setting(key: string): number | undefined {
-    const row = this.db
-      .prepare('SELECT value FROM settings WHERE key = ?')
-      .get(key) as { value: number } | undefined;
-    return row?.value;
+    return this.settings().get(key);
   }
 
   putSettings(entries: [key: string, value: number][]): void {
+    this.kept = null;
     const put = this.db.prepare(
       'INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     );
