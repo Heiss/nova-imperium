@@ -64,9 +64,9 @@
   }
 </script>
 
-<button type="button" aria-haspopup="dialog" bind:this={opener} onclick={show}
-  >{title}</button
->
+<button type="button" aria-haspopup="dialog" bind:this={opener} onclick={show}>
+  {title}
+</button>
 <dialog
   {id}
   class="pm-dialog"

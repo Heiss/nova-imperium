@@ -46,16 +46,20 @@
         data-act="nav"
         data-v={seg.view}
         class:on
-        aria-current={on ? 'page' : undefined}>{seg.label}</a
+        aria-current={on ? 'page' : undefined}
       >
+        {seg.label}
+      </a>
     {/each}
   </nav>
   {#if page.blocked}
     <div class="notice">
       {page.notice}{#each page.places as place (place.id)}{' '}<button
           data-act="selectPlanet"
-          data-id={place.id}>Zu {place.name}</button
-        >{/each}
+          data-id={place.id}
+        >
+          Zu {place.name}
+        </button>{/each}
     </div>
   {:else}
     {#if page.line}
@@ -70,22 +74,27 @@
               {#each page.queue as order, i (i)}
                 <tr>
                   <td>{order.label}</td>
-                  <td class="n"
-                    >{#if order.next}nächste fertig in {#if order.next.left}<span
+                  <td class="n">
+                    {#if order.next}nächste fertig in {#if order.next.left}<span
                           class="cd"
-                          data-end={order.next.end}>{order.next.left}</span
-                        >{:else}<span class="dim">gleich …</span
-                        >{/if}{:else}{order.each}{/if}</td
-                  >
-                  <td class="n"
-                    ><button
+                          data-end={order.next.end}
+                        >
+                          {order.next.left}
+                        </span>{:else}<span class="dim">
+                          gleich …
+                        </span>{/if}{:else}{order.each}{/if}
+                  </td>
+                  <td class="n">
+                    <button
                       class="small red"
                       data-act="cancelOrder"
                       data-pos={i}
                       data-k={order.key}
-                      aria-label={`Abbrechen: ${order.label}`}>Abbrechen</button
-                    ></td
-                  >
+                      aria-label={`Abbrechen: ${order.label}`}
+                    >
+                      Abbrechen
+                    </button>
+                  </td>
                 </tr>
               {/each}
             </tbody>
@@ -102,8 +111,10 @@
           type="button"
           class:on={phoneBuild.filter === f.key}
           aria-pressed={phoneBuild.filter === f.key}
-          onclick={() => chooseFilter(f.key)}>{f.label}</button
+          onclick={() => chooseFilter(f.key)}
         >
+          {f.label}
+        </button>
       {/each}
     </div>
     {#if counts && counts[phoneBuild.filter] === 0}
@@ -139,8 +150,10 @@
                   data-k={row.key}
                   aria-expanded={ex.open}
                   aria-controls={ex.open ? ex.panel : undefined}
-                  aria-label={`Erklärung zu ${row.name}`}>?</button
-                >{/if}{#if lv?.button}<button
+                  aria-label={`Erklärung zu ${row.name}`}
+                >
+                  ?
+                </button>{/if}{#if lv?.button}<button
                   type="button"
                   class="lvq"
                   id={lv.button}
@@ -148,14 +161,18 @@
                   data-k={row.key}
                   aria-expanded={lv.open}
                   aria-controls={lv.open ? lv.panel : undefined}
-                  aria-label={`Stufenübersicht zu ${row.name}`}>▤</button
-                >{/if}<button
+                  aria-label={`Stufenübersicht zu ${row.name}`}
+                >
+                  ▤
+                </button>{/if}<button
                 type="button"
                 class="fold phone-only"
                 aria-expanded={open}
                 aria-label={`Details zu ${row.name}`}
-                onclick={() => toggle(row.key)}>{open ? '▴' : '▾'}</button
+                onclick={() => toggle(row.key)}
               >
+                {open ? '▴' : '▾'}
+              </button>
             </div>
             {#if row.ds}
               <div class="ds">{row.ds}</div>
@@ -184,24 +201,28 @@
                   ? 'Fortschritt Rückbau'
                   : 'Fortschritt Ausbau'}
               ></progress>
-              <button class="small red" data-act="cancelBuild">Abbrechen</button
-              >
+              <button class="small red" data-act="cancelBuild">
+                Abbrechen
+              </button>
             {:else if a.kind === 'researching'}
               Forschung Stufe {a.level}<br />auf {a.place}<br
-              />{#if a.left}<span class="cd" data-end={a.end}>{a.left}</span
-                >{:else}<span class="dim">gleich …</span>{/if}<br /><button
-                class="small red"
-                data-act="cancelResearch">Abbrechen</button
-              >
+              />{#if a.left}<span class="cd" data-end={a.end}>
+                  {a.left}
+                </span>{:else}<span class="dim">gleich …</span>{/if}<br
+              /><button class="small red" data-act="cancelResearch">
+                Abbrechen
+              </button>
             {:else if a.kind === 'note'}
               <span class={a.cls}>{a.text}</span>
             {:else if a.kind === 'start'}
-              <button data-act={a.act} data-k={row.key} disabled={a.disabled}
-                ><span class:lg={!!short}>{a.label}</span>{#if short}<span
+              <button data-act={a.act} data-k={row.key} disabled={a.disabled}>
+                <span class:lg={!!short}>{a.label}</span>{#if short}<span
                     class="sh"
-                    aria-hidden="true">{short}</span
-                  >{/if}</button
-              >
+                    aria-hidden="true"
+                  >
+                    {short}
+                  </span>{/if}
+              </button>
             {:else}
               <div class="flex center">
                 <input
@@ -216,15 +237,19 @@
                   class="lnk"
                   data-act="maxq"
                   data-k={row.key}
-                  data-max={a.max}>(max {fmt(a.max)})</span
+                  data-max={a.max}
                 >
+                  (max {fmt(a.max)})
+                </span>
               </div>
               <button
                 class="mt"
                 data-act="order"
                 data-k={row.key}
-                disabled={a.disabled}>Bauen</button
+                disabled={a.disabled}
               >
+                Bauen
+              </button>
               {#if row.tearDown}
                 <div class="tear">
                   <input
@@ -240,14 +265,15 @@
                     data-act="tearDown"
                     data-k={row.key}
                     aria-label={`Verschrotten: ${row.name}`}
-                    >Verschrotten</button
                   >
+                    Verschrotten
+                  </button>
                 </div>
               {/if}
             {/if}{#if row.demolish}
-              <br /><button class="small" data-act="demolish" data-k={row.key}
-                >Zurückbauen</button
-              >
+              <br /><button class="small" data-act="demolish" data-k={row.key}>
+                Zurückbauen
+              </button>
             {/if}
           </div>
         </div>

@@ -23,8 +23,10 @@
       type="button"
       class:on={phoneOptions.section === s.key}
       aria-pressed={phoneOptions.section === s.key}
-      onclick={() => (phoneOptions.section = s.key)}>{s.label}</button
+      onclick={() => (phoneOptions.section = s.key)}
     >
+      {s.label}
+    </button>
   {/each}
 </div>
 <div class="opt" data-section={phoneOptions.section}>

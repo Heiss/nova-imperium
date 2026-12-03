@@ -17,17 +17,21 @@
         <tr>
           <td class="n w110"><Due due={fleet.due} /></td>
           <td class={fleet.cls}><FleetText parts={fleet.parts} /></td>
-          <td class="w80"
-            >{#if fleet.recall}<button
+          <td class="w80">
+            {#if fleet.recall}<button
                 class="small"
                 data-act="recall"
-                data-id={fleet.id}>Rückruf</button
-              >{:else if fleet.cancel}<button
+                data-id={fleet.id}
+              >
+                Rückruf
+              </button>{:else if fleet.cancel}<button
                 class="small"
                 data-act="cancelPlan"
-                data-id={fleet.cancel}>Abbrechen</button
-              >{/if}</td
-          >
+                data-id={fleet.cancel}
+              >
+                Abbrechen
+              </button>{/if}
+          </td>
         </tr>
       {/each}
     </tbody>

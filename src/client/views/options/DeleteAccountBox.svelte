@@ -9,7 +9,7 @@
 
 <Box title="Account löschen" {section}>
   <p>{page.deleteAccount}</p>
-  <button type="button" class="red" data-act="deleteAccount"
-    >Account löschen</button
-  >
+  <button type="button" class="red" data-act="deleteAccount">
+    Account löschen
+  </button>
 </Box>
