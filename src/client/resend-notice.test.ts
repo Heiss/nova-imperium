@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hideResending, showResending } from './resend-notice.ts';
-import { resendingText } from './logic/resend-texts.ts';
+import { hideResending, showResending, showSending } from './resend-notice.ts';
+import { resendingText, SENDING_TEXT } from './logic/resend-texts.ts';
 
 interface Note {
   id: string;
@@ -35,6 +35,16 @@ describe('the notice while a lost action is sent again (#482, D3)', () => {
     });
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('says „Wird gesendet …“ first and the repetition in the same note', () => {
+    expect(SENDING_TEXT).toBe('Wird gesendet …');
+    showSending();
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toBe(SENDING_TEXT);
+    showResending(1, 3);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toBe(resendingText(1, 3));
+  });
 
   it('says which repetition runs, with the words of the owner', () => {
     expect(resendingText(2, 3)).toBe(
