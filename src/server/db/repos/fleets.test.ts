@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dueAt } from '../../../core/holding.ts';
 import type { Fleet } from '../../../core/types.ts';
 import { addUser, testCtx } from '../../test-helpers.ts';
 
@@ -275,5 +276,97 @@ describe('fleets repository', () => {
     ctx.fleets.save(fleet({ id: 'f4', to: 'p2', dep: 0 }));
     expect(ctx.fleets.at('p1').map((f) => f.id)).toEqual(['f3', 'f2']);
     expect(ctx.fleets.at('none')).toEqual([]);
+  });
+
+  /** A fleet in `state`, arriving at `arrival` and returning at `back`, holding `holding` ms (the keys of the model are short). */
+  const timed = (
+    id: string,
+    state: Fleet['state'],
+    arrival: number,
+    back: number,
+    holding?: number,
+    start = 0,
+  ): Fleet =>
+    fleet({
+      id,
+      state,
+      ...Object.fromEntries([
+        ['arr', arrival],
+        ['ret', back],
+        ['dep', start],
+        ...(holding === undefined
+          ? []
+          : [
+              ['hold', holding],
+              ['mission', 'hold'],
+            ]),
+      ]),
+    });
+
+  const stored = (context: ReturnType<typeof testCtx>): [string, number][] =>
+    (
+      context.db
+        .prepare('SELECT id, due AS next FROM fleets ORDER BY id')
+        .all() as { id: string; next: number }[]
+    ).map((entry) => [entry.id, entry.next]);
+
+  it('stores the time of the next event of every fleet from dueAt, also after an update (#480, D4)', () => {
+    const context = testCtx();
+    addUser(context, 'Anna');
+    context.fleets.save(timed('out1', 'out', 50, 100, 20));
+    context.fleets.save(timed('hold1', 'hold', 60, 300, 30));
+    context.fleets.save(timed('back1', 'back', 40, 120));
+    context.fleets.save(timed('late1', 'out', 80, 160));
+    expect(stored(context)).toEqual([
+      ['back1', 120],
+      ['hold1', 90],
+      ['late1', 80],
+      ['out1', 50],
+    ]);
+    // The arrival turns into a holding, a holding into a return, a recall
+    // sets a return: each save writes the time of the next event.
+    context.fleets.save(timed('out1', 'hold', 50, 100, 20));
+    context.fleets.save(timed('hold1', 'back', 60, 400, 30));
+    context.fleets.save(timed('late1', 'back', 80, 95));
+    for (const [id, next] of stored(context))
+      expect(next).toBe(dueAt(context.fleets.get(id)!));
+    expect(stored(context)).toEqual([
+      ['back1', 120],
+      ['hold1', 400],
+      ['late1', 95],
+      ['out1', 70],
+    ]);
+  });
+
+  it('lists the due fleets in the order of the time computed from the columns before the column existed (#480, D4)', () => {
+    const context = testCtx();
+    addUser(context, 'Anna');
+    const states: Fleet['state'][] = ['out', 'hold', 'back'];
+    // Few distinct times, so that many fleets are due at the same second.
+    for (let number = 0; number < 36; number++)
+      context.fleets.save(
+        timed(
+          `f${String(number).padStart(2, '0')}`,
+          states[number % 3]!,
+          10 + ((number * 7) % 5) * 10,
+          20 + ((number * 11) % 4) * 10,
+          (number % 4) * 5,
+          number % 6,
+        ),
+      );
+    const former = context.db.prepare(
+      `SELECT id FROM (SELECT *, CASE state WHEN 'out' THEN arr WHEN 'hold' THEN arr + hold ELSE ret END AS at FROM fleets)
+       WHERE at <= ? ORDER BY at, CASE state WHEN 'back' THEN 0 WHEN 'hold' THEN 1 ELSE 2 END, dep, seq, id`,
+    );
+    for (const seconds of [0, 15, 25, 35, 45, 70, 1000]) {
+      const expected = (former.all(seconds) as { id: string }[]).map(
+        (entry) => entry.id,
+      );
+      expect(context.fleets.due(seconds).map((found) => found.id)).toEqual(
+        expected,
+      );
+      expect(context.fleets.nextDue(seconds, [])?.id).toBe(expected[0]);
+    }
+    expect(context.fleets.due(1000)).toHaveLength(36);
   });
 });
