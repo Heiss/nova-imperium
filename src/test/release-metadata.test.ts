@@ -27,6 +27,8 @@ const READERS: Record<string, string> = {
     '„Neuigkeiten“ against CHANGELOG.md (runs every night)',
   'scripts/already-tested.ts': 'the list of the metadata files itself',
   'scripts/changelog.ts': 'writes the section and VERSION, checks fragments',
+  'scripts/loop-queue.ts':
+    'reads VERSION and the tags from GitHub for the order of the loop (#697); no check',
   'scripts/night-proof.ts':
     'a comment: the release files that the complete night run is reused for (#655)',
   'scripts/release-pr.sh': 'builds the release pull request',
@@ -43,6 +45,8 @@ const READERS: Record<string, string> = {
   'src/test/already-tested.test.ts': 'the takeover of the parent',
   'src/test/changelog.test.ts': 'the fragment and release commands',
   'src/test/ci-release.test.ts': 'the metadata-only release pull request',
+  'src/test/loop-queue.test.ts':
+    'the order of the loop on fixed data: VERSION and the tags as fixtures (#697)',
   'src/test/mutation-changes.test.ts': 'a fragment is no mutated file',
   'src/test/hotfix-back.test.ts':
     'the merge-back of a hotfix: VERSION as a conflict and after a squash',
