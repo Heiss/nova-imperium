@@ -16,11 +16,13 @@ const found = (
 
 const BUILD_ID = '0123456789abcdef';
 
-describe('the scripts that carry the build id', () => {
+describe('the files that carry the build id', () => {
   it.each([
     `/app.${BUILD_ID}.js`,
     `/assets/LevelTable.${BUILD_ID}.js`,
     `/assets/Lexicanum-Panel.${BUILD_ID}.js`,
+    `/style.${BUILD_ID}.css`,
+    `/fonts/eb-garamond-latin-400-italic.${BUILD_ID}.woff2`,
   ])('are immutable: %s', (name) => {
     expect(IMMUTABLE.test(name)).toBe(true);
     const file = cachedStatic(found('x', 'text/javascript'), name, undefined);
@@ -36,6 +38,12 @@ describe('the scripts that carry the build id', () => {
     '/push-worker.js',
     '/index.html',
     `/app.${BUILD_ID}.css`,
+    `/style.${BUILD_ID}.js`,
+    `/style.${BUILD_ID}.css.map`,
+    `/fonts/cinzel.woff2`,
+    `/fonts/OFL-Cinzel.txt`,
+    `/fonts/sub/cinzel.${BUILD_ID}.woff2`,
+    `/other/style.${BUILD_ID}.css`,
     `/app.${BUILD_ID.slice(1)}.js`,
     `/app.${BUILD_ID.toUpperCase()}.js`,
     `/other/app.${BUILD_ID}.js`,

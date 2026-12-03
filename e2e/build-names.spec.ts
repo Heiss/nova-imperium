@@ -1,12 +1,12 @@
-// The scripts of a build carry its id in their names and are served immutable;
-// the page is revalidated (#482 D1, owner, 2026-12-03). A page of an older
+// The scripts, the style and the fonts of a build carry its id in their names
+// and are served immutable; the page is revalidated (#482 D1, owner, 2026-12-03). A page of an older
 // build is told so by the server (409), loads again once and plays on.
 import { expect, test } from '@playwright/test';
 import { buildOf, nav, register, uniqueName, watch } from './helpers.ts';
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
-test('the entry script has the build id in its name and is immutable; the page is revalidated', async ({
+test('the scripts, the style and the fonts have the build id in their names and are immutable; the page is revalidated', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -26,6 +26,24 @@ test('the entry script has the build id in its name and is immutable; the page i
   );
   expect(lazy.status()).toBe(200);
   expect(lazy.headers()['cache-control']).toBe(IMMUTABLE);
+  // The style and the fonts it names have the id too, and the same header; the
+  // worker of Web Push keeps its name and is revalidated.
+  const suffix = script!.slice('/app.'.length, -'.js'.length);
+  const style = await page.locator('link[rel=stylesheet]').getAttribute('href');
+  expect(style).toBe(`/style.${suffix}.css`);
+  const sheet = await page.request.get(style!);
+  expect(sheet.headers()['cache-control']).toBe(IMMUTABLE);
+  const fonts = [...(await sheet.text()).matchAll(/url\('([^']+\.woff2)'\)/g)];
+  expect(fonts.length).toBeGreaterThan(0);
+  for (const [, font] of fonts) {
+    expect(font).toContain(`.${suffix}.woff2`);
+    const face = await page.request.get(font!);
+    expect(face.status()).toBe(200);
+    expect(face.headers()['cache-control']).toBe(IMMUTABLE);
+  }
+  const worker = await page.request.get('/push-worker.js');
+  expect(worker.headers()['cache-control']).toBe('no-cache');
+  expect(worker.headers()['etag']).toBeTruthy();
   // The page itself: an ETag, no-cache, and 304 to a request that has it.
   const first = await page.request.get('/');
   expect(first.headers()['cache-control']).toBe('no-cache');

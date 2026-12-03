@@ -44,13 +44,14 @@ export interface StaticFile {
 }
 
 /**
- * A script of the build that carries the build id in its name
- * (`/app.<id>.js`, `/assets/<Name>.<id>.js`, scripts of vite.config.ts): the
- * same name is the same bytes for ever.
+ * A file of the build that carries the build id in its name (`/app.<id>.js`,
+ * `/assets/<Name>.<id>.js`, `/style.<id>.css`, `/fonts/<name>.<id>.woff2`, named
+ * by vite.config.ts): the same name is the same bytes for ever.
  */
-export const IMMUTABLE = /^\/(?:app|assets\/[\w-]+)\.[0-9a-f]{16}\.js$/;
+export const IMMUTABLE =
+  /^\/(?:(?:app|assets\/[\w-]+)\.[0-9a-f]{16}\.js|style\.[0-9a-f]{16}\.css|fonts\/[\w-]+\.[0-9a-f]{16}\.woff2)$/;
 
-/** The year a script of a build may be kept (#482 D1; owner, 2026-12-03). */
+/** The year a file of a build may be kept (#482 D1; owner, 2026-12-03). */
 const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
 
 /** The ETag of a body: a strong one, its SHA-256 (the first 27 characters of base64url). */
@@ -71,9 +72,9 @@ export interface CachedFile extends StaticFile {
 }
 
 /**
- * A static file with its caching (#482 D1; owner, 2026-12-03): a script that
+ * A static file with its caching (#482 D1; owner, 2026-12-03): a file that
  * has the build id in its name is `immutable`; any other file found (the
- * page, the style, the fonts, the worker of Web Push) is `no-cache` with an
+ * page, the worker of Web Push, the icons) is `no-cache` with an
  * ETag, and a request that has that ETag gets 304 without the body. What is
  * not found has no ETag.
  */
