@@ -6,6 +6,7 @@ import { production } from '../../core/economy.ts';
 import { EVENT_KIND } from '../../core/round-events.ts';
 import { DELETED_PLAYER, type PlayerFinal } from '../../core/round-report.ts';
 import { settle, settleR } from '../../core/settle.ts';
+import { DELETE_CURRENT_ROUND } from '../../core/round-admin-texts.ts';
 import { deleteAccount } from '../delete-account.ts';
 import { addPlanet, addUser, testCtx, type TestCtx } from '../test-helpers.ts';
 import { runAction } from './dispatch.ts';
@@ -396,6 +397,46 @@ describe('„Runde löschen“ (Lifetime)', () => {
       'Nur der Admin',
     );
     expect(ctx.rounds.get(1)!.status).toBe('closed');
+  });
+});
+
+describe('„Runde löschen“ and the round the game is still in (#669)', () => {
+  it('refuses the closed round while the game still runs in it, and changes nothing', () => {
+    const game = setup();
+    send(game, 'Ada', { type: 'closeRound' });
+    expect(game.rounds.get(1)!.status).toBe('closed');
+    const events = game.rounds.events(1).length;
+    expect(() => send(game, 'Ada', { type: 'deleteRound', round: 1 })).toThrow(
+      DELETE_CURRENT_ROUND,
+    );
+    expect(game.rounds.get(1)!.status).toBe('closed');
+    expect(game.rounds.events(1)).toHaveLength(events);
+    expect(game.rounds.participants(1).length).toBeGreaterThan(0);
+  });
+
+  it('does not bring the round back as a partial one after a refused deletion', () => {
+    const game = setup();
+    send(game, 'Ada', { type: 'closeRound' });
+    expect(() =>
+      send(game, 'Ada', { type: 'deleteRound', round: 1 }),
+    ).toThrow();
+    // Any later event of the game asks for the row of the running round.
+    expect(ensureRound(game)).toMatchObject({ number: 1, status: 'closed' });
+    expect(game.rounds.get(1)!.coverage).not.toBe('partial');
+  });
+
+  it('allows the deletion once „Neue Runde“ has started the next one', () => {
+    const game = setup();
+    send(game, 'Ada', { type: 'closeRound' });
+    send(game, 'Ada', { type: 'reset' });
+    expect(roundRules(game).number).toBe(2);
+    expect(send(game, 'Ada', { type: 'deleteRound', round: 1 })).toBe(
+      'Runde 1 aus dem Archiv gelöscht.',
+    );
+    // The running round 2 is active and still refused.
+    expect(() => send(game, 'Ada', { type: 'deleteRound', round: 2 })).toThrow(
+      'Nur eine abgeschlossene Runde lässt sich löschen.',
+    );
   });
 });
 
