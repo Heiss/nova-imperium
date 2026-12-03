@@ -2,6 +2,7 @@
 // login tokens moderation revokes. Passkeys, passkey challenges and the other
 // account tokens belong here too; they still run as raw SQL in passkeys.ts
 // and account-security.ts until a follow-up moves them.
+import { withoutJoiner } from '../../../core/clean-text.ts';
 import type { Levels, ResearchQueue } from '../../../core/types.ts';
 import {
   DEFAULT_EXPLAIN,
@@ -106,10 +107,25 @@ class SqlitePlayers implements Players {
     );
   }
 
+  /**
+   * The player of the name: the exact name (the index folds the case), else
+   * the name without the joiner of emoji against the names without it, so a
+   * name made before `clean` kept the joiner is found by the name typed with
+   * it, and the other way round (review of #663).
+   */
   byName(name: string): User | null {
-    return this.userOf(
-      this.db.prepare('SELECT * FROM users WHERE name = ?').get(name) as Row,
+    return (
+      this.oneBy('SELECT * FROM users WHERE name = ?', name) ??
+      this.oneBy(
+        "SELECT * FROM users WHERE replace(name, char(8205), '') = ? COLLATE NOCASE",
+        withoutJoiner(name),
+      )
     );
+  }
+
+  /** The player the query finds for the value, or null. */
+  private oneBy(query: string, value: string): User | null {
+    return this.userOf(this.db.prepare(query).get(value) as Row);
   }
 
   byEmail(email: string): User | null {

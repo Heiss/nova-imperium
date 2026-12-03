@@ -903,6 +903,13 @@ describe('planet settings', () => {
     expect(() => A.rename(ctx, u, { name: '   ' })).toThrow(
       'Bitte einen Namen',
     );
+    // A flood of marks or joiners is one grapheme, and still too long (#581).
+    for (const name of [
+      'ab' + '\u0301'.repeat(30000),
+      '\u{1F468}\u200d'.repeat(10000) + '\u{1F468}',
+    ])
+      expect(() => A.rename(ctx, u, { name })).toThrow('höchstens');
+    expect(p().name).toBe('NeuWelt');
   });
   it('save the number of probes', () => {
     const { ctx, u, me } = setup();

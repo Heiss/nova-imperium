@@ -42,6 +42,7 @@
     "src/server/game/journal-facts.test.ts",
     "src/server/game/journal.test.ts",
     "src/server/game/market-audit.test.ts",
+    "src/server/game/player-named.test.ts",
     "src/server/game/presets.test.ts",
     "src/server/http/account-watch.routes.test.ts",
     "src/server/http/action-keys.answers.test.ts",

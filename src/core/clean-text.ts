@@ -31,6 +31,15 @@ const joinsEmoji = (text: string, offset: number): boolean =>
   PICTOGRAPH_BEFORE.test(text.slice(Math.max(0, offset - 4), offset)) &&
   PICTOGRAPH_AFTER.test(text.slice(offset + 1, offset + 3));
 /**
+ * A text without the zero-width joiner, to compare two names (review of #663):
+ * accounts made before `clean` kept the joiner have names without it, so a
+ * name typed with it must find them, and two names that differ by it alone are
+ * one name.
+ */
+export const withoutJoiner = (text: string): string =>
+  text.replaceAll(JOINER, '');
+
+/**
  * A text without control, bidirectional and invisible characters, trimmed;
  * the joiner inside an emoji sequence stays. The limits count after this.
  */

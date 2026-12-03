@@ -6,7 +6,7 @@
 // player. The registration asks `playerNameError` before it sends; the
 // field has no `maxlength` (it counts UTF-16 units), the check counts graphemes.
 
-import { graphemeCount } from './graphemes.ts';
+import { graphemeCount, overGraphemes } from './graphemes.ts';
 
 /** Shortest and longest name of a player, counted in grapheme clusters (#581). */
 export const MIN_PLAYER_NAME = 2;
@@ -17,7 +17,6 @@ export type PlayerNameError = 'short' | 'long';
 
 /** Why the name cannot be taken, or null; the name is cleaned already. */
 export function playerNameError(name: string): PlayerNameError | null {
-  const length = graphemeCount(name);
-  if (length < MIN_PLAYER_NAME) return 'short';
-  return length > MAX_PLAYER_NAME ? 'long' : null;
+  if (overGraphemes(name, MAX_PLAYER_NAME)) return 'long';
+  return graphemeCount(name) < MIN_PLAYER_NAME ? 'short' : null;
 }

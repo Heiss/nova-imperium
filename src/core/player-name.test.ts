@@ -26,6 +26,11 @@ describe('the name of a player (#581)', () => {
     expect(playerNameError('e\u0301e\u0301')).toBeNull();
   });
 
+  it('refuses a flood of marks and joiners as long, whatever it segments to', () => {
+    expect(playerNameError('ab' + '\u0301'.repeat(30000))).toBe('long');
+    expect(playerNameError('\u{1F468}\u200d'.repeat(10000))).toBe('long');
+  });
+
   it('words the refusal with the limit', () => {
     expect(PLAYER_NAME_ERROR).toEqual({
       short: 'Der Name braucht mindestens 2 Zeichen.',

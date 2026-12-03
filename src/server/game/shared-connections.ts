@@ -35,6 +35,7 @@ import { proxyWarning } from './account-watch.ts';
 import type { Handler } from './actions.ts';
 import { requireAdmin } from './admin.ts';
 import { type Ctx, fail, int, str } from './context.ts';
+import { FIRST_CASE_ID, MAX_USER_ID } from '../../core/ids.ts';
 import { playerNamed } from './player-named.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 
@@ -67,10 +68,6 @@ function check(
   const error = connectionError(action, viewer, other.id, link, open);
   return error ? fail(CONNECTION_ERROR[error]) : other;
 }
-
-/** The longest ID of an account and the smallest ID of a case, as the actions of the rounds take them. */
-const MAX_USER_ID = 40;
-const FIRST_CASE_ID = 0;
 
 const byId = (context: Ctx, userId: unknown): User | undefined =>
   context.players.get(str(userId, MAX_USER_ID)) ?? undefined;

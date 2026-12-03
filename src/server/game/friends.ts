@@ -15,6 +15,7 @@ import {
 import type { User } from '../db/repos/players.ts';
 import type { Handler } from './actions.ts';
 import { type Ctx, fail, str } from './context.ts';
+import { MAX_USER_ID } from '../../core/ids.ts';
 import { playerNamed } from './player-named.ts';
 import { recheckHolds } from './holding.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
@@ -50,7 +51,7 @@ function check(
 
 /** The other player of an answer, a cancel or a removal, by id. */
 const byId = (ctx: Ctx, uid: unknown): User | null =>
-  ctx.players.get(str(uid, 40)) ?? null;
+  ctx.players.get(str(uid, MAX_USER_ID)) ?? null;
 
 /** Asks the player named `d.name` for a friendship. */
 const requestFriend: Handler<'requestFriend'> = (ctx, u, d) => {

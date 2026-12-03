@@ -152,6 +152,22 @@ describe('registration', () => {
     expect(context.planets.home(account.id)!.name).toBe(family.repeat(20));
   });
 
+  it('refuses a flood of marks and joiners as a too long name, nothing stored (#581)', () => {
+    const { ctx: context, token } = invited();
+    const flood = 'ab' + '\u0301'.repeat(30000);
+    const chain = '\u{1F468}\u200d'.repeat(10000) + '\u{1F468}';
+    for (const name of [flood, chain])
+      expect(() => auth.register(context, reg(token, { name }))).toThrow(
+        PLAYER_NAME_ERROR.long,
+      );
+    expect(() => auth.register(context, reg(token, { planet: flood }))).toThrow(
+      PLANET_NAME_ERROR.long,
+    );
+    expect(() => auth.register(context, reg(token, { planet: chain }))).toThrow(
+      PLANET_NAME_ERROR.long,
+    );
+  });
+
   it('uses defaults for planet name and galaxy', () => {
     const { ctx, token } = invited();
     const u = auth.register(ctx, reg(token, { planet: '', gal: 99 }));

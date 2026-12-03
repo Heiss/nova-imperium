@@ -21,6 +21,11 @@ describe('the name of a planet or moon (#581)', () => {
     expect(planetNameError('e\u0301'.repeat(MAX_PLANET_NAME))).toBeNull();
   });
 
+  it('refuses a flood of marks and joiners as long, whatever it segments to', () => {
+    expect(planetNameError('ab' + '\u0301'.repeat(30000))).toBe('long');
+    expect(planetNameError('\u{1F468}\u200d'.repeat(10000))).toBe('long');
+  });
+
   it('takes every name of 1 to 20 characters, refuses every longer one', () => {
     fc.assert(
       fc.property(

@@ -44,7 +44,13 @@ sends.
   counts UTF-16 units and would refuse a valid name); the core check refuses.
   `clean()` keeps U+200D only between two pictographs (a skin tone or U+FE0F
   may stand before it), so a family stays one grapheme; anywhere else it is
-  removed as before (#618). [V]: that exception. The other text limits
+  removed as before (#618). [V]: that exception. Before the text is segmented it
+  is held to `MAX_UNITS_PER_GRAPHEME` (15, the longest RGI emoji sequence: a
+  couple kissing with two skin tones) UTF-16 units per allowed grapheme, so a
+  flood of marks or joiners is `long` and a text of 64 KB is not segmented [V].
+  Names are compared without U+200D (`nameKey` and `byName`): accounts made
+  before `clean` kept the joiner have names without it, no migration [V].
+  `MAX_USER_ID` and `FIRST_CASE_ID` are in `src/core/ids.ts`. The other text limits
   (messages, guild texts) keep `maxlength` and UTF-16 units; not trivial
   to change, left alone.
 * **[V]** The name of a planet or moon follows the same rule (owner,

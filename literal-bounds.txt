@@ -15,7 +15,6 @@ src/server/game/actions.ts 6
 src/server/game/admin.ts 1
 src/server/game/bot-check.ts 1
 src/server/game/fleet-actions.ts 14
-src/server/game/friends.ts 1
 src/server/game/guild-chat.ts 2
 src/server/game/guild-ranks.ts 2
 src/server/game/guilds.ts 2

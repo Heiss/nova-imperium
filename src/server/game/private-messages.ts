@@ -288,7 +288,7 @@ export function privateMessageState(
   // The other side of the open conversation: a name no player has is no
   // conversation, and nothing says so.
   const other =
-    open && (open.name === '' ? null : ctx.players.byName(open.name)?.id);
+    open && (open.name === '' ? null : playerNamed(ctx, open.name)?.id);
   return {
     friendsOnly: ctx.privateMessages.friendsOnly(uid),
     blocked: ctx.privateMessages
