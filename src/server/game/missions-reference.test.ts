@@ -917,12 +917,15 @@ function world(w: World): { ctx: TestCtx; anna: User } {
 /**
  * Every table of the database, row by row, but the last targets of #292: a
  * send writes them now, the frozen code before does not (they are tested
- * with the Schnellwahl, src/server/game/quick-targets.test.ts).
+ * with the Schnellwahl, src/server/game/quick-targets.test.ts), and the
+ * progress of the achievements: the clock keeps the peak of the main planet
+ * before a battle or a missile lowers it, the frozen code before did not
+ * (D3 of #480, tested in src/server/game/state-read-only.test.ts).
  */
 function dump(ctx: Ctx): Record<string, unknown[]> {
   const tables = ctx.db
     .prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'last_targets' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('last_targets', 'achievement_progress') ORDER BY name",
     )
     .all() as { name: string }[];
   return Object.fromEntries(

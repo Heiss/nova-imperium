@@ -1,7 +1,7 @@
 // The list of actions a player can send and how one is run: first all due
 // fleets, then the action, everything in one transaction.
 import type { AuditEntry } from '../audit.ts';
-import { recordAchievementAction } from './achievements.ts';
+import { keepAchievements, recordAchievementAction } from './achievements.ts';
 import type { User } from '../db/repos/players.ts';
 import * as A from './actions.ts';
 import { tick } from './arrival.ts';
@@ -109,6 +109,8 @@ function run(
   // An action of a feature that is off in the round (#191, #374).
   const gate = GATES.get(type);
   if (gate && !gate.enabled(roundRules(ctx))) fail(gate.off);
+  // What the player has before the action lowers it, and today as a day of the streak (a read of the state writes neither, D3 of #480).
+  keepAchievements(ctx, uid);
   const result = fn(ctx, u, d, event);
   recordAchievementAction(ctx, uid, type);
   journalAction(ctx, u, type, d);

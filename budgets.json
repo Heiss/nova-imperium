@@ -1,18 +1,18 @@
 {
   "state": {
     "plain": {
-      "prepares": 7,
-      "statements": 1095,
+      "prepares": 5,
+      "statements": 1094,
       "settles": 21
     },
     "shown": {
-      "prepares": 7,
-      "statements": 1913,
+      "prepares": 5,
+      "statements": 1912,
       "settles": 41
     },
     "heavy": {
-      "prepares": 7,
-      "statements": 2205,
+      "prepares": 5,
+      "statements": 2204,
       "settles": 41
     },
     "ms": 20,

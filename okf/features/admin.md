@@ -580,6 +580,18 @@ universe settings) and their ranges are not decided yet.
 * **[E]** The streak stays, but only as a display: a missed UTC day starts
   the shown „Anmeldeserie“ at 1 again and does not change the reward (#220
   D3).
+* **[E]** A read never writes (#480 D3, owner, 2026-11-28): `GET /api/state`
+  stores neither the progress of the achievements nor the day of the streak;
+  it shows the higher of the stored and the present values, and today as a day
+  of the streak as the rule would count it. They are written by a **login**, by
+  every **action** of the player (at its start, before it can lower a value)
+  and by a **claim**, and, for the progress of the main planet, by the clock
+  before a battle or a missile lowers it (`keepPeak`). **[V]** Difference
+  that follows: a day on which the player only looks, with no login, no action
+  and no claim, counts in the display of that day but is not stored, so the
+  streak of someone who only looks on two days in a row without a login falls
+  back to 1 when the stored day is two days old; tested as „KNOWN DIFFERENCE“
+  in `src/server/game/state-read-only.test.ts`.
 * **[V]** Taken as recommended when building #220: rounding to the nearest
   whole minute (the owner's list named 61 for day 6, which is the value cut
   off, not rounded; 61.608 rounds to 62); the reward in whole resources

@@ -13,6 +13,7 @@ import type { Invitation } from './db/repos/invitations.ts';
 import type { User } from './db/repos/players.ts';
 import { type Ctx, fail, int, str } from './game/context.ts';
 import { recordActivity } from './game/activity.ts';
+import { recordLoginDay } from './game/achievements.ts';
 import { nameTaken } from './name-key.ts';
 import { ensureActive, suspension } from './game/moderation.ts';
 import { placePlanet } from './game/planets.ts';
@@ -209,8 +210,9 @@ export function startSession(
   remember = true,
 ): string {
   ensureActive(ctx, uid);
-  // A login sets activity on the main planet (#229).
+  // A login sets activity on the main planet (#229) and counts as a day of the streak (D3 of #480).
   recordActivity(ctx, ctx.players.get(uid)!, 'login');
+  recordLoginDay(ctx, uid);
   const token = newToken();
   ctx.players.addSession(
     hashToken(token),
