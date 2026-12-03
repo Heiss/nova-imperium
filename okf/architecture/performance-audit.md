@@ -142,6 +142,45 @@ comment.
   measurement in the night run, CPU 4× throttled, counts gated without and
   times with +50 % on the median of 3 runs, limits as a ratchet.
 
+# Decisions (owner, 2026-12-03)
+
+The open points that came up while building; each is a „Geklärt“ comment on
+its issue.
+
+* **#480** [E] A read never writes, with two exceptions placed outside the
+  state read: the streak is recorded by the first authenticated request of
+  a calendar day (session layer, at most one write per player and day), and
+  the highest level of the home planets is written by the clock before a
+  fight or missile (exactly that one row; no state kept only in memory,
+  because restarts are frequent). The tick batching stays on its branch until
+  a new measurement after D4. #700 (statements prepared in `make`) is closed:
+  no gain measured, and lazy preparation would lose the start-up check; the
+  cache by SQL text stays, with a check that bounds the number of distinct
+  texts.
+* **#684** [E] The test helper `backfilled()` runs the #578 migration SQL in
+  a small in-memory database of its own, with an equivalence test per report
+  kind.
+* **#482** [E] The build ID in the file names; `index.html` network-first,
+  the cache name is the build ID; the keys of repeated actions in a table
+  with a TTL instead of memory (changes D3: a restart must not run an action
+  twice); the version of the state later via #408; the app.js budget lowered
+  to the size after the lazy QR and WebAuthn chunks, each chunk with its own
+  budget line.
+* **#483** [E] Mutation weights from the last complete night run; the E2E
+  helper as a Playwright worker fixture on the SQLite file; order
+  independence shown once with 3 seeds; isolation by a glob list with a guard
+  for `vi.mock`/`vi.hoisted`; the browser cache keyed by the Playwright
+  version; per-test times as a JSON artifact. The median pull request run
+  stays within the budget of 6 minutes (not raised), the worst at 8.
+* **#484** [E] The image size of the ratchet (#587) is the compressed bytes
+  of the layers a release changes (the pull of an update), limit +10 %; the
+  Node binary and the libraries in two layers; a CI check that the layer of
+  the dependencies keeps its digest; this needs a reproducible build,
+  otherwise the full size and a check by hand, reported to the owner.
+* **#657** [E] `nova push key` prints the public VAPID key for the smoke
+  test.
+* **#663** [E] The app.js budget is not raised for the limits of #581.
+
 # Not measured
 
 * Node 26, the J4104, a database on disk with WAL, lock contention,
