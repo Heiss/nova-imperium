@@ -341,3 +341,112 @@ describe('the admin switch „Automatisierung prüfen“ over a restart (#551 Q3
     expect(entries(ctx2)).toBe(1);
   });
 });
+
+describe('an invitation over a restart (#551 Q32 [V])', () => {
+  /** A server on the database in `database` at `moment`, with the admin Boss signed in; its mails go to `mails`. */
+  async function adminServer(
+    database: string,
+    moment: number,
+    mails: string[],
+    first = false,
+  ) {
+    const conn = openDatabase(database);
+    opened.push(conn);
+    const context = testCtx(moment, 42, conn);
+    if (first) addUser(context, 'Boss', { admin: true });
+    // The ids of the test context start again at 1 after a restart; the real
+    // server draws them at random.
+    for (let skipped = 0; skipped < moment % 1000; skipped++) context.id();
+    const server = await start({
+      ['ctx']: context,
+      mailer: async (mail) => {
+        mails.push(mail.to);
+      },
+    });
+    const login = await server.call('POST', '/api/login', {
+      name: 'boss',
+      password: 'secret1',
+    });
+    expect(login.status).toBe(200);
+    return server;
+  }
+
+  const invite = (
+    server: Awaited<ReturnType<typeof adminServer>>,
+    idempotency: string,
+  ) =>
+    server.call(
+      'POST',
+      '/api/admin/invite',
+      { email: 'neu@example.org' },
+      { [KEY]: idempotency },
+    );
+
+  const invitations = (server: Awaited<ReturnType<typeof adminServer>>) =>
+    server.ctx.db.prepare('SELECT COUNT(*) FROM invitations').pluck().get();
+
+  it('makes no second invitation and sends no second mail on a new server, and the stored outcome has no link', async () => {
+    const database = file();
+    const mails: string[] = [];
+    const before = await adminServer(database, T0, mails, true);
+    const first = await invite(before, 'k-invite');
+    expect(first.status).toBe(200);
+    expect(first.json).toMatchObject({ ok: true, mailed: true });
+    const link = (first.json as { link: string }).link;
+    expect(mails).toEqual(['neu@example.org']);
+
+    // The server starts again on the same database: its memory is empty.
+    const after = await adminServer(database, T0 + 5_000, mails);
+    const again = await invite(after, 'k-invite');
+    expect(again.status).toBe(200);
+    // The words of the first answer, and no link: the table does not keep one.
+    expect(again.json).toMatchObject({
+      ok: true,
+      msg: (first.json as { msg: string }).msg,
+      mailed: true,
+    });
+    expect(again.json).not.toHaveProperty('link');
+    expect(mails).toEqual(['neu@example.org']);
+    expect(invitations(after)).toBe(1);
+    // The first invitation is still the open one: its link works.
+    const token = new URL(link).hash.replace('#invite=', '');
+    const rows = after.ctx.db
+      .prepare('SELECT outcome FROM action_keys')
+      .all() as { outcome: string }[];
+    expect(rows).toHaveLength(1);
+    const stored = JSON.parse(rows[0]!.outcome) as { reply: { json: object } };
+    expect(stored.reply.json).toEqual({
+      ok: true,
+      msg: (first.json as { msg: string }).msg,
+      mailed: true,
+      state: null,
+    });
+    expect(rows[0]!.outcome).not.toContain(token);
+    expect(
+      after.ctx.db
+        .prepare('SELECT COUNT(*) FROM invitations WHERE revoked_at IS NULL')
+        .pluck()
+        .get(),
+    ).toBe(1);
+  });
+
+  it('keeps an invitation that was not mailed in memory only: its link is the only place of it', async () => {
+    const database = file();
+    const conn = openDatabase(database);
+    opened.push(conn);
+    const context = testCtx(T0, 42, conn);
+    addUser(context, 'Boss', { admin: true });
+    // No mailer: the link is what the admin has to pass on.
+    const server = await start({ ['ctx']: context });
+    await server.call('POST', '/api/login', {
+      name: 'boss',
+      password: 'secret1',
+    });
+    const first = await invite(server, 'k-nomail');
+    expect(first.json).toMatchObject({ ok: true, mailed: false });
+    expect(first.json).toHaveProperty('link');
+    expect(
+      context.db.prepare('SELECT COUNT(*) FROM action_keys').pluck().get(),
+    ).toBe(0);
+  });
+});

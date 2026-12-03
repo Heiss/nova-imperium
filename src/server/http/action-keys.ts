@@ -19,7 +19,11 @@
 // invitation link, a page of messages, a report: what an action read or a
 // token), a cookie or a file, the refusals of the limit of actions and of
 // the brake, and an outcome above MAX_OUTCOME characters; those stay in
-// memory only, as before #551. At most KEYS_PER_PLAYER rows per player.
+// memory only, as before #551. An invitation that was mailed is kept as
+// `{ ok, msg, mailed }` without its link (`unkept`, Q32 [V]): a repeat after a
+// restart makes no second invitation and sends no second mail, and its answer
+// has no link; one that was not mailed stays in memory, its link is all it
+// has. At most KEYS_PER_PLAYER rows per player.
 // The answer of a game action is written inside the action's own
 // transaction (owner, 2026-12-01, #551): the run gets a `seal` and calls it
 // right before its commit, so the action and its key commit together or not
@@ -158,6 +162,9 @@ export const STORED_FIELDS: ReadonlySet<string> = new Set([
   // the admin write „Automatisierung prüfen“, which a repeat must not switch
   // and audit again (#551 Q3, review of #557) [V].
   'botCheck',
+  // Whether the mail of an invitation went out; with it the stored outcome of
+  // an invitation says „sent“ without the link (`unkept`, #551 Q32 [V]).
+  'mailed',
 ]);
 
 /**
@@ -179,6 +186,18 @@ const thin = (json: unknown, keepData = false): boolean =>
     (k) => STORED_FIELDS.has(k) || (keepData && k === 'data'),
   );
 
+/** The body of an answer without the fields it names as `unkept`; as it is without any. */
+function leaving(
+  json: unknown,
+  unkept: readonly string[] = [],
+): Record<string, unknown> | undefined {
+  const body = json as Record<string, unknown> | undefined;
+  if (!unkept.length || !body || typeof body !== 'object') return body;
+  return Object.fromEntries(
+    Object.entries(body).filter(([field]) => !unkept.includes(field)),
+  );
+}
+
 /** The text of an outcome, or null above MAX_OUTCOME. */
 const sized = (text: string): string | null =>
   text.length <= MAX_OUTCOME ? text : null;
@@ -195,9 +214,9 @@ function encode(o: Outcome): string | null {
     return o.error instanceof LimitRefusal
       ? null
       : sized(JSON.stringify({ refused: (o.error as Error).message }));
-  const { file, cookie, json, keepData, ...rest } = o.reply;
-  if (file || cookie || !thin(json, keepData)) return null;
-  const body = json as Record<string, unknown> | undefined;
+  const { file, cookie, json, keepData, unkept, ...rest } = o.reply;
+  const body = leaving(json, unkept);
+  if (file || cookie || !thin(body, keepData)) return null;
   const stored = (answer: Record<string, unknown> | undefined) => ({
     ...rest,
     json: answer && 'state' in answer ? { ...answer, state: null } : answer,
