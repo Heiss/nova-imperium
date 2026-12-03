@@ -95,3 +95,23 @@ describe('a statement kept for a mode (review of #699)', () => {
     connection.close();
   });
 });
+
+describe('the limit of the kept texts (#699)', () => {
+  it('keeps no more texts than the limit; a text beyond it is compiled for the call and works', () => {
+    const connection = new Database(':memory:');
+    const prepared = vi.spyOn(connection, 'prepare');
+    const view = withKeptStatements(connection, 2);
+    const queries = ['SELECT 1', 'SELECT 2', 'SELECT 3'];
+    for (const query of queries) view.prepare(query);
+    expect(prepared).toHaveBeenCalledTimes(3);
+    for (const query of queries) view.prepare(query);
+    // The two kept texts are not compiled again; the third is, every time.
+    expect(prepared).toHaveBeenCalledTimes(4);
+    const beyond = view.prepare('SELECT 3 AS value');
+    expect(beyond.pluck().get()).toBe(3);
+    expect(beyond.raw().get()).toEqual([3]);
+    expect(view.prepare('SELECT 3 AS value').get()).toEqual({ value: 3 });
+    expect(view.prepare('SELECT 1').pluck().get()).toBe(1);
+    connection.close();
+  });
+});

@@ -41,16 +41,18 @@ class Kept {
   private readonly binds = new Map<string, Statement['bind']>();
 
   private readonly connection: Db;
+  private readonly limit: number;
 
-  constructor(connection: Db) {
+  constructor(connection: Db, limit: number) {
     this.connection = connection;
+    this.limit = limit;
   }
 
   prepare = (query: string): Statement => {
     const known = this.kept.get(query);
     if (known) return known;
     const statement = this.connection.prepare(query);
-    if (this.kept.size >= MAX_KEPT) return statement;
+    if (this.kept.size >= this.limit) return statement;
     this.guard(query, statement);
     this.kept.set(query, statement);
     return statement;
@@ -128,9 +130,12 @@ class Kept {
  * is an object with the connection as its prototype: everything else
  * (`transaction`, `exec`, `pragma`, `inTransaction` …) is the connection's own.
  */
-export function withKeptStatements(connection: Db): Db {
+export function withKeptStatements(
+  connection: Db,
+  limit: number = MAX_KEPT,
+): Db {
   const view: Db = Object.create(connection);
-  const { prepare } = new Kept(connection);
+  const { prepare } = new Kept(connection, limit);
   Reflect.defineProperty(view, 'prepare', { value: prepare });
   return view;
 }
