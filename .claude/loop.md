@@ -95,6 +95,13 @@ interface is German.
 5. End the iteration: when the next step can start at once, wake up again
    in one to two minutes; while you wait on CI or a review, do not poll:
    GitHub events wake you, and one fallback wakeup in about 50 minutes.
+   The fallback is a server-side `send_later` (owner's review, 2026-12-03,
+   [V]): a session-local cron (`/loop`, `CronCreate`, `ScheduleWakeup`) is no
+   wake, it is lost when the session restarts. Before every turn end arm one
+   `send_later` of about 50 minutes unless one is pending (`list_triggers`).
+   While an owner answer is pending (`frage-owner`), both builders take the
+   topics of step 4 at once and you go on with everything the question does
+   not block; the loop never ends a turn idle.
 6. Save usage: an event that needs nothing (a bot edited a comment,
    CodeRabbit skipped, your own reply) gets no tool call and at most one
    line. Large output (job logs, whole files, transcripts) is read by a
