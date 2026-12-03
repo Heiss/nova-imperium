@@ -16,8 +16,10 @@ import path from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCommand } from './commands.ts';
+import { createVault } from './data-key.ts';
 import { moderate } from './game/moderation.ts';
 import { addUser, testConfig, testCtx } from './test-helpers.ts';
+import { VAPID_PLACE, vapidKeys } from './web-push.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -401,5 +403,67 @@ describe('`nova errors export` and `nova audit export`', () => {
     const s = setup();
     expect(await s.exec('errors')).toBe(2);
     expect(await s.exec('audit')).toBe(2);
+  });
+});
+
+// #657 (owner's answer through the coordinator, 2026-12-03): the image smoke
+// test compares the VAPID key over a restart, which the demo stack cannot ask
+// the server for (web push needs an HTTPS address). `nova push key` prints the
+// PUBLIC key by the code of the server (vapidKeys), never the private one.
+describe('`nova push key`', () => {
+  const stored = (s: ReturnType<typeof setup>) =>
+    s.ctx.db
+      .prepare(
+        'SELECT public_key AS publicKey, private_key AS privateKey FROM push_keys WHERE id = 1',
+      )
+      .get() as { publicKey: string; privateKey: string } | undefined;
+
+  it('prints the public key, makes it as the server would when there is none, and prints the same one again', async () => {
+    const s = setup();
+    expect(stored(s)).toBeUndefined();
+    expect(await s.exec('push', 'key')).toBe(0);
+    const key = vapidKeys(s.ctx).publicKey;
+    expect(s.out).toEqual([key]);
+    expect(stored(s)?.publicKey).toBe(key);
+    s.out.length = 0;
+    expect(await s.exec('push', 'key')).toBe(0);
+    expect(s.out).toEqual([key]);
+    expect(s.err).toEqual([]);
+  });
+
+  it('never prints, stores in plain text or audits the private key', async () => {
+    const s = setup();
+    await s.exec('push', 'key');
+    const privateKey = vapidKeys(s.ctx).privateKey;
+    expect(privateKey.length).toBeGreaterThan(20);
+    expect(stored(s)?.privateKey).not.toContain(privateKey);
+    expect(s.ctx.vault.isSealed(stored(s)!.privateKey)).toBe(true);
+    const everything = JSON.stringify([s.out, s.err, s.audit(), stored(s)]);
+    expect(everything).not.toContain(privateKey);
+  });
+
+  it('audits itself as an action of the operator', async () => {
+    const s = setup();
+    await s.exec('push', 'key');
+    expect(
+      s.audit().map((e) => [e.category, e.action, e.outcome, e.detail]),
+    ).toEqual([['admin.write', 'pushKey', 'ok', { source: 'operator' }]]);
+  });
+
+  it('refuses a key it cannot open with a message about the key file, and prints no key material', async () => {
+    const s = setup();
+    await s.exec('push', 'key');
+    const privateKey = vapidKeys(s.ctx).privateKey;
+    // The private key was sealed with another key: the file of the key is wrong or new.
+    const other = createVault(Buffer.alloc(32, 9));
+    s.ctx.db
+      .prepare('UPDATE push_keys SET private_key = ? WHERE id = 1')
+      .run(other.seal(privateKey, VAPID_PLACE));
+    s.out.length = 0;
+    expect(await s.exec('push', 'key')).toBe(1);
+    expect(s.out).toEqual([]);
+    expect(s.err).toHaveLength(1);
+    expect(s.err[0]).toContain('NOVA_DATA_KEY_FILE');
+    expect(JSON.stringify([s.out, s.err, s.audit()])).not.toContain(privateKey);
   });
 });

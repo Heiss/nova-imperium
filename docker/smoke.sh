@@ -87,12 +87,20 @@ rm -f "$jar"
 login="$(app_login "$who" smoke-test-passphrase "$secret" 0 "$GAME")"
 case "$login" in *'"admin":true'*) ok "sign-in with the code of the app" ;; *) bad "sign-in with the app: $login" ;; esac
 
+# The VAPID key of web push is sealed with the same key (#620): `nova push key`
+# makes it as the server would and prints the public one; the demo stack cannot
+# ask the server (web push needs an HTTPS address), the operator command can.
+vapid="$(docker compose exec -T app nova push key || true)"
+if printf '%s' "$vapid" | grep -Eq '^[A-Za-z0-9_-]{80,}$'; then ok "push key made"; else bad "push key: $vapid"; fi
+
 # The SQLite database survives a restart of the whole stack.
 docker compose restart app > /dev/null
 i=0
 until [ "$(status "$GAME/healthz")" = "200" ] || [ $i -ge 30 ]; do i=$((i+1)); sleep 2; done
 login="$(app_login "$who" smoke-test-passphrase "$secret" 1 "$GAME")"
 case "$login" in *'"admin":true'*) ok "player, admin right and sealed secret survive a restart" ;; *) bad "login after restart: $login" ;; esac
+
+check "the push key stays the same after the restart (sealed with the key file)" "$vapid" "$(docker compose exec -T app nova push key || true)"
 
 # The operator commands in the image (#657): the backup, and the two exports.
 players="$(docker compose exec -T app nova stats | sed -n 's/^players: //p')"
@@ -225,4 +233,5 @@ login="$(app_login "$who" smoke-test-passphrase "$secret" 1 "$GAME")"
 case "$login" in *'"admin":true'*) ;; *) sleep 31; login="$(app_login "$who" smoke-test-passphrase "$secret" 1 "$GAME")" ;; esac
 case "$login" in *'"admin":true'*) ok "the right key opens the sealed secret again after the refused starts" ;; *) bad "sign-in after the refused starts: $login" ;; esac
 
+skip_summary
 exit $fail

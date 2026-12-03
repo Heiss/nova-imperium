@@ -95,6 +95,7 @@ docker compose exec app nova backup                       # verified copy in /da
 docker compose exec app nova db check                     # integrity_check and foreign_key_check
 docker compose exec app nova migrations status            # applied and pending migrations
 docker compose exec app nova stats                        # players, planets, fleets, schema, size
+docker compose exec app nova push key                     # the public key of web push (the private one is never printed)
 docker compose cp app:/data/backups/nova-<time>.sqlite .  # take the backup out of the container
 ```
 

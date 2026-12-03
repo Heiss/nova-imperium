@@ -14,6 +14,7 @@ import { auditExport, errorExport, exportRange } from './error-export.ts';
 import type { Ctx } from './game/context.ts';
 import { cleanReason } from './game/moderation.ts';
 import { passkeysOf } from './passkeys.ts';
+import { vapidKeys } from './web-push.ts';
 
 export interface Output {
   out: (line: string) => void;
@@ -227,6 +228,24 @@ function exportCommand(
 }
 
 /**
+ * `nova push key` (#657): the PUBLIC VAPID key, by the code of the server
+ * (`vapidKeys`: it makes the key as the server would, sealed with the key of
+ * NOVA_DATA_KEY_FILE). The private key is never printed, and no text of a
+ * failure is passed on: it could hold key material.
+ */
+function pushKey(ctx: Ctx, o: Output): number {
+  try {
+    audited(ctx, entry('pushKey'), () => o.out(vapidKeys(ctx).publicKey));
+    return 0;
+  } catch {
+    o.err(
+      'The push key cannot be opened: the key file (NOVA_DATA_KEY_FILE) is wrong or new.',
+    );
+    return 1;
+  }
+}
+
+/**
  * Runs the command if it is one of these; `null` when it is not, so the usage
  * of `nova` is shown.
  */
@@ -239,6 +258,7 @@ export function accountCommand(
   const [cmd, sub, ...rest] = args;
   if (cmd === 'user') return user(ctx, args, o);
   if (cmd === 'password-link') return passwordLink(ctx, cfg, sub, o);
+  if (cmd === 'push' && sub === 'key') return pushKey(ctx, o);
   if ((cmd === 'errors' || cmd === 'audit') && sub === 'export')
     return exportCommand(ctx, cfg, cmd, rest, o);
   return null;

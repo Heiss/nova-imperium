@@ -80,11 +80,11 @@ else
       kept="$(docker compose cp app:/data - 2> /dev/null | tar -t | sed -n 's|.*nova\.sqlite\.v\([0-9][0-9]*\)\.bak$|\1|p' | sort -n | tr '\n' ' ')"
       [ "$kept" = "3 4 $from " ] && ok "only the newest three automatic backups stay" || bad "backups kept: $kept (expected 3 4 $from)"
     else
-      echo "skip  retention: the old schema version $from is not above the planted ones"
+      skip "retention: the old schema version $from is not above the planted ones"
     fi
   else
     ok "same schema version, nothing to migrate"
-    echo "skip  retention and backup checks: this image brings no migration, so no automatic backup is made"
+    skip "retention and backup checks: this image brings no migration, so no automatic backup is made"
   fi
   # `expected` answers only while no migration is pending: the database
   # recorded every migration of the image as run (#213).
@@ -94,4 +94,5 @@ else
     bad "migrations pending or unknown: $(docker compose exec -T app nova migrations status || true)"
   fi
 fi
+skip_summary
 exit $fail

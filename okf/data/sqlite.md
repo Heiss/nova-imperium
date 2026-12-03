@@ -41,6 +41,12 @@ one of the copy, `backups: <n>` and `backup bytes: <sum>`, in the style of
 `nova stats`, counted over the files `nova-<date>T<time>.sqlite`; it prints
 them when it refuses a second backup of the same second too. The wording is a
 proposal.
+**[V]** `nova push key` prints the public VAPID key of web push (#657, the
+coordinator, 2026-12-03): by the code of the server (`vapidKeys`), which makes
+the key when there is none, sealed with the key of `NOVA_DATA_KEY_FILE`; never
+the private key, in no message and no log, and no text of a failure is passed
+on. The image smoke test compares it over a restart: the demo stack cannot ask
+the server, which needs an HTTPS address for web push.
 **[V]** The image smoke test checks the backups in the scratch image (#657):
 `docker/smoke.sh` runs `nova backup` (mode 0600, the copy opens read-only on
 the runner with `integrity_check` ok and the `user_version` of the database,

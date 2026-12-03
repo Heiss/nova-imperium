@@ -12,6 +12,22 @@ dbcheck() {
   ' "$1" 2> /dev/null || true
 }
 
+# A check that cannot run is no pass: it is counted, said in the log and, in
+# the CI, shown as a warning of the run; the script names the count at its end
+# (#657). A script that skips nothing prints "skipped checks: 0".
+skips=0
+skip() {
+  skips=$((skips+1))
+  echo "skip  $1"
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::warning title=Check skipped::$(basename "$0"): $1"
+}
+skip_summary() {
+  echo "skipped checks: $skips"
+  if [ "$skips" -gt 0 ] && [ -n "${GITHUB_ACTIONS:-}" ]; then
+    echo "::notice title=Checks skipped::$(basename "$0") skipped $skips check(s), see the warnings above"
+  fi
+}
+
 # Copies a file of the container to a new folder of this machine; prints the
 # path of the copy. The file comes out as a tar stream (no `cp` in the image).
 #   fetch <container-path>
