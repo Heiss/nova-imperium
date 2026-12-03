@@ -46,6 +46,13 @@ export function slugOf(text: string): string {
   return slug;
 }
 
+/** What a security update of Renovate needs, by the reason of its entry. */
+const SECURITY_NOTE: Readonly<Record<string, string>> = {
+  'red security update': 'repair the red CI of the security update',
+  'security update to rebase': 'rebase the security update onto main',
+  'green security update': 'merge the green security update',
+};
+
 const packPath = (name: string): string => `${PACK_FOLDER}/${name}.md`;
 
 /** A package with the fields every kind shares; the size of the pack is set later. */
@@ -197,7 +204,7 @@ function packageOf(
       ? pullPackage(pull, {
           stage: entry.stage,
           reason: entry.reason,
-          note: 'repair the red CI of the security update',
+          note: SECURITY_NOTE[entry.reason] ?? entry.reason,
         })
       : null;
   }

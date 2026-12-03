@@ -3,7 +3,13 @@
 // gate files. The core `buildQueue` never calls this; it gets a `Snapshot`.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { compareNumbers, isDesignStudy, isOwn, stageOf } from './loop-model.ts';
+import {
+  compareNumbers,
+  inheritedLabels,
+  isDesignStudy,
+  isOwn,
+  stageOf,
+} from './loop-model.ts';
 import type { GateFile, Issue, Nightly, Pull, Snapshot } from './loop-model.ts';
 
 /** One call of the REST API: the parsed answer. */
@@ -64,7 +70,8 @@ interface IssueRecord {
   body: string | null;
   pull_request?: unknown;
   parent_issue_url?: string | null;
-  sub_issues_summary?: { total: number };
+  user?: { login: string };
+  author_association?: string;
 }
 
 async function pages<Record>(github: RestApi, path: string): Promise<Record[]> {
@@ -75,6 +82,13 @@ async function pages<Record>(github: RestApi, path: string): Promise<Record[]> {
     records.push(...batch);
   }
 }
+
+/** The question of an issue that waits for the owner, or null. */
+const questionIn = (
+  labels: readonly string[],
+  body: string | null,
+): string | null =>
+  labels.includes('frage-owner') ? questionOf(body ?? '') : null;
 
 /** The start of the last numbered question in the section „Offene Fragen“ of a body. */
 function questionOf(body: string): string | null {
@@ -91,17 +105,43 @@ function questionOf(body: string): string | null {
 
 const NIGHTLY = ['ci.yml', 'mutation.yml', 'migrations-nightly.yml'];
 
-/** The „Geklärt“ comments of an issue: the date of the first, and the text of each; no other comment is kept. */
+/** The first words of a decision of the owner: „Geklärt“, „Clarified“, „Owner decision“ (review of #701). */
+const DECISION_STARTS = ['geklärt', 'clarified', 'owner decision'];
+
+const isDecision = (text: string): boolean =>
+  DECISION_STARTS.some((start) =>
+    text.trimStart().toLowerCase().startsWith(start),
+  );
+
+/**
+ * Whether the owner of the repository wrote it. The repository is public: a
+ * comment or an issue of anyone else is no decision and goes into no pack.
+ */
+function byOwner(
+  item: { user?: { login: string }; author_association?: string },
+  owner: string,
+): boolean {
+  return (
+    item.author_association === 'OWNER' ||
+    item.user?.login.toLowerCase() === owner.toLowerCase()
+  );
+}
+
+/** The decisions of the owner on an issue: the date of the first, and the text of each; no other comment is kept. */
 async function decisionsOf(
   github: RestApi,
   base: string,
+  owner: string,
   number: number,
 ): Promise<{ geklaert: string | null; decisions: string[] }> {
-  const comments = (await github(
-    `${base}/issues/${number}/comments?per_page=100`,
-  )) as { body: string; created_at: string }[];
-  const found = comments.filter((comment) =>
-    comment.body.trimStart().startsWith('Geklärt'),
+  const comments = await pages<{
+    body: string;
+    created_at: string;
+    user?: { login: string };
+    author_association?: string;
+  }>(github, `${base}/issues/${number}/comments?per_page=100`);
+  const found = comments.filter(
+    (comment) => byOwner(comment, owner) && isDecision(comment.body),
   );
   return {
     geklaert: found[0]?.created_at ?? null,
@@ -166,68 +206,79 @@ const NO_TEXT = { geklaert: null, decisions: [] as string[] };
 /** Which of the reads an issue needs: only candidates and taken issues have comments that matter. */
 function readsOf(
   record: IssueRecord,
-  fields: Omit<
-    Issue,
-    | 'geklaert'
-    | 'blockedBy'
-    | 'question'
-    | 'children'
-    | 'decisions'
-    | 'progressSince'
-  >,
-): { text: boolean; blockers: boolean } {
+  labels: readonly string[],
+): { text: boolean; blockers: boolean; relations: boolean } {
   const candidate =
     stageOf({
-      ...fields,
+      number: record.number,
+      title: record.title,
+      labels,
+      createdAt: record.created_at,
       geklaert: null,
       blockedBy: [],
       question: null,
+      parent: null,
       children: [],
+      body: '',
       decisions: [],
       progressSince: null,
     }) !== null;
   const taken = ['frage-owner', 'in progress', 'in review'].some((label) =>
-    fields.labels.includes(label),
+    labels.includes(label),
   );
   return {
     text: (candidate || taken) && record.comments > 0,
     blockers: candidate && !taken,
+    relations: candidate || taken,
   };
 }
+
+/** The labels of the open issues by number: a child reads what its parent's priority makes of it. */
+type LabelsByNumber = ReadonlyMap<number, readonly string[]>;
 
 async function fetchIssue(
   github: RestApi,
   base: string,
   record: IssueRecord,
+  context: { owner: string; labelsOf: LabelsByNumber },
 ): Promise<Issue> {
   const labels = record.labels.map((label) => label.name);
-  const fields = {
-    number: record.number,
-    title: record.title,
+  const parent = parentOf(record.parent_issue_url);
+  // The priority of the parent is inherited before it is decided what to read.
+  const effective = inheritedLabels(
     labels,
-    createdAt: record.created_at,
-    body: record.body ?? '',
-    parent: parentOf(record.parent_issue_url),
-  };
-  const reads = readsOf(record, fields);
+    context.labelsOf.get(parent ?? 0) ?? [],
+  );
+  const reads = readsOf(record, effective);
   const [text, blockedBy, children, progressSince] = await Promise.all([
     reads.text
-      ? decisionsOf(github, base, record.number)
+      ? decisionsOf(github, base, context.owner, record.number)
       : Promise.resolve(NO_TEXT),
     reads.blockers
       ? blockersOf(github, base, record.number)
       : Promise.resolve([]),
-    (record.sub_issues_summary?.total ?? 0) > 0
+    // The list response holds no count of sub-issues: ask for every issue that may be built or is taken.
+    reads.relations
       ? childrenOf(github, base, record.number)
       : Promise.resolve([]),
     labels.includes('in progress')
       ? progressSinceOf(github, base, record.number)
       : Promise.resolve(null),
   ]);
-  const question = labels.includes('frage-owner')
-    ? questionOf(record.body ?? '')
-    : null;
-  return { ...fields, ...text, blockedBy, question, children, progressSince };
+  return {
+    number: record.number,
+    title: record.title,
+    labels,
+    createdAt: record.created_at,
+    // The body of an issue of anyone else is no text for a pack (the repository is public).
+    body: byOwner(record, context.owner) ? (record.body ?? '') : '',
+    parent,
+    ...text,
+    blockedBy,
+    question: questionIn(labels, record.body),
+    children,
+    progressSince,
+  };
 }
 
 /** The result of the check run „CI Gate“ among the check runs of a head. */
@@ -354,16 +405,45 @@ async function reviewsOf(
   }
 }
 
-/** The files of the diff of a pull request. */
+/** The files of the diff of a pull request, all pages. */
 async function filesOf(
   github: RestApi,
   base: string,
   number: number,
 ): Promise<string[]> {
-  const changed = (await github(
+  const changed = await pages<{ filename: string }>(
+    github,
     `${base}/pulls/${number}/files?per_page=100`,
-  )) as { filename: string }[];
+  );
   return changed.map((file) => file.filename);
+}
+
+/** The check runs of a head, all pages. */
+async function checkRunsOf(
+  github: RestApi,
+  base: string,
+  commit: string,
+): Promise<CheckRun[]> {
+  const runs: CheckRun[] = [];
+  for (let page = 1; ; page++) {
+    const answer = (await github(
+      `${base}/commits/${commit}/check-runs?per_page=100&page=${page}`,
+    )) as { check_runs: CheckRun[] };
+    if (!answer.check_runs.length) return runs;
+    runs.push(...answer.check_runs);
+  }
+}
+
+/** A pull request; GitHub works out the merge state on demand, so it is asked once more when it is not there yet. */
+async function pullDetail(
+  github: RestApi,
+  base: string,
+  number: number,
+): Promise<PullDetail> {
+  const full = (await github(`${base}/pulls/${number}`)) as PullDetail;
+  return full.mergeable_state === 'unknown'
+    ? ((await github(`${base}/pulls/${number}`)) as PullDetail)
+    : full;
 }
 
 async function fetchPull(
@@ -371,60 +451,75 @@ async function fetchPull(
   base: string,
   number: number,
 ): Promise<Pull> {
-  const full = (await github(`${base}/pulls/${number}`)) as PullDetail;
-  const checks = (await github(
-    `${base}/commits/${full.head.sha}/check-runs?per_page=100`,
-  )) as { check_runs: CheckRun[] };
-  const pull = pullOf(full, ciGateOf(checks.check_runs));
-  if (!isOwn(pull) || isDesignStudy(pull)) return pull;
-  const [files, reviews, failure] = await Promise.all([
-    filesOf(github, base, number),
-    reviewsOf(github, base, number),
-    failureOf(github, base, checks.check_runs),
+  const full = await pullDetail(github, base, number);
+  const runs = await checkRunsOf(github, base, full.head.sha);
+  const pull = pullOf(full, ciGateOf(runs));
+  const ownedByLoop = isOwn(pull);
+  // The diff comes first: a pull request with docs/design files only is a design study.
+  const files = ownedByLoop ? await filesOf(github, base, number) : [];
+  const studied = { ...pull, files };
+  if (isDesignStudy(studied)) return studied;
+  const [reviews, failure] = await Promise.all([
+    ownedByLoop ? reviewsOf(github, base, number) : Promise.resolve([]),
+    // The red job of any pull request that is red: a security update of Renovate needs it too.
+    pull.ciGate === 'failure'
+      ? failureOf(github, base, runs)
+      : Promise.resolve(null),
   ]);
-  return { ...pull, files, reviews, failure };
+  return { ...studied, reviews, failure };
 }
 
+/** The conclusions of a finished run that count; a cancelled or skipped run says nothing. */
+const RUN_RESULT: Readonly<Record<string, 'success' | 'failure'>> = {
+  success: 'success',
+  failure: 'failure',
+  timed_out: 'failure',
+  startup_failure: 'failure',
+};
+
+/** The latest finished run that counts: a run in progress or a cancelled one does not hide an earlier red one. */
 async function fetchNightly(
   github: RestApi,
   base: string,
   workflow: string,
 ): Promise<Nightly> {
   const answer = (await github(
-    `${base}/actions/workflows/${workflow}/runs?branch=main&event=schedule&per_page=1`,
+    `${base}/actions/workflows/${workflow}/runs?branch=main&event=schedule&status=completed&per_page=10`,
   )) as {
-    workflow_runs: {
-      conclusion: string | null;
-      html_url: string;
-      status: string;
-    }[];
+    workflow_runs: { conclusion: string | null; html_url: string }[];
   };
-  const latest = answer.workflow_runs[0];
-  if (latest?.status !== 'completed')
-    return { workflow, conclusion: 'none', url: '' };
+  const latest = answer.workflow_runs.find(
+    (finished) =>
+      finished.conclusion !== null && finished.conclusion in RUN_RESULT,
+  );
+  if (!latest) return { workflow, conclusion: 'none', url: '' };
   return {
     workflow,
-    conclusion: latest.conclusion === 'success' ? 'success' : 'failure',
+    conclusion: RUN_RESULT[latest.conclusion!]!,
     url: latest.html_url,
   };
 }
 
-/** VERSION on main, the release tags and the retrospectives of okf/log. */
+/** VERSION on main, the release tags and the retrospectives of okf/log (the tree of the folder: a listing of contents stops at 1,000 files). */
 async function fetchRelease(
   github: RestApi,
   base: string,
 ): Promise<Snapshot['release']> {
-  const [file, tags, files] = await Promise.all([
+  const [file, tags, tree] = await Promise.all([
     github(`${base}/contents/VERSION?ref=main`) as Promise<{ content: string }>,
     pages<{ name: string }>(github, `${base}/tags?per_page=100`),
-    github(`${base}/contents/okf/log?ref=main`) as Promise<{ name: string }[]>,
+    github(`${base}/git/trees/main:okf/log`) as Promise<{
+      truncated: boolean;
+      tree: { path: string }[];
+    }>,
   ]);
+  if (tree.truncated) throw new Error('The tree of okf/log is truncated.');
   return {
     version:
       Buffer.from(file.content, 'base64').toString('utf8').trim() || null,
     tags: tags.map((entry) => entry.name),
-    retroFiles: files
-      .map((item) => item.name)
+    retroFiles: tree.tree
+      .map((item) => item.path)
       .filter((name) => name.includes('-retro-')),
   };
 }
@@ -446,6 +541,20 @@ async function closedAmong(
     .sort(compareNumbers);
 }
 
+/** The parent of a child the list did not name: the issue whose sub-issues hold it. */
+function linkParents(issues: readonly Issue[]): Issue[] {
+  const parents = new Map(
+    issues.flatMap((issue) =>
+      issue.children.map((child) => [child.number, issue.number] as const),
+    ),
+  );
+  return issues.map((issue) =>
+    issue.parent === null && parents.has(issue.number)
+      ? { ...issue, parent: parents.get(issue.number)! }
+      : issue,
+  );
+}
+
 /** Everything the core needs, by REST only, many calls at once. */
 export async function fetchSnapshot(
   github: RestApi,
@@ -464,11 +573,18 @@ export async function fetchSnapshot(
       { ref: string }[]
     >,
   ]);
-  const [issues, pulls] = await Promise.all([
-    inParallel(
-      records.filter((record) => record.pull_request === undefined),
-      (record) => fetchIssue(github, base, record),
+  const real = records.filter((record) => record.pull_request === undefined);
+  const context = {
+    owner: repo.split('/')[0]!,
+    labelsOf: new Map(
+      real.map((record) => [
+        record.number,
+        record.labels.map((label) => label.name),
+      ]),
     ),
+  };
+  const [issues, pulls] = await Promise.all([
+    inParallel(real, (record) => fetchIssue(github, base, record, context)),
     inParallel(listed, (record) => fetchPull(github, base, record.number)),
   ]);
   const open = new Set(issues.map((issue) => issue.number));
@@ -477,7 +593,7 @@ export async function fetchSnapshot(
   );
   return {
     moment,
-    issues,
+    issues: linkParents(issues),
     pulls,
     closed: await closedAmong(github, base, named),
     nightly,

@@ -128,6 +128,7 @@ export type PullStatus =
   | 'ci pending'
   | 'behind main'
   | 'no ci'
+  | 'state unknown'
   | 'design study'
   | 'ready to merge';
 
@@ -282,7 +283,9 @@ export const isRenovate = (pull: Pull): boolean =>
 
 /** A design study (`docs/design`) does not count toward the limit of open pull requests (owner, 2026-11-16). */
 export const isDesignStudy = (pull: Pull): boolean =>
-  /design stud|^docs:/i.test(pull.title);
+  /design stud|^docs:/i.test(pull.title) ||
+  (pull.files.length > 0 &&
+    pull.files.every((file) => file.startsWith('docs/design/')));
 
 export const compareText = (left: string, right: string): number =>
   left < right ? -1 : left > right ? 1 : 0;
@@ -292,6 +295,8 @@ export const compareNumbers = (left: number, right: number): number =>
 
 /** The numbers an own pull request names: its description, its title and its branch. */
 export function namedBy(pull: Pull): number[] {
+  // A design study stays on its branch: it takes no issue (review of #701).
+  if (isDesignStudy(pull)) return [];
   const numbers = new Set<number>(pull.closes);
   if (isOwn(pull)) {
     for (const found of pull.title.matchAll(/#(\d+)/g))
@@ -320,6 +325,8 @@ export function pullStatus(pull: Pull): PullStatus {
   if (pull.ciGate === 'failure') return 'ci red';
   if (pull.ciGate === 'pending') return 'ci pending';
   if (pull.state === 'behind') return 'behind main';
+  // GitHub has not worked out the merge state yet: not „ready to merge“.
+  if (pull.state === 'unknown') return 'state unknown';
   return pull.ciGate === 'none' ? 'no ci' : 'ready to merge';
 }
 
@@ -339,3 +346,18 @@ export function stageOf(issue: Issue): { stage: Stage; reason: string } | null {
 
 export const numbersText = (numbers: readonly number[]): string =>
   numbers.map((number) => `#${number}`).join(', ');
+
+const PRIORITY_LABELS = ['prio:hoch', 'prio:niedrig'];
+
+/** The labels of a child: its own, and the priority of its parent when it has none of its own (owner, 2026-12-03). */
+export function inheritedLabels(
+  labels: readonly string[],
+  parentLabels: readonly string[],
+): string[] {
+  if (PRIORITY_LABELS.some((label) => labels.includes(label)))
+    return [...labels];
+  return [
+    ...labels,
+    ...PRIORITY_LABELS.filter((label) => parentLabels.includes(label)),
+  ];
+}

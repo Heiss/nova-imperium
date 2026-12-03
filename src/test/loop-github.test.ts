@@ -1,7 +1,8 @@
-// What the loop queue reads from GitHub (#697, Geklärt rounds 2 and 3): REST
-// only, by a fake of the API. The „Geklärt“ comments and no other comment, the
-// native sub-issues, and for an own pull request its diff, its open review
-// threads and the log of its first red job.
+// What the loop queue reads from GitHub (#697, Geklärt rounds 2 to 4 and the
+// review of #701): REST only, by a fake of the API. Only the decisions of the
+// owner (the repository is public), the native sub-issues, the nightly runs
+// that count, and for a pull request its diff, its open review threads and the
+// log of its first red job. Every list is read page by page.
 import { describe, expect, it } from 'vitest';
 import {
   excerptOf,
@@ -9,10 +10,14 @@ import {
   fetchSnapshot,
   type RestApi,
 } from '../../scripts/loop-github.ts';
+import { isDesignStudy } from '../../scripts/loop-model.ts';
 import { MOMENT } from './loop-fixtures.ts';
 
 const repo = 'heiss/nova-imperium';
 const base = `repos/${repo}`;
+
+const OWNER = { user: { login: 'Heiss' }, author_association: 'OWNER' };
+const STRANGER = { user: { login: 'someone' }, author_association: 'NONE' };
 
 const issueRow = (
   number: number,
@@ -25,7 +30,14 @@ const issueRow = (
   created_at: '2026-11-01T00:00:00Z',
   comments: 0,
   body: '',
+  ...OWNER,
   ...extra,
+});
+
+const comment = (body: string, date: string, author = OWNER) => ({
+  body,
+  created_at: date,
+  ...author,
 });
 
 const pullRow = (number: number, branch: string, extra = {}) => ({
@@ -40,118 +52,236 @@ const pullRow = (number: number, branch: string, extra = {}) => ({
   ...extra,
 });
 
-/** The routes every snapshot needs, plus the ones of a test. */
+/** The routes of a list read page by page: the items, then an empty page. */
+const listed = (path: string, items: unknown[]): Record<string, unknown> => ({
+  [`${path}&page=1`]: items,
+  [`${path}&page=2`]: [],
+});
+
+/** The check runs of a head, in one page. */
+const checks = (commit: string, runs: unknown[]): Record<string, unknown> =>
+  listedRuns(commit, [runs]);
+
+/** The check runs of a head, one array per page. */
+function listedRuns(
+  commit: string,
+  pages: unknown[][],
+): Record<string, unknown> {
+  const routes: Record<string, unknown> = {};
+  [...pages, []].forEach((runs, index) => {
+    routes[
+      `${base}/commits/${commit}/check-runs?per_page=100&page=${index + 1}`
+    ] = { check_runs: runs };
+  });
+  return routes;
+}
+
+const nightlyPath = (workflow: string): string =>
+  `${base}/actions/workflows/${workflow}/runs?branch=main&event=schedule&status=completed&per_page=10`;
+
+const NIGHTLY_ROUTES = Object.fromEntries(
+  ['ci.yml', 'mutation.yml', 'migrations-nightly.yml'].map((workflow) => [
+    nightlyPath(workflow),
+    { workflow_runs: [] },
+  ]),
+);
+
+/** The routes every snapshot needs, plus the ones of a test; a function as a route answers anew each time. */
 function fake(
   routes: Record<string, unknown>,
   issues: unknown[],
   pulls: { number: number }[],
 ): { github: RestApi; calls: string[] } {
   const served: Record<string, unknown> = {
-    [`${base}/issues?state=open&per_page=100&page=1`]: issues,
-    [`${base}/issues?state=open&per_page=100&page=2`]: [],
-    [`${base}/pulls?state=open&per_page=100&page=1`]: pulls,
-    [`${base}/pulls?state=open&per_page=100&page=2`]: [],
+    ...listed(`${base}/issues?state=open&per_page=100`, issues),
+    ...listed(`${base}/pulls?state=open&per_page=100`, pulls),
     [`${base}/contents/VERSION?ref=main`]: {
       content: Buffer.from('26.12.1\n').toString('base64'),
     },
     [`${base}/tags?per_page=100&page=1`]: [],
-    [`${base}/contents/okf/log?ref=main`]: [],
+    [`${base}/git/trees/main:okf/log`]: { truncated: false, tree: [] },
     [`${base}/git/matching-refs/heads/claude`]: [
       { ['ref']: 'refs/heads/claude/work-on-it-105' },
     ],
-    ...Object.fromEntries(
-      ['ci.yml', 'mutation.yml', 'migrations-nightly.yml'].map((workflow) => [
-        `${base}/actions/workflows/${workflow}/runs?branch=main&event=schedule&per_page=1`,
-        { workflow_runs: [] },
-      ]),
-    ),
+    ...NIGHTLY_ROUTES,
     ...routes,
   };
   const calls: string[] = [];
   const github: RestApi = async (path) => {
     calls.push(path);
     if (!(path in served)) throw new Error(`unexpected call ${path}`);
-    return served[path];
+    const answer = served[path];
+    return typeof answer === 'function' ? answer() : answer;
   };
   return { github, calls };
 }
 
-describe('the issues: decisions, parent and children', () => {
+/** The reads of an issue that may be built: its blockers and its sub-issues. */
+const quiet = (number: number): Record<string, unknown> => ({
+  [`${base}/issues/${number}/dependencies/blocked_by`]: [],
+  [`${base}/issues/${number}/sub_issues?per_page=100`]: [],
+});
+
+describe('the decisions: only the owner, in three forms, on every page', () => {
   const { github, calls } = fake(
     {
-      [`${base}/issues/10/comments?per_page=100`]: [
-        {
-          body: 'Discussion: what about X?',
-          created_at: '2026-11-19T00:00:00Z',
-        },
-        {
-          body: 'Geklärt (owner, 2026-11-21): A.\n\n---\n_Generated by [Claude Code](x)_',
-          created_at: '2026-11-21T09:00:00Z',
-        },
-        { body: 'Bot: coverage 90 %', created_at: '2026-11-21T10:00:00Z' },
-        {
-          body: 'Geklärt, second round: B.',
-          created_at: '2026-11-22T09:00:00Z',
-        },
-      ],
-      [`${base}/issues/10/dependencies/blocked_by`]: [],
-      [`${base}/issues/10/sub_issues?per_page=100`]: [
-        { number: 11, state: 'open' },
-        { number: 12, state: 'closed' },
-      ],
+      ...listed(`${base}/issues/10/comments?per_page=100`, [
+        comment('Discussion: what about X?', '2026-11-19T00:00:00Z'),
+        comment(
+          'Geklärt (owner): from a stranger.',
+          '2026-11-20T00:00:00Z',
+          STRANGER,
+        ),
+        comment(
+          'Clarified (owner, 2026-11-21): A.\n\n---\n_Generated by [Claude Code](x)_',
+          '2026-11-21T09:00:00Z',
+        ),
+        comment('Bot: coverage 90 %', '2026-11-21T10:00:00Z'),
+        comment('Owner decision (2026-11-22): B.', '2026-11-22T09:00:00Z'),
+      ]),
+      ...quiet(10),
+      ...quiet(11),
     },
     [
-      issueRow(10, ['ready'], {
-        comments: 4,
-        body: 'Body of the parent',
-        sub_issues_summary: { total: 2, completed: 1, percent_completed: 50 },
-      }),
-      issueRow(11, [], {
-        parent_issue_url: `https://api.github.com/${base}/issues/10`,
-        body: 'Body of a child',
-      }),
+      issueRow(10, ['ready'], { comments: 5, body: 'Body of the owner' }),
+      issueRow(11, ['ready'], { body: 'Text of a stranger', ...STRANGER }),
     ],
     [],
   );
 
-  it('keeps the „Geklärt“ comments and no other comment', async () => {
-    const data = await fetchSnapshot(github, repo, MOMENT);
-    const [parent] = data.issues;
-    expect(parent!.geklaert).toBe('2026-11-21T09:00:00Z');
-    expect(parent!.decisions).toEqual([
-      'Geklärt (owner, 2026-11-21): A.\n\n---\n_Generated by [Claude Code](x)_',
-      'Geklärt, second round: B.',
+  it('keeps „Geklärt“, „Clarified“ and „Owner decision“ of the owner, and no other comment', async () => {
+    const [first] = (await fetchSnapshot(github, repo, MOMENT)).issues;
+    expect(first!.geklaert).toBe('2026-11-21T09:00:00Z');
+    expect(first!.decisions).toEqual([
+      'Clarified (owner, 2026-11-21): A.\n\n---\n_Generated by [Claude Code](x)_',
+      'Owner decision (2026-11-22): B.',
     ]);
-    expect(parent!.body).toBe('Body of the parent');
   });
 
-  it('reads the sub-issues of a parent, open and closed, and the parent of a child', async () => {
+  it('takes the text of the body only from the owner, because the repository is public', async () => {
+    const data = await fetchSnapshot(github, repo, MOMENT);
+    expect(data.issues.map((item) => item.body)).toEqual([
+      'Body of the owner',
+      '',
+    ]);
+    expect(calls.every((call) => call.startsWith('repos/'))).toBe(true);
+  });
+
+  it('reads the comments page by page', async () => {
+    const paged = fake(
+      {
+        [`${base}/issues/20/comments?per_page=100&page=1`]: [
+          comment('Talk', '2026-11-01T00:00:00Z'),
+        ],
+        [`${base}/issues/20/comments?per_page=100&page=2`]: [
+          comment('Geklärt: on the second page.', '2026-11-05T00:00:00Z'),
+        ],
+        [`${base}/issues/20/comments?per_page=100&page=3`]: [],
+        ...quiet(20),
+      },
+      [issueRow(20, ['ready'], { comments: 2 })],
+      [],
+    );
+    const [only] = (await fetchSnapshot(paged.github, repo, MOMENT)).issues;
+    expect(only!.geklaert).toBe('2026-11-05T00:00:00Z');
+  });
+});
+
+describe('sub-issues: children, the parent, the inherited priority', () => {
+  const rows = [
+    issueRow(30, ['prio:hoch'], { comments: 1 }),
+    issueRow(31, [], {
+      comments: 1,
+      parent_issue_url: `https://api.github.com/${base}/issues/30`,
+    }),
+    issueRow(32, ['idea'], { comments: 3 }),
+    // A child the list does not name a parent of: its parent's sub-issues do.
+    issueRow(34, ['ready']),
+  ];
+  const routes = {
+    [`${base}/issues/30/sub_issues?per_page=100`]: [
+      { number: 31, state: 'open' },
+      { number: 33, state: 'closed' },
+      { number: 34, state: 'open' },
+    ],
+    [`${base}/issues/30/dependencies/blocked_by`]: [],
+    ...listed(`${base}/issues/30/comments?per_page=100`, [
+      comment('Geklärt: the parent.', '2026-11-02T00:00:00Z'),
+    ]),
+    // The child has no label of its own: it is read because of the priority of its parent.
+    ...quiet(31),
+    ...quiet(34),
+    ...listed(`${base}/issues/31/comments?per_page=100`, [
+      comment('Geklärt: the child.', '2026-11-03T00:00:00Z'),
+    ]),
+  };
+
+  it('reads the sub-issues of every issue that may be built, open and closed, though the list holds no count', async () => {
+    const { github } = fake(routes, rows, []);
     const data = await fetchSnapshot(github, repo, MOMENT);
     expect(data.issues[0]).toMatchObject({
       parent: null,
       children: [
-        { number: 11, closed: false },
-        { number: 12, closed: true },
+        { number: 31, closed: false },
+        { number: 33, closed: true },
+        { number: 34, closed: false },
       ],
     });
-    expect(data.issues[1]).toMatchObject({ parent: 10, children: [] });
-    expect(calls.every((call) => call.startsWith('repos/'))).toBe(true);
+    expect(data.issues[1]).toMatchObject({ parent: 30, children: [] });
+    expect(data.issues[3]).toMatchObject({ number: 34, parent: 30 });
   });
 
-  it('asks for no comments and no sub-issues of an issue that has none or is no candidate', async () => {
-    const quiet = fake({}, [issueRow(20, ['idea'], { comments: 3 })], []);
-    const data = await fetchSnapshot(quiet.github, repo, MOMENT);
-    expect(data.issues[0]).toMatchObject({ decisions: [], children: [] });
-    expect(quiet.calls.some((call) => call.includes('/issues/20/'))).toBe(
-      false,
-    );
+  it('inherits the priority before it decides what to read: comments and blockers of the child are read', async () => {
+    const { github, calls } = fake(routes, rows, []);
+    const data = await fetchSnapshot(github, repo, MOMENT);
+    expect(data.issues[1]!.geklaert).toBe('2026-11-03T00:00:00Z');
+    expect(
+      calls.some((call) => call.startsWith(`${base}/issues/31/dependencies`)),
+    ).toBe(true);
+  });
+
+  it('asks for nothing of an issue that is no candidate and not taken', async () => {
+    const { github, calls } = fake(routes, rows, []);
+    await fetchSnapshot(github, repo, MOMENT);
+    expect(calls.some((call) => call.includes('/issues/32/'))).toBe(false);
   });
 });
 
-describe('round 4: in progress since, and the branches', () => {
+describe('the other reads: blockers, questions, tags, the version', () => {
+  it('finds the open blockers, the last question of a frage-owner issue, the tags and VERSION', async () => {
+    const { github } = fake(
+      {
+        ...quiet(50),
+        ...quiet(51),
+        [`${base}/issues/50/dependencies/blocked_by`]: [
+          { number: 7, state: 'open' },
+          { number: 8, state: 'closed' },
+        ],
+        [`${base}/tags?per_page=100&page=1`]: [{ name: '26.12.1' }],
+        [`${base}/tags?per_page=100&page=2`]: [],
+      },
+      [
+        issueRow(50, ['ready']),
+        issueRow(51, ['frage-owner'], {
+          body: 'Intro\n\n## Offene Fragen\n\n1. First?\n2. Second question about the lock?\n\n## Other',
+        }),
+      ],
+      [],
+    );
+    const data = await fetchSnapshot(github, repo, MOMENT);
+    expect(data.issues[0]!.blockedBy).toEqual([7]);
+    expect(data.issues[1]!.question).toBe('2. Second question about the lock?');
+    expect(data.release).toMatchObject({
+      version: '26.12.1',
+      tags: ['26.12.1'],
+    });
+  });
+});
+
+describe('in progress since, and the branches', () => {
   const { github, calls } = fake(
     {
-      [`${base}/issues/30/events?per_page=100&page=1`]: [
+      ...listed(`${base}/issues/40/events?per_page=100`, [
         {
           event: 'labeled',
           created_at: '2026-11-20T00:00:00Z',
@@ -172,11 +302,11 @@ describe('round 4: in progress since, and the branches', () => {
           created_at: '2026-11-25T00:00:00Z',
           label: { name: 'in progress' },
         },
-      ],
-      [`${base}/issues/30/events?per_page=100&page=2`]: [],
-      [`${base}/issues/31/dependencies/blocked_by`]: [],
+      ]),
+      ...quiet(41),
+      [`${base}/issues/40/sub_issues?per_page=100`]: [],
     },
-    [issueRow(30, ['in progress']), issueRow(31, ['ready'])],
+    [issueRow(40, ['in progress']), issueRow(41, ['ready'])],
     [],
   );
 
@@ -186,12 +316,12 @@ describe('round 4: in progress since, and the branches', () => {
       '2026-11-25T00:00:00Z',
       null,
     ]);
-    expect(calls.some((call) => call.includes('/issues/31/events'))).toBe(
+    expect(calls.some((call) => call.includes('/issues/41/events'))).toBe(
       false,
     );
   });
 
-  it('reads the branches of the loop without the prefix of the ref', async () => {
+  it('reads the branches of the loop in one call, without the prefix of the ref', async () => {
     const data = await fetchSnapshot(github, repo, MOMENT);
     expect(data.branches).toEqual(['claude/work-on-it-105']);
     // The endpoint ignores `page`: without a page parameter, or the loop of `pages` never ends.
@@ -206,8 +336,8 @@ describe('an own pull request: diff, review threads, red job', () => {
     [`${base}/pulls/5`]: pullRow(5, 'claude/work-105', {
       mergeable_state: 'dirty',
     }),
-    [`${base}/commits/sha5/check-runs?per_page=100`]: {
-      check_runs: [
+    ...listedRuns('sha5', [
+      [
         { id: 1, name: 'lint', status: 'completed', conclusion: 'success' },
         {
           id: 2,
@@ -215,14 +345,16 @@ describe('an own pull request: diff, review threads, red job', () => {
           status: 'completed',
           conclusion: 'failure',
         },
+      ],
+      [
         { id: 3, name: 'e2e', status: 'completed', conclusion: 'failure' },
         { id: 4, name: 'CI Gate', status: 'completed', conclusion: 'failure' },
       ],
-    },
-    [`${base}/pulls/5/files?per_page=100`]: [
+    ]),
+    ...listed(`${base}/pulls/5/files?per_page=100`, [
       { filename: 'src/a.ts' },
       { filename: 'scripts/b.ts' },
-    ],
+    ]),
     [`${base}/pulls/5/ccr/review_threads`]: [
       { resolved: true, path: 'src/a.ts', line: 3, comment_ids: [71] },
       { resolved: false, path: 'src/a.ts', line: 9, comment_ids: [72, 73] },
@@ -241,11 +373,11 @@ describe('an own pull request: diff, review threads, red job', () => {
     ].join('\n'),
   };
 
-  it('reads the files, the open review threads with the start of their first comment, and the first red job besides the gate', async () => {
+  it('reads the files and the check runs page by page, the open review threads with the start of their first comment, and the first red job besides the gate', async () => {
     const { github } = fake(routes, [], [{ number: 5 }]);
-    const data = await fetchSnapshot(github, repo, MOMENT);
-    const found = data.pulls[0]!;
+    const found = (await fetchSnapshot(github, repo, MOMENT)).pulls[0]!;
     expect(found.files).toEqual(['src/a.ts', 'scripts/b.ts']);
+    expect(found.ciGate).toBe('failure');
     expect(found.reviews).toEqual([
       'src/a.ts:9 Please rename this.',
       'scripts/b.ts:? Why?',
@@ -262,11 +394,9 @@ describe('an own pull request: diff, review threads, red job', () => {
   });
 
   it('says so when the threads or the log cannot be read, and does not fail', async () => {
-    const broken = { ...routes };
-    delete (broken as Record<string, unknown>)[
-      `${base}/pulls/5/ccr/review_threads`
-    ];
-    delete (broken as Record<string, unknown>)[`${base}/actions/jobs/2/logs`];
+    const broken: Record<string, unknown> = { ...routes };
+    delete broken[`${base}/pulls/5/ccr/review_threads`];
+    delete broken[`${base}/actions/jobs/2/logs`];
     const { github } = fake(broken, [], [{ number: 5 }]);
     const found = (await fetchSnapshot(github, repo, MOMENT)).pulls[0]!;
     expect(found.reviews).toEqual([
@@ -277,31 +407,177 @@ describe('an own pull request: diff, review threads, red job', () => {
     );
   });
 
-  it('reads no diff, threads or logs of a Renovate pull request and of a design study', async () => {
-    const { github, calls } = fake(
+  it('asks for the merge state once more when GitHub has not worked it out yet, and reports unknown if it still has not', async () => {
+    let answers = 0;
+    const lazy = fake(
       {
-        [`${base}/pulls/6`]: pullRow(6, 'renovate/pkg', {
-          user: { login: 'renovate[bot]' },
-        }),
-        [`${base}/commits/sha6/check-runs?per_page=100`]: { check_runs: [] },
-        [`${base}/pulls/7`]: pullRow(7, 'claude/study', {
-          title: 'docs: study',
-        }),
-        [`${base}/commits/sha7/check-runs?per_page=100`]: { check_runs: [] },
+        ...routes,
+        [`${base}/pulls/5`]: () => {
+          answers += 1;
+          return pullRow(5, 'claude/work-105', {
+            mergeable_state: answers === 1 ? 'unknown' : 'clean',
+          });
+        },
       },
       [],
-      [{ number: 6 }, { number: 7 }],
+      [{ number: 5 }],
     );
-    const data = await fetchSnapshot(github, repo, MOMENT);
     expect(
-      data.pulls.map((item) => [item.files, item.reviews, item.failure]),
-    ).toEqual([
-      [[], [], null],
-      [[], [], null],
+      (await fetchSnapshot(lazy.github, repo, MOMENT)).pulls[0]!.state,
+    ).toBe('clean');
+    expect(answers).toBe(2);
+    const stuck = fake(
+      {
+        ...routes,
+        [`${base}/pulls/5`]: pullRow(5, 'claude/work-105', {
+          mergeable_state: 'unknown',
+        }),
+      },
+      [],
+      [{ number: 5 }],
+    );
+    expect(
+      (await fetchSnapshot(stuck.github, repo, MOMENT)).pulls[0]!.state,
+    ).toBe('unknown');
+  });
+});
+
+describe('design studies, Renovate and the logs of red pull requests', () => {
+  const study = fake(
+    {
+      [`${base}/pulls/6`]: pullRow(6, 'claude/map-study'),
+      ...checks('sha6', []),
+      ...listed(`${base}/pulls/6/files?per_page=100`, [
+        { filename: 'docs/design/map/README.md' },
+        { filename: 'docs/design/map/map.png' },
+      ]),
+    },
+    [],
+    [{ number: 6 }],
+  );
+
+  it('knows a design study by its files, not only by its title, and reads no threads or logs of it', async () => {
+    const found = (await fetchSnapshot(study.github, repo, MOMENT)).pulls[0]!;
+    expect(found.title).toBe('Pull 6');
+    expect(isDesignStudy(found)).toBe(true);
+    expect(found.reviews).toEqual([]);
+    expect(study.calls.some((call) => call.includes('ccr'))).toBe(false);
+  });
+
+  const renovate = (number: number, ciGate: string, title: string) => ({
+    [`${base}/pulls/${number}`]: pullRow(number, `renovate/pkg-${number}`, {
+      title,
+      user: { login: 'renovate[bot]' },
+    }),
+    ...checks(`sha${number}`, [
+      {
+        id: 90 + number,
+        name: 'CI Gate',
+        status: 'completed',
+        conclusion: ciGate,
+      },
+      {
+        id: 80 + number,
+        name: 'audit',
+        status: 'completed',
+        conclusion: ciGate,
+      },
+    ]),
+  });
+
+  it('reads no diff and no threads of a Renovate pull request, but the red job of a red one', async () => {
+    const { github, calls } = fake(
+      {
+        ...renovate(7, 'success', 'Update dependency a'),
+        ...renovate(8, 'failure', 'Update dependency b [SECURITY]'),
+        [`${base}/actions/jobs/88/logs`]: 'audit failed: 3 vulnerabilities',
+      },
+      [],
+      [{ number: 7 }, { number: 8 }],
+    );
+    const found = (await fetchSnapshot(github, repo, MOMENT)).pulls;
+    expect(found.map((item) => [item.files, item.reviews])).toEqual([
+      [[], []],
+      [[], []],
     ]);
+    expect(found[0]!.failure).toBeNull();
+    expect(found[1]!.failure).toEqual({
+      jobName: 'audit',
+      excerpt: 'audit failed: 3 vulnerabilities',
+    });
     expect(
       calls.some((call) => call.includes('/files') || call.includes('ccr')),
     ).toBe(false);
+  });
+});
+
+describe('the nightly runs and the retrospectives', () => {
+  const nightlyRun = (conclusion: string | null, address: string) => ({
+    conclusion,
+    html_url: address,
+  });
+
+  it('takes the latest finished run that counts: a cancelled run does not hide a red one, a run in progress is not asked for', async () => {
+    const { github, calls } = fake(
+      {
+        [nightlyPath('ci.yml')]: {
+          workflow_runs: [
+            nightlyRun('cancelled', 'x/3'),
+            nightlyRun('skipped', 'x/2'),
+            nightlyRun('failure', 'x/1'),
+            nightlyRun('success', 'x/0'),
+          ],
+        },
+        [nightlyPath('mutation.yml')]: {
+          workflow_runs: [
+            nightlyRun('timed_out', 'y/2'),
+            nightlyRun('success', 'y/1'),
+          ],
+        },
+        [nightlyPath('migrations-nightly.yml')]: {
+          workflow_runs: [nightlyRun('cancelled', 'z/1')],
+        },
+      },
+      [],
+      [],
+    );
+    expect((await fetchSnapshot(github, repo, MOMENT)).nightly).toEqual([
+      { workflow: 'ci.yml', conclusion: 'failure', url: 'x/1' },
+      { workflow: 'mutation.yml', conclusion: 'failure', url: 'y/2' },
+      { workflow: 'migrations-nightly.yml', conclusion: 'none', url: '' },
+    ]);
+    expect(
+      calls
+        .filter((call) => call.includes('/runs?'))
+        .every((call) => call.includes('status=completed')),
+    ).toBe(true);
+  });
+
+  it('finds the retrospectives in the tree of the folder, which holds more than the 1,000 files a listing shows', async () => {
+    const { github } = fake(
+      {
+        [`${base}/git/trees/main:okf/log`]: {
+          truncated: false,
+          tree: [
+            { path: '2026-11-30-retro-26-11-31.md' },
+            { path: '2026-11-30-something.md' },
+          ],
+        },
+      },
+      [],
+      [],
+    );
+    expect(
+      (await fetchSnapshot(github, repo, MOMENT)).release.retroFiles,
+    ).toEqual(['2026-11-30-retro-26-11-31.md']);
+    const truncated = fake(
+      { [`${base}/git/trees/main:okf/log`]: { truncated: true, tree: [] } },
+      [],
+      [],
+    );
+    await expect(fetchSnapshot(truncated.github, repo, MOMENT)).rejects.toThrow(
+      'truncated',
+    );
   });
 });
 

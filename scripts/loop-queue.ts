@@ -23,6 +23,7 @@ import {
   compareText,
   domainsOf,
   hasLabel,
+  inheritedLabels,
   isDesignStudy,
   isOwn,
   isRenovate,
@@ -188,19 +189,14 @@ function reasonsOf(
   return reasons;
 }
 
-const PRIORITY_LABELS = ['prio:hoch', 'prio:niedrig'];
-
 /** A child without a priority of its own takes the priority of its parent (owner, 2026-12-03). */
 function inheritingPriority(issues: readonly Issue[]): Issue[] {
   const byNumber = new Map(issues.map((issue) => [issue.number, issue]));
   return issues.map((issue) => {
     const parent = byNumber.get(issue.parent ?? 0);
-    if (!parent || PRIORITY_LABELS.some((label) => hasLabel(issue, label)))
-      return issue;
-    const inherited = PRIORITY_LABELS.filter((label) =>
-      hasLabel(parent, label),
-    );
-    return { ...issue, labels: [...issue.labels, ...inherited] };
+    return parent
+      ? { ...issue, labels: inheritedLabels(issue.labels, parent.labels) }
+      : issue;
   });
 }
 
@@ -329,7 +325,14 @@ function retroEntries(missing: readonly string[]): Entry[] {
   }));
 }
 
-/** A red security update is a first-stage entry; an update the loop may bring on is a last-stage one. */
+/** What the loop does with a security update of Renovate by its action: every one that needs work is a first-stage entry (round 2). */
+const SECURITY_REASON: Partial<Record<RenovateAction, string>> = {
+  repair: 'red security update',
+  rebase: 'security update to rebase',
+  merge: 'green security update',
+};
+
+/** A security update that needs work is a first-stage entry; an ordinary update the loop may bring on is a last-stage one. */
 function renovateEntries(pulls: readonly Pull[]): Entry[] {
   const entries: Entry[] = [];
   for (const pull of pulls.filter(isRenovate)) {
@@ -342,12 +345,13 @@ function renovateEntries(pulls: readonly Pull[]): Entry[] {
       domains: [],
       ...NO_FAMILY,
     };
-    if (line.action === 'repair')
+    const security = SECURITY_REASON[line.action];
+    if (pull.security && security)
       entries.push({
         ...common,
         kind: 'security-pull',
         stage: 1,
-        reason: 'red security update',
+        reason: security,
       });
     else if (!pull.security && ['merge', 'rebase'].includes(line.action))
       entries.push({
@@ -467,6 +471,7 @@ function staleSection(
     pulls: data.pulls
       .filter(
         (pull) =>
+          !isDesignStudy(pull) &&
           pull.closes.length > 0 &&
           pull.closes.every((number) => closed.has(number)),
       )

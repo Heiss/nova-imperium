@@ -41,7 +41,8 @@ tasks).
     has none (phase `tag`, no package), the missing retrospectives of the
     tags from 26.11.25 on, oldest first;
   * stage 1 a red nightly run (unless a `blocks-ci` issue stands for it), a
-    red security update of Renovate, `blocks-ci`, and `bug` with
+    security update of Renovate (every one that needs work: red, to rebase
+    or green to merge; a major one waits for the owner), `blocks-ci`, and `bug` with
     `domain:security` (security findings first, owner 2026-12-01); these start
     without „Geklärt“ [V];
   * stage 2 `prio:hoch`; stage 3 `ready` with „Geklärt“, the oldest „Geklärt“
@@ -55,11 +56,15 @@ tasks).
     CI) are packages and come before every new one, the oldest first; one
     that only waits for CI or for the merge needs no work and is no package
     [V]. At most four own pull requests are open (Renovate not counted,
-    design studies ignored): with four open no new package is proposed,
+    design studies ignored; a design study is a pull request whose files all
+    lie under `docs/design/` or whose title says so, it is no package and
+    takes no issue): with four open no new package is proposed,
     only the finishing of the existing ones. Existing ones come before
     stage 1 too; that follows the owner's words literally [V];
-  * **Renovate as packages** [V]: a red security update is a package of its
-    own on stage 1 (an existing pull request, not counted toward the four);
+  * **Renovate as packages** [V]: every security update that needs work
+    (red, to rebase, green) is a package of its own on stage 1 (an existing
+    pull request, not counted toward the four; for a red one the pack holds
+    the red job and its log excerpt);
     the ordinary updates the loop may bring on (patch and minor from 1.0 on,
     green or to rebase) are one package on the last stage; a major update
     waits for the owner, so TypeScript 7 (#15) stays out while #686 defers
@@ -115,6 +120,21 @@ tasks).
   started → „sub-issues: parent, children, priority“; the topics of idle work
   and their order → „the idle work“; open questions and stale items → „the
   open owner questions and the stale items“.
+* **[E]** What the script reads and trusts (review of #701, 2026-12-03): the
+  repository is public, so only the owner's text counts. A „decision“ is a
+  comment of the owner (`author_association` OWNER or the login of the repository)
+  that starts with „Geklärt“, „Clarified“ or „Owner decision“; the body of an
+  issue of anyone else is not taken into a pack. The parent of an issue is
+  `parent_issue_url` of the list row, completed from the sub-issues of the
+  parents (the list holds no count of sub-issues, so every issue that may be
+  built is asked); a child with an inherited priority is read as a candidate.
+  Nightly: the latest finished run that counts (success, failure, timed out);
+  a cancelled or skipped run and a run in progress hide no earlier red one. A
+  pull request whose merge state GitHub has not worked out is asked again once,
+  and is „state unknown“, not „ready to merge“, if it still is. Every list is
+  read page by page; the retrospectives come from the tree of `okf/log`
+  (a listing of contents stops at 1,000 files); the branches from
+  `git/matching-refs`, which ignores the page.
 * **[E]** The context pack of a package (owner, 2026-12-03, #697, second and
   third round): the script writes `.loop/context/<package>.md` (gitignored)
   and the subagents read it instead of whole issue threads. It holds (1)

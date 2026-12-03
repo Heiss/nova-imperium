@@ -10,12 +10,8 @@ import {
   renderMarkdown,
   updateKind,
 } from '../../scripts/loop-queue.ts';
-import { issue, MOMENT, pull, ready, snapshot } from './loop-fixtures.ts';
-import {
-  fetchSnapshot,
-  repoOf,
-  type RestApi,
-} from '../../scripts/loop-github.ts';
+import { issue, pull, ready, snapshot } from './loop-fixtures.ts';
+import { repoOf } from '../../scripts/loop-github.ts';
 import {
   IDLE_TOPICS,
   OWN_PULL_LIMIT,
@@ -172,10 +168,24 @@ describe('the stages of the order', () => {
       number: 700,
       stage: 1,
     });
-    const green = buildQueue(
-      snapshot({ pulls: [{ ...security, ciGate: 'success' }] }),
-    );
-    expect(green.buildable).toEqual([]);
+    // Every security update that needs work is on the first stage, red or not (round 2).
+    const reasons = (extra: Partial<Pull>): string[] =>
+      buildQueue(
+        snapshot({ pulls: [{ ...security, ...extra }] }),
+      ).buildable.map(
+        (entry) => `${entry.kind} ${entry.stage} ${entry.reason}`,
+      );
+    expect(reasons({ ciGate: 'success' })).toEqual([
+      'security-pull 1 green security update',
+    ]);
+    expect(reasons({ ciGate: 'success', state: 'behind' })).toEqual([
+      'security-pull 1 security update to rebase',
+    ]);
+    // Waiting for CI, or for the owner (a major update), is no work.
+    expect(reasons({ ciGate: 'pending' })).toEqual([]);
+    expect(
+      reasons({ ciGate: 'success', update: { from: '1.2.3', to: '2.0.0' } }),
+    ).toEqual([]);
   });
 });
 
@@ -571,6 +581,67 @@ describe('the Renovate pull requests', () => {
   });
 });
 
+describe('design studies and the merge state (review of #701)', () => {
+  const study = pull(188, {
+    branch: 'claude/level-table-187',
+    draft: true,
+    closes: [187],
+    files: [
+      'docs/design/level-table/README.md',
+      'docs/design/level-table/a.png',
+    ],
+  });
+
+  it('knows a design study by its files, counts it toward no limit, makes no package of it and lets it take no issue', () => {
+    const data = snapshot({
+      issues: [ready(187, '10', ['domain:ui'])],
+      pulls: [
+        study,
+        ...[1, 2, 3, 4].map((number) => pull(number, { ciGate: 'success' })),
+      ],
+    });
+    const queue = buildQueue(data);
+    expect(queue.pulls.owned).toBe(4);
+    expect(queue.pulls.lines.find((line) => line.number === 188)!.status).toBe(
+      'design study',
+    );
+    expect(queue.packages).toEqual([]);
+    // The study names #187 and does not take it: it is buildable while there is room.
+    const room = buildQueue(snapshot({ issues: data.issues, pulls: [study] }));
+    expect(room.packages.map((item) => item.issues)).toEqual([[187]]);
+    expect(room.blocked).toEqual([]);
+  });
+
+  it('is no study when one file is outside docs/design, and an empty diff does not make one', () => {
+    const mixed = pull(189, {
+      files: ['docs/design/a.md', 'src/a.ts'],
+      draft: true,
+    });
+    expect(buildQueue(snapshot({ pulls: [mixed] })).packages[0]!.name).toBe(
+      'pr-189',
+    );
+    const bare = pull(190, { files: [], draft: true });
+    expect(buildQueue(snapshot({ pulls: [bare] })).packages[0]!.name).toBe(
+      'pr-190',
+    );
+  });
+
+  it('does not call a pull request whose merge state is unknown ready to merge', () => {
+    const data = snapshot({
+      pulls: [pull(12, { state: 'unknown' }), pull(13)],
+    });
+    const queue = buildQueue(data);
+    expect(queue.pulls.lines.map((line) => [line.number, line.status])).toEqual(
+      [
+        [12, 'state unknown'],
+        [13, 'ready to merge'],
+      ],
+    );
+    expect(queue.pulls.next).toBe(13);
+    expect(queue.packages).toEqual([]);
+  });
+});
+
 describe('round 4: follow-up and a stale „in progress“', () => {
   it('puts a follow-up on the last stage without „Geklärt“, behind prio:niedrig by the date', () => {
     const data = snapshot({
@@ -745,131 +816,7 @@ describe('the Markdown', () => {
   });
 });
 
-describe('the data from GitHub', () => {
-  const issueRow = (
-    number: number,
-    labels: string[],
-    extra: Record<string, unknown> = {},
-  ) => ({
-    number,
-    title: `Issue ${number}`,
-    state: 'open',
-    labels: labels.map((name) => ({ name })),
-    created_at: '2026-11-01T00:00:00Z',
-    comments: 0,
-    body: '',
-    user: { login: 'Heiss' },
-    ...extra,
-  });
-
-  function fake(routes: Record<string, unknown>): {
-    github: RestApi;
-    calls: string[];
-  } {
-    const calls: string[] = [];
-    const github: RestApi = async (path) => {
-      calls.push(path);
-      if (!(path in routes)) throw new Error(`unexpected call ${path}`);
-      return routes[path];
-    };
-    return { github, calls };
-  }
-
-  const repo = 'heiss/nova-imperium';
-  const base = `repos/${repo}`;
-
-  it('reads REST only, finds the first „Geklärt“ comment and the open blockers', async () => {
-    const { github, calls } = fake({
-      [`${base}/issues?state=open&per_page=100&page=1`]: [
-        issueRow(10, ['ready'], { comments: 2 }),
-        issueRow(11, ['frage-owner'], {
-          body: 'Intro\n\n## Offene Fragen\n\n1. First question?\n2. Second question about the lock?\n\n## Other',
-        }),
-        issueRow(12, ['idea']),
-        issueRow(500, [], { pull_request: {} }),
-      ],
-      [`${base}/issues?state=open&per_page=100&page=2`]: [],
-      [`${base}/issues/10/comments?per_page=100`]: [
-        { body: 'Looks good', created_at: '2026-11-20T00:00:00Z' },
-        {
-          body: 'Geklärt (owner, 2026-11-21): all of it',
-          created_at: '2026-11-21T09:00:00Z',
-        },
-        { body: 'Geklärt again', created_at: '2026-11-22T09:00:00Z' },
-      ],
-      [`${base}/issues/10/dependencies/blocked_by`]: [
-        { number: 7, state: 'open' },
-        { number: 8, state: 'closed' },
-      ],
-      [`${base}/pulls?state=open&per_page=100&page=1`]: [],
-      [`${base}/pulls?state=open&per_page=100&page=2`]: [],
-      [`${base}/actions/workflows/ci.yml/runs?branch=main&event=schedule&per_page=1`]:
-        {
-          workflow_runs: [
-            {
-              conclusion: 'failure',
-              html_url: 'https://x/1',
-              status: 'completed',
-            },
-          ],
-        },
-      [`${base}/actions/workflows/mutation.yml/runs?branch=main&event=schedule&per_page=1`]:
-        {
-          workflow_runs: [],
-        },
-      [`${base}/contents/VERSION?ref=main`]: {
-        content: Buffer.from('26.11.32\n').toString('base64'),
-      },
-      [`${base}/tags?per_page=100&page=1`]: [
-        { name: '26.11.32' },
-        { name: '26.11.31' },
-      ],
-      [`${base}/tags?per_page=100&page=2`]: [],
-      [`${base}/git/matching-refs/heads/claude`]: [],
-      [`${base}/contents/okf/log?ref=main`]: [
-        { name: '2026-11-30-retro-26-11-31.md' },
-        { name: '2026-11-30-something.md' },
-      ],
-      [`${base}/actions/workflows/migrations-nightly.yml/runs?branch=main&event=schedule&per_page=1`]:
-        {
-          workflow_runs: [
-            {
-              conclusion: 'success',
-              html_url: 'https://x/3',
-              status: 'completed',
-            },
-          ],
-        },
-    });
-    const data = await fetchSnapshot(github, repo, MOMENT);
-    expect(data.issues.map((item) => item.number)).toEqual([10, 11, 12]);
-    expect(data.issues[0]).toMatchObject({
-      number: 10,
-      geklaert: '2026-11-21T09:00:00Z',
-      blockedBy: [7],
-    });
-    expect(data.issues[1]!.question).toBe('2. Second question about the lock?');
-    expect(data.issues[2]).toMatchObject({ geklaert: null, blockedBy: [] });
-    expect(data.release).toEqual({
-      version: '26.11.32',
-      tags: ['26.11.32', '26.11.31'],
-      retroFiles: ['2026-11-30-retro-26-11-31.md'],
-    });
-    expect(data.nightly).toEqual([
-      { workflow: 'ci.yml', conclusion: 'failure', url: 'https://x/1' },
-      { workflow: 'mutation.yml', conclusion: 'none', url: '' },
-      {
-        workflow: 'migrations-nightly.yml',
-        conclusion: 'success',
-        url: 'https://x/3',
-      },
-    ]);
-    for (const call of calls) {
-      expect(call).toMatch(/^repos\//);
-      expect(call).not.toMatch(/graphql/);
-    }
-  });
-
+describe('the repository of a remote', () => {
   it('knows the repository from a remote address', () => {
     expect(repoOf('https://github.com/Heiss/nova-imperium.git')).toBe(
       'Heiss/nova-imperium',
