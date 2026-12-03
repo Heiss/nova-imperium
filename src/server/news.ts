@@ -139,20 +139,14 @@ export function announceUpdate(ctx: Ctx, news: News): number {
   // One transaction: a failed report leaves the old version stored, so the
   // next start tries again.
   return ctx.tx(() => {
-    const row = ctx.db
-      .prepare('SELECT value FROM settings WHERE key = ?')
-      .get(SETTING) as { value: number } | undefined;
+    const stored = ctx.admin.setting(SETTING);
     // The highest version that ever ran: rolling back and forward again does
     // not repeat the message.
-    if (row && row.value >= current) return 0;
-    ctx.db
-      .prepare(
-        'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-      )
-      .run(SETTING, current);
+    if (stored !== undefined && stored >= current) return 0;
+    ctx.admin.putSettings([[SETTING, current]]);
     const text = updateText(
       version,
-      entriesSince(news.versions, row ? row.value : current - 1, current),
+      entriesSince(news.versions, stored ?? current - 1, current),
     );
     if (!text) return 0;
     const players = ctx.players.all();

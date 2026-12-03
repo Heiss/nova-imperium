@@ -32,6 +32,7 @@
     "src/server/db/migration-files.test.ts",
     "src/server/db/migration-ids.test.ts",
     "src/server/db/migrations.property.test.ts",
+    "src/server/db/repos/settings-cache.test.ts",
     "src/server/db/upgrade-tests.test.ts",
     "src/server/delete-account.schema.test.ts",
     "src/server/delete-account.test.ts",

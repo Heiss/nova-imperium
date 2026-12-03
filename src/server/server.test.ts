@@ -1,3 +1,4 @@
+import Database from 'better-sqlite3';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -38,6 +39,15 @@ describe('server', () => {
         ...first.ctx!.admin.universe(),
         speed: 7,
       });
+      // A setting written by another connection (the CLI) shows from the next request (#480, D5).
+      const admin = first.ctx!.admin;
+      expect(admin.setting('cache-probe')).toBeUndefined();
+      const other = new Database(databaseFile(cfg));
+      other.exec("INSERT INTO settings (key, value) VALUES ('cache-probe', 5)");
+      other.close();
+      expect(admin.setting('cache-probe')).toBeUndefined();
+      await fetch(`http://127.0.0.1:${first.port}/healthz`);
+      expect(admin.setting('cache-probe')).toBe(5);
       await first.stop();
       const second = await startServer({
         cfg,
