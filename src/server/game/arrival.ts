@@ -1,3 +1,4 @@
+import { noteContact } from './account-watch.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import { placeName } from '../../core/moon.ts';
 import { queuePush } from '../push-store.ts';
@@ -113,6 +114,8 @@ export function arrive(ctx: Ctx, f: Fleet): void {
   if (!t0) return server.onArrive(ctx, f, null);
   const att = player(ctx, f.owner);
   const def = player(ctx, t0.owner);
+  // A transport or an attack between two accounts (#540).
+  noteContact(ctx, f.owner, t0.owner, f.mission);
   const t = settle(t0, f.arr, universe(ctx), def);
   server.onArrive(ctx, f, { t, att, def });
 }

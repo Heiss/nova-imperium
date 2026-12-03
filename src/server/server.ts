@@ -1,5 +1,6 @@
 // Starts the game: database, HTTP server and the background clock that lands
 // fleets and removes old sessions while nobody is online.
+import { addressSalt } from './address-salt.ts';
 import { createVault } from './data-key.ts';
 import { tightenDataFiles } from './private-files.ts';
 import { secretsForStart } from './seal-stored.ts';
@@ -276,6 +277,7 @@ function openGame(
     publicDir: o.publicDir,
     log,
     news,
+    salt: addressSalt(o.cfg.dataDir),
     build: o.build ?? null,
   });
   const stopPush = o.cfg.webPush

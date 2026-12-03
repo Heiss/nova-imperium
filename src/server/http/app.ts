@@ -1,5 +1,5 @@
 // The HTTP interface: a JSON API under /api, the client files, /healthz.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { audited, record, type AuditEntry } from '../audit.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as auth from '../auth.ts';
@@ -36,6 +36,7 @@ import {
   keyOf,
   type Seal,
 } from './action-keys.ts';
+import { requestWatch, type RequestWatch } from './account-watch.ts';
 import { actionLimit, type ActionLimit } from './action-limit.ts';
 import { RateLimiter } from './rate-limit.ts';
 import { BodyTooLarge, clientIp, cookies, readJson } from './request.ts';
@@ -57,6 +58,8 @@ export interface AppDeps {
   log?: (msg: string, e?: unknown) => void;
   /** „Neuigkeiten“ from CHANGELOG.md (news.ts). */
   news?: News;
+  /** The salt of the account watch (address-salt.ts); a random one in tests (#540). */
+  salt?: Uint8Array;
   /** The build id of the client; a call of another build is a 409 (build.ts). */
   build?: string | null;
 }
@@ -482,6 +485,7 @@ function actionRoute(
   guard: Guard,
   actions: ActionLimit,
   keys: ActionKeys,
+  watch: RequestWatch,
 ): Handler {
   return (call) => {
     // String() like runAction, so `["abandon"]` is limited too.
@@ -496,6 +500,9 @@ function actionRoute(
         // braked account is braked on top (#468), but never in an action of
         // the admin (review of #501).
         actions.check(user, call.requestId);
+        // The account watch counts each action within the limit, refused
+        // ones too (#540).
+        watch.action(user, call.req, call.token);
         const type = String(call.body.type);
         if (!ADMIN_ACTIONS.has(type)) actions.brake(user, call.requestId, type);
         return actionReply(ctx, user, call, seal);
@@ -533,6 +540,7 @@ function gameRoutes(
   guard: Guard,
   actions: ActionLimit,
   keys: ActionKeys,
+  watch: RequestWatch,
 ): Record<string, Handler> {
   const { ctx } = d;
   /** The signed-in account of a read, counted against the limit of reads (#621). */
@@ -555,7 +563,7 @@ function gameRoutes(
         return { ok: true };
       }),
     ]),
-    'POST /api/action': actionRoute(ctx, guard, actions, keys),
+    'POST /api/action': actionRoute(ctx, guard, actions, keys, watch),
     ...adminRoutes(
       d,
       (call) => sessionUserOf(ctx, call),
@@ -802,10 +810,16 @@ export function createApp(d: AppDeps): {
   // The keys are stored, so a restart keeps them (#551).
   const keys = actionKeys(d.ctx.now, d.ctx.actionKeys, d.log);
   const errors = errorRoutes(d, (call) => sessionUserOf(d.ctx, call));
+  const watch = requestWatch({
+    context: d.ctx,
+    trustProxy: d.cfg.trustProxy,
+    salt: d.salt ?? randomBytes(32),
+    logger: d.log,
+  });
   const table = Object.entries({
     ...accountRoutes(d, guard, actions),
     ...authenticatorRoutes(d, guard, (call) => sessionUserOf(d.ctx, call)),
-    ...gameRoutes(d, guard, actions, keys),
+    ...gameRoutes(d, guard, actions, keys, watch),
     ...pushRoutes(d, actions),
     ...errors.routes,
     ...countedPlaytime(d, actions),
@@ -819,6 +833,7 @@ export function createApp(d: AppDeps): {
       errors.sweep();
       security.purgeAccountTokens(d.ctx);
       passkeys.purgePasskeyChallenges(d.ctx);
+      watch.sweep();
       // The mails that could not be sent at once (#541).
       sendQueued(d.ctx, d.mailer).catch((error: unknown) =>
         noteServerError(d.ctx, { action: 'mailQueue', error }, d.log),

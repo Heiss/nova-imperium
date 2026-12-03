@@ -8,6 +8,7 @@ import { ACCOUNT_DELETIONS } from './account-deletion.gen.ts';
 import { forgetNameInAnnouncements } from './announcements.ts';
 import { passwordMatches } from './auth.ts';
 import type { User } from './db/repos/players.ts';
+import { forgetAccount } from './game/account-watch.ts';
 import { type Ctx, fail, str } from './game/context.ts';
 import { turnBack } from './game/missions.ts';
 
@@ -47,6 +48,9 @@ function detachIncomingFleets(context: Ctx, user: User): void {
 function removeAccount(context: Ctx, user: User): void {
   context.tx(() => {
     detachIncomingFleets(context, user);
+    // The account watch rewrites its cases and audit lines first: the
+    // deletion below removes the audit lines of the account (#540).
+    forgetAccount(context, user.id);
     context.accountDeletions.execute(ACCOUNT_DELETIONS, {
       id: user.id,
       name: user.name,

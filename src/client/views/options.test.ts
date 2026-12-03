@@ -73,10 +73,11 @@ describe('the sections of „Optionen“', () => {
       ['Benachrichtigungen', 'device'],
       ['Browser-Benachrichtigungen', 'device'],
       ['Problem melden', 'other'],
+      ['Gemeinsamer Internetanschluss', 'account'],
       ['Account löschen', 'account'],
     ]);
     // No box without a section: it would show in every section.
-    expect(html.match(/<div class="box"/g)).toHaveLength(15);
+    expect(html.match(/<div class="box"/g)).toHaveLength(16);
     expect(html).toContain('<p data-sec="other">Tempo, Größe');
     // Every section has a box, so none of the five buttons shows an empty page.
     const used = new Set(boxes(html).map(([, section]) => section));

@@ -38,9 +38,11 @@ export async function start(
     /** The build id the server checks (#560); none by default. */
     build?: string;
   } = {},
+  /** The settings of the server on top of `over.cfg`, for a test that names only them. */
+  settings: Partial<Config> = {},
 ) {
   const ctx = over.ctx ?? testCtx();
-  const cfg = testConfig(over.cfg);
+  const cfg = testConfig({ ...over.cfg, ...settings });
   const app = createApp({
     ctx,
     cfg,
