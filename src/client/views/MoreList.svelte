@@ -9,6 +9,6 @@
   let { nav }: { nav: Navigation } = $props();
 </script>
 
-{#each nav.more as link (link.view)}<NavLink {link}
-    ><span>{link.label}</span>{@html TAB_GLYPHS.chevron}</NavLink
-  >{/each}
+{#each nav.more as link (link.view)}<NavLink {link}>
+    <span>{link.label}</span>{@html TAB_GLYPHS.chevron}
+  </NavLink>{/each}

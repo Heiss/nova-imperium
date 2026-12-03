@@ -12,9 +12,9 @@
 </script>
 
 {#snippet link(to: CardItem['link'])}
-  {#if to}<a href="?view={to.view}" data-act="nav" data-v={to.view}
-      >{to.label}</a
-    >{/if}
+  {#if to}<a href="?view={to.view}" data-act="nav" data-v={to.view}>
+      {to.label}
+    </a>{/if}
 {/snippet}
 
 <section class="cards phone-only" aria-label="Läuft, Achtung und Bereit">
@@ -24,12 +24,13 @@
       <ul>
         {#each cards.running as item (item.label)}
           <li>
-            <span class="what"
-              ><span class="dim">{item.label}</span> {item.what}</span
-            >
-            <span class="when"
-              ><Due due={item.due} />{#if item.next}{' '}(nächste){/if}</span
-            >
+            <span class="what">
+              <span class="dim">{item.label}</span>
+              {item.what}
+            </span>
+            <span class="when">
+              <Due due={item.due} />{#if item.next}{' '}(nächste){/if}
+            </span>
             <progress
               max={item.max}
               value={item.value}
@@ -68,8 +69,10 @@
                 type="button"
                 class="small"
                 data-act="selectPlanet"
-                data-id={item.select.id}>{item.select.label}</button
-              >{/if}
+                data-id={item.select.id}
+              >
+                {item.select.label}
+              </button>{/if}
           </li>
         {/each}
       </ul>

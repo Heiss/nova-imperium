@@ -53,27 +53,34 @@
 {#snippet actions(
   list: GalaxyAction[],
 )}{#each list as a, i (i)}{#if i}{' · '}{/if}{#if a.kind === 'active'}<span
-        class="dim">{a.label}</span
-      >{:else if a.kind === 'harvest'}<button class="small" {...a.attrs}
-        >{a.label}</button
-      >{:else if a.kind === 'link'}<span class="lnk" {...a.attrs}
-        >{a.label}</span
-      >{:else}<button class="small" {...a.attrs}>{a.label}</button
-      >{/if}{/each}{/snippet}
+        class="dim"
+      >
+        {a.label}
+      </span>{:else if a.kind === 'harvest'}<button class="small" {...a.attrs}>
+        {a.label}
+      </button>{:else if a.kind === 'link'}<span class="lnk" {...a.attrs}>
+        {a.label}
+      </span>{:else}<button class="small" {...a.attrs}>
+        {a.label}
+      </button>{/if}{/each}{/snippet}
 
 {#snippet cell(list: GalaxyAction[], sheet: GalaxySheet | null)}<td
     class={sheet ? 'has-sheet' : ''}
-    >{#if list.length}<span class="gal-acts">{@render actions(list)}</span
-      >{/if}{#if sheet}<button
+  >
+    {#if list.length}<span class="gal-acts">
+        {@render actions(list)}
+      </span>{/if}{#if sheet}<button
         type="button"
         class="small more phone-only"
         id="gsheet-{sheet.id}"
         data-act="gsheet"
         data-id={sheet.id}
         aria-haspopup="dialog"
-        aria-label="Aktionen für {sheet.title}">⋯</button
-      >{/if}</td
-  >{/snippet}
+        aria-label="Aktionen für {sheet.title}"
+      >
+        ⋯
+      </button>{/if}
+  </td>{/snippet}
 
 {#snippet marks(
   list: GalaxyMark[],
@@ -84,8 +91,10 @@
         data-act="gmoon"
         data-id={mark.moonId}
         aria-expanded={mark.open}
-        title={mark.name}><MoonPicture name={mark.name} size={20} /></button
-      >{:else}<img
+        title={mark.name}
+      >
+        <MoonPicture name={mark.name} size={20} />
+      </button>{:else}<img
         class="debris"
         src="/icons/debris.svg"
         alt={mark.tip}
@@ -94,20 +103,22 @@
         height="20"
       />{/if}{/each}{/snippet}
 
-{#snippet activity(pl: GalaxyPlace)}{#if pl.activity}{' '}<span class="dim"
-      >({pl.activity})</span
-    >{/if}{/snippet}
+{#snippet activity(pl: GalaxyPlace)}{#if pl.activity}{' '}<span class="dim">
+      ({pl.activity})
+    </span>{/if}{/snippet}
 
-{#snippet owner(pl: GalaxyPlace)}<td
-    >{pl.owner}
-    {#if pl.rank}<span class="dim">(Platz {pl.rank})</span
-      >{/if}{#if pl.inactivity}{' '}<span class="dim">({pl.inactivity})</span
-      >{/if}{#if pl.protected}{' '}<span class="good" title="Noobschutz"
-        >(n)</span
-      >{/if}{#if pl.vacation}{' '}<span class="dim" title="Urlaubsmodus"
-        >(u)</span
-      >{/if}</td
-  >{/snippet}
+{#snippet owner(pl: GalaxyPlace)}<td>
+    {pl.owner}
+    {#if pl.rank}<span class="dim">
+        (Platz {pl.rank})
+      </span>{/if}{#if pl.inactivity}{' '}<span class="dim">
+        ({pl.inactivity})
+      </span>{/if}{#if pl.protected}{' '}<span class="good" title="Noobschutz">
+        (n)
+      </span>{/if}{#if pl.vacation}{' '}<span class="dim" title="Urlaubsmodus">
+        (u)
+      </span>{/if}
+  </td>{/snippet}
 
 <h2>Sternenkarte</h2>
 <div class="box">
@@ -116,8 +127,10 @@
       class="small"
       data-act="gnav"
       data-d="g-"
-      aria-label="vorige Galaxie">◀</button
-    ><input
+      aria-label="vorige Galaxie"
+    >
+      ◀
+    </button><input
       class="c3"
       type="number"
       id="g_g"
@@ -130,15 +143,19 @@
       class="small"
       data-act="gnav"
       data-d="g+"
-      aria-label="nächste Galaxie">▶</button
+      aria-label="nächste Galaxie"
     >
+      ▶
+    </button>
     System
     <button
       class="small"
       data-act="gnav"
       data-d="s-"
-      aria-label="voriges System">◀</button
-    ><input
+      aria-label="voriges System"
+    >
+      ◀
+    </button><input
       class="c3"
       type="number"
       id="g_s"
@@ -151,8 +168,10 @@
       class="small"
       data-act="gnav"
       data-d="s+"
-      aria-label="nächstes System">▶</button
+      aria-label="nächstes System"
     >
+      ▶
+    </button>
     <button data-act="ggo">Anzeigen</button>
     <span class="lnk" data-act="ghome">zum Heimatsystem</span>
   </div>
@@ -165,10 +184,9 @@
       {#if page.scan.flights.length}
         <table class="scan">
           <tbody>
-            <tr
-              ><th>Schiffe</th><th>Herkunft</th><th>Ziel</th><th>Ankunft</th
-              ></tr
-            >
+            <tr>
+              <th>Schiffe</th><th>Herkunft</th><th>Ziel</th><th>Ankunft</th>
+            </tr>
             {#each page.scan.flights as flight, i (i)}
               <tr>
                 <td>{flight.ships}</td>
@@ -185,34 +203,31 @@
     </section>{/if}
   <table class="gal">
     <tbody>
-      <tr
-        ><th class="n">Pos</th><th>Planet</th><th>Spieler</th><th>Aktionen</th
-        ></tr
-      >
+      <tr>
+        <th class="n">Pos</th><th>Planet</th><th>Spieler</th><th>Aktionen</th>
+      </tr>
       {#each page.rows as row (row.position)}
         {#if row.planet}
           <tr class={row.planet.mine ? 'me' : ''}>
             <td class="n">{row.position}</td>
-            <td
-              ><span class="gal-pl"
-                ><PlanetPicture c={row.planet} still />{row.planet
-                  .name}{@render activity(row.planet)}{@render marks(
-                  row.marks,
-                )}</span
-              ></td
-            >
+            <td>
+              <span class="gal-pl">
+                <PlanetPicture c={row.planet} still />{row.planet
+                  .name}{@render activity(row.planet)}{@render marks(row.marks)}
+              </span>
+            </td>
             {@render owner(row.planet)}
             {@render cell(row.planet.actions, row.planet.sheet)}
           </tr>
           {#if row.moon}
             <tr class="moon-row {row.moon.mine ? 'me' : ''}">
               <td class="n"></td>
-              <td
-                ><span class="gal-pl"
-                  ><MoonPicture name={row.moon.name} size={28} />{row.moon
-                    .name}{@render activity(row.moon)}</span
-                ></td
-              >
+              <td>
+                <span class="gal-pl">
+                  <MoonPicture name={row.moon.name} size={28} />{row.moon
+                    .name}{@render activity(row.moon)}
+                </span>
+              </td>
               {@render owner(row.moon)}
               {@render cell(row.moon.actions, row.moon.sheet)}
             </tr>
@@ -220,9 +235,9 @@
         {:else}
           <tr>
             <td class="n">{row.position}</td>
-            <td colspan="2"
-              ><span class="dim">{row.note}</span>{@render marks(row.marks)}</td
-            >
+            <td colspan="2">
+              <span class="dim">{row.note}</span>{@render marks(row.marks)}
+            </td>
             {@render cell(row.actions, row.sheet)}
           </tr>
         {/if}
@@ -252,12 +267,14 @@
     {#if sheet.flight}<p class="dim sheet-note">{sheet.flight}</p>{/if}
     <div class="sheet-actions">
       {#each sheet.actions as a, i (i)}
-        {#if a.kind === 'harvest'}<button class="small" {...a.attrs}
-            >{a.label}</button
-          >{:else if a.kind === 'link' || a.kind === 'button'}<button
+        {#if a.kind === 'harvest'}<button class="small" {...a.attrs}>
+            {a.label}
+          </button>{:else if a.kind === 'link' || a.kind === 'button'}<button
             type="button"
-            {...a.attrs}>{a.label}</button
-          >{/if}
+            {...a.attrs}
+          >
+            {a.label}
+          </button>{/if}
       {/each}
     </div>
     <button type="button" class="sheet-close">Schließen</button>

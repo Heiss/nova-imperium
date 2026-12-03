@@ -65,14 +65,14 @@
                 placeholder="Spielername"
                 aria-label="Spieler zum Angriffsverband einladen"
               />
-              <button class="small" data-act="inviteUnion" data-id={union.id}
-                >Einladen</button
-              >
+              <button class="small" data-act="inviteUnion" data-id={union.id}>
+                Einladen
+              </button>
             </div>{/if}
           {#if union.joins}<div class="mt">
-              <button class="small" data-act="joinUnion" data-id={union.id}
-                >Beitreten</button
-              >
+              <button class="small" data-act="joinUnion" data-id={union.id}>
+                Beitreten
+              </button>
             </div>{/if}
         </div>
       {/each}
@@ -86,17 +86,18 @@
     <div class="bd">
       <table>
         <tbody>
-          <tr
-            ><th>Schiff</th><th class="n">vorhanden</th><th class="n">Tempo</th
-            ><th>Anzahl</th></tr
-          >
+          <tr>
+            <th>Schiff</th><th class="n">vorhanden</th><th class="n">
+              Tempo
+            </th><th>Anzahl</th>
+          </tr>
           {#each page.ships as ship (ship.key)}
             <tr>
               <td>{ship.name}</td>
               <td class="n">{ship.have}</td>
               <td class="n">{ship.speed}</td>
-              <td
-                ><input
+              <td>
+                <input
                   type="number"
                   min="0"
                   class="fs"
@@ -108,9 +109,8 @@
                   placeholder="0"
                   aria-label="Anzahl {ship.name}"
                 />
-                <span class="lnk" data-act="fmax" data-k={ship.key}>max</span
-                ></td
-              >
+                <span class="lnk" data-act="fmax" data-k={ship.key}>max</span>
+              </td>
             </tr>
           {/each}
         </tbody>
@@ -128,19 +128,22 @@
         <tbody>
           <tr>
             <td><label for="t_q">Schnellwahl</label></td>
-            <td
-              ><select id="t_q" disabled={!form.quick.length}
-                ><option value="">{QUICK_FIRST}</option
-                >{#each form.quick as place (place.id)}<option value={place.id}
-                    >{place.label}</option
-                  >{/each}</select
-              ></td
-            >
+            <td>
+              <select id="t_q" disabled={!form.quick.length}>
+                <option value="">
+                  {QUICK_FIRST}
+                </option>{#each form.quick as place (place.id)}<option
+                    value={place.id}
+                  >
+                    {place.label}
+                  </option>{/each}
+              </select>
+            </td>
           </tr>
           <tr>
             <td>Ziel</td>
-            <td
-              ><input
+            <td>
+              <input
                 class="c3"
                 type="number"
                 id="t_g"
@@ -174,70 +177,80 @@
                 onchange={(e) =>
                   (fleetForm.kind =
                     e.currentTarget.value === 'moon' ? 'moon' : 'planet')}
-                ><option value="planet">Planet</option><option
+              >
+                <option value="planet">Planet</option><option
                   value="moon"
                   disabled={!choice.moon}
-                  selected={choice.kind === 'moon'}>Mond</option
-                ></select
-              >
-              <span id="t_info" class="dim"></span></td
-            >
+                  selected={choice.kind === 'moon'}
+                >
+                  Mond
+                </option>
+              </select>
+              <span id="t_info" class="dim"></span>
+            </td>
           </tr>
           <tr>
             <td>Auftrag</td>
-            <td
-              ><select
+            <td>
+              <select
                 id="t_m"
                 aria-label="Auftrag"
                 onchange={(e) => (fleetForm.mission = e.currentTarget.value)}
-                >{#each choice.missions as option (option.value)}<option
+              >
+                {#each choice.missions as option (option.value)}<option
                     value={option.value}
                     selected={option.selected}
-                    disabled={option.disabled}>{option.label}</option
-                  >{/each}</select
-              >
-              <span id="t_limit" class="dim">{choice.limit}</span></td
-            >
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                  </option>{/each}
+              </select>
+              <span id="t_limit" class="dim">{choice.limit}</span>
+            </td>
           </tr>
           {#if form.unions.length || (form.plans && choice.mission === 'attack')}
             <tr id="t_union_row">
               <td><label for="t_u">Verband</label></td>
-              <td
-                ><select
+              <td>
+                <select
                   id="t_u"
                   onchange={(e) => (fleetForm.union = e.currentTarget.value)}
-                  ><option value="">Kein Verband</option
-                  >{#if form.plans && choice.mission === 'attack'}<option
+                >
+                  <option value="">
+                    Kein Verband
+                  </option>{#if form.plans && choice.mission === 'attack'}<option
                       value={PLAN_OPTION.value}
                       selected={choice.union === PLAN}
-                      >{PLAN_OPTION.label}</option
-                    >{/if}{#each form.unions as union (union.value)}<option
+                    >
+                      {PLAN_OPTION.label}
+                    </option>{/if}{#each form.unions as union (union.value)}<option
                       value={union.value}
                       selected={union.value === choice.union}
-                      >{union.label}</option
-                    >{/each}</select
-                ></td
-              >
+                    >
+                      {union.label}
+                    </option>{/each}
+                </select>
+              </td>
             </tr>
             {#if choice.union === PLAN && choice.plan !== null}
               <tr id="t_plan_row">
                 <td><label for="t_ux">Ankunft des Verbands</label></td>
-                <td
-                  ><input
+                <td>
+                  <input
                     type="datetime-local"
                     id="t_ux"
                     value={choice.plan}
                     oninput={(e) => (fleetForm.plan = e.currentTarget.value)}
-                  /></td
-                >
+                  />
+                </td>
               </tr>
             {/if}
           {/if}
           {#if choice.stays}
             <tr id="t_stay_row">
               <td>Haltezeit</td>
-              <td
-                ><input
+              <td>
+                <input
                   class="c3"
                   type="number"
                   id="t_stay"
@@ -249,46 +262,51 @@
                 />
                 Stunden am Ziel
                 <span id="t_stay_most" class="dim">{choice.stayHint}</span>
-                <span id="t_real" class="dim">{choice.real}</span></td
-              >
+                <span id="t_real" class="dim">{choice.real}</span>
+              </td>
             </tr>
           {:else}
             <tr id="t_hold" hidden={!choice.holds}>
               <td><label for="t_h">Haltezeit</label></td>
-              <td
-                ><select
+              <td>
+                <select
                   id="t_h"
                   onchange={(e) => (fleetForm.hold = e.currentTarget.value)}
-                  >{#each HOLD_HOURS as hours (hours)}<option
+                >
+                  {#each HOLD_HOURS as hours (hours)}<option
                       value={String(hours)}
                       selected={choice.hold === String(hours)}
-                      >{hoursLabel(hours)}</option
-                    >{/each}</select
-                ></td
-              >
+                    >
+                      {hoursLabel(hours)}
+                    </option>{/each}
+                </select>
+              </td>
             </tr>
           {/if}
           <tr>
             <td>Geschwindigkeit</td>
-            <td
-              ><select
+            <td>
+              <select
                 id="t_v"
                 aria-label="Geschwindigkeit"
                 onchange={(e) => (fleetForm.speed = e.currentTarget.value)}
-                >{#each SPEEDS as speed (speed.value)}<option
+              >
+                {#each SPEEDS as speed (speed.value)}<option
                     value={speed.value}
                     selected={fleetForm.speed === speed.value}
-                    >{speed.label}</option
-                  >{/each}</select
-              ></td
-            >
+                  >
+                    {speed.label}
+                  </option>{/each}
+              </select>
+            </td>
           </tr>
           <tr>
             <td>Ladung (Adamant / Psikristall / Promethium)</td>
-            <td
-              >{#each CARGO_FIELDS as field, i (field.key)}{#if i}{' '}{/if}<span
+            <td>
+              {#each CARGO_FIELDS as field, i (field.key)}{#if i}{' '}{/if}<span
                   class="cargo"
-                  ><input
+                >
+                  <input
                     type="number"
                     id="c_{field.key}"
                     value={fleetForm.cargo[field.key]}
@@ -309,11 +327,13 @@
                     class="small"
                     data-act="cone"
                     data-k={field.key}
-                    aria-label="Alles {field.name}">alles</button
-                  ></span
-                >{/each}
-              <span class="lnk" data-act="cmax">alles (gleichmäßig)</span></td
-            >
+                    aria-label="Alles {field.name}"
+                  >
+                    alles
+                  </button>
+                </span>{/each}
+              <span class="lnk" data-act="cmax">alles (gleichmäßig)</span>
+            </td>
           </tr>
           <tr><td>Entfernung</td><td id="i_dist">-</td></tr>
           <tr><td>Flugdauer (eine Richtung)</td><td id="i_dur">-</td></tr>
@@ -327,11 +347,13 @@
           id="t_send"
           data-act="send"
           data-full={form.full ? '1' : ''}
-          disabled={form.full || !choice.mission}>Flotte losschicken</button
+          disabled={form.full || !choice.mission}
         >
-        {#if form.full}<span class="bad"
-            >Alle Flottenslots belegt (Kogitator-Doktrin erhöht die Anzahl).</span
-          >{/if}
+          Flotte losschicken
+        </button>
+        {#if form.full}<span class="bad">
+            Alle Flottenslots belegt (Kogitator-Doktrin erhöht die Anzahl).
+          </span>{/if}
       </div>
     </div>
   </div>
@@ -357,16 +379,18 @@
               value={place.value}
               disabled={place.disabled}
               selected={fleetForm.jump === place.value && !place.disabled}
-              >{place.label}</option
-            >{/each}
+            >
+              {place.label}
+            </option>{/each}
         </select>
       </div>
       <div class="mt10">
-        <button data-act="jump" disabled={!page.jump.canJump}>Springen</button
-        >{#if page.jump.cooling}
-          <span class="dim"
-            >Wieder bereit in <Due due={page.jump.cooling} /></span
-          >{/if}
+        <button data-act="jump" disabled={!page.jump.canJump}>
+          Springen
+        </button>{#if page.jump.cooling}
+          <span class="dim">
+            Wieder bereit in <Due due={page.jump.cooling} />
+          </span>{/if}
       </div>
     </div>
   </div>

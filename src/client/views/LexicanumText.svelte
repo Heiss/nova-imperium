@@ -12,5 +12,7 @@
       class="lx-a"
       href={articleHref(part.link)}
       data-act={panel ? 'lexPanel' : 'lex'}
-      data-a={part.link}>{part.text}</a
-    >{:else}{part.text}{/if}{/each}
+      data-a={part.link}
+    >
+      {part.text}
+    </a>{:else}{part.text}{/if}{/each}

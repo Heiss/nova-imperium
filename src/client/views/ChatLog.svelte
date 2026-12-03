@@ -51,21 +51,25 @@
         <li>
           {#if line.event}
             <span class="dim">{line.time}</span><br /><span
-              class="chat-text chat-event">{line.text}</span
+              class="chat-text chat-event"
             >
+              {line.text}
+            </span>
           {:else}
-            {#if line.name === null}<i>ehemaliges Mitglied</i>{:else}<b
-                >{line.name}</b
-              >{/if}
-            <span class="dim">{line.time}</span><br /><span class="chat-text"
-              >{line.text}</span
-            >
+            {#if line.name === null}<i>ehemaliges Mitglied</i>{:else}<b>
+                {line.name}
+              </b>{/if}
+            <span class="dim">{line.time}</span><br /><span class="chat-text">
+              {line.text}
+            </span>
           {/if}{#if line.deletable}{' '}
             <button
               class="small red"
               data-act="guildChatDelete"
-              data-id={line.id}>Löschen</button
+              data-id={line.id}
             >
+              Löschen
+            </button>
           {/if}
         </li>
       {/each}

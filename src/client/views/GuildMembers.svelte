@@ -32,8 +32,10 @@
                 class="small"
                 data-act="guildMember"
                 data-uid={row.id}
-                data-transfer="1">Leitung übergeben</button
+                data-transfer="1"
               >
+                Leitung übergeben
+              </button>
             {/if}{#if controls.assign}
               {#if controls.transfer}{' '}{/if}
               <select
@@ -49,18 +51,24 @@
                     selected={isChosen(guildForm.rankOf[row.id], {
                       value: option.id,
                       selected: option.selected,
-                    })}>{option.name}</option
+                    })}
                   >
+                    {option.name}
+                  </option>
                 {/each}
               </select>
-              <button class="small" data-act="guildAssign" data-uid={row.id}
-                >Rang ändern</button
-              >
+              <button class="small" data-act="guildAssign" data-uid={row.id}>
+                Rang ändern
+              </button>
             {/if}{#if controls.remove}
               {#if controls.transfer || controls.assign}{' '}{/if}
-              <button class="small red" data-act="guildMember" data-uid={row.id}
-                >Entfernen</button
+              <button
+                class="small red"
+                data-act="guildMember"
+                data-uid={row.id}
               >
+                Entfernen
+              </button>
             {/if}
           </td>
         {/if}

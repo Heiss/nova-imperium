@@ -1,6 +1,6 @@
 // The checks of the older patterns (#546): each finds what its pattern
-// forbids, only in the files it reads, and the ratchets of ratchets/ hold
-// today's findings.
+// forbids, only in the files it reads. The ratchets of ratchets/ against the
+// real tree are in pattern-ratchets.test.ts.
 import {
   mkdirSync,
   mkdtempSync,
@@ -20,9 +20,7 @@ import {
   main,
   PATTERNS,
   productionFiles,
-  ratchets,
 } from '../../scripts/pattern-checks.ts';
-import { parseCounts } from '../../scripts/ratchet.ts';
 
 /** The findings of pattern <number> in <code> as the file <file>. */
 const count = (
@@ -287,23 +285,5 @@ describe('the files the checks read', () => {
     expect(
       readFileSync(path.join(root, PATTERNS[0]!.file), 'utf8'),
     ).not.toContain('src/');
-  });
-});
-
-describe('the ratchets of the patterns (#546)', () => {
-  it("have one file per pattern in ratchets/, each with today's findings", () => {
-    expect(PATTERNS.map((pattern) => pattern.number)).toEqual([
-      2, 3, 4, 5, 6, 8,
-    ]);
-    const everything = findAll(process.cwd());
-    for (const ratchet of ratchets()) {
-      const number = PATTERNS.find(
-        (pattern) => pattern.file === ratchet.file,
-      )!.number;
-      expect(
-        parseCounts(readFileSync(ratchet.file, 'utf8'), ratchet.file),
-        ratchet.file,
-      ).toEqual(everything.get(number));
-    }
   });
 });

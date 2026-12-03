@@ -10,11 +10,13 @@
   let { line }: { line: HeaderLine } = $props();
 </script>
 
-{#if line.places.length}<select id="planet_select" aria-label="Aktiver Planet"
-    >{#each line.places as place (place.id)}<option
+{#if line.places.length}<select id="planet_select" aria-label="Aktiver Planet">
+    {#each line.places as place (place.id)}<option
         value={place.id}
-        selected={place.selected}>{place.label}</option
-      >{/each}</select
-  >{:else}<b>{line.name}</b> {line.position}{/if}
+        selected={place.selected}
+      >
+        {place.label}
+      </option>{/each}
+  </select>{:else}<b>{line.name}</b> {line.position}{/if}
 <span class="cmd">· Kommandant <b>{line.commander}</b> ·</span>
 <span class="lnk" data-act="logout">Logout</span>

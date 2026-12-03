@@ -14,10 +14,13 @@
   data-v={link.view}
   class={link.on ? 'on' : ''}
   aria-current={link.on ? 'page' : undefined}
-  >{@render children()}{#if link.hint}<span
+>
+  {@render children()}{#if link.hint}<span
       class="badge"
       role="img"
       aria-label={link.hint}
-      title={link.hint}>!</span
-    >{/if}</a
->
+      title={link.hint}
+    >
+      !
+    </span>{/if}
+</a>
