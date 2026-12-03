@@ -148,7 +148,9 @@
     "src/test/size-ratchet.test.ts",
     "src/test/stryker-tests.test.ts",
     "src/test/trivy-gate.test.ts",
-    "src/test/type-escapes.test.ts"
+    "src/test/type-escapes.test.ts",
+    "src/test/upgrade-state/release.test.ts",
+    "src/test/upgrade-state/upgrade-state.test.ts"
   ],
   "reads": {
     "src/test/security-automerge.test.ts": [
@@ -176,7 +178,8 @@
       "src/server/db/migration-changes.test.ts",
       "src/test/core-single-use.test.ts",
       "src/test/fleet-due-writes.test.ts",
-      "src/test/pattern-ratchets.test.ts"
+      "src/test/pattern-ratchets.test.ts",
+      "src/test/upgrade-state/upgrade-state.test.ts"
     ],
     "robust": [
       "src/client/logic/icons.test.ts",
