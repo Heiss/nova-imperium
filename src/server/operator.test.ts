@@ -13,6 +13,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -655,6 +656,25 @@ describe('commands on the database file', () => {
       `backup bytes: ${bytes}`,
       'Write lock held: 0 ms',
     ]);
+  });
+
+  it('`nova backup` skips a backup that is gone between the listing and the size, and ends as usual', async () => {
+    seed();
+    const folder = path.join(dir, 'backups');
+    mkdirSync(folder);
+    // A link to nothing: the name is listed, its size cannot be read (ENOENT).
+    symlinkSync(
+      path.join(folder, 'removed.sqlite'),
+      path.join(folder, 'nova-20261105T000000.sqlite'),
+    );
+    const found = await run(['backup']);
+    expect(found.code).toBe(0);
+    expect(found.out.slice(1)).toEqual([
+      'backups: 1',
+      expect.stringMatching(/^backup bytes: [1-9]\d*$/),
+      'Write lock held: 0 ms',
+    ]);
+    expect(found.err).toEqual([]);
   });
 
   it('`nova backup` names the count and the size when it refuses a second one of the same second', async () => {

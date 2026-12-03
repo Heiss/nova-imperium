@@ -158,13 +158,20 @@ const BACKUP_FILE = /^nova-\d{8}T\d{6}\.sqlite$/;
 
 /** How many backups lie in the folder and what they take (#657 [V]). */
 function backupTotals(folder: string, output: Output): void {
-  const names = readdirSync(folder).filter((name) => BACKUP_FILE.test(name));
-  const bytes = names.reduce(
-    (total, name) => total + statSync(path.join(folder, name)).size,
-    0,
-  );
-  output.out(`backups: ${names.length}`);
-  output.out(`backup bytes: ${bytes}`);
+  // A file the operator removes while this runs is no backup any more: it is
+  // skipped, so a verified backup never ends with an error (#657, review of #702).
+  const sizes = readdirSync(folder)
+    .filter((name) => BACKUP_FILE.test(name))
+    .flatMap((name) => {
+      try {
+        return [statSync(path.join(folder, name)).size];
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+        throw error;
+      }
+    });
+  output.out(`backups: ${sizes.length}`);
+  output.out(`backup bytes: ${sizes.reduce((total, size) => total + size, 0)}`);
 }
 
 /**

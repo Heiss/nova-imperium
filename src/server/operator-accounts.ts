@@ -13,6 +13,7 @@ import type { User } from './db/repos/players.ts';
 import { auditExport, errorExport, exportRange } from './error-export.ts';
 import type { Ctx } from './game/context.ts';
 import { cleanReason } from './game/moderation.ts';
+import { SealedValueRefused } from './data-key.ts';
 import { passkeysOf } from './passkeys.ts';
 import { vapidKeys } from './web-push.ts';
 
@@ -239,9 +240,13 @@ function pushKey(context: Ctx, output: Output): number {
       output.out(vapidKeys(context).publicKey),
     );
     return 0;
-  } catch {
+  } catch (error) {
+    // The key file is named only when the sealed key does not open; any other
+    // failure is named by its kind, never by its text.
     output.err(
-      'The push key cannot be opened: the key file (NOVA_DATA_KEY_FILE) is wrong or new.',
+      error instanceof SealedValueRefused
+        ? 'The push key cannot be opened: the key file (NOVA_DATA_KEY_FILE) is wrong or new.'
+        : `The push key could not be read or made (${error instanceof Error ? error.name : 'unknown'}); the key file is not the cause.`,
     );
     return 1;
   }

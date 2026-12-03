@@ -28,6 +28,23 @@ skip_summary() {
   fi
 }
 
+# Seconds a start that must be refused may take (#702): a broken image that
+# starts anyway would hold the job until GitHub's limit of 6 hours.
+RUN_LIMIT="${SMOKE_RUN_LIMIT:-60}"
+
+# Runs the app once with the given options of `docker compose run`, a start
+# that must end with an error. Its output is in $refused_out and its exit code
+# in $refused_code: 124 when it did not end within RUN_LIMIT seconds (the
+# container the stopped client leaves behind is killed).
+#   start_refused -e NOVA_DATA_KEY_FILE=/run/secrets/missing
+start_refused() {
+  refused_code=0
+  refused_out="$(timeout "$RUN_LIMIT" docker compose run --rm --no-deps -T "$@" app 2>&1)" || refused_code=$?
+  if [ "$refused_code" = 124 ]; then
+    docker ps -q --filter label=com.docker.compose.oneoff=True | xargs -r docker kill > /dev/null 2>&1 || true
+  fi
+}
+
 # Copies a file of the container to a new folder of this machine; prints the
 # path of the copy. The file comes out as a tar stream (no `cp` in the image).
 #   fetch <container-path>

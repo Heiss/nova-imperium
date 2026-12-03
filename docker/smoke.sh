@@ -8,6 +8,10 @@
 # `nova errors|audit export`, and a restore from a backup.
 # Needs node on the machine that runs it (the code of an authenticator app,
 # a look into a copied database).
+#
+# DESTRUCTIVE: the script plants and deletes files in /data/backups and rolls
+# nova.sqlite back to a backup (the restore check), so it belongs to the demo
+# stack and the CI only, never to a stack that holds real data.
 #   docker/smoke.sh [game-url] [mailpit-url]
 set -eu
 GAME="${1:-http://localhost:8080}"
@@ -24,6 +28,7 @@ status() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" || true; }
 . "$(dirname "$0")/lib.sh"
 NODE=/usr/local/bin/node
 command -v node > /dev/null || { echo "FAIL  node is needed on this machine (authenticator codes, database check)"; exit 1; }
+command -v timeout > /dev/null || { echo "FAIL  timeout is needed on this machine (the refused starts)"; exit 1; }
 
 i=0
 until [ "$(status "$GAME/healthz")" = "200" ] || [ $i -ge 60 ]; do i=$((i+1)); sleep 2; done
@@ -210,17 +215,21 @@ esac
 # the sealed secrets stay as they are: the next start with the right key is the
 # check below. The key is the secret file of the stack; the other one is made
 # here.
-if missing="$(docker compose run --rm --no-deps -T -e NOVA_DATA_KEY_FILE=/run/secrets/missing app 2>&1)"; then
-  bad "the server started without its key file"
-else
-  case "$missing" in *"NOVA_DATA_KEY_FILE: cannot read /run/secrets/missing"*) ok "a missing key file stops the start with a message" ;; *) bad "missing key file: $missing" ;; esac
-fi
+# A start that does not end within RUN_LIMIT seconds counts as a failure, not as
+# a hang of the job (start_refused of lib.sh).
+start_refused -e NOVA_DATA_KEY_FILE=/run/secrets/missing
+case "$refused_code" in
+  0) bad "the server started without its key file" ;;
+  124) bad "the start without a key file did not end within $RUN_LIMIT s: the server started" ;;
+  *) case "$refused_out" in *"NOVA_DATA_KEY_FILE: cannot read /run/secrets/missing"*) ok "a missing key file stops the start with a message" ;; *) bad "missing key file: $refused_out" ;; esac ;;
+esac
 other="$(head -c 32 /dev/urandom | base64)"
-if wrong="$(docker compose run --rm --no-deps -T -e NOVA_DATA_KEY_FILE= -e NOVA_DATA_KEY="$other" app 2>&1)"; then
-  bad "the server started with a wrong key"
-else
-  case "$wrong" in *"wrong or a new key file"*) ok "a wrong key stops the start with a message" ;; *) bad "wrong key: $wrong" ;; esac
-fi
+start_refused -e NOVA_DATA_KEY_FILE= -e NOVA_DATA_KEY="$other"
+case "$refused_code" in
+  0) bad "the server started with a wrong key" ;;
+  124) bad "the start with a wrong key did not end within $RUN_LIMIT s: the server started" ;;
+  *) case "$refused_out" in *"wrong or a new key file"*) ok "a wrong key stops the start with a message" ;; *) bad "wrong key: $refused_out" ;; esac ;;
+esac
 
 docker compose start app > /dev/null
 i=0

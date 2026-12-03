@@ -475,4 +475,19 @@ describe('`nova push key`', () => {
       JSON.stringify([session.out, session.err, session.audit()]),
     ).not.toContain(privateKey);
   });
+
+  it('names the key file only when the key does not open: another failure has its own message, without its text', async () => {
+    const session = setup();
+    await session.exec('push', 'key');
+    // The table is gone: no key file is the cause, and no text of the database is passed on.
+    session.ctx.db.exec('DROP TABLE push_keys');
+    session.out.length = 0;
+    expect(await session.exec('push', 'key')).toBe(1);
+    expect(session.out).toEqual([]);
+    expect(session.err).toHaveLength(1);
+    expect(session.err[0]).toContain('could not be read or made');
+    expect(session.err[0]).toContain('the key file is not the cause');
+    expect(session.err[0]).not.toContain('NOVA_DATA_KEY_FILE');
+    expect(session.err[0]).not.toContain('push_keys');
+  });
 });
