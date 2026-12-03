@@ -68,6 +68,29 @@ describe('the build check (#560)', () => {
     expect(STALE_TEXT).toBe('Eine neue Version ist da.');
   });
 
+  it('counts a call of another build in the log, one line each, with the shape of the ids only', async () => {
+    const logs: string[] = [];
+    const served = 'nova-build-0123456789abcdef';
+    const { call } = await start({ build: served, logs });
+    const previous = 'nova-build-fedcba9876543210';
+    await call('GET', '/api/state', undefined, { [BUILD_HEADER]: previous });
+    await call('POST', '/api/action', {}, { [BUILD_HEADER]: previous });
+    await call('GET', '/api/state', undefined, {
+      [BUILD_HEADER]: 'forged value; another line',
+    });
+    expect(logs).toEqual([
+      `Stale build: GET /api/state (page ${previous}, served ${served})`,
+      `Stale build: POST /api/action (page ${previous}, served ${served})`,
+      `Stale build: GET /api/state (page unknown, served ${served})`,
+    ]);
+    // A call of this build and a call without the header are no stale build.
+    await call('GET', '/healthz');
+    await call('GET', '/api/account/policy', undefined, {
+      [BUILD_HEADER]: served,
+    });
+    expect(logs).toHaveLength(3);
+  });
+
   it('lets a call without the header pass: a tab of before the deploy, and a browser that reports on its own', async () => {
     const { ctx, call } = await start({ build: 'b1' });
     addUser(ctx, 'Anna');

@@ -11,7 +11,7 @@ import { noteServerError } from '../error-log.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import type { User } from '../db/repos/players.ts';
 import { requireAdmin } from '../game/admin.ts';
-import { STALE_BUILD, STALE_TEXT, staleBuild } from './build.ts';
+import { STALE_BUILD, STALE_TEXT, sentBuild, staleBuild } from './build.ts';
 import { contracts as activity } from './contracts/activity.ts';
 import { route } from './route.ts';
 import { type Ctx, GameError, str } from '../game/context.ts';
@@ -654,8 +654,16 @@ function refusedBeforeHandler(
 ): { status: number; json: object } | null {
   if (route !== CSP_REPORT_ROUTE && crossSite(req, d.cfg))
     return { status: 403, json: { error: 'Anfrage abgelehnt.' } };
-  if (path.startsWith('/api/') && staleBuild(d.build ?? null, req))
+  if (path.startsWith('/api/') && staleBuild(d.build ?? null, req)) {
+    // Counted for the operator (#482 D1, Q39; owner, 2026-12-03): one line
+    // per refused call, which `docker logs` shows. A tab of the old build asks
+    // again every 4 s until it has loaded the page again, so a tab that stays
+    // open on the note adds a line per poll.
+    d.log?.(
+      `Stale build: ${req.method} ${path.slice(0, 80)} (page ${sentBuild(req)}, served ${d.build})`,
+    );
     return { status: 409, json: { error: STALE_TEXT, code: STALE_BUILD } };
+  }
   return null;
 }
 

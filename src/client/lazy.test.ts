@@ -52,15 +52,24 @@ describe('a lazy script', () => {
   });
 
   it.each([
-    ['a refusal of another kind', new ApiError('Nein.', null, 400)],
-    ['a failed server', new ApiError('Fehler', null, 500)],
-    ['no connection', new TypeError('Failed to fetch')],
-    ['no answer in time', new ApiError('Keine Antwort vom Server.', null)],
-  ])('has another cause when the check fails with %s', async (label, error) => {
-    vi.mocked(api).mockRejectedValue(error);
-    expect(await loadLazy(lost)).toBeNull();
-    expect(reportError).toHaveBeenCalledTimes(1);
-  });
+    {
+      cause: 'a refusal of another kind',
+      error: new ApiError('Nein.', null, 400),
+    },
+    { cause: 'a failed server', error: new ApiError('Fehler', null, 500) },
+    { cause: 'no connection', error: new TypeError('Failed to fetch') },
+    {
+      cause: 'no answer in time',
+      error: new ApiError('Keine Antwort vom Server.', null),
+    },
+  ])(
+    'has another cause when the check fails with $cause',
+    async ({ error }) => {
+      vi.mocked(api).mockRejectedValue(error);
+      expect(await loadLazy(lost)).toBeNull();
+      expect(reportError).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('reports nothing while the server is in maintenance: its banner says why', async () => {
     vi.mocked(maintenanceText).mockReturnValue('Wartung.');
