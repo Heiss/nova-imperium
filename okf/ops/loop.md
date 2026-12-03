@@ -64,8 +64,11 @@ tasks).
     packages of stage 1 (`blocks-ci`, a security bug, a red nightly run, a
     security update of Renovate) come before the existing own pull requests,
     and a new one of them is proposed with four own pull requests open: the
-    limit may be exceeded by exactly that package. Once it is exceeded, no
-    package of stage 2 or later is proposed. The limit of three packages
+    limit may be exceeded by exactly that one package (at most one package
+    over the limit, never two: with four open one is proposed, not a second;
+    with room, packages of stage 1 fill it and one more may go over [V]).
+    Once the limit is reached or exceeded, no package of stage 2 or later is
+    proposed. The limit of three packages
     stays. This replaces „existing ones come before stage 1 too“ of the
     second round;
   * **Renovate as packages** [V]: every security update that needs work

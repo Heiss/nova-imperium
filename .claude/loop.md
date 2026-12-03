@@ -25,8 +25,8 @@ decides. Its answer holds:
   section below);
 - at most three **packages**, each one pull request: the packages of stage 1
   first (`blocks-ci`, a security bug, a red nightly run, a red security
-  update), also with four own pull requests open, which they may exceed
-  (#710); then an existing own pull request (finish it) or a new one with its
+  update), also with four own pull requests open, which they may exceed by
+  one package, not two (#710); then an existing own pull request (finish it) or a new one with its
   proposed branch, the issues it
   closes, its stage, why its issues are together, and the path of its
   **context pack** (`.loop/context/<package>.md`). You decide how a package

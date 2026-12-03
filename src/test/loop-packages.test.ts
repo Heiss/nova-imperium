@@ -577,6 +577,36 @@ describe('stage 1 comes first, also at the limit of own pull requests (#710)', (
     expect(names(data)).toEqual(['issue-90', 'pr-1', 'issue-91']);
   });
 
+  it('goes over the limit by one package, not two: with four open one blocks-ci package is proposed, not a second', () => {
+    const data = snapshot({
+      issues: [issue(90, ['blocks-ci']), issue(91, ['blocks-ci'])],
+      pulls: four,
+    });
+    expect(names(data)).toEqual(['issue-90', 'pr-1', 'pr-2']);
+  });
+
+  it('fills the room with stage 1 and adds one over the limit: with three open, two of three blocks-ci issues', () => {
+    const data = snapshot({
+      issues: [
+        issue(90, ['blocks-ci']),
+        issue(91, ['blocks-ci']),
+        issue(92, ['blocks-ci']),
+      ],
+      pulls: [1, 2, 3].map((number) => pull(number, { ciGate: 'pending' })),
+    });
+    expect(names(data)).toEqual(['issue-90', 'issue-91']);
+  });
+
+  it('proposes no package of stage 1 once the limit is exceeded already', () => {
+    const data = snapshot({
+      issues: [issue(90, ['blocks-ci'])],
+      pulls: [1, 2, 3, 4, 5].map((number) =>
+        pull(number, { ciGate: 'pending' }),
+      ),
+    });
+    expect(names(data)).toEqual([]);
+  });
+
   it('counts a package of stage 1 in the room: with three open it is the last new one', () => {
     const data = snapshot({
       issues: [

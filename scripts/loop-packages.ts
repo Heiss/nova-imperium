@@ -188,11 +188,11 @@ function renovatePackage(group: readonly Entry[]): Package {
   });
 }
 
-/** The stage of blocks-ci, security bugs and red runs: it comes first and may exceed the limit of own pull requests (#710). */
+/** The stage of blocks-ci, security bugs and red runs: it comes first and may exceed the limit of own pull requests by one package (#710). */
 const FIRST_STAGE = 1;
 
 interface Cutting {
-  /** How many more own pull requests may be opened; a package of stage 1 may take it below zero. */
+  /** How many more own pull requests may be opened; a package of stage 1 may take it to -1, one over the limit. */
   room: number;
   used: Set<Entry>;
 }
@@ -219,7 +219,8 @@ function packageOf(
     for (const item of group) cutting.used.add(item);
     return renovatePackage(group);
   }
-  if (cutting.room <= 0 && entry.stage !== FIRST_STAGE) return null;
+  // Stage 1 may take one place beyond the limit, not two (#710).
+  if (cutting.room < (entry.stage === FIRST_STAGE ? 0 : 1)) return null;
   const rest = entries.filter(
     (item) => item !== entry && !cutting.used.has(item),
   );
@@ -233,8 +234,9 @@ function packageOf(
  * At most PACKAGE_LIMIT packages: the entries of stages 0 and 1 first, then
  * the own pull requests that need work, then the other entries in their
  * order. A new package needs room under the limit of own pull requests, but
- * for stage 1 (#710): it is proposed with four open and may exceed the limit;
- * after that no package of a later stage is proposed.
+ * for stage 1 (#710): with the room used up it is still proposed, once: one
+ * package may exceed the limit, not two. After that no package of a later
+ * stage is proposed.
  */
 export function packagesOf(
   entries: readonly Entry[],
