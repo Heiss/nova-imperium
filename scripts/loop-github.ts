@@ -459,10 +459,10 @@ export async function fetchSnapshot(
     pages<{ number: number }>(github, `${base}/pulls?state=open&per_page=100`),
     inParallel(NIGHTLY, (workflow) => fetchNightly(github, base, workflow)),
     fetchRelease(github, base),
-    pages<{ ref: string }>(
-      github,
-      `${base}/git/matching-refs/heads/claude?per_page=100`,
-    ),
+    // One call: this endpoint answers every ref and ignores `page`, so `pages` would never stop.
+    github(`${base}/git/matching-refs/heads/claude`) as Promise<
+      { ref: string }[]
+    >,
   ]);
   const [issues, pulls] = await Promise.all([
     inParallel(

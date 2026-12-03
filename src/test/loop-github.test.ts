@@ -56,10 +56,9 @@ function fake(
     },
     [`${base}/tags?per_page=100&page=1`]: [],
     [`${base}/contents/okf/log?ref=main`]: [],
-    [`${base}/git/matching-refs/heads/claude?per_page=100&page=1`]: [
+    [`${base}/git/matching-refs/heads/claude`]: [
       { ['ref']: 'refs/heads/claude/work-on-it-105' },
     ],
-    [`${base}/git/matching-refs/heads/claude?per_page=100&page=2`]: [],
     ...Object.fromEntries(
       ['ci.yml', 'mutation.yml', 'migrations-nightly.yml'].map((workflow) => [
         `${base}/actions/workflows/${workflow}/runs?branch=main&event=schedule&per_page=1`,
@@ -195,6 +194,10 @@ describe('round 4: in progress since, and the branches', () => {
   it('reads the branches of the loop without the prefix of the ref', async () => {
     const data = await fetchSnapshot(github, repo, MOMENT);
     expect(data.branches).toEqual(['claude/work-on-it-105']);
+    // The endpoint ignores `page`: without a page parameter, or the loop of `pages` never ends.
+    const refCalls = calls.filter((call) => call.includes('matching-refs'));
+    expect(refCalls.length).toBeGreaterThan(0);
+    expect(refCalls.every((call) => !call.includes('page'))).toBe(true);
   });
 });
 

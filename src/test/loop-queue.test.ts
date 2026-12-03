@@ -825,8 +825,7 @@ describe('the data from GitHub', () => {
         { name: '26.11.31' },
       ],
       [`${base}/tags?per_page=100&page=2`]: [],
-      [`${base}/git/matching-refs/heads/claude?per_page=100&page=1`]: [],
-      [`${base}/git/matching-refs/heads/claude?per_page=100&page=2`]: [],
+      [`${base}/git/matching-refs/heads/claude`]: [],
       [`${base}/contents/okf/log?ref=main`]: [
         { name: '2026-11-30-retro-26-11-31.md' },
         { name: '2026-11-30-something.md' },
