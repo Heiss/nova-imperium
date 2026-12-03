@@ -5,7 +5,7 @@
 // Each one that touches the database writes an audit entry `source: operator`
 // where the database can take it; an old schema without the table goes on
 // with a note.
-import { chmodSync, mkdirSync, statSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { type Config, SETTINGS } from './config.ts';
 import {
@@ -150,6 +150,20 @@ function audit(
 const stamp = (ms: number): string =>
   new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15);
 
+/** The files `nova backup` wrote: `nova-<date>T<time>.sqlite`. */
+const BACKUP_FILE = /^nova-\d{8}T\d{6}\.sqlite$/;
+
+/** How many backups lie in the folder and what they take (#657 [V]). */
+function backupTotals(folder: string, output: Output): void {
+  const names = readdirSync(folder).filter((name) => BACKUP_FILE.test(name));
+  const bytes = names.reduce(
+    (total, name) => total + statSync(path.join(folder, name)).size,
+    0,
+  );
+  output.out(`backups: ${names.length}`);
+  output.out(`backup bytes: ${bytes}`);
+}
+
 function backup(db: Db, dataDir: string, o: Output, host: Host): number {
   const dir = path.join(dataDir, 'backups');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -161,6 +175,7 @@ function backup(db: Db, dataDir: string, o: Output, host: Host): number {
   } catch (e) {
     if (!/already exists/i.test((e as Error).message)) throw e;
     o.err(`A backup of this second exists: ${target}.`);
+    backupTotals(dir, o);
     return 1;
   }
   // Private whatever the umask of the process is (#622).
@@ -171,6 +186,7 @@ function backup(db: Db, dataDir: string, o: Output, host: Host): number {
     db.pragma('user_version', { simple: true }) as number,
   );
   o.out(`Backup written: ${target}`);
+  backupTotals(dir, o);
   return 0;
 }
 
