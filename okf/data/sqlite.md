@@ -191,8 +191,16 @@ pull requests that each add a migration no longer renumber one of them:
   container still runs) waits for the busy timeout and then finds the
   migrations run, instead of running them again from an old snapshot.
   `migration-ids.test.ts` holds the lock in the middle of a migration while
-  a worker thread opens the same file; with a deferred transaction the
-  worker fails with „database is locked“.
+  a worker thread opens the same file and shows what the worker finds (the
+  migrations run once, its copy and check only after the first commit); that
+  it waits is not shown by that test (#683) but by the one that lets another
+  connection try to migrate between the copy and its check.
+* **[V]** If the `ROLLBACK` of the connection that holds the lock fails, the
+  connection is closed all the same and the error that led to the rollback is
+  the one reported (#683; the failure of the rollback is dropped, closing
+  the connection ends the transaction). How long a second process waits
+  (the busy timeout of 5000 ms) is unchanged; whether it should scale with
+  the size of the file is **[U]** (#683).
 
 The code (`src/server/db/database.ts`, `src/server/db/migration-history.ts`,
 tests `migration-ids.test.ts` and `migration-history.test.ts`):
