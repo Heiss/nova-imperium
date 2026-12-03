@@ -281,12 +281,29 @@ async function fetchIssue(
   };
 }
 
-/** The result of the check run „CI Gate“ among the check runs of a head. */
-function ciGateOf(checks: readonly CheckRun[]): Pull['ciGate'] {
-  const gate = checks.find((check) => check.name === 'CI Gate');
-  if (!gate) return 'none';
-  if (gate.status !== 'completed') return 'pending';
-  return gate.conclusion === 'success' ? 'success' : 'failure';
+/** The conclusions of a finished gate that count (a skipped or cancelled run says nothing). */
+const GATE_RESULT: Readonly<Record<string, 'success' | 'failure'>> = {
+  success: 'success',
+  failure: 'failure',
+  timed_out: 'failure',
+};
+
+/**
+ * The result of the check run „CI Gate“ among the check runs of a head. A head
+ * has one gate per run (the skipped ones of a draft, a rerun): one that is not
+ * finished makes it pending, else the newest one with a result counts, and a
+ * head with skipped or cancelled gates only is pending, not red.
+ */
+export function ciGateOf(checks: readonly CheckRun[]): Pull['ciGate'] {
+  const gates = checks.filter((check) => check.name === 'CI Gate');
+  if (!gates.length) return 'none';
+  if (gates.some((gate) => gate.status !== 'completed')) return 'pending';
+  const newest = gates
+    .filter(
+      (gate) => gate.conclusion !== null && gate.conclusion in GATE_RESULT,
+    )
+    .sort((left, right) => right.id - left.id)[0];
+  return newest ? GATE_RESULT[newest.conclusion!]! : 'pending';
 }
 
 interface PullDetail {
@@ -326,7 +343,7 @@ function pullOf(full: PullDetail, ciGate: Pull['ciGate']): Pull {
   };
 }
 
-interface CheckRun {
+export interface CheckRun {
   id: number;
   name: string;
   status: string;
