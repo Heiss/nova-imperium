@@ -13,6 +13,7 @@ secrets/*
 upgrade-from.txt
 upgrade-from-planet.json
 upgrade-screenshots
+upgrade-seed
 # Documentation website: build output, Astro's types, and the copies of
 # okf/ and docs/ that website/scripts/sync-content.mjs writes before every
 # build (okf/ and docs/ stay the only source, okf/ops/website.md).

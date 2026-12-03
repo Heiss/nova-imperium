@@ -1027,11 +1027,36 @@ jobs:
         run: sudo chown 1000:1000 secrets/smtp_password secrets/data_key
       # Upgrade as on the server (owner, 2026-11-11): the last release writes
       # data, then the new image starts on the same volume.
+      # The old image is the release of the git tag, not `latest`: the seed
+      # below is written by the code of that tag, so a missing image or a
+      # schema that differs fails here (owner, 2026-12-03, #653 layer 3).
+      - name: The last release
+        id: release
+        run: |
+          tag="$(git tag --list '[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
+          [ -n "$tag" ] || { echo "::error::No release tag to upgrade from."; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      # The players of the seed of that release (src/test/upgrade-state/):
+      # the database comes from the code of the tag and goes into the volume
+      # of the old image before it starts, owned by the user of the container
+      # (1000), which the tar stream sets.
+      - name: Seed the volume of the last release
+        env:
+          NOVA_VERSION: ${{ steps.release.outputs.tag }}
+          RELEASE: ${{ steps.release.outputs.tag }}
+        run: |
+          node scripts/upgrade-seed.ts upgrade-seed "$RELEASE"
+          docker compose pull app
+          docker compose create app
+          tar --create --owner=1000 --group=1000 --directory upgrade-seed nova.sqlite |
+            docker compose cp - app:/data
       - name: Start the last release and write data
         env:
-          NOVA_VERSION: latest
+          NOVA_VERSION: ${{ steps.release.outputs.tag }}
+          UPGRADE_SEED_SCHEMA_FILE: upgrade-seed/volume.json
         run: |
-          docker compose pull app
           docker compose up --detach --no-build --wait
           docker/upgrade.sh before
       - name: Build the application image from the Dockerfile
@@ -1044,8 +1069,6 @@ jobs:
       # the player of the last release signs in and opens each view of the
       # menu; a console error, an exception of the page, an answer 5xx or an
       # error toast fails (e2e-upgrade/views.check.ts).
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: pnpm install --frozen-lockfile
       # The browser cache of the E2E jobs (#483): a hit needs only the system
       # libraries, a miss the download too.
       - id: playwright

@@ -48,6 +48,13 @@ if [ "$step" = before ]; then
   docker compose exec -T app nova admin "$who" > /dev/null && ok "made admin" || bad "admin command"
   schema > "$state"
   echo "schema version of the last release: $(cat "$state")"
+  # The volume was seeded by the code of a release (scripts/upgrade-seed.ts):
+  # the image that runs on it must be at the schema of that seed.
+  if [ -n "${UPGRADE_SEED_SCHEMA_FILE:-}" ]; then
+    seeded="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).schema)' "$UPGRADE_SEED_SCHEMA_FILE")"
+    [ "$seeded" = "$(cat "$state")" ] && ok "the seed and the last release are at schema version $seeded" ||
+      bad "the seed is at schema version $seeded, the last release at $(cat "$state")"
+  fi
 else
   from="$(cat "$state")"
   to="$(schema_now)"

@@ -88,6 +88,16 @@ export async function loadEngine(root: string): Promise<Engine> {
   };
 }
 
+/** The store of the database in `file`, which the engine migrates when it opens it. */
+export function openStore(
+  engine: Engine,
+  file: string,
+): Closable & Record<string, unknown> {
+  const { database, store } = engine.modules;
+  return new store.Store(database.openDatabase(file)) as Closable &
+    Record<string, unknown>;
+}
+
 /** A context of the engine at a fixed time, with the ids and chance counted up. */
 export function contextOf(
   engine: Engine,

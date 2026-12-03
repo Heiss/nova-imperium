@@ -6,7 +6,13 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { vi } from 'vitest';
 import type { Json } from './diff.ts';
-import { contextOf, stateOf, type Closable, type Engine } from './engine.ts';
+import {
+  contextOf,
+  openStore,
+  stateOf,
+  type Closable,
+  type Engine,
+} from './engine.ts';
 import { SCENARIOS, seedPlayers } from './seeds.ts';
 
 /** The fixed time of the compare: 2026-12-01 12:00 UTC. */
@@ -15,17 +21,8 @@ const FIXED_TIME = Date.UTC(2026, 11, 1, 12, 0, 0);
 /** The state of every player, by name. */
 type States = Record<string, Json>;
 
-function open(
-  engine: Engine,
-  file: string,
-): Closable & Record<string, unknown> {
-  const { database, store } = engine.modules;
-  return new store.Store(database.openDatabase(file)) as Closable &
-    Record<string, unknown>;
-}
-
 function read(engine: Engine, file: string): States {
-  const store = open(engine, file);
+  const store = openStore(engine, file);
   try {
     const context = contextOf(engine, store, FIXED_TIME);
     return Object.fromEntries(
@@ -60,7 +57,7 @@ export async function upgradeStates(
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(FIXED_TIME);
   try {
-    const store = open(older, oldFile);
+    const store = openStore(older, oldFile);
     try {
       await seedPlayers(older, store, FIXED_TIME);
     } finally {

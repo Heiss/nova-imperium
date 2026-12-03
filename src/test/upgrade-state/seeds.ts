@@ -36,7 +36,8 @@ export const SCENARIOS: readonly Scenario[] = Object.entries(CALLS).map(
   }),
 );
 
-const PASSWORD = 'upgrade-state-passphrase';
+/** The password of every seeded player. */
+export const SEED_PASSWORD = 'upgrade-state-passphrase';
 
 /** A player with an invitation, as the registration of the server makes one. */
 function registerPlayer(
@@ -54,7 +55,7 @@ function registerPlayer(
   auth.register(context, {
     token: link.slice(link.indexOf('#invite=') + '#invite='.length),
     name: scenario.name,
-    password: PASSWORD,
+    password: SEED_PASSWORD,
     ['gal']: 1,
   });
 }
