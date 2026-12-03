@@ -96,7 +96,7 @@ const atPlanet = (f: Fleet, p: { id: string } | null): boolean =>
  */
 function galaxyOf(ctx: Ctx, limits: ActivityLimits) {
   const shown = planetActivities(ctx, limits);
-  return ctx.planets.all().map((x) => ({
+  return ctx.planets.places().map((x) => ({
     id: x.id,
     kind: x.kind,
     name: x.name,
@@ -123,7 +123,7 @@ export function protectedIn(
   at: ShownSystem,
 ): ShownProtection {
   const places = ctx.planets
-    .all()
+    .places()
     .filter((x) => x.g === at.g && x.s === at.s && x.owner !== me);
   const owners = [...new Set(places.map((x) => x.owner))];
   if (owners.length === 0) return { ...at, owners };
