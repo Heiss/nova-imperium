@@ -338,8 +338,8 @@ export function recordLoginDay(context: Ctx, playerId: string): void {
  * missile lowers them: in memory, not in the table (see `keptPeaks`). Only
  * the main planet counts, and `planet` is the settled one.
  */
-export function keepPeak(context: Ctx, planet: Planet): void {
-  if (!achievementsOn(roundRules(context))) return;
+export function keepPeak(context: Ctx, planet: Planet | null): void {
+  if (!planet || !achievementsOn(roundRules(context))) return;
   const owner = context.players.get(planet.owner);
   if (!owner || context.planets.home(owner.id)?.id !== planet.id) return;
   const byPlayer = keptPeaks.get(context.db) ?? new Map();

@@ -57,16 +57,6 @@ const destroyedLine = (destroyed: Levels): string => {
     : 'Keine Verteidigung zerstört.';
 };
 
-/** The owners keep what they had before the strike lowers it (D3 of #480). */
-function keepBeforeStrike(
-  context: Ctx,
-  target: Planet,
-  guard: Planet | null,
-): void {
-  keepPeak(context, target);
-  if (guard && guard !== target) keepPeak(context, guard);
-}
-
 export function onArrive(ctx: Ctx, f: Fleet, at: Arrival): void {
   const { t } = at;
   const { attR, defR } = researchAt(at, f.arr);
@@ -74,7 +64,9 @@ export function onArrive(ctx: Ctx, f: Fleet, at: Arrival): void {
   const interceptors: Levels = {};
   for (const k of INTERCEPTORS) interceptors[k] = guard?.def[k] ?? 0;
   const n = f.ships[STRIKER] ?? 0;
-  keepBeforeStrike(ctx, t, guard);
+  // The owners keep what they had before the strike lowers it (D3 of #480); the same planet twice is kept once.
+  keepPeak(ctx, t);
+  keepPeak(ctx, guard);
   const own = guard === t;
   const s = strike(n, { def: t.def, interceptors, own }, f.aim ?? null, {
     weapons: attR.weapons ?? 0,

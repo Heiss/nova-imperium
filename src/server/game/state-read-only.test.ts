@@ -380,6 +380,57 @@ describe('the clock writes the peak before it lowers the main planet', () => {
     ).toBe(2);
   });
 
+  it('a missile at a moon uses the Abfangraketen of the main planet: the planet keeps its peak too', () => {
+    const game = testCtx(1_000_000, 54);
+    const anna = addUser(game, 'Anna', { research: { impulse: 1 } });
+    addUser(game, 'Bert', { research: { energy: 12 } });
+    addPlanet(
+      game,
+      anna.id,
+      fields(
+        ['g', 1],
+        ['s', 1],
+        ['p', 5],
+        ['b', levels(['yard', 1], ['silo', 4])],
+        ['def', levels(['ipm', 10])],
+      ) as PlanetFields,
+    );
+    addPlanet(
+      game,
+      'u_Bert',
+      fields(
+        ['g', 1],
+        ['s', 3],
+        ['p', 6],
+        ['def', levels(['abm', 3])],
+      ) as PlanetFields,
+    );
+    addPlanet(
+      game,
+      'u_Bert',
+      fields(
+        ['g', 1],
+        ['s', 3],
+        ['p', 6],
+        ['id', 'm1_3_6'],
+        ['kind', 'moon'],
+        ['name', 'Trabant'],
+        ['def', levels(['rl', 50])],
+      ) as PlanetFields,
+    );
+    runAction(game, 'u_Anna', {
+      type: 'missile',
+      planet: 'p1_1_5',
+      to: fields(['g', 1], ['s', 3], ['p', 6], ['kind', 'moon']),
+      ['n']: 3,
+    } as never);
+    advance(game, 10 * HOUR);
+    tick(game);
+    // The Abfangraketen of the planet stopped the missiles and are gone.
+    expect(game.planets.home('u_Bert')!.def.abm ?? 0).toBeLessThan(3);
+    expect(look(game, 'u_Bert').progress['defense:abm']).toBe(3);
+  });
+
   it('a missile that lowers the defense of the main planet leaves its peak to the owner, who never looked', () => {
     const game = testCtx(1_000_000, 54);
     const anna = addUser(game, 'Anna', { research: { impulse: 1 } });
