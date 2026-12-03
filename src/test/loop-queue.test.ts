@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   buildQueue,
+  BUNDLE_LIMIT,
   fetchSnapshot,
   IDLE_TOPICS,
   OWN_PULL_LIMIT,
@@ -359,26 +360,43 @@ describe('the bundles of the first stage with entries', () => {
     ]);
   });
 
-  it('never bundles a migration and suggests nothing for a single issue', () => {
+  it('bundles a migration like any other issue (the migration rules of #606 are dropped)', () => {
     const data = snapshot({
       issues: [
         ready(221, '10', ['domain:architecture'], {
           title: 'Schema: a new migration',
         }),
-        ready(222, '11', ['domain:architecture']),
+        ready(222, '11', ['domain:architecture', 'migration']),
         ready(223, '12', ['domain:gameplay']),
       ],
     });
-    expect(buildQueue(data).bundles).toEqual([]);
-    const labelled = snapshot({
+    expect(buildQueue(data).bundles).toEqual([
+      { domain: 'architecture', numbers: [221, 222] },
+    ]);
+  });
+
+  it('suggests nothing for a single issue and puts at most four issues into a bundle', () => {
+    const single = snapshot({ issues: [ready(231, '10', ['domain:ui'])] });
+    expect(buildQueue(single).bundles).toEqual([]);
+    const six = snapshot({
       issues: [
-        ready(224, '10', ['domain:architecture', 'migration']),
-        ready(225, '11', ['domain:architecture']),
-        ready(226, '12', ['domain:architecture']),
+        ready(241, '10', ['domain:ui']),
+        ready(242, '11', ['domain:ui']),
+        ready(243, '12', ['domain:ui']),
+        ready(244, '13', ['domain:ui']),
+        ready(245, '14', ['domain:ui']),
+        ready(246, '15', ['domain:ui']),
+        ready(247, '16', ['domain:ui']),
       ],
     });
-    expect(buildQueue(labelled).bundles).toEqual([
-      { domain: 'architecture', numbers: [225, 226] },
+    expect(BUNDLE_LIMIT).toBe(4);
+    expect(buildQueue(six).bundles).toEqual([
+      { domain: 'ui', numbers: [241, 242, 243, 244] },
+      { domain: 'ui', numbers: [245, 246, 247] },
+    ]);
+    const rest = snapshot({ issues: six.issues.slice(0, 5) });
+    expect(buildQueue(rest).bundles).toEqual([
+      { domain: 'ui', numbers: [241, 242, 243, 244] },
     ]);
   });
 });

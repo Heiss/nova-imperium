@@ -31,8 +31,8 @@ decides. Its answer holds:
   every **Renovate** pull request with its action, the open **owner
   questions**, the **stale** items, the **nightly runs** and the **idle work**.
 
-What the script cannot judge stays with you: a migration is never bundled,
-a bundle that grows hard to review is split, and what a review thread says.
+What the script cannot judge stays with you: a bundle that grows hard to
+review is split, and what a review thread says.
 
 ## Every iteration
 
@@ -169,9 +169,8 @@ this step for the issue.
 
 **Build an entry** in one pull request from `main` (branch `claude/…`). Take
 the bundle the script suggests when that is cheaper than two pull requests
-(owner, 2026-12-01). Not bundled: a migration (it stays alone, #606), parts
-that would make the pull request hard to review, and issues still waiting for
-the owner. A bundle saves CI runs, since one run tests all of it; split it when
+(owner, 2026-12-01). Not bundled: parts that would make the pull request
+hard to review, and issues still waiting for the owner. A bundle saves CI runs, since one run tests all of it; split it when
 it grows hard to review or a red run cannot be traced to one part. The pull
 request names every issue it closes (`Closes #a`, `Closes #b`); a bundled issue
 that is only partly done stays open with what remains. Every new issue gets at

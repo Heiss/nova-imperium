@@ -156,6 +156,9 @@ export interface Queue {
 /** Up to four own pull requests may be open at a time (owner, 2026-11-16). */
 export const OWN_PULL_LIMIT = 4;
 
+/** At most four issues in one bundle [V] (owner, 2026-12-03: bundles by domain label only). */
+export const BUNDLE_LIMIT = 4;
+
 /** At most two subagents build at the same time (owner, 2026-11-16). */
 export const BUILDER_LIMIT = 2;
 
@@ -209,9 +212,6 @@ const domainsOf = (issue: Issue): string[] =>
     .filter((label) => label.startsWith('domain:'))
     .map((label) => label.slice('domain:'.length))
     .sort();
-
-const isMigration = (issue: Issue): boolean =>
-  hasLabel(issue, 'migration') || /\bmigration\b/i.test(issue.title);
 
 /** The stage of an issue by its labels, or null when it is no candidate. */
 function stageOf(issue: Issue): { stage: Stage; reason: string } | null {
@@ -528,25 +528,21 @@ function orderEntries(entries: readonly Entry[]): Entry[] {
   );
 }
 
-/** Bundles of the first stage with entries by their domains, never a migration. */
-function bundlesOf(
-  entries: readonly Entry[],
-  issues: readonly Issue[],
-): Bundle[] {
+/** Bundles of the first stage with entries by their domains, at most BUNDLE_LIMIT issues each. */
+function bundlesOf(entries: readonly Entry[]): Bundle[] {
   const first = entries[0]?.stage;
-  const byNumber = new Map(issues.map((issue) => [issue.number, issue]));
   const bundled = entries.filter(
-    (entry) =>
-      entry.stage === first &&
-      entry.kind === 'issue' &&
-      !isMigration(byNumber.get(entry.number!)!),
+    (entry) => entry.stage === first && entry.kind === 'issue',
   );
   const bundles: Bundle[] = [];
   for (const domain of DOMAINS) {
     const numbers = bundled
       .filter((entry) => entry.domains.includes(domain))
       .map((entry) => entry.number!);
-    if (numbers.length > 1) bundles.push({ domain, numbers });
+    for (let start = 0; start < numbers.length; start += BUNDLE_LIMIT) {
+      const part = numbers.slice(start, start + BUNDLE_LIMIT);
+      if (part.length > 1) bundles.push({ domain, numbers: part });
+    }
   }
   return bundles;
 }
@@ -650,7 +646,7 @@ export function buildQueue(data: Snapshot): Queue {
     next: buildable[0] ?? null,
     buildable,
     blocked,
-    bundles: bundlesOf(buildable, data.issues),
+    bundles: bundlesOf(buildable),
     toClarify: clarifyList(data.issues),
     releasePull: data.releasePull,
     release: { version, missingRetros: retros },

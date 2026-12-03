@@ -42,8 +42,10 @@ tasks).
   * not buildable, with the reason: `frage-owner`, `in progress`, `in review`,
     an open `blocked_by`, no „Geklärt“, an open pull request that names the
     issue (its description, its title or its `claude/…-<n>` branch);
-  * bundles of the first stage with entries by the `domain:*` labels, never a
-    migration; the issues to clarify first (infrastructure first, then the
+  * bundles of the first stage with entries by the `domain:*` labels only, at
+    most 4 issues each [V]; a migration is bundled like any other (the
+    owner dropped the migration rules of #606, 2026-12-03); the issues to
+    clarify first (infrastructure first, then the
     lowest number); the pull request queue with the limits of four own pull
     requests (design studies not counted, owner 2026-11-16) and two builders;
     Renovate with its action; open owner questions; stale items (`ready` for
@@ -61,9 +63,8 @@ tasks).
   stage; the tag and the retrospectives (the former step 2) → „the state of the
   releases“; release when nothing is ready or taken, and plan the release →
   „the issues to clarify and the phase“; clarify the next issue →
-  „orders ready issues without Geklärt“; bundles, the domain lookup and „a
-  migration is never bundled“ → „the bundles of the first stage with
-  entries“; the limits of pull requests and builders → „the pull request
+  „orders ready issues without Geklärt“; bundles and the domain lookup →
+  „the bundles of the first stage with entries“; the limits of pull requests and builders → „the pull request
   queue“; the slotting-in of Renovate pull requests → „the Renovate pull
   requests“; the topics of idle work and their order → „the idle work“; open
   questions and stale items → „the open owner questions and the stale items“.
