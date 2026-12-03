@@ -41,7 +41,13 @@ notices when a wrong proxy setup hides the real addresses.
   and from the audit lines of the cases, marked „(gelöscht)“; a case with
   fewer than two living accounts is closed by itself; closed cases are
   deleted after 30 days as before. Two open cases that become equal are
-  merged [V] (the unique key of an open case).
+  merged [V] (the unique key of an open case). **[V]** The audit line of a
+  confirmed shared connection (`confirmSharedConnection`, the pair in its
+  detail) is rewritten the same way, so no deleted id stays in the audit; a
+  closed case is not touched (the decision covers the open ones). The
+  contacts of an open case only grow while it stays open: a contact is added
+  once (a repeated report does not duplicate it), and no cap is set [V]
+  (known; a value would be invented).
 * **[E]** The proxy check: the admin panel and the error log warn when, on a
   day with 200 actions of at least two accounts, 90 % of the actions within
   12 hours come from one address or from private addresses (owner,

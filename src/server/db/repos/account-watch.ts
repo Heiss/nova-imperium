@@ -129,7 +129,7 @@ export interface AccountWatch {
   forget(player: string, at: number): void;
   /** Deletes the marks and contacts before <before>, and the cases closed before it. */
   purge(before: number): void;
-  /** The audit lines of cases (`accountCase`) that name the account, as target or in the detail. */
+  /** The audit lines of cases (`accountCase`) and of confirmed pairs (`confirmSharedConnection`) that name the account, as target or in the detail. */
   caseLines(id: string): CaseLine[];
   /** Rewrites the target and the detail of one such audit line. */
   setCaseLine(line: number, target: string | null, detail: string): void;
@@ -193,6 +193,20 @@ const AGREED = { ...CONNECTION, agreed: 'number' } as const;
 
 type CaseRow = Typed<typeof CASE_OPEN>;
 
+/** The entries of <added> that <saved> does not hold yet: a contact stands in a case once, also when a report is repeated. */
+function fresh(
+  saved: readonly unknown[],
+  added: readonly unknown[],
+): unknown[] {
+  const known = new Set(saved.map((entry) => JSON.stringify(entry)));
+  return added.filter((entry) => {
+    const text = JSON.stringify(entry);
+    if (known.has(text)) return false;
+    known.add(text);
+    return true;
+  });
+}
+
 /**
  * The detail of an open case after another report: a list (the contacts) is
  * continued with the new entries, any other value is the latest one (review
@@ -205,7 +219,7 @@ function joined(saved: string, added: object): Record<string, unknown> {
     const previous = before[name];
     result[name] =
       Array.isArray(previous) && Array.isArray(value)
-        ? [...previous, ...value]
+        ? [...previous, ...fresh(previous, value)]
         : value;
   }
   return result;
@@ -536,9 +550,13 @@ class SqliteAccountWatch implements AccountWatch {
     return readRows(
       this.database
         .prepare(
-          "SELECT id, target, detail FROM audit_events WHERE action = 'accountCase' AND (target = ? OR detail LIKE ?)",
+          `SELECT id, target, detail FROM audit_events
+           WHERE action IN ('accountCase', 'confirmSharedConnection')
+             AND (target = ? OR instr(detail, ?) > 0)`,
         )
-        .all(id, `%${id}%`),
+        // The id as the JSON of the detail writes it, quotes included: one
+        // id is never a part of a longer one, and `_` is no wildcard here.
+        .all(id, JSON.stringify(id)),
       { id: 'number', target: 'string?', detail: 'string' },
     );
   }

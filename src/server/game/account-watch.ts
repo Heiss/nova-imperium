@@ -187,20 +187,24 @@ export function sweepWatch(context: Ctx): void {
   const current = context.now();
   if (watchSwitches(context).detect) {
     const contacts = context.accountWatch.sharedContacts(current - KEEP);
-    for (const { members, contacts: found } of byPair(contacts)) {
-      if (confirmedPair(context, ...members)) continue;
-      reportCase(context, 'multiple', members, {
-        contacts: found.map(({ sender, kind, moment }) => ({
-          sender,
-          kind,
-          moment,
-        })),
-      });
-    }
-    context.accountWatch.reported(
-      contacts.map((contact) => contact.id),
-      current,
-    );
+    // The reports and the mark that the contacts are reported stand or fall
+    // together: a failure between them would report the same contacts again.
+    context.tx(() => {
+      for (const { members, contacts: found } of byPair(contacts)) {
+        if (confirmedPair(context, ...members)) continue;
+        reportCase(context, 'multiple', members, {
+          contacts: found.map(({ sender, kind, moment }) => ({
+            sender,
+            kind,
+            moment,
+          })),
+        });
+      }
+      context.accountWatch.reported(
+        contacts.map((contact) => contact.id),
+        current,
+      );
+    });
   }
   context.accountWatch.purge(current - KEEP);
 }
@@ -262,11 +266,14 @@ export function forgetAccount(context: Ctx, id: string): void {
   context.accountWatch.forget(id, context.now());
   for (const line of context.accountWatch.caseLines(id)) {
     const detail = parsePlain(line.detail);
-    const members: unknown = detail.members;
-    if (Array.isArray(members))
-      detail.members = members.map((member: unknown) =>
-        member === id ? GONE : member,
-      );
+    // The members of a case and the pair of a confirmed shared connection.
+    for (const list of [detail.members, detail.pair])
+      if (Array.isArray(list))
+        list.splice(
+          0,
+          list.length,
+          ...list.map((member: unknown) => (member === id ? GONE : member)),
+        );
     context.accountWatch.setCaseLine(
       line.id,
       line.target === id ? GONE : line.target,

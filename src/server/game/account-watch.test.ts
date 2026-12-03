@@ -6,7 +6,7 @@
 // warning that only warns; 30 days.
 import { describe, expect, it, vi } from 'vitest';
 import { WARNINGS } from '../../core/account-watch-texts.ts';
-import { DAY } from '../audit.ts';
+import { DAY, record } from '../audit.ts';
 import { deleteAccount } from '../delete-account.ts';
 import type { Mark } from '../db/repos/account-watch.ts';
 import {
@@ -811,5 +811,123 @@ describe('the deletion of an account (#540, owner, 2026-12-02, option 4)', () =>
       .filter((entry) => entry.closed === null);
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ times: 2 });
+  });
+});
+
+describe('the review of #574 (second)', () => {
+  const GONE = '(gelöscht)';
+  const lines = (context: TestCtx, action: string) =>
+    (
+      context.db
+        .prepare(
+          'SELECT target, detail FROM audit_events WHERE action = ? ORDER BY id',
+        )
+        .all(action) as { target: string | null; detail: string }[]
+    ).map((line) => ({ target: line.target, detail: JSON.parse(line.detail) }));
+
+  it('rewrites the pair of a confirmed shared connection in its audit line when an account is deleted', () => {
+    const context = world();
+    addUser(context, 'Cleo');
+    for (const pair of [
+      ['u_Anna', 'u_Bert'],
+      ['u_Anna', 'u_Cleo'],
+    ])
+      record(context, {
+        category: 'admin.write',
+        action: 'confirmSharedConnection',
+        actor: 'u_Ada',
+        detail: { pair },
+      });
+    deleteAccount(context, context.players.get('u_Bert')!, 'secret1');
+    expect(lines(context, 'confirmSharedConnection')).toMatchObject([
+      { detail: { pair: ['u_Anna', GONE] } },
+      { detail: { pair: ['u_Anna', 'u_Cleo'] } },
+    ]);
+    expect(
+      JSON.stringify(
+        context.db.prepare('SELECT detail FROM audit_events').all(),
+      ),
+    ).not.toContain('u_Bert');
+  });
+
+  it('keeps the contacts of a case once when the sweep failed between the report and the mark', () => {
+    const context = world();
+    acts(context, NOON, mark('s1', 'same'));
+    acts(context, NOON, mark('s2', 'same'), 'Bert');
+    setClock(context, NOON + 2000);
+    noteContact(context, 'u_Bert', 'u_Anna', 'transport');
+    const reported = context.accountWatch.reported.bind(context.accountWatch);
+    let failing = true;
+    vi.spyOn(context.accountWatch, 'reported').mockImplementation(
+      (numbers, moment) => {
+        if (failing) {
+          failing = false;
+          throw new Error('the database was busy');
+        }
+        reported(numbers, moment);
+      },
+    );
+    expect(() => sweepWatch(context)).toThrow('the database was busy');
+    // The report and the mark stand or fall together.
+    expect(context.accountWatch.cases()).toEqual([]);
+    sweepWatch(context);
+    expect(context.accountWatch.cases()).toMatchObject([
+      {
+        times: 1,
+        detail: {
+          contacts: [
+            { sender: 'u_Bert', kind: 'transport', moment: NOON + 2000 },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('adds a contact to the case once, however often a report brings it', () => {
+    const context = world();
+    const first = { sender: 'u_Anna', kind: 'attack', moment: NOON };
+    const second = { sender: 'u_Bert', kind: 'spy', moment: NOON + 5 };
+    const report = (contacts: object[]) =>
+      context.accountWatch.report('multiple', ['u_Anna', 'u_Bert'], NOON, {
+        contacts,
+      });
+    report([first]);
+    report([first, second]);
+    report([second]);
+    expect(context.accountWatch.cases()[0]?.detail).toEqual({
+      contacts: [first, second],
+    });
+  });
+
+  it('finds the audit lines of exactly this id: not a longer one, not another letter for the underscore, not another case', () => {
+    const context = world();
+    for (const members of [
+      ['u_Anna', 'u_Bert'],
+      ['uXAnn', 'u_Bert'],
+      ['u_Anne', 'u_Bert'],
+    ])
+      record(context, {
+        category: 'system',
+        action: 'accountCase',
+        target: members[0] ?? null,
+        detail: { kind: 'multiple', members },
+      });
+    expect(context.accountWatch.caseLines('u_Ann')).toEqual([]);
+    expect(context.accountWatch.caseLines('U_ANNA')).toEqual([]);
+    expect(
+      context.accountWatch.caseLines('u_Anna').map((line) => line.target),
+    ).toEqual(['u_Anna']);
+    expect(context.accountWatch.caseLines('u_Bert')).toHaveLength(3);
+  });
+
+  it('leaves a closed case as it is when an account is deleted: the owner decided for the open ones', () => {
+    const context = world();
+    reportCase(context, 'multiple', ['u_Anna', 'u_Bert'], {});
+    const [found] = context.accountWatch.cases();
+    context.accountWatch.close(found!.id, NOON);
+    deleteAccount(context, context.players.get('u_Bert')!, 'secret1');
+    expect(context.accountWatch.cases()).toMatchObject([
+      { members: ['u_Anna', 'u_Bert'], closed: NOON },
+    ]);
   });
 });
