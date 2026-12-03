@@ -8,6 +8,7 @@
 // 2026-12-01) adds what the audit did not measure [V: the sizes]: a guild of
 // 10 with 200 chat messages, 5 fleets of every player in flight to the next
 // one, 50 reports of the first player and 100 private messages of his.
+import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import {
   readBudgets,
@@ -104,7 +105,33 @@ function heavier(ctx: TestCtx): void {
   }
 }
 
-/** The universe, with the statements prepared per call as in the server, and counted. */
+/**
+ * The statements run, by every statement of every connection: the repositories
+ * keep their statements for the life of the database (#480, D1), so a
+ * statement made before the count starts runs inside it too and is counted
+ * by the prototype, not by the statement.
+ */
+const run = vi.hoisted(() => ({ count: 0 }));
+
+const counting = new Database(':memory:');
+const statementPrototype = Object.getPrototypeOf(
+  counting.prepare('SELECT 1'),
+) as Record<string, (...args: unknown[]) => unknown>;
+counting.close();
+for (const name of ['run', 'get', 'all', 'iterate']) {
+  const call = statementPrototype[name]!;
+  statementPrototype[name] = function (
+    this: { source: string },
+    ...args: unknown[]
+  ) {
+    // The control of a transaction is no statement of the code under test.
+    if (!/^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i.test(this.source))
+      run.count++;
+    return call.apply(this, args);
+  };
+}
+
+/** The universe, with the statements of the repositories as in the server, and counted. */
 function universe(heavy = false): {
   ctx: TestCtx;
   user: User;
@@ -119,20 +146,16 @@ function universe(heavy = false): {
   ctx.statements.off();
   const db = ctx.db as unknown as { prepare: (sql: string) => Statement };
   const real = db.prepare.bind(db);
-  const n = { prepares: 0, statements: 0 };
+  const n = { prepares: 0 };
   db.prepare = (sql) => {
     n.prepares++;
-    const statement = real(sql);
-    for (const run of ['run', 'get', 'all', 'iterate']) {
-      const call = statement[run]!.bind(statement);
-      statement[run] = (...a) => {
-        n.statements++;
-        return call(...a);
-      };
-    }
-    return statement;
+    return real(sql);
   };
-  const cost = (): StateCost => ({ ...n, settles: settles.n });
+  const cost = (): StateCost => ({
+    ...n,
+    statements: run.count,
+    settles: settles.n,
+  });
   return { ctx, user: ctx.players.get('u_P1')!, cost };
 }
 

@@ -1197,7 +1197,7 @@ src/server/game/round.ts 10
 src/server/game/scores-restart.test.ts 35
 src/server/game/scores.test.ts 85
 src/server/game/scores.ts 31
-src/server/game/state-budget.test.ts 30
+src/server/game/state-budget.test.ts 29
 src/server/game/state.test.ts 30
 src/server/game/state.ts 59
 src/server/game/surveys.ts 1
