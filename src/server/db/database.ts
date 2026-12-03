@@ -140,7 +140,7 @@ function pruneBackups(file: string): void {
 }
 
 /** Rows per table, to compare a backup with its source. */
-function rowCounts(db: Db): Record<string, number> {
+export function rowCounts(db: Db): Record<string, number> {
   const tables = db
     .prepare(
       `SELECT name FROM sqlite_master
@@ -168,10 +168,15 @@ function countDifference(
 }
 
 /**
- * Throws unless the backup at `target` is intact, has schema version
- * `version` and holds as many rows per table as `db`.
+ * Throws unless the copy at `target` is intact, has schema version `version`
+ * and holds the rows per table that the source held (`expected`, read while
+ * the source could not change).
  */
-export function verifyBackup(db: Db, target: string, version: number): void {
+export function verifyCopy(
+  target: string,
+  version: number,
+  expected: Record<string, number>,
+): void {
   const copy = new Database(target, { readonly: true, fileMustExist: true });
   try {
     const integrity = copy.pragma('integrity_check', { simple: true });
@@ -179,11 +184,19 @@ export function verifyBackup(db: Db, target: string, version: number): void {
     const v = copy.pragma('user_version', { simple: true }) as number;
     if (v !== version)
       throw new Error(`schema version ${v} instead of ${version}`);
-    const diff = countDifference(rowCounts(db), rowCounts(copy));
+    const diff = countDifference(expected, rowCounts(copy));
     if (diff) throw new Error(diff);
   } finally {
     copy.close();
   }
+}
+
+/**
+ * Throws unless the backup at `target` is intact, has schema version
+ * `version` and holds as many rows per table as `db`.
+ */
+export function verifyBackup(db: Db, target: string, version: number): void {
+  verifyCopy(target, version, rowCounts(db));
 }
 
 export type VerifyBackup = typeof verifyBackup;
@@ -255,6 +268,45 @@ function decideAndMigrate(
 }
 
 /**
+ * Runs `work` while a second connection to the file holds the write lock
+ * (`BEGIN IMMEDIATE`, waiting up to `busyMs` for it): nothing else can commit
+ * meanwhile, and the readers of WAL are not blocked. `commit` keeps what
+ * `work` wrote through the connection it gets; without it the transaction is
+ * rolled back, the lock only holds the state still. Gives the result and how
+ * long the lock was ours, in ms of `clock`: from the moment it was taken to the
+ * end of the commit or the rollback. A failing ROLLBACK does
+ * not hide the error that brought us here; closing the connection ends the
+ * transaction (#677, #681).
+ */
+export function holdingWriteLock<T>(
+  file: string,
+  busyMs: number,
+  work: (lock: Db) => T,
+  commit: boolean,
+  clock: () => number = Date.now,
+): { result: T; heldMs: number } {
+  const lock = new Database(file);
+  try {
+    lock.pragma(`busy_timeout = ${busyMs}`);
+    lock.pragma('synchronous = NORMAL');
+    lock.pragma('foreign_keys = ON');
+    lock.exec('BEGIN IMMEDIATE');
+    // From the moment the lock is ours, not from the wait for it.
+    const taken = clock();
+    const result = work(lock);
+    lock.exec(commit ? 'COMMIT' : 'ROLLBACK');
+    return { result, heldMs: clock() - taken };
+  } finally {
+    try {
+      if (lock.inTransaction) lock.exec('ROLLBACK');
+    } catch {
+      // The error above is the one to report.
+    }
+    lock.close();
+  }
+}
+
+/**
  * The write lock comes before the decision and the copy and stays until the
  * migration is done (#677): `VACUUM INTO` cannot run inside a transaction of
  * its connection, so a second connection to the file holds the lock (BEGIN
@@ -273,24 +325,12 @@ function migrateWithBackup(
     decideAndMigrate(db, db, file, migrations, verify);
     return;
   }
-  const lock = new Database(file);
-  try {
-    lock.pragma('busy_timeout = 5000');
-    lock.pragma('synchronous = NORMAL');
-    lock.pragma('foreign_keys = ON');
-    lock.exec('BEGIN IMMEDIATE');
-    decideAndMigrate(db, lock, file, migrations, verify);
-    lock.exec('COMMIT');
-  } finally {
-    try {
-      if (lock.inTransaction) lock.exec('ROLLBACK');
-    } catch {
-      // The error above is the one to report, and closing the connection ends
-      // the transaction (#683).
-    } finally {
-      lock.close();
-    }
-  }
+  holdingWriteLock(
+    file,
+    5000,
+    (lock) => decideAndMigrate(db, lock, file, migrations, verify),
+    true,
+  );
 }
 
 /** `file` is a path or ':memory:' (tests). */
