@@ -144,15 +144,25 @@ function pullSection(pulls: readonly Pull[]): Queue['pulls'] {
   };
 }
 
-function buildersOf(issues: readonly Issue[]): Queue['builders'] {
-  const active = issues.filter((issue) =>
-    hasLabel(issue, 'in progress'),
+/** The builders: the issues `in progress`, a stale label (round 4) not counted. */
+function buildersOf(
+  issues: readonly Issue[],
+  stale: readonly { number: number }[],
+): Queue['builders'] {
+  const forgotten = new Set(stale.map((item) => item.number));
+  const active = issues.filter(
+    (issue) => hasLabel(issue, 'in progress') && !forgotten.has(issue.number),
   ).length;
   return {
     active,
     limit: BUILDER_LIMIT,
     free: Math.max(0, BUILDER_LIMIT - active),
   };
+}
+
+/** A failing CI and a security bug are their own reason to start [V]; so is a follow-up (round 4). */
+function needsGeklaert(issue: Issue, stage: Stage): boolean {
+  return stage > 1 && issue.geklaert === null && !hasLabel(issue, 'follow-up');
 }
 
 /** The reasons an issue may not be built now, in a fixed order. */
@@ -172,8 +182,7 @@ function reasonsOf(
     .sort(compareNumbers);
   // A parent is its own last package: it waits for all its children.
   if (open.length) reasons.push(`children open: ${numbersText(open)}`);
-  // A failing CI and a security bug are their own reason to start [V].
-  if (stage > 1 && issue.geklaert === null) reasons.push('no Geklärt');
+  if (needsGeklaert(issue, stage)) reasons.push('no Geklärt');
   for (const number of taken.get(issue.number) ?? [])
     reasons.push(`pull request #${number}`);
   return reasons;
@@ -378,6 +387,7 @@ function clarifyList(issues: readonly Issue[]): number[] {
       (issue) =>
         hasLabel(issue, 'ready') &&
         !hasLabel(issue, 'frage-owner') &&
+        !hasLabel(issue, 'follow-up') &&
         issue.geklaert === null,
     )
     .sort(
@@ -400,6 +410,39 @@ function questionList(issues: readonly Issue[]): Queue['questions'] {
 }
 
 /** Ready for three days since „Geklärt“ without a pull request; pull requests of closed issues. */
+/** Whether an issue has a branch `claude/…-<n>` or an open pull request that names it. */
+function hasWork(
+  issue: Issue,
+  taken: ReadonlyMap<number, number[]>,
+  branches: readonly string[],
+): boolean {
+  return (
+    taken.has(issue.number) ||
+    branches.some((name) => name.endsWith(`-${issue.number}`))
+  );
+}
+
+/** `in progress` for three days or more without a branch or a pull request (owner, 2026-12-03, round 4). */
+function staleProgress(
+  data: Snapshot,
+  taken: ReadonlyMap<number, number[]>,
+): Queue['stale']['progress'] {
+  const moment = Date.parse(data.moment);
+  return data.issues
+    .filter(
+      (issue) =>
+        hasLabel(issue, 'in progress') &&
+        issue.progressSince !== null &&
+        !hasWork(issue, taken, data.branches) &&
+        moment - Date.parse(issue.progressSince) >= STALE_DAYS * DAY_MS,
+    )
+    .map((issue) => ({
+      number: issue.number,
+      days: Math.floor((moment - Date.parse(issue.progressSince!)) / DAY_MS),
+    }))
+    .sort((left, right) => left.number - right.number);
+}
+
 function staleSection(
   data: Snapshot,
   taken: ReadonlyMap<number, number[]>,
@@ -429,6 +472,7 @@ function staleSection(
       )
       .map((pull) => ({ number: pull.number, closes: [...pull.closes] }))
       .sort((left, right) => left.number - right.number),
+    progress: staleProgress(data, taken),
   };
 }
 
@@ -467,6 +511,7 @@ export function buildQueue(data: Snapshot): Queue {
     awaitingTag ? [] : packagesOf(buildable, data.pulls),
     data,
   );
+  const stale = staleSection(data, taken);
   return {
     phase: phaseOf(awaitingTag, packages, data.issues),
     next: buildable[0] ?? null,
@@ -478,10 +523,10 @@ export function buildQueue(data: Snapshot): Queue {
     releasePull: data.releasePull,
     release: { version, missingRetros: retros },
     pulls: pullSection(data.pulls),
-    builders: buildersOf(data.issues),
+    builders: buildersOf(data.issues, stale.progress),
     renovate: renovateSection(data.pulls),
     questions: questionList(data.issues),
-    stale: staleSection(data, taken),
+    stale,
     nightly: [...data.nightly],
     idle: [...IDLE_TOPICS],
   };
@@ -588,6 +633,10 @@ function staleLines(queue: Queue): string[] {
     ...queue.stale.pulls.map(
       (item) =>
         `- pull request #${item.number}: closes ${numbersText(item.closes)}, all closed already`,
+    ),
+    ...queue.stale.progress.map(
+      (item) =>
+        `- #${item.number}: \`in progress\` for ${item.days} days, no branch and no pull request (not counted as a builder)`,
     ),
   ];
 }

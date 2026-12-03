@@ -124,6 +124,23 @@ async function childrenOf(
   }));
 }
 
+/** When the label `in progress` was put on an issue: the time of its last „labeled“ event, or null. */
+async function progressSinceOf(
+  github: RestApi,
+  base: string,
+  number: number,
+): Promise<string | null> {
+  const events = await pages<{
+    event: string;
+    created_at: string;
+    label?: { name: string };
+  }>(github, `${base}/issues/${number}/events?per_page=100`);
+  const put = events.filter(
+    (item) => item.event === 'labeled' && item.label?.name === 'in progress',
+  );
+  return put.at(-1)?.created_at ?? null;
+}
+
 /** The number of the parent issue from its address, or null. */
 function parentOf(address: string | null | undefined): number | null {
   const last = Number(address?.split('/').at(-1));
@@ -151,7 +168,12 @@ function readsOf(
   record: IssueRecord,
   fields: Omit<
     Issue,
-    'geklaert' | 'blockedBy' | 'question' | 'children' | 'decisions'
+    | 'geklaert'
+    | 'blockedBy'
+    | 'question'
+    | 'children'
+    | 'decisions'
+    | 'progressSince'
   >,
 ): { text: boolean; blockers: boolean } {
   const candidate =
@@ -162,6 +184,7 @@ function readsOf(
       question: null,
       children: [],
       decisions: [],
+      progressSince: null,
     }) !== null;
   const taken = ['frage-owner', 'in progress', 'in review'].some((label) =>
     fields.labels.includes(label),
@@ -187,7 +210,7 @@ async function fetchIssue(
     parent: parentOf(record.parent_issue_url),
   };
   const reads = readsOf(record, fields);
-  const [text, blockedBy, children] = await Promise.all([
+  const [text, blockedBy, children, progressSince] = await Promise.all([
     reads.text
       ? decisionsOf(github, base, record.number)
       : Promise.resolve(NO_TEXT),
@@ -197,11 +220,14 @@ async function fetchIssue(
     (record.sub_issues_summary?.total ?? 0) > 0
       ? childrenOf(github, base, record.number)
       : Promise.resolve([]),
+    labels.includes('in progress')
+      ? progressSinceOf(github, base, record.number)
+      : Promise.resolve(null),
   ]);
   const question = labels.includes('frage-owner')
     ? questionOf(record.body ?? '')
     : null;
-  return { ...fields, ...text, blockedBy, question, children };
+  return { ...fields, ...text, blockedBy, question, children, progressSince };
 }
 
 /** The result of the check run „CI Gate“ among the check runs of a head. */
@@ -428,11 +454,15 @@ export async function fetchSnapshot(
   gates: readonly GateFile[] = [],
 ): Promise<Snapshot> {
   const base = `repos/${repo}`;
-  const [records, listed, nightly, release] = await Promise.all([
+  const [records, listed, nightly, release, refs] = await Promise.all([
     pages<IssueRecord>(github, `${base}/issues?state=open&per_page=100`),
     pages<{ number: number }>(github, `${base}/pulls?state=open&per_page=100`),
     inParallel(NIGHTLY, (workflow) => fetchNightly(github, base, workflow)),
     fetchRelease(github, base),
+    pages<{ ref: string }>(
+      github,
+      `${base}/git/matching-refs/heads/claude?per_page=100`,
+    ),
   ]);
   const [issues, pulls] = await Promise.all([
     inParallel(
@@ -453,6 +483,7 @@ export async function fetchSnapshot(
     nightly,
     releasePull: pulls.some((pull) => pull.branch === 'release/main'),
     release,
+    branches: refs.map((found) => found.ref.replace('refs/heads/', '')),
     gates,
   };
 }

@@ -571,6 +571,90 @@ describe('the Renovate pull requests', () => {
   });
 });
 
+describe('round 4: follow-up and a stale „in progress“', () => {
+  it('puts a follow-up on the last stage without „Geklärt“, behind prio:niedrig by the date', () => {
+    const data = snapshot({
+      issues: [
+        issue(701, ['follow-up'], { createdAt: '2026-11-02T00:00:00Z' }),
+        issue(702, ['prio:niedrig', 'ready'], {
+          geklaert: '2026-11-20T00:00:00Z',
+        }),
+        ready(703, '22'),
+      ],
+    });
+    const entries = buildQueue(data).buildable;
+    expect(
+      entries.map((entry) => [entry.number, entry.stage, entry.reason]),
+    ).toEqual([
+      [703, 3, 'ready, Geklärt'],
+      [701, 4, 'follow-up'],
+      [702, 4, 'prio:niedrig'],
+    ]);
+    expect(buildQueue(data).blocked).toEqual([]);
+  });
+
+  it('lets prio:hoch win over a follow-up, and does not ask to clarify a follow-up', () => {
+    const data = snapshot({
+      issues: [
+        issue(711, ['follow-up', 'prio:hoch'], {
+          geklaert: '2026-11-20T00:00:00Z',
+        }),
+        issue(712, ['follow-up', 'ready']),
+      ],
+    });
+    const queue = buildQueue(data);
+    expect(queue.buildable.map((entry) => [entry.number, entry.stage])).toEqual(
+      [
+        [711, 2],
+        [712, 4],
+      ],
+    );
+    expect(queue.toClarify).toEqual([]);
+  });
+
+  const working = (number: number, since: string | null, extra = {}) =>
+    issue(number, ['in progress'], { progressSince: since, ...extra });
+
+  it('lists an in progress label of three days or more without a branch or a pull request as stale, and does not count it as a builder', () => {
+    const data = snapshot({
+      issues: [
+        working(721, '2026-11-30T12:00:00Z'),
+        working(722, '2026-12-01T12:00:00Z'),
+        working(723, '2026-11-20T12:00:00Z'),
+        working(724, '2026-11-20T12:00:00Z'),
+        working(725, '2026-11-20T12:00:00Z'),
+        working(726, null),
+      ],
+      pulls: [pull(9, { closes: [723] })],
+      branches: ['claude/something-724'],
+    });
+    const queue = buildQueue(data);
+    expect(queue.stale.progress).toEqual([
+      { number: 721, days: 3 },
+      { number: 725, days: 13 },
+    ]);
+    expect(queue.builders).toEqual({ active: 4, limit: 2, free: 0 });
+  });
+
+  it('names the stale label in the Markdown, and the issue stays not buildable', () => {
+    const data = snapshot({
+      issues: [
+        working(731, '2026-11-01T00:00:00Z', {
+          labels: ['in progress', 'ready'],
+          geklaert: '2026-11-01T00:00:00Z',
+        }),
+      ],
+    });
+    const queue = buildQueue(data);
+    expect(renderMarkdown(queue)).toContain(
+      '- #731: `in progress` for 32 days, no branch and no pull request',
+    );
+    expect(queue.blocked.map((item) => item.reasons)).toEqual([
+      ['in progress'],
+    ]);
+  });
+});
+
 describe('the open owner questions and the stale items', () => {
   it('lists every frage-owner issue with the start of its last question', () => {
     const data = snapshot({
@@ -741,6 +825,8 @@ describe('the data from GitHub', () => {
         { name: '26.11.31' },
       ],
       [`${base}/tags?per_page=100&page=2`]: [],
+      [`${base}/git/matching-refs/heads/claude?per_page=100&page=1`]: [],
+      [`${base}/git/matching-refs/heads/claude?per_page=100&page=2`]: [],
       [`${base}/contents/okf/log?ref=main`]: [
         { name: '2026-11-30-retro-26-11-31.md' },
         { name: '2026-11-30-something.md' },

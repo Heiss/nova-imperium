@@ -23,6 +23,8 @@ export interface Issue {
   body: string;
   /** The texts of the „Geklärt“ comments, and no other comment. */
   decisions: readonly string[];
+  /** When the label `in progress` was put on (the last event), or null. */
+  progressSince: string | null;
 }
 
 export interface Pull {
@@ -79,6 +81,8 @@ export interface Snapshot {
     /** The file names under okf/log that hold „-retro-“. */
     retroFiles: readonly string[];
   };
+  /** The names of the branches `claude/…` on the remote. */
+  branches: readonly string[];
   /** The ratchet and budget files of the checkout, for the context packs. */
   gates: readonly GateFile[];
 }
@@ -198,6 +202,8 @@ export interface Queue {
   stale: {
     issues: { number: number; days: number }[];
     pulls: { number: number; closes: number[] }[];
+    /** `in progress` for days without a branch or a pull request. */
+    progress: { number: number; days: number }[];
   };
   nightly: Nightly[];
   idle: string[];
@@ -323,6 +329,8 @@ export function stageOf(issue: Issue): { stage: Stage; reason: string } | null {
   if (hasLabel(issue, 'bug') && hasLabel(issue, 'domain:security'))
     return { stage: 1, reason: 'security bug' };
   if (hasLabel(issue, 'prio:hoch')) return { stage: 2, reason: 'prio:hoch' };
+  // A follow-up goes on the last stage, without „Geklärt“ (owner, 2026-12-03, round 4).
+  if (hasLabel(issue, 'follow-up')) return { stage: 4, reason: 'follow-up' };
   if (hasLabel(issue, 'prio:niedrig'))
     return { stage: 4, reason: 'prio:niedrig' };
   if (hasLabel(issue, 'ready')) return { stage: 3, reason: 'ready, Geklärt' };

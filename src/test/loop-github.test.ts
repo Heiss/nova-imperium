@@ -56,6 +56,10 @@ function fake(
     },
     [`${base}/tags?per_page=100&page=1`]: [],
     [`${base}/contents/okf/log?ref=main`]: [],
+    [`${base}/git/matching-refs/heads/claude?per_page=100&page=1`]: [
+      { ref: 'refs/heads/claude/work-on-it-105' },
+    ],
+    [`${base}/git/matching-refs/heads/claude?per_page=100&page=2`]: [],
     ...Object.fromEntries(
       ['ci.yml', 'mutation.yml', 'migrations-nightly.yml'].map((workflow) => [
         `${base}/actions/workflows/${workflow}/runs?branch=main&event=schedule&per_page=1`,
@@ -142,6 +146,55 @@ describe('the issues: decisions, parent and children', () => {
     expect(quiet.calls.some((call) => call.includes('/issues/20/'))).toBe(
       false,
     );
+  });
+});
+
+describe('round 4: in progress since, and the branches', () => {
+  const { github, calls } = fake(
+    {
+      [`${base}/issues/30/events?per_page=100&page=1`]: [
+        {
+          event: 'labeled',
+          created_at: '2026-11-20T00:00:00Z',
+          label: { name: 'in progress' },
+        },
+        {
+          event: 'unlabeled',
+          created_at: '2026-11-21T00:00:00Z',
+          label: { name: 'in progress' },
+        },
+        {
+          event: 'labeled',
+          created_at: '2026-11-22T00:00:00Z',
+          label: { name: 'ready' },
+        },
+        {
+          event: 'labeled',
+          created_at: '2026-11-25T00:00:00Z',
+          label: { name: 'in progress' },
+        },
+      ],
+      [`${base}/issues/30/events?per_page=100&page=2`]: [],
+      [`${base}/issues/31/dependencies/blocked_by`]: [],
+    },
+    [issueRow(30, ['in progress']), issueRow(31, ['ready'])],
+    [],
+  );
+
+  it('takes the time of the last time the label was put on, and asks for no events of an issue without it', async () => {
+    const data = await fetchSnapshot(github, repo, MOMENT);
+    expect(data.issues.map((item) => item.progressSince)).toEqual([
+      '2026-11-25T00:00:00Z',
+      null,
+    ]);
+    expect(calls.some((call) => call.includes('/issues/31/events'))).toBe(
+      false,
+    );
+  });
+
+  it('reads the branches of the loop without the prefix of the ref', async () => {
+    const data = await fetchSnapshot(github, repo, MOMENT);
+    expect(data.branches).toEqual(['claude/work-on-it-105']);
   });
 });
 

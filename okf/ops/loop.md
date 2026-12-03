@@ -45,7 +45,9 @@ tasks).
     `domain:security` (security findings first, owner 2026-12-01); these start
     without „Geklärt“ [V];
   * stage 2 `prio:hoch`; stage 3 `ready` with „Geklärt“, the oldest „Geklärt“
-    first; stage 4 `prio:niedrig`, then the ordinary Renovate updates in one
+    first; stage 4 `prio:niedrig` and `follow-up` (an issue with that label
+    goes on the last stage without „Geklärt“, owner, 2026-12-03, round 4;
+    `prio:hoch` wins over it), then the ordinary Renovate updates in one
     package; within a stage by the date, and the issue number is the last
     tie-break;
   * **existing own pull requests first** (owner, second round): the own
@@ -86,8 +88,12 @@ tasks).
     then the lowest number); the pull request queue with the limits of four
     own pull requests and two builders; Renovate with its action; open owner
     questions; stale items (`ready` for three days after „Geklärt“ without a
-    pull request, a pull request whose issues are closed); the idle work in
-    its order.
+    pull request, a pull request whose issues are closed, and, from round 4,
+    an `in progress` label of three days or more, by the time of its last
+    „labeled“ event, without a pull request that names the issue and without
+    a branch `claude/…-<n>`: it is not counted as a builder and the issue
+    stays not buildable until the label is removed); the idle work in its
+    order.
   Not implemented, and therefore dropped from the prompt: „a small bug or
   cleanup issue may go before the next feature“ (stage and date decide; if it
   is wanted, it is a change of the script with a test).

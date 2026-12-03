@@ -21,6 +21,7 @@ export function issue(
     children: [],
     body: '',
     decisions: [],
+    progressSince: null,
     ...extra,
   };
 }
@@ -66,6 +67,7 @@ export function snapshot(extra: Partial<Snapshot> = {}): Snapshot {
     nightly: [],
     releasePull: false,
     release: { version: null, tags: [], retroFiles: [] },
+    branches: [],
     gates: [],
     ...extra,
   };
