@@ -23,8 +23,11 @@ decides. Its answer holds:
   else), `build` (implement the packages), `idle` (nothing may be built: the
   idle work below), `release` (no issue is ready or taken: the release
   section below);
-- at most three **packages**, each one pull request: an existing own pull
-  request (finish it) or a new one with its proposed branch, the issues it
+- at most three **packages**, each one pull request: the packages of stage 1
+  first (`blocks-ci`, a security bug, a red nightly run, a red security
+  update), also with four own pull requests open, which they may exceed
+  (#710); then an existing own pull request (finish it) or a new one with its
+  proposed branch, the issues it
   closes, its stage, why its issues are together, and the path of its
   **context pack** (`.loop/context/<package>.md`). You decide how a package
   is split among the subagents and give each one the pack, not the issue

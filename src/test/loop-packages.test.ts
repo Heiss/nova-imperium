@@ -140,9 +140,9 @@ describe('existing own pull requests come first, at most four own', () => {
     }
   });
 
-  it('proposes no new package with four own pull requests open, not even for blocks-ci', () => {
+  it('proposes no new package of a later stage with four own pull requests open, only the finishing of the existing ones', () => {
     const data = snapshot({
-      issues: [issue(90, ['blocks-ci']), ready(91, '10', ['domain:ui'])],
+      issues: [ready(91, '10', ['domain:ui'])],
       pulls: [1, 2, 3, 4].map((number) => pull(number, { draft: true })),
     });
     expect(buildQueue(data).pulls.owned).toBe(4);
@@ -522,5 +522,70 @@ describe('the terse list for the loop', () => {
   it('names the topics of idle work only while the phase is idle', () => {
     const idle = snapshot({ issues: [ready(1, '10', ['frage-owner'])] });
     expect(terseOf(buildQueue(idle)).idle.length).toBeGreaterThan(5);
+  });
+});
+
+describe('stage 1 comes first, also at the limit of own pull requests (#710)', () => {
+  const four = [1, 2, 3, 4].map((number) =>
+    pull(number, { draft: true, createdAt: `2026-12-0${number}T00:00:00Z` }),
+  );
+  const names = (data: ReturnType<typeof snapshot>): string[] =>
+    packagesOf(data).map((item) => item.name);
+
+  it('proposes a blocks-ci package before the own pull requests with four open, and no package of a later stage after it', () => {
+    const data = snapshot({
+      issues: [issue(90, ['blocks-ci']), ready(91, '10', ['domain:ui'])],
+      pulls: four,
+    });
+    expect(names(data)).toEqual(['issue-90', 'pr-1', 'pr-2']);
+    expect(packagesOf(data)[0]).toMatchObject({
+      kind: 'new',
+      stage: 1,
+      reason: 'blocks-ci',
+    });
+  });
+
+  it('does the same for a security bug and for a red nightly run', () => {
+    const security = snapshot({
+      issues: [issue(92, ['bug', 'domain:security'])],
+      pulls: four,
+    });
+    expect(names(security)).toEqual(['issue-92', 'pr-1', 'pr-2']);
+    const nightly = snapshot({
+      nightly: [
+        { workflow: 'ci.yml', conclusion: 'failure', url: 'https://x/1' },
+      ],
+      pulls: four,
+    });
+    expect(names(nightly)).toEqual(['nightly-ci-yml', 'pr-1', 'pr-2']);
+  });
+
+  it('puts a stage-1 package before the own pull requests also below the limit, and keeps the limit of three packages', () => {
+    const data = snapshot({
+      issues: [issue(90, ['blocks-ci']), ready(91, '10', ['domain:ui'])],
+      pulls: [pull(1, { draft: true }), pull(2, { draft: true })],
+    });
+    expect(names(data)).toEqual(['issue-90', 'pr-1', 'pr-2']);
+    expect(PACKAGE_LIMIT).toBe(3);
+  });
+
+  it('proposes a package of a later stage with three open, after the stage-1 package and the pull requests that need work', () => {
+    const data = snapshot({
+      issues: [issue(90, ['blocks-ci']), ready(91, '10', ['domain:ui'])],
+      pulls: [pull(1, { draft: true })],
+    });
+    expect(names(data)).toEqual(['issue-90', 'pr-1', 'issue-91']);
+  });
+
+  it('counts a package of stage 1 in the room: with three open it is the last new one', () => {
+    const data = snapshot({
+      issues: [
+        issue(90, ['blocks-ci']),
+        ready(91, '10', ['domain:ui']),
+        ready(92, '11', ['domain:social']),
+      ],
+      pulls: [1, 2, 3].map((number) => pull(number, { ciGate: 'pending' })),
+    });
+    expect(names(data)).toEqual(['issue-90']);
   });
 });
