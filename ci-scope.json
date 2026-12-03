@@ -12,6 +12,8 @@
     "src/client/logic/reload-keep.test.ts",
     "src/client/maintenance.test.ts",
     "src/client/mark-colours.test.ts",
+    "src/client/offline.test.ts",
+    "src/client/push-worker.test.ts",
     "src/client/sync.test.ts",
     "src/client/views/keyed-lists.test.ts",
     "src/client/views/list-fields.test.ts",
@@ -173,6 +175,7 @@
   ],
   "stryker": {
     "excluded": [
+      "src/client/push-worker.test.ts",
       "src/server/http/action-keys.answers.test.ts",
       "src/test/core-single-use.test.ts",
       "src/test/fleet-due-writes.test.ts",

@@ -93,7 +93,10 @@ describe('the built folder', () => {
     );
     for (const name of ['a-b.woff2', 'c.woff2', 'OFL-A.txt'])
       writeFileSync(path.join(folder, 'fonts', name), name);
-    writeFileSync(path.join(folder, 'push-worker.js'), 'worker');
+    writeFileSync(
+      path.join(folder, 'push-worker.js'),
+      readFileSync('src/client/static/push-worker.js', 'utf8'),
+    );
     return folder;
   }
 
@@ -115,9 +118,33 @@ describe('the built folder', () => {
     expect(existsSync(path.join(folder, 'fonts', 'c.woff2'))).toBe(false);
     // What no id names stays: a licence text, the worker of Web Push.
     expect(existsSync(path.join(folder, 'fonts', 'OFL-A.txt'))).toBe(true);
-    expect(readFileSync(path.join(folder, 'push-worker.js'), 'utf8')).toBe(
-      'worker',
+    expect(existsSync(path.join(folder, 'push-worker.js'))).toBe(true);
+  });
+
+  it('puts the build id and the files of the shell into the worker, whose name stays', () => {
+    const folder = built();
+    nameBuilt(folder, BUILD_ID, 'app.0123456789abcdef.js');
+    const worker = readFileSync(path.join(folder, 'push-worker.js'), 'utf8');
+    const id = '0123456789abcdef';
+    expect(worker).toContain(`const build = '${BUILD_ID}';`);
+    expect(worker).toContain(
+      `const shell = '/ /app.${id}.js /style.${id}.css /fonts/a-b.${id}.woff2 /fonts/c.${id}.woff2'.split(' ');`,
     );
+    expect(worker).not.toContain('nova-build-0000000000000000');
+  });
+
+  it('fails the build when the worker lacks the line of its build id or of its shell', () => {
+    for (const line of [
+      "const build = 'nova-build-0000000000000000';",
+      "const shell = '/'.split(' ');",
+    ]) {
+      const folder = built();
+      const file = path.join(folder, 'push-worker.js');
+      writeFileSync(file, readFileSync(file, 'utf8').replace(line, ''));
+      expect(() =>
+        nameBuilt(folder, BUILD_ID, 'app.0123456789abcdef.js'),
+      ).toThrow(/push-worker\.js/);
+    }
   });
 
   it('does nothing to a folder without a page or a style', () => {

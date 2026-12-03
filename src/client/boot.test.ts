@@ -9,10 +9,16 @@ vi.mock('./render.ts', () => ({ render: vi.fn() }));
 vi.mock('./toast.ts', () => ({ toast: vi.fn() }));
 vi.mock('./news.ts', () => ({ forgetNews: vi.fn() }));
 vi.mock('./sync.ts', () => ({ apply: vi.fn(), refresh: vi.fn() }));
+vi.mock('./offline.ts', () => ({
+  hasNoAnswer: (error: unknown) => error instanceof TypeError,
+  showOffline: vi.fn(),
+}));
 import { api } from './api.ts';
-import { watchLinks } from './boot.ts';
+import { boot, watchLinks } from './boot.ts';
 import { login } from './logic/login.ts';
 import { client } from './logic/state.svelte.ts';
+import { showOffline } from './offline.ts';
+import { session } from './session.ts';
 import { apply } from './sync.ts';
 import { toast } from './toast.ts';
 
@@ -154,5 +160,47 @@ describe('the link of a sign-in mail in a tab with a reset screen', () => {
     expect(client.ui.auth).toBe('reset');
     expect(apply).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith(refused.message, refused);
+  });
+});
+
+describe('the start of a page without a connection (#482 D4)', () => {
+  /** The calls of the start: the policy answers, the state is what the test gives. */
+  function answering(state: () => Promise<Record<string, unknown>>): void {
+    vi.mocked(api).mockImplementation(((address: string) =>
+      address === '/api/state'
+        ? state()
+        : Promise.resolve({ pending: false })) as unknown as typeof api);
+  }
+
+  beforeEach(() => {
+    location.hash = '';
+    session.booting = true;
+    vi.mocked(showOffline).mockReset();
+  });
+
+  it('shows the notice and no login when the state has no answer at all', async () => {
+    answering(() => Promise.reject(new TypeError('Failed to fetch')));
+    await boot();
+    expect(showOffline).toHaveBeenCalledTimes(1);
+    expect(client.ui.auth).toBeNull();
+    expect(api).not.toHaveBeenCalledWith('/api/login/pending');
+    expect(session.booting).toBe(false);
+  });
+
+  it('shows the login when the server refuses the state, as before', async () => {
+    answering(() => Promise.reject(new Error('Bitte einloggen.')));
+    await boot();
+    expect(showOffline).not.toHaveBeenCalled();
+    expect(client.ui.auth).toBe('login');
+  });
+
+  it('takes a state that cannot be shown for no session, not for no connection', async () => {
+    answering(() => Promise.resolve({ ['me']: null }));
+    vi.mocked(apply).mockImplementation(() => {
+      throw new TypeError('Cannot read properties of null');
+    });
+    await boot();
+    expect(showOffline).not.toHaveBeenCalled();
+    expect(client.ui.auth).toBe('login');
   });
 });

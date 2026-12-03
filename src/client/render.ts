@@ -33,6 +33,7 @@ import { forgetDrafts } from './logic/pm-compose.ts';
 import { chatWindowPage } from './logic/chat-window.ts';
 import { showChatWindow } from './views/chat-window.ts';
 import { seeNews } from './news-seen.ts';
+import { isOffline } from './offline.ts';
 import { urlOf } from './view-address.ts';
 import { runAfterRender } from './features/assemble.ts';
 import { CLIENT_FEATURES } from './features/index.gen.ts';
@@ -63,7 +64,7 @@ function renderLoggedOut(view: HTMLElement): void {
   clearFrame();
   view.replaceChildren();
   if (ui.auth) mounted = { view: 'auth', ...mountAuth(view, ui) };
-  else view.innerHTML = '<div class="notice">Lade …</div>';
+  else if (!isOffline()) view.innerHTML = '<div class="notice">Lade …</div>';
 }
 
 /** Unmounts the Svelte view (the lists, the resources). */

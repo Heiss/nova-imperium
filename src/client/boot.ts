@@ -6,6 +6,7 @@ import { homeSystem, login } from './logic/login.ts';
 import { client } from './logic/state.svelte.ts';
 import type { GameState } from './logic/types.ts';
 import { forgetNews } from './news.ts';
+import { hasNoAnswer, showOffline } from './offline.ts';
 import { render } from './render.ts';
 import { session } from './session.ts';
 import { apply, refresh } from './sync.ts';
@@ -106,6 +107,39 @@ async function loadPasswordPolicy(): Promise<void> {
     ui.passwordMinLength = minimum;
 }
 
+/** The state, asked for at once: what came is kept for the start to read. */
+function askForState(): Promise<{ state: GameState } | { error: unknown }> {
+  return api('/api/state').then(
+    (j) => ({ state: j as unknown as GameState }),
+    (error: unknown) => ({ error }),
+  );
+}
+
+/**
+ * Takes the state of a session that is there; shows the notice of a page
+ * without a connection when the server did not answer (#482 D4: no answer is
+ * no session that is gone, the login would be wrong); or shows what a visitor
+ * starts with: the invitation, the pending sign-in or the login.
+ */
+async function showStart(
+  found: { state: GameState } | { error: unknown },
+): Promise<void> {
+  if ('error' in found && hasNoAnswer(found.error)) return showOffline();
+  const invite = inviteToken();
+  try {
+    if ('state' in found) {
+      apply(found.state);
+      homeSystem(ui, client.game);
+      return;
+    }
+  } catch {
+    // A state that cannot be shown is no session: the login, as before.
+  }
+  if (invite) await openInvite(invite);
+  else ui.auth = await pendingSignIn();
+  ui.auth ??= 'login';
+}
+
 export async function boot(): Promise<void> {
   const policy = loadPasswordPolicy();
   if (openReset()) {
@@ -120,15 +154,7 @@ export async function boot(): Promise<void> {
     render(true);
     return;
   }
-  const invite = inviteToken();
-  try {
-    apply((await api('/api/state')) as unknown as GameState);
-    homeSystem(ui, client.game);
-  } catch {
-    if (invite) await openInvite(invite);
-    else ui.auth = await pendingSignIn();
-    ui.auth ??= 'login';
-  }
+  await showStart(await askForState());
   session.booting = false;
   render(true);
 }

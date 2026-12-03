@@ -15,6 +15,10 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${E2E_PORT}`,
     trace: 'off',
+    // No service worker (#482 D4): the worker answers the page, so a route of
+    // a test would miss the requests, and a worker of an earlier test would
+    // answer the next one. The specs that test the worker allow it.
+    serviceWorkers: 'block',
     launchOptions: process.env.PW_CHROMIUM_PATH
       ? { executablePath: process.env.PW_CHROMIUM_PATH }
       : {},

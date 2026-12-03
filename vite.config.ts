@@ -91,10 +91,41 @@ function nameStyleAndFonts(
   rmSync(`${folder}/style.css`);
 }
 
+/** The two lines of the worker that a build fills (src/client/static/push-worker.js). */
+const WORKER = 'push-worker.js';
+const WORKER_BUILD = "const build = 'nova-build-0000000000000000';";
+const WORKER_SHELL = "const shell = '/'.split(' ');";
+
+/**
+ * Puts the build id (the name of the cache) and the files of the shell (the
+ * page, the script, the style and the fonts of this build; #482 D4) into the
+ * worker. A worker that lacks one of its two lines fails the build: it would
+ * keep nothing, or the files of no build.
+ */
+export function nameWorker(
+  folder: string,
+  id: string,
+  shell: readonly string[],
+): void {
+  const file = `${folder}/${WORKER}`;
+  if (!existsSync(file)) return;
+  const code = readFileSync(file, 'utf8');
+  if (!code.includes(WORKER_BUILD) || !code.includes(WORKER_SHELL))
+    throw new Error(
+      `${WORKER}: the lines of the build id and of the shell are gone`,
+    );
+  writeFileSync(
+    file,
+    code
+      .replace(WORKER_BUILD, `const build = '${id}';`)
+      .replace(WORKER_SHELL, `const shell = '${shell.join(' ')}'.split(' ');`),
+  );
+}
+
 /**
  * Gives the style and the fonts of the built folder the id in their names, in
  * the style that names the fonts, and in the page that names the style and the
- * entry. `entry` is the new name of `app.js`.
+ * entry, and puts the build into the worker. `entry` is the new name of `app.js`.
  */
 export function nameBuilt(folder: string, id: string, entry: string): void {
   const rename = new Map(
@@ -109,6 +140,11 @@ export function nameBuilt(folder: string, id: string, entry: string): void {
     page,
     style ? html.replaceAll('/style.css', `/${style}`) : html,
   );
+  nameWorker(folder, id, [
+    '/',
+    `/${entry}`,
+    ...[...rename.values()].map((name) => `/${name}`),
+  ]);
 }
 
 /**
