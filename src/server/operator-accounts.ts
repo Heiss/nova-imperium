@@ -233,12 +233,14 @@ function exportCommand(
  * NOVA_DATA_KEY_FILE). The private key is never printed, and no text of a
  * failure is passed on: it could hold key material.
  */
-function pushKey(ctx: Ctx, o: Output): number {
+function pushKey(context: Ctx, output: Output): number {
   try {
-    audited(ctx, entry('pushKey'), () => o.out(vapidKeys(ctx).publicKey));
+    audited(context, entry('pushKey'), () =>
+      output.out(vapidKeys(context).publicKey),
+    );
     return 0;
   } catch {
-    o.err(
+    output.err(
       'The push key cannot be opened: the key file (NOVA_DATA_KEY_FILE) is wrong or new.',
     );
     return 1;

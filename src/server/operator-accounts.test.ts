@@ -411,59 +411,68 @@ describe('`nova errors export` and `nova audit export`', () => {
 // the server for (web push needs an HTTPS address). `nova push key` prints the
 // PUBLIC key by the code of the server (vapidKeys), never the private one.
 describe('`nova push key`', () => {
-  const stored = (s: ReturnType<typeof setup>) =>
-    s.ctx.db
+  const stored = (session: ReturnType<typeof setup>) =>
+    session.ctx.db
       .prepare(
         'SELECT public_key AS publicKey, private_key AS privateKey FROM push_keys WHERE id = 1',
       )
       .get() as { publicKey: string; privateKey: string } | undefined;
 
   it('prints the public key, makes it as the server would when there is none, and prints the same one again', async () => {
-    const s = setup();
-    expect(stored(s)).toBeUndefined();
-    expect(await s.exec('push', 'key')).toBe(0);
-    const key = vapidKeys(s.ctx).publicKey;
-    expect(s.out).toEqual([key]);
-    expect(stored(s)?.publicKey).toBe(key);
-    s.out.length = 0;
-    expect(await s.exec('push', 'key')).toBe(0);
-    expect(s.out).toEqual([key]);
-    expect(s.err).toEqual([]);
+    const session = setup();
+    expect(stored(session)).toBeUndefined();
+    expect(await session.exec('push', 'key')).toBe(0);
+    const publicKey = vapidKeys(session.ctx).publicKey;
+    expect(session.out).toEqual([publicKey]);
+    expect(stored(session)?.publicKey).toBe(publicKey);
+    session.out.length = 0;
+    expect(await session.exec('push', 'key')).toBe(0);
+    expect(session.out).toEqual([publicKey]);
+    expect(session.err).toEqual([]);
   });
 
   it('never prints, stores in plain text or audits the private key', async () => {
-    const s = setup();
-    await s.exec('push', 'key');
-    const privateKey = vapidKeys(s.ctx).privateKey;
+    const session = setup();
+    await session.exec('push', 'key');
+    const privateKey = vapidKeys(session.ctx).privateKey;
     expect(privateKey.length).toBeGreaterThan(20);
-    expect(stored(s)?.privateKey).not.toContain(privateKey);
-    expect(s.ctx.vault.isSealed(stored(s)!.privateKey)).toBe(true);
-    const everything = JSON.stringify([s.out, s.err, s.audit(), stored(s)]);
+    expect(stored(session)?.privateKey).not.toContain(privateKey);
+    expect(session.ctx.vault.isSealed(stored(session)!.privateKey)).toBe(true);
+    const everything = JSON.stringify([
+      session.out,
+      session.err,
+      session.audit(),
+      stored(session),
+    ]);
     expect(everything).not.toContain(privateKey);
   });
 
   it('audits itself as an action of the operator', async () => {
-    const s = setup();
-    await s.exec('push', 'key');
+    const session = setup();
+    await session.exec('push', 'key');
     expect(
-      s.audit().map((e) => [e.category, e.action, e.outcome, e.detail]),
+      session
+        .audit()
+        .map((item) => [item.category, item.action, item.outcome, item.detail]),
     ).toEqual([['admin.write', 'pushKey', 'ok', { source: 'operator' }]]);
   });
 
   it('refuses a key it cannot open with a message about the key file, and prints no key material', async () => {
-    const s = setup();
-    await s.exec('push', 'key');
-    const privateKey = vapidKeys(s.ctx).privateKey;
+    const session = setup();
+    await session.exec('push', 'key');
+    const privateKey = vapidKeys(session.ctx).privateKey;
     // The private key was sealed with another key: the file of the key is wrong or new.
     const other = createVault(Buffer.alloc(32, 9));
-    s.ctx.db
+    session.ctx.db
       .prepare('UPDATE push_keys SET private_key = ? WHERE id = 1')
       .run(other.seal(privateKey, VAPID_PLACE));
-    s.out.length = 0;
-    expect(await s.exec('push', 'key')).toBe(1);
-    expect(s.out).toEqual([]);
-    expect(s.err).toHaveLength(1);
-    expect(s.err[0]).toContain('NOVA_DATA_KEY_FILE');
-    expect(JSON.stringify([s.out, s.err, s.audit()])).not.toContain(privateKey);
+    session.out.length = 0;
+    expect(await session.exec('push', 'key')).toBe(1);
+    expect(session.out).toEqual([]);
+    expect(session.err).toHaveLength(1);
+    expect(session.err[0]).toContain('NOVA_DATA_KEY_FILE');
+    expect(
+      JSON.stringify([session.out, session.err, session.audit()]),
+    ).not.toContain(privateKey);
   });
 });
