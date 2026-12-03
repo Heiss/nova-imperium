@@ -5,7 +5,9 @@
   // Shown only while the player has an app.
   import { panels, resetTotp } from '../logic/admin-panels.svelte.ts';
 
-  const record = $derived(panels.tab === 'players' ? panels.record : null);
+  const record = $derived(
+    panels.activeTab === 'players' ? panels.record : null,
+  );
 </script>
 
 {#if record?.detail.totp}

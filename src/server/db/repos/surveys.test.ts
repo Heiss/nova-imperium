@@ -51,7 +51,8 @@ describe('surveys repository', () => {
       id: string,
       type: 'survey' | 'info',
       survey: string,
-    ) => ctx.reports.add(uid, { id, time: 1, type, title: id, survey }, 50);
+    ) =>
+      ctx.reports.addReport(uid, { id, time: 1, type, title: id, survey }, 50);
     add('u_Anna', 'a1', 'survey', 'v1');
     add('u_Anna', 'a2', 'survey', 'v2');
     add('u_Anna', 'a3', 'info', 'v1');

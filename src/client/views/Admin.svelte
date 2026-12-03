@@ -39,7 +39,7 @@
   let { page }: { page: AdminPage | null } = $props();
   /** The panel the tab shows. */
   const shown = $derived(
-    diagnosticTab(panels.tab) ? 'diagnostics' : panels.tab,
+    diagnosticTab(panels.activeTab) ? 'diagnostics' : panels.activeTab,
   );
 </script>
 
@@ -109,9 +109,9 @@
         id="admin-tab-{tab.key}"
         type="button"
         role="tab"
-        aria-selected={panels.tab === tab.key}
+        aria-selected={panels.activeTab === tab.key}
         aria-controls="admin-panel-{tab.panel}"
-        tabindex={panels.tab === tab.key ? 0 : -1}
+        tabindex={panels.activeTab === tab.key ? 0 : -1}
         data-act="adminTab"
         data-tab={tab.key}>{tab.label}</button
       >
@@ -122,7 +122,7 @@
     id="admin-panel-diagnostics"
     role="tabpanel"
     aria-labelledby={shown === 'diagnostics'
-      ? `admin-tab-${panels.tab}`
+      ? `admin-tab-${panels.activeTab}`
       : undefined}
     hidden={shown !== 'diagnostics'}
   >

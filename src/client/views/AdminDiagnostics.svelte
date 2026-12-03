@@ -6,6 +6,10 @@
   // logic/admin-panels.svelte.ts, because the page is mounted anew on every
   // render. The ids and `data-admin`s are those the e2e tests and style.css
   // read.
+  import {
+    DELETE_ACCOUNT_OPTION,
+    NAME_TO_CONFIRM,
+  } from '../../core/account-deletion-texts.ts';
   import { lockedSubmit } from '../logic/act-lock.ts';
   import {
     eventsPage,
@@ -14,6 +18,7 @@
     statsPage,
   } from '../logic/admin-panels.ts';
   import {
+    deleteAccountOf,
     eventsPageTo,
     moderate,
     openAdminTab,
@@ -25,7 +30,7 @@
   import AdminTable from './AdminTable.svelte';
 
   let { players, moonCap }: { players: Players; moonCap: number } = $props();
-  const tab = $derived(panels.tab);
+  const tab = $derived(panels.activeTab);
   const events = $derived(panels.events && eventsPage(panels.events, players));
   const record = $derived(
     panels.record &&
@@ -51,9 +56,14 @@
     );
   }
 
+  // The chosen „Eingriff“: „Konto löschen“ asks for the name instead of a
+  // question (#541; owner, 2026-12-01: the fourth choice).
+  let action = $state('revokeSessions');
+
   function moderation(event: SubmitEvent): Promise<unknown> | undefined {
     const form = event.currentTarget as HTMLFormElement;
     const values = Object.fromEntries(new FormData(form));
+    if (values.action === 'delete') return deleteAccountOf(values);
     if (window.confirm('Diesen Eingriff ausführen?')) return moderate(values);
     return undefined;
   }
@@ -171,10 +181,12 @@
         <input type="hidden" name="player" value={record.id} />
         <label
           >Eingriff
-          <select name="action"
+          <select name="action" bind:value={action}
             ><option value="revokeSessions">Sitzungen beenden</option><option
               value="ban">Sperren</option
-            ><option value="unban">Freigeben</option></select
+            ><option value="unban">Freigeben</option><option value="delete"
+              >{DELETE_ACCOUNT_OPTION}</option
+            ></select
           ></label
         >
         <label
@@ -188,6 +200,17 @@
           /></label
         >
         <label>Grund <input name="reason" maxlength="200" required /></label>
+        {#if action === 'delete'}
+          <label
+            >{NAME_TO_CONFIRM}
+            <input
+              name="name"
+              maxlength="40"
+              autocomplete="off"
+              required
+            /></label
+          >
+        {/if}
         <button type="submit">Ausführen</button>
       </form>
     {/if}

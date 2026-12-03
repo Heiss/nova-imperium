@@ -1,5 +1,6 @@
 // The last hostile targets of a player (#292): the table `last_targets` of
 // migration 20261119T1830-last-targets, one row per player and target place.
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { Row } from './rows.ts';
@@ -73,3 +74,16 @@ export const repository = {
 export const roundReset = [
   { order: 60, clears: ['last_targets'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'last_targets',
+    handling: 'deleteWhere',
+    order: 50,
+    where: 'owner = @id',
+    holds: { owner: 'id' },
+    reason:
+      "the last targets of the account go by cascade; another player's remembered target of the account goes too [V]",
+  },
+] satisfies readonly AccountDeletion[];

@@ -1,3 +1,4 @@
+import type { AccountDeletion } from './db/account-deletion.ts';
 import type { PushTopic } from '../core/push.ts';
 import type { Planet } from '../core/types.ts';
 import type { Ctx } from './game/context.ts';
@@ -66,3 +67,16 @@ export function scheduleShipyard(ctx: Ctx, p: Planet): void {
 export const roundReset = [
   { order: 90, clears: ['push_jobs'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'push_jobs',
+    handling: 'deleteWhere',
+    order: 5,
+    where: `kind = 'messages' AND event_key IN (SELECT id FROM reports WHERE EXISTS
+  (SELECT 1 FROM json_each(CASE WHEN json_valid(body) THEN body END, '$.participants') WHERE value = @id))`,
+    reason:
+      'the pushes of the account go with its subscriptions; the push of a report that names it, before the report',
+  },
+] satisfies readonly AccountDeletion[];

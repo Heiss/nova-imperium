@@ -15,8 +15,11 @@ import type { Planet } from '../core/types.ts';
 import type { Config } from './config.ts';
 import { openDatabase, type Db } from './db/database.ts';
 import type { User } from './db/repos/players.ts';
+import type { Report } from './db/repos/reports.ts';
 import { Store } from './db/store.ts';
 import { createCtx, type Ctx } from './game/context.ts';
+import { ANNOUNCEMENT_TITLE } from './announcements.ts';
+import backfills from './db/migrations/578/migrations.ts';
 
 export interface TestCtx extends Ctx {
   clock: { t: number };
@@ -97,6 +100,115 @@ export const loose = <K extends ActionName>(input: object): Wire<K> =>
 const testDataKey = Buffer.alloc(32, 7);
 const testVault = createVault(testDataKey);
 
+/** A name as a whole word, its letters escaped. */
+const wholeWord = (name: string): RegExp =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}_])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`,
+    'u',
+  );
+
+/**
+ * Every report a test writes is checked (#578): a player other than its
+ * recipient whose name stands in the report must be among its
+ * `participants`, so the deletion of that account finds the report, and
+ * every participant is a player. A producer that forgets one, or names a
+ * wrong one, fails its own tests. A server message is the admin's free
+ * text: the deletion rewrites a name in it instead (announcements.ts, #590).
+ */
+function guardParticipants(store: Store): void {
+  const reports = store.repos.reports;
+  const append = reports.addReport.bind(reports);
+  reports.addReport = (userId, report, keep) => {
+    const { participants = [], ...rest } = report as typeof report & {
+      participants?: readonly string[];
+    };
+    const words =
+      report.title === ANNOUNCEMENT_TITLE ? '' : JSON.stringify(rest);
+    const players = store.repos.players.all();
+    const unknown = participants.filter(
+      (id) => !players.some((player) => player.id === id),
+    );
+    if (unknown.length)
+      throw new Error(
+        `The report „${report.title}“ to ${userId} has participants that are no players: ${unknown.join(', ')} (#578).`,
+      );
+    for (const player of players)
+      if (
+        player.id !== userId &&
+        !participants.includes(player.id) &&
+        wholeWord(player.name).test(words)
+      )
+        throw new Error(
+          `The report „${report.title}“ to ${userId} names ${player.name} (${player.id}) without them in participants (#578).`,
+        );
+    // The reports of the kind that were stored before #578 get their
+    // participants from the migration once: it must find every player this
+    // one names (a kind the migration misses leaves its old reports behind
+    // when an account is deleted).
+    if (
+      words &&
+      !NEW_REPORT_KINDS.some((token) => report.title.startsWith(token))
+    )
+      backfilled(store.db, userId, report, keep, append);
+    append(userId, report, keep);
+  };
+}
+
+/**
+ * The titles (their beginnings) of the kinds of report written only after
+ * the backfill of #578 was on main: no stored report of such a kind lacks its
+ * participants, so the backfill need not know it. A kind is added here by the
+ * author of the change that introduces it; the migration itself is not changed
+ * once it is on main (okf/architecture/patterns/15-repositories-and-round-reset.md).
+ */
+export const NEW_REPORT_KINDS: string[] = [];
+
+/**
+ * The report as it would have been stored before #578 (without
+ * `participants`) goes through the backfill of the migration of #578 inside
+ * a savepoint that is rolled back; every player it names must be among the
+ * participants the backfill gives it.
+ */
+function backfilled(
+  database: Db,
+  userId: string,
+  report: Report,
+  keep: number,
+  append: (uid: string, report: Report, keep: number) => void,
+): void {
+  const previous = { ...report } as Report & { participants?: unknown };
+  delete previous.participants;
+  database.exec('SAVEPOINT report_backfill');
+  let given: string[];
+  try {
+    append(userId, previous, keep);
+    for (const migration of backfills) database.exec(migration.sql);
+    const record = database
+      .prepare(
+        "SELECT json_extract(body, '$.participants') AS participants FROM reports WHERE user_id = ? AND id = ?",
+      )
+      .get(userId, report.id) as { participants: string | null } | undefined;
+    given = record?.participants
+      ? (JSON.parse(record.participants) as string[])
+      : [];
+  } finally {
+    database.exec('ROLLBACK TO report_backfill; RELEASE report_backfill');
+  }
+  const words = JSON.stringify(previous);
+  for (const player of database.prepare('SELECT id, name FROM users').all() as {
+    id: string;
+    name: string;
+  }[])
+    if (
+      player.id !== userId &&
+      !given.includes(player.id) &&
+      wholeWord(player.name).test(words)
+    )
+      throw new Error(
+        `The report „${report.title}“ to ${userId} names ${player.name} (${player.id}), and the backfill of migration ${backfills[0]!.id} would not record them as a participant: stored before #578 it stays after their deletion (#578). Extend the migration.`,
+      );
+}
+
 export function testCtx(start = 1_000_000, seed = 42, db?: Db): TestCtx {
   const clock = { t: start };
   let n = 0;
@@ -105,6 +217,7 @@ export function testCtx(start = 1_000_000, seed = 42, db?: Db): TestCtx {
   const statements = statementCache(db);
   if (own) statements.on();
   const store = new Store(db);
+  guardParticipants(store);
   return {
     ...createCtx(store, {
       now: () => clock.t,

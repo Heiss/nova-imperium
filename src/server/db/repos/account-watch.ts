@@ -3,6 +3,7 @@
 // connections. Addresses, sessions and devices are keyed hashes only
 // (src/server/game/account-device.ts); see migration 20261201T0300.
 import type { Db } from '../database.ts';
+import type { AccountDeletion } from '../account-deletion.ts';
 import type { RepositoryModule } from './contract.ts';
 import { GONE } from '../../../core/account-watch-texts.ts';
 import type { RoundReset } from '../round-reset.ts';
@@ -573,6 +574,32 @@ export const repository = {
   key: 'accountWatch',
   make: (database: Db): AccountWatch => new SqliteAccountWatch(database),
 } as const satisfies RepositoryModule;
+
+/** What the deletion of an account does to the tables of the account watch (#540, #578). */
+export const accountDeletion = [
+  {
+    table: 'access_marks',
+    handling: 'cascade',
+    reason: 'the marks of the sessions of the account',
+  },
+  {
+    table: 'account_contacts',
+    handling: 'cascade',
+    reason: 'the contacts of the account, as sender and as receiver',
+  },
+  {
+    table: 'shared_connections',
+    handling: 'cascade',
+    reason:
+      'the shared connections of the account; the asker is one of the two',
+  },
+  {
+    table: 'account_cases',
+    handling: 'keepUntilPurge',
+    reason:
+      'open cases are anonymised at once (forgetAccount: the id becomes deleted in members and contacts); a closed case keeps the id until its purge 30 days after closing (owner, 2026-12-02: open cases only)',
+  },
+] satisfies readonly AccountDeletion[];
 
 /** The account watch holds across rounds; its rows go by their age (#540). */
 export const roundReset = [

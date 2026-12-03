@@ -27,6 +27,7 @@ export function onArrive(ctx: Ctx, f: Fleet, { t }: Arrival): void {
       time: f.arr,
       type: 'info',
       title: `Verlegung erreicht ${coords(f.toC)}`,
+      participants: [],
       text: `Deine Flotte bleibt auf ${placeName(t)} ${coords(f.toC)} und liefert ${resLine(load)}, davon ${fmt(rest)} übriger Treibstoff.`,
     },
     { topic: 'fleet' },
