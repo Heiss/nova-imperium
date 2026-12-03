@@ -179,7 +179,8 @@ pull requests that each add a migration no longer renumber one of them:
   (`holdingWriteLock`, #681, owner, 2026-12-03, option A) for the copy
   (`VACUUM INTO`) and the row counts of the source only; the integrity check,
   the version and the row counts of the copy run after the lock is released.
-  Game writes wait during the lock (their busy timeout is 5000 ms). Measured
+  Game writes wait during the lock (their busy timeout is 5000 ms). `nova backup` prints the time the lock was held after every run (owner,
+  2026-12-03, #681). Measured
   on generated data: 17 ms on 1.4 MB, 266 ms on 67 MB, 1.1 s on 398 MB [V].
 * **[V]** The server runs the migrations in one `BEGIN IMMEDIATE`
   transaction (CodeRabbit on #238): the write lock comes before the record

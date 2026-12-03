@@ -172,6 +172,7 @@ function backup(
   const target = path.join(dir, `nova-${stamp(host.now())}.sqlite`);
   const busyMs = host.busyMs ?? 5000;
   let source: { version: number; counts: Record<string, number> };
+  const lockFrom = host.now();
   // No look at the file first: `VACUUM INTO` refuses an existing target itself,
   // and a check before it would leave a gap between the look and the write.
   try {
@@ -202,8 +203,12 @@ function backup(
     }
     throw e;
   }
+  const lockMs = host.now() - lockFrom;
   verifyCopy(target, source.version, source.counts);
   o.out(`Backup written: ${target}`);
+  // What the owner asked to see after every run (#681, 2026-12-03): the time
+  // game writes waited.
+  o.out(`Write lock held: ${lockMs} ms`);
   return 0;
 }
 

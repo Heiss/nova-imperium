@@ -46,6 +46,9 @@ interface Run {
   err: string[];
 }
 
+/** The readings of the clock the next run gets first; after them it stands still. */
+const ticks: number[] = [];
+
 async function run(args: string[], host: Partial<Host> = {}): Promise<Run> {
   const out: string[] = [];
   const err: string[] = [];
@@ -58,7 +61,7 @@ async function run(args: string[], host: Partial<Host> = {}): Promise<Run> {
       uid: () => 1000,
       fetch: async () => ({ ok: true }),
       readFile: () => '',
-      now: () => Date.UTC(2026, 11, 2, 3, 4, 5),
+      now: () => ticks.shift() ?? Date.UTC(2026, 11, 2, 3, 4, 5),
       ...host,
     },
   );
@@ -445,7 +448,10 @@ describe('commands on the database file', () => {
     const r = await run(['backup']);
     expect(r.code).toBe(0);
     const target = path.join(dir, 'backups', 'nova-20261202T030405.sqlite');
-    expect(r.out).toEqual([`Backup written: ${target}`]);
+    expect(r.out).toEqual([
+      `Backup written: ${target}`,
+      'Write lock held: 0 ms',
+    ]);
     const fd = openSync(target, 'r');
     try {
       expect(fstatSync(fd).mode & 0o777).toBe(0o600);
@@ -548,6 +554,15 @@ describe('commands on the database file', () => {
       }
       expect(during).toBeNull();
       server.close();
+    });
+
+    it('prints how long the write lock was held, measured on the clock of the host (owner, 2026-12-03)', async () => {
+      seed();
+      // The clock is read for the name of the file, then before and after the lock.
+      ticks.push(Date.UTC(2026, 11, 2, 3, 4, 5), 10_000, 10_234);
+      const result = await run(['backup']);
+      expect(result.code).toBe(0);
+      expect(result.out.at(-1)).toBe('Write lock held: 234 ms');
     });
 
     it('tells that the database is busy when the lock cannot be taken in time', async () => {
