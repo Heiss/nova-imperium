@@ -180,6 +180,8 @@ its issue.
 * **#657** [E] `nova push key` prints the public VAPID key for the smoke
   test.
 * **#663** [E] The app.js budget is not raised for the limits of #581.
+* **#710** [E] Stage 1 of the loop queue (blocks-ci, security, a red night
+  run) comes first even at the limit of own pull requests (follow-up of #697).
 
 # Not measured
 
