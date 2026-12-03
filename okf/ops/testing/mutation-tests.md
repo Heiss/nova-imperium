@@ -249,8 +249,9 @@ description: 'Stryker mutation tests, the score that blocks, static mutants, the
   reaches the tree another way (a root passed in, a path built from parts):
   only the dry run shows that one, and the gate then learns its way of
   reading (review of #680). `vitest.stryker.config.ts` and `ci-scope.json`
-  are mutation configuration (`MUTATION_CONFIG`): a pull request that only
-  moves a test between the lists runs the mutation jobs.
+  are mutation configuration (`MUTATION_CONFIG`). A pull request runs no
+  mutation job (owner, 2026-12-01, #627, `ci.yml`), so a test moved between
+  the lists shows its effect only in the nightly complete run.
   To classify a new one: `pnpm exec stryker run --dryRunOnly --disableBail
   --force` (about 11 minutes: every file instrumented, every failing test
   named; without `--disableBail` it stops at the first). A dry run of a shard
