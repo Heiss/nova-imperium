@@ -36,7 +36,23 @@ none: manual backups accumulate, the operator removes them (owner,
 2026-12-02, #657). The limit of three applies only to the copies before a
 migration.
 **[V]** After each run, `nova backup` names how many backups lie in
-`/data/backups` and how much space they take (#657).
+`/data/backups` and how much space they take (#657): two lines after the
+one of the copy, `backups: <n>` and `backup bytes: <sum>`, in the style of
+`nova stats`, counted over the files `nova-<date>T<time>.sqlite`; it prints
+them when it refuses a second backup of the same second too. The wording is a
+proposal.
+**[V]** The image smoke test checks the backups in the scratch image (#657):
+`docker/smoke.sh` runs `nova backup` (mode 0600, the copy opens read-only on
+the runner with `integrity_check` ok and the `user_version` of the database,
+the count and size lines, a refused second backup of the same second with exit
+code 1 and nothing written) and puts the backup in place of `nova.sqlite` of
+the stopped stack: the data of the time of the backup are back and a player
+made since is gone; `docker/upgrade.sh` checks, when the image migrates, that
+the backup of the old version opens read-only with `integrity_check` ok and the
+old `user_version`, and that of five automatic backups (four older ones put
+in the volume before) exactly the newest three stay. When the image brings no
+migration there is no automatic backup and the retention check says so
+(„skip“), it does not pass silently.
 
 **[E]** Fail closed (owner, 2026-11-11: „lieber startet es nicht“): the copy
 is checked before the migration runs (`verifyBackup`: `integrity_check`,

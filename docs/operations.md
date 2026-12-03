@@ -91,7 +91,7 @@ docker compose exec app nova whoami                       # the numeric user id 
 docker compose exec app nova config check                 # the effective settings, secrets only as set/unset
 docker compose exec app nova health                       # asks /healthz; exit code 0 = ok
 docker compose exec app nova health --cmdline             # the command line of process 1
-docker compose exec app nova backup                       # verified copy in /data/backups (0600)
+docker compose exec app nova backup                       # verified copy in /data/backups (0600), then the count and size of all backups
 docker compose exec app nova db check                     # integrity_check and foreign_key_check
 docker compose exec app nova migrations status            # applied and pending migrations
 docker compose exec app nova stats                        # players, planets, fleets, schema, size
