@@ -18,8 +18,11 @@ import type {
   WatchedAccount,
 } from '../../core/state/shared-connections.ts';
 import {
+  CASE_CLOSED,
   CONNECTION_AGREED,
+  CONNECTION_ENDED,
   CONNECTION_ERROR,
+  CONNECTION_REFUSED,
   connectionAsked,
   connectionConfirmed,
   GONE,
@@ -91,7 +94,7 @@ const answerSharedConnection: Handler<'answerSharedConnection'> = (
   if (data.accept !== true) {
     // The row stays as the lock on a new request for 24 hours.
     context.accountWatch.refuse(user.id, other.id, context.now());
-    return 'Gemeinsamen Anschluss abgelehnt.';
+    return CONNECTION_REFUSED;
   }
   context.accountWatch.stamp(user.id, other.id, 'agreed', context.now());
   return CONNECTION_AGREED;
@@ -105,7 +108,7 @@ const endSharedConnection: Handler<'endSharedConnection'> = (
 ) => {
   const other = check(context, 'end', user.id, byId(context, data.userId));
   context.accountWatch.finish(user.id, other.id);
-  return 'Gemeinsamer Anschluss beendet.';
+  return CONNECTION_ENDED;
 };
 
 /** The admin confirms the shared connection of <d.first> and <d.other>. */
@@ -139,7 +142,7 @@ const closeAccountCase: Handler<'closeAccountCase'> = (
   const id = int(data.id, 0, Number.MAX_SAFE_INTEGER);
   if (!context.accountWatch.close(id, context.now())) fail(NO_OPEN_CASE);
   if (event) event.detail = { case: id };
-  return 'Fall erledigt.';
+  return CASE_CLOSED;
 };
 
 /** The own shared connections, the other player by id. */

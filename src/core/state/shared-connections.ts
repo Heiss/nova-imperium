@@ -40,7 +40,7 @@ export interface AccountWatchView {
     agreed: number;
     confirmed: number | null;
   }[];
-  /** The proxy warning that stands; while it stands the watch pauses. */
+  /** The proxy warning that stands; it only warns, the watch goes on (owner, #540). */
   warning: { text: string; moment: number } | null;
 }
 

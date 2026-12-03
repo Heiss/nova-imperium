@@ -95,6 +95,31 @@ export const pairLine = (first: string, other: string, when: string): string =>
 /** The note of a pair the admin confirmed. */
 export const confirmedAt = (when: string): string => `· bestätigt ${when}`;
 
+/** What the server answers when a request for a shared connection was refused, and when one was ended ([V]). */
+export const CONNECTION_REFUSED = 'Gemeinsamen Anschluss abgelehnt.';
+export const CONNECTION_ENDED = 'Gemeinsamer Anschluss beendet.';
+
+/** What the server answers when the admin closed a case ([V]). */
+export const CASE_CLOSED = 'Fall erledigt.';
+
+/** The buttons and the label of the box in „Optionen“ and of the tab „Mehrfachkonten“ ([V]). */
+export const CLOSE_CASE_LABEL = 'Erledigt';
+export const REFUSE_LABEL = 'Ablehnen';
+export const END_LABEL = 'Beenden';
+export const NAME_LABEL = 'Spielername';
+export const ASK_LABEL = 'Melden';
+
+/** The members of a case, when it was first and last seen, and how often ([V]). */
+export const caseSummary = (
+  members: string,
+  first: string,
+  last: string,
+  times: number,
+): string => `${members} · erstmals ${first}, zuletzt ${last}, ${times}-mal`;
+
+/** The note of a case that was closed ([V]). */
+export const caseClosedAt = (when: string): string => `· erledigt ${when}`;
+
 /** The intro of the box „Gemeinsamer Internetanschluss“ in „Optionen“ [V]. */
 export const CONNECTION_INTRO =
   'Teilst du einen Internetanschluss mit anderen Spielern, melde das hier. Der andere Spieler bestätigt es, danach prüft die Spielleitung.';

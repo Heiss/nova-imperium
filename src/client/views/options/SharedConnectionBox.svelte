@@ -5,8 +5,12 @@
   // the box, the intro paragraph first, are proposed, not owner wording [V]
   // (review of #574).
   import {
+    ASK_LABEL,
     CONFIRM_LABEL,
     CONNECTION_INTRO,
+    END_LABEL,
+    NAME_LABEL,
+    REFUSE_LABEL,
   } from '../../../core/account-watch-texts.ts';
   import Box from '../Box.svelte';
   import type { BoxProps } from './contract.ts';
@@ -31,11 +35,11 @@
             <button
               data-act="answerSharedConnection"
               data-user-id={row.userId}
-              data-accept="0">Ablehnen</button
+              data-accept="0">{REFUSE_LABEL}</button
             >
           {:else}
             <button data-act="endSharedConnection" data-user-id={row.userId}
-              >Beenden</button
+              >{END_LABEL}</button
             >
           {/if}
         </li>
@@ -43,8 +47,8 @@
     </ul>
   {/if}
   <p>
-    <label for="shared_name">Spielername</label>
+    <label for="shared_name">{NAME_LABEL}</label>
     <input id="shared_name" maxlength="20" autocomplete="off" />
-    <button data-act="askSharedConnection">Melden</button>
+    <button data-act="askSharedConnection">{ASK_LABEL}</button>
   </p>
 </Box>

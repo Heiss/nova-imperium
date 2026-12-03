@@ -5,7 +5,10 @@
   // players agreed to. „Erledigt“ closes a case, „Bestätigen“ confirms a pair;
   // a suspension is lifted in the tab „Spieler“.
   import {
+    caseClosedAt,
+    caseSummary,
     CASES_HEADING,
+    CLOSE_CASE_LABEL,
     CONFIRM_LABEL,
     confirmedAt,
     CONNECTIONS_HEADING,
@@ -43,8 +46,12 @@
     {#each watch.cases as found (found.id)}
       <li data-case={found.id} class:dim={found.closed !== null}>
         <b>{KINDS[found.kind]}</b>:
-        {found.members.map((member) => member.name).join(', ')} · erstmals
-        {dt(found.first)}, zuletzt {dt(found.last)}, {found.times}-mal
+        {caseSummary(
+          found.members.map((member) => member.name).join(', '),
+          dt(found.first),
+          dt(found.last),
+          found.times,
+        )}
         {#if found.contacts.length}
           · {found.contacts
             .map((contact) =>
@@ -58,10 +65,10 @@
         {/if}
         {#if found.closed === null}
           <button data-act="closeAccountCase" data-id={String(found.id)}
-            >Erledigt</button
+            >{CLOSE_CASE_LABEL}</button
           >
         {:else}
-          · erledigt {dt(found.closed)}
+          {caseClosedAt(dt(found.closed))}
         {/if}
       </li>
     {/each}
