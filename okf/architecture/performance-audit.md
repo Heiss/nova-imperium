@@ -115,6 +115,8 @@ comment.
   `stateFor` 1,096 → 7 (the 7 are SQL outside the repositories, D7), the
   statements run unchanged (1,095), `stateFor` with a shown system 21–25 ms →
   9–10 ms (same machine), the arrivals test of #684 20 s → 14 s.
+  D4 (2026-12-03): the column `due` of the fleets, written by `save` from
+  `dueAt` and indexed (`fleets_due`); the idle due query 172 µs → 1.9 µs.
 * **#481** The registries first: password, vacation and audit as entries of
   each action, the consequences of a mission with the mission, a guard;
   then the SQL by area; `http/app.ts` split by route group; the pure battle

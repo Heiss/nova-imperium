@@ -30,5 +30,8 @@
   },
   "ciTime": {
     "prMinutes": 6
+  },
+  "sql": {
+    "texts": 77
   }
 }

@@ -92,6 +92,7 @@
     "src/test/e2e-short-text.test.ts",
     "src/test/feature-names.test.ts",
     "src/test/field-writes.test.ts",
+    "src/test/fleet-due-writes.test.ts",
     "src/test/focus-scroll.test.ts",
     "src/test/gen-chat-events.test.ts",
     "src/test/gen-features.test.ts",
@@ -155,6 +156,7 @@
       "renovate.json",
       ".github/workflows/security-automerge.yml"
     ],
+    "src/server/db/repos/sql-texts.test.ts": ["budgets.json"],
     "src/server/game/state-budget.test.ts": ["budgets.json"],
     "src/test/budgets.test.ts": ["budgets.json"],
     "src/test/ratchet.test.ts": [".github/workflows/ci.yml"],
@@ -172,6 +174,7 @@
     "excluded": [
       "src/server/http/action-keys.answers.test.ts",
       "src/test/core-single-use.test.ts",
+      "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts"
     ],
     "robust": [
