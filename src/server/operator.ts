@@ -153,6 +153,10 @@ function audit(
 const stamp = (ms: number): string =>
   new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15);
 
+/** Whether the error says that a file is not there (ENOENT). */
+const isMissing = (error: unknown): boolean =>
+  error instanceof Error && 'code' in error && error.code === 'ENOENT';
+
 /** The files `nova backup` wrote: `nova-<date>T<time>.sqlite`. */
 const BACKUP_FILE = /^nova-\d{8}T\d{6}\.sqlite$/;
 
@@ -166,7 +170,7 @@ function backupTotals(folder: string, output: Output): void {
       try {
         return [statSync(path.join(folder, name)).size];
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+        if (isMissing(error)) return [];
         throw error;
       }
     });

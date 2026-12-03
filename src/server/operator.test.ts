@@ -461,15 +461,17 @@ describe('commands on the database file', () => {
     const r = await run(['backup']);
     expect(r.code).toBe(0);
     const target = path.join(dir, 'backups', 'nova-20261202T030405.sqlite');
-    expect(r.out).toEqual([
-      `Backup written: ${target}`,
-      'backups: 1',
-      `backup bytes: ${statSync(target).size}`,
-      'Write lock held: 0 ms',
-    ]);
+    // One open file for the size and the mode: no look at the name before it is opened.
     const fd = openSync(target, 'r');
     try {
-      expect(fstatSync(fd).mode & 0o777).toBe(0o600);
+      const { mode, size } = fstatSync(fd);
+      expect(mode & 0o777).toBe(0o600);
+      expect(r.out).toEqual([
+        `Backup written: ${target}`,
+        'backups: 1',
+        `backup bytes: ${size}`,
+        'Write lock held: 0 ms',
+      ]);
     } finally {
       closeSync(fd);
     }
