@@ -37,6 +37,14 @@ none: manual backups accumulate, the operator removes them (owner,
 migration.
 **[V]** After each run, `nova backup` names how many backups lie in
 `/data/backups` and how much space they take (#657).
+**[E]** `nova backup` holds the write lock while it copies, so that its
+row comparison is exact; game actions wait meanwhile (owner, 2026-12-03,
+#681). Measured: 17 ms at 1.4 MB, 266 ms at 67 MB, 1,144 ms at 398 MB
+(22,000 players). After each run the command names the time it held the
+lock. Contingency, not a problem today: a database of the size of a large
+public game would come near the 5 s `busy_timeout` of the server's
+writers; then the backup needs another way (e.g. the online backup API in
+steps).
 
 **[E]** Fail closed (owner, 2026-11-11: „lieber startet es nicht“): the copy
 is checked before the migration runs (`verifyBackup`: `integrity_check`,
@@ -183,8 +191,16 @@ pull requests that each add a migration no longer renumber one of them:
   container still runs) waits for the busy timeout and then finds the
   migrations run, instead of running them again from an old snapshot.
   `migration-ids.test.ts` holds the lock in the middle of a migration while
-  a worker thread opens the same file; with a deferred transaction the
-  worker fails with „database is locked“.
+  a worker thread opens the same file and shows what the worker finds (the
+  migrations run once, its copy and check only after the first commit); that
+  it waits is not shown by that test (#683) but by the one that lets another
+  connection try to migrate between the copy and its check.
+* **[V]** If the `ROLLBACK` of the connection that holds the lock fails, the
+  connection is closed all the same and the error that led to the rollback is
+  the one reported (#683; the failure of the rollback is dropped, closing
+  the connection ends the transaction). How long a second process waits
+  (the busy timeout of 5000 ms) is unchanged; whether it should scale with
+  the size of the file is **[U]** (#683).
 
 The code (`src/server/db/database.ts`, `src/server/db/migration-history.ts`,
 tests `migration-ids.test.ts` and `migration-history.test.ts`):
