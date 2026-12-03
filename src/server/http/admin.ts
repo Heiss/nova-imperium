@@ -1,5 +1,10 @@
+import {
+  deletedNote,
+  type MailState,
+} from '../../core/account-deletion-texts.ts';
 import { audited, auditPage, type AuditEntry } from '../audit.ts';
 import { resetAuthenticator } from '../authenticator.ts';
+import { adminDeleteAccount } from '../delete-account.ts';
 import type { User } from '../db/repos/players.ts';
 import { errorExport, exportRange } from '../error-export.ts';
 import { errorPage } from '../error-log.ts';
@@ -11,6 +16,8 @@ import { adminGuildChat } from '../game/guild-chat.ts';
 import { adminMessageReports } from '../game/private-messages.ts';
 import { moderate } from '../game/moderation.ts';
 import { createMoon } from '../game/moons.ts';
+import { accountDeletedMail, type Mail } from '../mail.ts';
+import { queueMail } from '../mail-queue.ts';
 import { stateFor } from '../game/state.ts';
 import { VACATION_REFUSED } from '../game/vacation.ts';
 import {
@@ -207,6 +214,7 @@ function moderationRoutes(
     'POST /api/admin/moon': moonCreation(ctx, admin),
     'POST /api/admin/bot-check': botCheckSwitch(ctx, admin),
     'POST /api/admin/totp-reset': totpReset(ctx, admin),
+    'POST /api/admin/delete-account': accountDeletion(d, admin),
   };
 }
 
@@ -233,6 +241,56 @@ function revocation(ctx: Ctx, admin: Admin): Handler {
       });
     });
   });
+}
+
+/**
+ * „Konto löschen“ in the player record (#541; owner, 2026-11-30), an admin
+ * write: the deletion and its entry commit together; the entry names who,
+ * whom, the reason and the name of the deleted account (owner, 2026-12-01;
+ * the name leaves the audit at the end of the round), never the mail
+ * address. The player gets a mail after the commit; one that cannot be sent
+ * now waits in the queue and is tried again later (owner, 2026-12-01).
+ */
+function accountDeletion(data: AppDeps, admin: Admin): Handler {
+  return admin(async (call, viewer) => {
+    const entry: AuditEntry = {
+      category: 'admin.write',
+      action: 'deleteAccount',
+      actor: viewer.id,
+      target: str(call.body.player, 40),
+      requestId: call.requestId,
+    };
+    const { user, reason } = audited(data.ctx, entry, () => {
+      const done = adminDeleteAccount(data.ctx, viewer, call.body);
+      entry.detail = { reason: done.reason, name: done.user.name };
+      return done;
+    });
+    const mail = user.email
+      ? await deletionMail(data, accountDeletedMail(user.email, reason))
+      : 'none';
+    return {
+      json: {
+        ok: true,
+        msg: deletedNote(user.name, mail),
+        mail,
+        state: stateFor(data.ctx, viewer),
+      },
+    };
+  });
+}
+
+/** Sends the mail now, or queues it when there is no SMTP or it fails. */
+async function deletionMail(data: AppDeps, mail: Mail): Promise<MailState> {
+  try {
+    if (data.mailer) {
+      await data.mailer(mail);
+      return 'sent';
+    }
+  } catch (error) {
+    data.log?.('Account deletion mail failed', error);
+  }
+  queueMail(data.ctx, mail, 'deleteAccount');
+  return 'queued';
 }
 
 /**

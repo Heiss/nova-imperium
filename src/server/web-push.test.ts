@@ -107,7 +107,12 @@ describe('Web Push', () => {
     addReport(
       ctx,
       user.id,
-      { time: ctx.now(), type: 'battle', title: 'Private coordinates' },
+      {
+        time: ctx.now(),
+        type: 'battle',
+        title: 'Private coordinates',
+        participants: [],
+      },
       { topic: 'attacked' },
     );
     const send = vi

@@ -1,6 +1,10 @@
 // Sending the invitation mails through SMTP (nodemailer). Without SMTP the
 // admin copies the link from the admin panel.
 import nodemailer from 'nodemailer';
+import {
+  ACCOUNT_DELETED_SUBJECT,
+  accountDeletedText,
+} from '../core/account-deletion-texts.ts';
 import type { SmtpConfig } from './config.ts';
 
 export interface Mail {
@@ -70,5 +74,14 @@ export function invitationMail(
       ``,
       `Der Link gilt einmal und bis ${until} Uhr. Wenn du die Einladung nicht erwartet hast, ignoriere diese Mail einfach.`,
     ].join('\n'),
+  };
+}
+
+/** The mail to a player whose account the admin deleted (#541) [V]. */
+export function accountDeletedMail(target: string, reason: string): Mail {
+  return {
+    to: target,
+    subject: ACCOUNT_DELETED_SUBJECT,
+    text: accountDeletedText(reason),
   };
 }

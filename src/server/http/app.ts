@@ -22,6 +22,7 @@ import { mainPlanet } from '../game/main-planet.ts';
 import { pmOpenOf } from '../game/private-messages.ts';
 import { stateFor } from '../game/state.ts';
 import { type Mailer, invitationMail } from '../mail.ts';
+import { sendQueued } from '../mail-queue.ts';
 import {
   deletePushSubscription,
   savePushSubscription,
@@ -833,6 +834,10 @@ export function createApp(d: AppDeps): {
       security.purgeAccountTokens(d.ctx);
       passkeys.purgePasskeyChallenges(d.ctx);
       watch.sweep();
+      // The mails that could not be sent at once (#541).
+      sendQueued(d.ctx, d.mailer).catch((error: unknown) =>
+        noteServerError(d.ctx, { action: 'mailQueue', error }, d.log),
+      );
     },
   };
 }

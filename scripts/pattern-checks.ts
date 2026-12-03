@@ -6,9 +6,11 @@
 // src/server/test-helpers.ts), and for pattern 2 the Svelte files too:
 //   2 texts     a string with German in it (a German letter or a German
 //               function word, [V] the heuristic) outside the text files
-//               (*.de.ts, *-texts.ts, src/core/lexicon/); in a Svelte file
-//               its texts, attribute values and the strings of its scripts
-//               (owner, 2026-12-01)
+//               (*.de.ts, *-texts.ts, src/core/lexicon/) and the
+//               migrations src/server/db/migrations/ (frozen, they match the
+//               stored data as it was written; owner, 2026-12-02); in a
+//               Svelte file its texts, attribute values and the strings of
+//               its scripts (owner, 2026-12-01)
 //   3 economy   a write to a stock (`x.res`, `x.res.m`, `x.res[k]`:
 //               assignment, ++/--, Object.assign) outside src/core/economy.ts
 //               and src/core/settle.ts (owner, 2026-12-01; [V] until the
@@ -66,11 +68,11 @@ export const STOCK_FILES: ReadonlySet<string> = new Set([
   'src/core/settle.ts',
 ]);
 
+/** The migrations: frozen, matched to the data as it was written. */
+export const MIGRATIONS = 'src/server/db/migrations/';
+
 /** The folders that may use the database (pattern 8). */
-export const STORE_FOLDERS = [
-  'src/server/db/repos/',
-  'src/server/db/migrations/',
-] as const;
+export const STORE_FOLDERS = ['src/server/db/repos/', MIGRATIONS] as const;
 
 /** The German letters, and German function words as whole words ([V]). */
 export const GERMAN =
@@ -217,9 +219,11 @@ const usesDatabase = (node: typescript.Node): boolean =>
       'ctx') ||
   isCallOf(node, 'prepare');
 
-/** The text files of pattern 2. */
+/** The text files of pattern 2 and the migrations, which it does not read. */
 const isTextFile = (file: string): boolean =>
-  /\.de\.ts$|-texts\.ts$/.test(file) || file.startsWith('src/core/lexicon/');
+  /\.de\.ts$|-texts\.ts$/.test(file) ||
+  file.startsWith('src/core/lexicon/') ||
+  file.startsWith(MIGRATIONS);
 
 /**
  * A split at "_", a template with two "_" between its parts, or a line with

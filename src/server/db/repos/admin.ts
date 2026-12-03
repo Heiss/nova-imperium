@@ -2,6 +2,7 @@
 // log, player activity, suspensions, the check for control by an AI or a
 // program (#181) and the retention of the error log.
 // The error log itself is still raw SQL in error-log.ts until a follow-up.
+import type { AccountDeletion } from '../account-deletion.ts';
 import { UNIVERSE_SPECS } from '../../../core/universe.ts';
 import type { Universe } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
@@ -71,6 +72,8 @@ export interface Admin {
   setBotCheck(uid: string, check: BotCheckRow | null): void;
   /** The game actions of the audit log of `actor` from `from`, by time (#181). */
   gameActions(actor: string, from: number): { time: number; action: string }[];
+  /** Takes the names of the deleted accounts out of the audit entries of the admin's deletions (#541). */
+  forgetDeletedNames(): void;
 }
 
 const EVENT_WHERE = `
@@ -243,6 +246,15 @@ class SqliteAdmin implements Admin {
       )
       .all(actor, from) as { time: number; action: string }[];
   }
+
+  forgetDeletedNames(): void {
+    this.db
+      .prepare(
+        `UPDATE audit_events SET detail = json_remove(detail, '$.name')
+         WHERE action = 'deleteAccount' AND json_extract(detail, '$.name') IS NOT NULL`,
+      )
+      .run();
+  }
 }
 
 /** The `admin` repository on `Ctx`. */
@@ -263,3 +275,36 @@ export const roundReset = [
     ],
   },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'settings',
+    handling: 'keepAnonymised',
+    reason: 'server-wide values, no account in them',
+  },
+  {
+    table: 'audit_events',
+    handling: 'deleteWhere',
+    order: 40,
+    where: 'actor = @id OR target = @id',
+    holds: { actor: 'id', target: 'id' },
+    reason:
+      "what the account did and what was done to it (#191); the entry of an admin's deletion is written after, with the name until the round ends (#541)",
+  },
+  {
+    table: 'suspensions',
+    handling: 'cascade',
+    reason: 'the suspension of the account',
+  },
+  {
+    table: 'player_activity',
+    handling: 'cascade',
+    reason: 'the activity of the account',
+  },
+  {
+    table: 'bot_checks',
+    handling: 'cascade',
+    reason: 'the bot check of the account',
+  },
+] satisfies readonly AccountDeletion[];

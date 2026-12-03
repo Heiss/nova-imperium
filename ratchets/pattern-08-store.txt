@@ -5,7 +5,6 @@ src/server/auth.ts 2
 src/server/authenticator.ts 18
 src/server/db/database.ts 6
 src/server/db/round-reset.ts 1
-src/server/delete-account.ts 12
 src/server/error-export.ts 4
 src/server/error-log.ts 8
 src/server/game/abandon.ts 2

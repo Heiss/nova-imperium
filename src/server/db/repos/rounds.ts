@@ -2,8 +2,13 @@
 // who took part, and its durable event history. The rules of what is written
 // when are in src/server/game/round-archive.ts, the reading in
 // src/server/game/round-report.ts.
+import type { AccountDeletion } from '../account-deletion.ts';
 import { ENDZEIT_EVENT, EVENT_KIND } from '../../../core/round-events.ts';
-import type { RoundCoverage, RoundStatus } from '../../../core/round-report.ts';
+import {
+  DELETED_PLAYER,
+  type RoundCoverage,
+  type RoundStatus,
+} from '../../../core/round-report.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
 import type { Row } from './rows.ts';
@@ -304,3 +309,23 @@ export const repository = {
 export const roundReset = [
   { keeps: ['rounds', 'round_events', 'round_participants'] },
 ] satisfies readonly RoundReset[];
+
+/** What the deletion of an account does to the tables of this module (#578). */
+export const accountDeletion = [
+  {
+    table: 'rounds',
+    handling: 'keepAnonymised',
+    reason: 'the archive of the rounds, no account in it',
+  },
+  {
+    table: 'round_events',
+    handling: 'keepAnonymised',
+    reason: 'the events of the rounds name seats, not accounts',
+  },
+  {
+    table: 'round_participants',
+    handling: 'keepAnonymised',
+    holds: { player: 'id', name: 'name' },
+    reason: `the trigger round_participants_deleted_account makes the seat „${DELETED_PLAYER}“ (round archive D4)`,
+  },
+] satisfies readonly AccountDeletion[];

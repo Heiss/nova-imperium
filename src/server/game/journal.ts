@@ -286,8 +286,8 @@ export function journaled(
     repos.players.save(next);
   };
   const reports = Object.create(repos.reports) as Repositories['reports'];
-  reports.add = (uid, report, keep): void => {
-    repos.reports.add(uid, report, keep);
+  reports.addReport = (uid, report, keep): void => {
+    repos.reports.addReport(uid, report, keep);
     noteReport(ctx, uid, report);
   };
   return { planets, reports, players };

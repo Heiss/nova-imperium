@@ -23,6 +23,7 @@ import {
   generateStateShapes,
   generateClientViews,
   generateRepositories,
+  generateAccountDeletions,
   generateRoundResets,
   generateRoundSettings,
   generateServerFeatures,
@@ -40,9 +41,12 @@ import {
   CLIENT_VIEWS_FILE,
   REPOSITORIES_FILE,
   renderRepositories,
+  renderAccountDeletions,
   renderRoundResets,
   ROUND_RESET_FILE,
+  ACCOUNT_DELETION_FILE,
   scanRepositories,
+  scanAccountDeletions,
   scanRoundResets,
   LEXICON_INDEX_FILE,
   render,
@@ -343,6 +347,9 @@ describe('the feature index (#112)', () => {
     expect(readFileSync(path.join(SERVER_DIR, ROUND_RESET_FILE), 'utf8')).toBe(
       renderRoundResets(scanRoundResets(SERVER_DIR)),
     );
+    expect(
+      readFileSync(path.join(SERVER_DIR, ACCOUNT_DELETION_FILE), 'utf8'),
+    ).toBe(renderAccountDeletions(scanAccountDeletions(SERVER_DIR)));
     expect(readFileSync(path.join(VIEWS_DIR, CLIENT_VIEWS_FILE), 'utf8')).toBe(
       renderClientViews(scanClientViews(VIEWS_DIR)),
     );
@@ -373,6 +380,15 @@ describe.each([
     scanIt: scanRoundResets,
     generateIt: generateRoundResets,
     renderIt: renderRoundResets,
+  },
+  {
+    what: 'account deletions',
+    name: 'accountDeletion',
+    list: 'ACCOUNT_DELETIONS',
+    file: ACCOUNT_DELETION_FILE,
+    scanIt: scanAccountDeletions,
+    generateIt: generateAccountDeletions,
+    renderIt: renderAccountDeletions,
   },
   {
     what: 'client views',

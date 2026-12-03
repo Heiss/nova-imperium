@@ -340,7 +340,7 @@ const NOW = 1.7e12;
 function resetPanels(tab: AdminTab = 'events'): void {
   painted = tab;
   Object.assign(panels, {
-    tab,
+    activeTab: tab,
     fields: { ...EVENT_FIELDS },
     notice: null,
     events: null,
