@@ -48,7 +48,7 @@
   {/if}
   <p>
     <label for="shared_name">{NAME_LABEL}</label>
-    <input id="shared_name" maxlength="20" autocomplete="off" />
+    <input id="shared_name" autocomplete="off" />
     <button data-act="askSharedConnection">{ASK_LABEL}</button>
   </p>
 </Box>

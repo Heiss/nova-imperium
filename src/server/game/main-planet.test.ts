@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { DAY_MS } from '../../core/main-planet.ts';
 import type { Planet } from '../../core/types.ts';
 import type { AuditEntry } from '../audit.ts';
-import { addPlanet, addUser, type TestCtx, testCtx } from '../test-helpers.ts';
+import {
+  addPlanet,
+  addUser,
+  setClock,
+  type TestCtx,
+  testCtx,
+} from '../test-helpers.ts';
 import { tick } from './arrival.ts';
 import { runAction } from './dispatch.ts';
 import {
@@ -143,7 +149,7 @@ describe('choosing the main planet', () => {
   it('publishes the effective main planet for every player in the highscore', () => {
     const game = world();
     // These colonies are listed before the older planets on the galaxy map.
-    game.clock.t += 1;
+    setClock(game, game.now() + 1);
     planetAt(game, 'u_Anna', [1, 1, 1]);
     // A later colony with an ID that sorts before the original planet's.
     planetAt(game, 'u_Anna', [1, 10, 2]);

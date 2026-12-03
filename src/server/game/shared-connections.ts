@@ -35,6 +35,7 @@ import { proxyWarning } from './account-watch.ts';
 import type { Handler } from './actions.ts';
 import { requireAdmin } from './admin.ts';
 import { type Ctx, fail, int, str } from './context.ts';
+import { playerNamed } from './player-named.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 
 /** The link of a stored connection as the check sees it, at <now>. */
@@ -67,8 +68,12 @@ function check(
   return error ? fail(CONNECTION_ERROR[error]) : other;
 }
 
+/** The longest ID of an account and the smallest ID of a case, as the actions of the rounds take them. */
+const MAX_USER_ID = 40;
+const FIRST_CASE_ID = 0;
+
 const byId = (context: Ctx, userId: unknown): User | undefined =>
-  context.players.get(str(userId, 40)) ?? undefined;
+  context.players.get(str(userId, MAX_USER_ID)) ?? undefined;
 
 /** „Melden“: names the player <d.name> as sharing the connection. */
 const askSharedConnection: Handler<'askSharedConnection'> = (
@@ -76,7 +81,7 @@ const askSharedConnection: Handler<'askSharedConnection'> = (
   user,
   data,
 ) => {
-  const named = context.players.byName(str(data.name, 20));
+  const named = playerNamed(context, data.name);
   const other = check(context, 'ask', user.id, named ?? undefined);
   // A refusal whose lock is over gives way to the new request.
   context.accountWatch.finish(user.id, other.id);
@@ -139,7 +144,7 @@ const closeAccountCase: Handler<'closeAccountCase'> = (
   event,
 ) => {
   requireAdmin(user);
-  const id = int(data.id, 0, Number.MAX_SAFE_INTEGER);
+  const id = int(data.id, FIRST_CASE_ID, Number.MAX_SAFE_INTEGER);
   if (!context.accountWatch.close(id, context.now())) fail(NO_OPEN_CASE);
   if (event) event.detail = { case: id };
   return CASE_CLOSED;
