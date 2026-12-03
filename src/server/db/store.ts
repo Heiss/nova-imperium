@@ -18,9 +18,19 @@ export class Store {
     this.repos = repositories(db);
   }
 
-  /** Reserve the writer before reads, so a concurrent commit cannot stale the snapshot. */
+  /**
+   * Reserve the writer before reads, so a concurrent commit cannot stale the
+   * snapshot. The kept settings are checked against the writes of other
+   * connections once the writer is reserved (#480, D5): nothing can commit
+   * until this transaction ends.
+   */
   tx<T>(fn: () => T): T {
-    return this.db.transaction(fn).immediate();
+    return this.db
+      .transaction(() => {
+        this.repos.admin.noticeOtherWriters();
+        return fn();
+      })
+      .immediate();
   }
 
   // ----- settings -----

@@ -87,6 +87,7 @@ export function jobFailure(
 
 /** One beat of the game clock: lands due fleets, the highscore pass and the median of the daily reward; records what fails. */
 export function clockBeat(ctx: Ctx, log: Log, version: string | null): void {
+  ctx.admin.noticeOtherWriters();
   try {
     tick(ctx, jobFailure(ctx, log, 'arrival', version));
   } catch (e) {
@@ -290,8 +291,7 @@ function openGame(
   const stopClock = startGameClock(ctx, app.sweep, log, news.version);
   return {
     ctx,
-    handle: (req: IncomingMessage, res: ServerResponse): void =>
-      void app.handle(req, res),
+    handle: requestsOf(ctx, app),
     stopBackground: async (): Promise<void> => {
       stopClock();
       await stopPush?.();
@@ -299,6 +299,14 @@ function openGame(
     closeDatabase: (): void => {
       db.close();
     },
+  };
+}
+
+/** A request first notices the writes of other connections (the `nova` CLI) to the settings (#480, D5). */
+function requestsOf(context: Ctx, application: ReturnType<typeof createApp>) {
+  return (request: IncomingMessage, response: ServerResponse): void => {
+    context.admin.noticeOtherWriters();
+    void application.handle(request, response);
   };
 }
 
