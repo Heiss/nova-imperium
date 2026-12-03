@@ -30,7 +30,10 @@ task. These parts were needed every time:
 
 1. **The state.** The branch, its head commit, the pull request if one
    exists, and what an earlier agent already did or left unchecked.
-2. **The decisions.** Where the owner's „Geklärt“ comments are, and that
+2. **The decisions.** Where the owner's „Geklärt“ comments are (for a
+   package of the loop the context pack `.loop/context/<package>.md` holds
+   them, with the acceptance criteria, the OKF paths, the files and the
+   ratchet lines: give the pack, not the issue threads), and that
    they are binding; the decisions are also written into the body of the
    issue (owner, 2026-11-27, 203b). A text or value the owner has not decided is never
    invented: the subagent stops that part and reports 3 to 5 options.
@@ -42,7 +45,11 @@ task. These parts were needed every time:
    instead.
 6. **The rules that are easy to break,** stated every time (see below).
 7. **The report.** The fields the main agent needs: head commit, what was
-   done, every [V], the checks with their results, open questions.
+   done, every [V], the checks with their results, open questions. It is
+   short (owner, 2026-12-03, #697): the result only, that is what was done,
+   the open points and the evidence (commits, tests, CI), about 1,000 to
+   2,000 tokens and no full traces or logs; what a log shows is named by the
+   job and the line.
 8. **For a `pilot-fog` issue** ([Pilot "Map the fog"](/ops/fog-pilot.md)):
    the part to build with its visible result, dependencies and acceptance,
    and in the report every assumption that tipped, with its evidence.

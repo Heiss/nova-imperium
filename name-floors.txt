@@ -999,9 +999,9 @@ src/server/db/repos/last-targets.ts 10
 src/server/db/repos/market.test.ts 21
 src/server/db/repos/market.ts 12
 src/server/db/repos/planets.test.ts 75
-src/server/db/repos/planets.ts 46
+src/server/db/repos/planets.ts 43
 src/server/db/repos/players.test.ts 25
-src/server/db/repos/players.ts 21
+src/server/db/repos/players.ts 20
 src/server/db/repos/playtime.ts 20
 src/server/db/repos/private-messages.ts 31
 src/server/db/repos/reports.test.ts 8

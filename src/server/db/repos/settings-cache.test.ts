@@ -65,8 +65,14 @@ describe('the kept settings (#480, D5)', () => {
   it('give a copy of the universe that its caller may change', () => {
     const context = testCtx();
     const first = context.admin.universe();
-    first.speed = first.speed + 5;
-    expect(context.admin.universe().speed).not.toBe(first.speed);
+    const speed = first.speed;
+    first.speed = speed + 5;
+    // The change of the caller reaches neither the next universe nor the kept settings.
+    const second = context.admin.universe();
+    expect(second).not.toBe(first);
+    expect(second.speed).toBe(speed);
+    second.speed = speed + 9;
+    expect(context.admin.universe().speed).toBe(speed);
   });
 
   it('do not keep what a rolled-back transaction wrote', () => {
@@ -103,6 +109,18 @@ describe('the kept settings (#480, D5)', () => {
     expect(context.admin.setting(PROBE)).toBe(1);
     context.admin.noticeOtherWriters();
     expect(context.admin.setting(PROBE)).toBe(7);
+    other.close();
+    context.db.close();
+  });
+
+  it('show the write of a second connection inside a transaction too, as a read of the database does', () => {
+    const { context, other } = onAFile();
+    context.admin.noticeOtherWriters();
+    context.admin.putSettings([[PROBE, 1]]);
+    expect(context.admin.setting(PROBE)).toBe(1);
+    writeBehind(other, 2);
+    // A transaction reserves the writer first and sees what is committed.
+    expect(context.tx(() => context.admin.setting(PROBE))).toBe(2);
     other.close();
     context.db.close();
   });
