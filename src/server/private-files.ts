@@ -7,6 +7,7 @@
 import { chmodSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { isMainThread } from 'node:worker_threads';
+import { SALT_FILE } from './address-salt.ts';
 
 // Only in the main thread: `process.umask()` throws in a worker thread
 // (Stryker's Vitest runner, tests; #641), and the umask belongs to the whole
@@ -16,11 +17,18 @@ import { isMainThread } from 'node:worker_threads';
 // before any other module of the process is loaded.
 if (isMainThread) process.umask(0o077);
 
-/** Makes the database files of `dir` (and their backups) 0600; how many were looser. */
+/**
+ * Makes the database files of `dir` (and their backups) and the salt file of
+ * the account watch 0600; how many it handled.
+ */
 export function tightenDataFiles(dir: string): number {
   let changed = 0;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.startsWith('nova.sqlite')) continue;
+    if (
+      !entry.isFile() ||
+      !(entry.name.startsWith('nova.sqlite') || entry.name === SALT_FILE)
+    )
+      continue;
     chmodSync(path.join(dir, entry.name), 0o600);
     changed++;
   }

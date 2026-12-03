@@ -1,3 +1,12 @@
+CREATE INDEX access_marks_address ON access_marks (address, player);
+
+CREATE INDEX access_marks_minute ON access_marks (minute);
+
+CREATE UNIQUE INDEX account_cases_open
+      ON account_cases (kind, members) WHERE closed IS NULL;
+
+CREATE INDEX account_contacts_at ON account_contacts (at);
+
 CREATE UNIQUE INDEX account_login_user ON account_tokens(user_id) WHERE purpose = 'login';
 
 CREATE INDEX account_tokens_expiry ON account_tokens(expires);
@@ -80,6 +89,35 @@ CREATE INDEX round_participants_player ON round_participants(player)
       WHERE player IS NOT NULL;
 
 CREATE INDEX surveys_created ON surveys(created);
+
+CREATE TABLE access_marks (
+      player TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      minute INTEGER NOT NULL,
+      session TEXT NOT NULL,
+      address TEXT NOT NULL,
+      device TEXT NOT NULL,
+      PRIMARY KEY (player, minute, session, address, device)
+    ) STRICT;
+
+CREATE TABLE account_cases (
+      id INTEGER PRIMARY KEY,
+      kind TEXT NOT NULL CHECK (kind IN ('sharing', 'multiple')),
+      members TEXT NOT NULL,
+      first INTEGER NOT NULL,
+      last INTEGER NOT NULL,
+      times INTEGER NOT NULL CHECK (times >= 1),
+      detail TEXT NOT NULL,
+      closed INTEGER
+    ) STRICT;
+
+CREATE TABLE account_contacts (
+      sender TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      receiver TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      reported INTEGER,
+      CHECK (sender <> receiver)
+    ) STRICT;
 
 CREATE TABLE account_tokens (
     token_hash TEXT PRIMARY KEY,
@@ -543,6 +581,19 @@ CREATE TABLE settings (
     key TEXT PRIMARY KEY,
     value INTEGER NOT NULL
   ) STRICT;
+
+CREATE TABLE shared_connections (
+      low TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      high TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      asker TEXT NOT NULL,
+      asked INTEGER NOT NULL,
+      agreed INTEGER,
+      confirmed INTEGER,
+      refused INTEGER,
+      PRIMARY KEY (low, high),
+      CHECK (low < high),
+      CHECK (asker IN (low, high))
+    ) STRICT;
 
 CREATE TABLE shipyard_queue (
     planet_id TEXT NOT NULL REFERENCES planets(id) ON DELETE CASCADE,

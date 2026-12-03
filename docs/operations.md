@@ -37,6 +37,38 @@ not run against a real installation (see `okf/open-points.md`).
 Set HSTS in your proxy if you want it; the game does not set it, because only
 the proxy knows that HTTPS is in place.
 
+### Client addresses and the account watch
+
+The detection of account sharing and multiple accounts (#540, tab
+„Automatisierung“ of the admin panel, off by default) needs the real address of
+every player. The game reads `X-Real-IP`, which our Caddy sets from the
+address it trusts (`NOVA_TRUST_PROXY=1` in `compose.yaml`). Every proxy in
+front of Caddy must pass the client address on:
+
+- An HTTP proxy (for example nginx or Caddy) sets `X-Forwarded-For`, and its
+  address is in `NOVA_TRUSTED_PROXIES`.
+- A proxy that forwards TCP (for example HAProxy in `mode tcp`) or a tunnel
+  cannot add a header: it must send the PROXY protocol (`send-proxy` in
+  HAProxy), and the next proxy must accept it. Without it every player seems
+  to come from the address of that proxy.
+
+The game warns in the admin tab „Mehrfachkonten“ and in the error log when,
+on a day with 200 actions of at least two accounts, 90 % of the actions of
+the last 12 hours (a sliding window) come from one address or from
+private addresses, or when actions of several accounts carry `X-Forwarded-For`/`X-Real-IP` while
+`NOVA_TRUST_PROXY` is off. Only actions of signed-in players count, not the
+health check. The warning stands until a day after it was last seen; it only
+warns, so check the proxy before you decide a case. The watch never suspends
+an account by itself; every case waits for the admin.
+
+Addresses, sessions and devices are kept only as keyed hashes (HMAC-SHA-256)
+for 30 days. The key is the file `address-salt` in the data volume, created at
+the first start (mode 0600). Without it the hashes cannot be checked against
+an address; with it they can, for every address one tries. Keep it out of
+anything you share, as you would the database; a backup of the volume holds
+both. Deleting it makes all kept hashes meaningless (they are gone after 30
+days anyway).
+
 ## Operator commands
 
 ```bash
