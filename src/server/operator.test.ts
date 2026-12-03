@@ -48,6 +48,12 @@ interface Run {
 
 /** The readings of the clock the next run gets first; after them it stands still. */
 const ticks: number[] = [];
+/** Called at every reading of the clock: the test looks at the state of the lock then. */
+let atTick: (() => void) | undefined;
+beforeEach(() => {
+  ticks.length = 0;
+  atTick = undefined;
+});
 
 async function run(args: string[], host: Partial<Host> = {}): Promise<Run> {
   const out: string[] = [];
@@ -61,7 +67,10 @@ async function run(args: string[], host: Partial<Host> = {}): Promise<Run> {
       uid: () => 1000,
       fetch: async () => ({ ok: true }),
       readFile: () => '',
-      now: () => ticks.shift() ?? Date.UTC(2026, 11, 2, 3, 4, 5),
+      now: () => {
+        atTick?.();
+        return ticks.shift() ?? Date.UTC(2026, 11, 2, 3, 4, 5);
+      },
       ...host,
     },
   );
@@ -562,6 +571,30 @@ describe('commands on the database file', () => {
       ticks.push(Date.UTC(2026, 11, 2, 3, 4, 5), 10_000, 10_234);
       const result = await run(['backup']);
       expect(result.code).toBe(0);
+      expect(result.out.at(-1)).toBe('Write lock held: 234 ms');
+    });
+
+    it('measures the time the lock is held, not the wait for it (review of #695)', async () => {
+      seed();
+      const probe = new Database(file);
+      probe.pragma('busy_timeout = 0');
+      const seen: string[] = [];
+      atTick = () => {
+        try {
+          probe.exec('BEGIN IMMEDIATE');
+          probe.exec('ROLLBACK');
+          seen.push('free');
+        } catch (error) {
+          seen.push(isDatabaseBusy(error) ? 'held' : 'other');
+        }
+      };
+      ticks.push(Date.UTC(2026, 11, 2, 3, 4, 5), 10_000, 10_234);
+      const result = await run(['backup']);
+      probe.close();
+      expect(result.code).toBe(0);
+      // The clock is read for the name of the file (nothing held), when the
+      // lock has been taken (held), after its release (free), and for the audit.
+      expect(seen.slice(0, 3)).toEqual(['free', 'held', 'free']);
       expect(result.out.at(-1)).toBe('Write lock held: 234 ms');
     });
 
