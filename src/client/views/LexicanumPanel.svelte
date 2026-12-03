@@ -52,11 +52,13 @@
           class="lx-a"
           href={articleHref(article.id)}
           data-act="lex"
-          data-a={article.id}>Im Lexicanum öffnen ↗</a
+          data-a={article.id}
         >
-        <button type="button" class="small" data-act="lexClose"
-          >Schließen</button
-        >
+          Im Lexicanum öffnen ↗
+        </a>
+        <button type="button" class="small" data-act="lexClose">
+          Schließen
+        </button>
       </div>
     </div>
     <div class="lx">

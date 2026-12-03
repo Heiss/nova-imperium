@@ -22,8 +22,10 @@
       <p data-daily-reward>
         {page.daily.today}
         {#if page.daily.claimed}<b>Abgeholt</b>{:else}<button
-            data-act="dailyClaim">Tagesbelohnung abholen</button
-          >{/if}
+            data-act="dailyClaim"
+          >
+            Tagesbelohnung abholen
+          </button>{/if}
       </p>
       <p>{page.daily.tomorrow}</p>
     </div>
@@ -74,8 +76,10 @@
               class="fold-all phone-only"
               data-act="achFold"
               data-g={group.fold.group}
-              aria-expanded={group.fold.all}>{group.fold.label}</button
-            >{/if}{#each group.rows as row (row.id)}
+              aria-expanded={group.fold.all}
+            >
+              {group.fold.label}
+            </button>{/if}{#each group.rows as row (row.id)}
             <article
               data-achievement
               data-later={row.later ? '' : undefined}
@@ -89,8 +93,10 @@
                 <span class="dim">Belohnung: {row.reward}</span>
                 {#if row.status === 'ready'}<button
                     data-act="achievementClaim"
-                    data-id={row.id}>Abholen</button
-                  >{/if}
+                    data-id={row.id}
+                  >
+                    Abholen
+                  </button>{/if}
               </p>
             </article>
           {:else}

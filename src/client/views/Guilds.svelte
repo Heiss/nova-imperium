@@ -25,19 +25,21 @@
         <tbody>
           <tr>
             <th>Gilde</th><th class="n">Mitglieder</th>{#if page.points}<th
-                class="n">Punkte</th
-              ><th class="n">Ø Punkte</th>{/if}
+                class="n"
+              >
+                Punkte
+              </th><th class="n">Ø Punkte</th>{/if}
           </tr>
           {#each page.rows as row (row.id)}
             <tr>
-              <td
-                ><a href={row.href} data-act="guildView" data-id={row.id}
-                  >{row.heading}</a
-                ></td
-              >
-              <td class="n">{row.members}</td>{#if page.points}<td class="n"
-                  >{row.score}</td
-                ><td class="n">{row.average}</td>{/if}
+              <td>
+                <a href={row.href} data-act="guildView" data-id={row.id}>
+                  {row.heading}
+                </a>
+              </td>
+              <td class="n">{row.members}</td>{#if page.points}<td class="n">
+                  {row.score}
+                </td><td class="n">{row.average}</td>{/if}
             </tr>
           {/each}
         </tbody>
@@ -53,9 +55,9 @@
 {:else}
   <h2 class="guild-title">{page.heading}</h2>
   <p>
-    <button class="small" data-act="nav" data-v="guilds"
-      >Zur Gildenübersicht</button
-    >
+    <button class="small" data-act="nav" data-v="guilds">
+      Zur Gildenübersicht
+    </button>
   </p>
   <Box title="Gildenprofil">
     {#if page.profileHtml}
@@ -82,19 +84,19 @@
     <p>Deine Bewerbung ist offen.</p>
     <button data-act="guildLeave">Bewerbung zurückziehen</button>
   {:else if page.membership.kind === 'leave'}
-    <button data-act="guildLeave" data-confirm="Gilde wirklich verlassen?"
-      >Gilde verlassen</button
-    >
+    <button data-act="guildLeave" data-confirm="Gilde wirklich verlassen?">
+      Gilde verlassen
+    </button>
   {:else if page.membership.kind === 'dissolve'}
-    <button class="red" data-act="guildDissolve" data-id={page.membership.id}
-      >Gilde auflösen</button
-    >
+    <button class="red" data-act="guildDissolve" data-id={page.membership.id}>
+      Gilde auflösen
+    </button>
   {/if}
   {#if page.adminChat}
     <p>
-      <button class="small" data-act="guildChatAdmin" data-id={page.id}
-        >Chat lesen</button
-      >
+      <button class="small" data-act="guildChatAdmin" data-id={page.id}>
+        Chat lesen
+      </button>
     </p>
   {/if}
   {#if page.management}
@@ -108,11 +110,17 @@
               class="small"
               data-act="guildReview"
               data-uid={applicant.id}
-              data-accept="1">Annehmen</button
+              data-accept="1"
             >
-            <button class="small" data-act="guildReview" data-uid={applicant.id}
-              >Ablehnen</button
+              Annehmen
+            </button>
+            <button
+              class="small"
+              data-act="guildReview"
+              data-uid={applicant.id}
             >
+              Ablehnen
+            </button>
           </p>
         {:else}
           <p>Keine offenen Bewerbungen.</p>

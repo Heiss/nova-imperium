@@ -8,6 +8,6 @@
 </script>
 
 {#if home}<span class="home">{home.name}</span>
-  <span class="lnk" data-act="gto" data-g={home.g} data-s={home.s}
-    >{home.at}</span
-  >{:else}-{/if}
+  <span class="lnk" data-act="gto" data-g={home.g} data-s={home.s}>
+    {home.at}
+  </span>{:else}-{/if}

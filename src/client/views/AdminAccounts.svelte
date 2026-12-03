@@ -64,9 +64,9 @@
             .join('; ')}
         {/if}
         {#if found.closed === null}
-          <button data-act="closeAccountCase" data-id={String(found.id)}
-            >{CLOSE_CASE_LABEL}</button
-          >
+          <button data-act="closeAccountCase" data-id={String(found.id)}>
+            {CLOSE_CASE_LABEL}
+          </button>
         {:else}
           {caseClosedAt(dt(found.closed))}
         {/if}
@@ -86,8 +86,10 @@
           <button
             data-act="confirmSharedConnection"
             data-first={pair.first.id}
-            data-other={pair.other.id}>{CONFIRM_LABEL}</button
+            data-other={pair.other.id}
           >
+            {CONFIRM_LABEL}
+          </button>
         {:else}
           {confirmedAt(dt(pair.confirmed))}
         {/if}

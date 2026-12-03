@@ -119,9 +119,9 @@
         {/each}
         {#if card.report !== null}
           <p>
-            <button data-act="roundOpen" data-round={card.report}
-              >{REWIND_WORDS.report}</button
-            >
+            <button data-act="roundOpen" data-round={card.report}>
+              {REWIND_WORDS.report}
+            </button>
           </p>
         {/if}
       </div>
@@ -133,15 +133,17 @@
       type="button"
       data-rw="prev"
       disabled={at === 0}
-      onclick={() => go(-1)}>{REWIND_WORDS.prev}</button
+      onclick={() => go(-1)}
     >
-    <button type="button" data-rw="next" disabled={last} onclick={() => go(1)}
-      >{REWIND_WORDS.next}</button
-    >
+      {REWIND_WORDS.prev}
+    </button>
+    <button type="button" data-rw="next" disabled={last} onclick={() => go(1)}>
+      {REWIND_WORDS.next}
+    </button>
     {#if count > 1}
-      <button type="button" data-rw="play" onclick={() => togglePlay(count)}
-        >{playLabel}</button
-      >
+      <button type="button" data-rw="play" onclick={() => togglePlay(count)}>
+        {playLabel}
+      </button>
     {/if}
     <span class="dim">Karte {at + 1} von {count}</span>
   </div>

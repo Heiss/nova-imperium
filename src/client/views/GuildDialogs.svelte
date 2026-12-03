@@ -43,9 +43,9 @@
       werden gelöscht. Das kann nicht rückgängig gemacht werden.
     </p>
     <p>
-      <label for="dissolve_tag"
-        >Gib zur Bestätigung das Kürzel {dialog.tag} ein</label
-      ><br /><input id="dissolve_tag" required autocomplete="off" />
+      <label for="dissolve_tag">
+        Gib zur Bestätigung das Kürzel {dialog.tag} ein
+      </label><br /><input id="dissolve_tag" required autocomplete="off" />
     </p>
     <p>
       <button type="submit" class="red">Gilde endgültig auflösen</button>
