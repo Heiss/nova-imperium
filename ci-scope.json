@@ -169,6 +169,7 @@
     "excluded": [
       "src/server/http/action-keys.answers.test.ts",
       "src/test/core-single-use.test.ts",
+      "src/test/literal-bounds.test.ts",
       "src/test/pattern-ratchets.test.ts"
     ],
     "robust": [
