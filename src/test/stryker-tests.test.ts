@@ -8,8 +8,14 @@
 // suite runs it. A test that reads the tree but passed a dry run with every
 // file instrumented stands under `stryker.robust`. A new test that reads
 // the tree must be put in one of them: run
-//   pnpm exec stryker run --dryRunOnly --disableBail
+//   pnpm exec stryker run --dryRunOnly --disableBail --force
 // (every file instrumented, every failing test named) and list what fails.
+// The gate finds the readers by their text, not by what they do: a file read
+// (fs, a glob) together with a path into the mutated directories, a glob of
+// src/, `import.meta.dirname`, or the helpers that list the tree. A test that
+// reaches the tree another way (a root passed in, a path built from parts)
+// is not found; the nightly dry run is what shows it, and the gate is
+// extended with its way of reading (review of #680).
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -33,7 +39,7 @@ const tests = trackedFiles().filter(
 /** Reads files by name: fs and a path into the mutated directories or the whole tree. */
 const READ = /\b(readFileSync|readdirSync|globSync|readdir|opendir)\b/;
 const TREE =
-  /['"`](\.\/)?src\/(core|features|server|client\/logic)[/'"`]|['"`]src['"`]|findAll\(|productionFiles|trackedFiles|ls-files/;
+  /['"`](\.\/)?src\/(core|features|server|client\/logic)[/'"`]|['"`]src\/[^'"`]*\*\*|['"`]src['"`]|import\.meta\.dirname|findAll\(|productionFiles|trackedFiles|ls-files/;
 
 /** The test and the helpers it imports from src/test, scripts and e2e. */
 function withHelpers(test: string): string[] {
@@ -57,6 +63,15 @@ function withHelpers(test: string): string[] {
   return [...seen];
 }
 
+/** The tests that read the mutated directories or the whole tree. */
+const readers = (): string[] =>
+  tests.filter((test) =>
+    withHelpers(test).some((file) => {
+      const text = readFileSync(file, 'utf8');
+      return READ.test(text) && TREE.test(text);
+    }),
+  );
+
 describe('the tests that read the source tree, under Stryker', () => {
   it('names only tests that exist, each once, in one of the two lists', () => {
     for (const test of listed) expect(tests, test).toContain(test);
@@ -64,13 +79,19 @@ describe('the tests that read the source tree, under Stryker', () => {
   });
 
   it('lists every test that reads the mutated directories or the whole tree', () => {
-    const readers = tests.filter((test) =>
-      withHelpers(test).some((file) => {
-        const text = readFileSync(file, 'utf8');
-        return READ.test(text) && TREE.test(text);
-      }),
+    expect(readers().filter((test) => !listed.includes(test))).toEqual([]);
+  });
+
+  it('finds the tests that reach the tree by import.meta.dirname, by a root with .. or by a glob of src/ (review of #680)', () => {
+    expect(readers()).toEqual(
+      expect.arrayContaining([
+        'src/test/feature-names.test.ts',
+        'src/test/catalog-keys.test.ts',
+        'src/test/naming.test.ts',
+        'src/test/jsdoc-blocks.test.ts',
+        'src/test/field-writes.test.ts',
+      ]),
     );
-    expect(readers.filter((test) => !listed.includes(test))).toEqual([]);
   });
 
   it('lists the tests that also read the tree in always, so the PR run keeps them', () => {
@@ -82,8 +103,21 @@ describe('the tests that read the source tree, under Stryker', () => {
     expect([...(stryker.test?.exclude ?? [])].sort()).toEqual(
       expect.arrayContaining([...table.excluded].sort()),
     );
-    for (const test of listed)
-      expect(normal.test?.exclude ?? [], test).not.toContain(test);
+    // The normal configuration includes every listed test and excludes none.
+    const include = normal.test?.include ?? [];
+    expect(include.length).toBeGreaterThan(0);
+    for (const test of listed) {
+      expect(
+        include.some((pattern) => path.posix.matchesGlob(test, pattern)),
+        test,
+      ).toBe(true);
+      expect(
+        (normal.test?.exclude ?? []).some((pattern) =>
+          path.posix.matchesGlob(test, pattern),
+        ),
+        test,
+      ).toBe(false);
+    }
     const config = JSON.parse(readFileSync('stryker.config.json', 'utf8')) as {
       vitest: { configFile: string };
     };

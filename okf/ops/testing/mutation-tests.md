@@ -243,7 +243,14 @@ description: 'Stryker mutation tests, the score that blocks, static mutants, the
   (`vitest.configFile` of `stryker.config.json`), the normal suite and the CI
   run it; `robust` are tests that read the tree and passed a dry run with every
   file instrumented. `src/test/stryker-tests.test.ts` fails for a test that
-  reads the mutated directories or the whole tree and stands in neither list.
+  reads the tree by its text (a file read with a path into the mutated
+  directories, a glob of `src/`, `import.meta.dirname`, the helpers that
+  list the tree) and stands in neither list. It does not find a test that
+  reaches the tree another way (a root passed in, a path built from parts):
+  only the dry run shows that one, and the gate then learns its way of
+  reading (review of #680). `vitest.stryker.config.ts` and `ci-scope.json`
+  are mutation configuration (`MUTATION_CONFIG`): a pull request that only
+  moves a test between the lists runs the mutation jobs.
   To classify a new one: `pnpm exec stryker run --dryRunOnly --disableBail
   --force` (about 11 minutes: every file instrumented, every failing test
   named; without `--disableBail` it stops at the first). A dry run of a shard
