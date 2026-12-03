@@ -6,7 +6,7 @@
 // not count) and checks that the list and the two projects fit together.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import typescript from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { trackedFiles } from '../../scripts/ci-scope.ts';
 import config from '../../vitest.config.ts';
@@ -17,23 +17,23 @@ const REPLACING = new Set(['mock', 'doMock', 'hoisted']);
 
 /** Whether the source calls `vi.mock`, `vi.doMock` or `vi.hoisted`. */
 function replacesModules(source: string): boolean {
-  const file = ts.createSourceFile(
+  const file = typescript.createSourceFile(
     't.ts',
     source,
-    ts.ScriptTarget.Latest,
+    typescript.ScriptTarget.Latest,
     true,
   );
   let found = false;
-  const visit = (node: ts.Node): void => {
+  const visit = (node: typescript.Node): void => {
     if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ts.isIdentifier(node.expression.expression) &&
+      typescript.isCallExpression(node) &&
+      typescript.isPropertyAccessExpression(node.expression) &&
+      typescript.isIdentifier(node.expression.expression) &&
       node.expression.expression.text === 'vi' &&
       REPLACING.has(node.expression.name.text)
     )
       found = true;
-    if (!found) ts.forEachChild(node, visit);
+    if (!found) typescript.forEachChild(node, visit);
   };
   visit(file);
   return found;
