@@ -637,10 +637,13 @@ describe('commands on the database file', () => {
     copyFileSync(file, path.join(folder, 'nova-20261101T000000.sqlite'));
     copyFileSync(file, path.join(folder, 'nova-20261102T000000.sqlite'));
     writeFileSync(path.join(folder, 'notes.txt'), 'x'.repeat(5000));
+    // Names that only look like a backup: a prefix, a suffix.
+    copyFileSync(file, path.join(folder, 'old-nova-20261103T000000.sqlite'));
+    copyFileSync(file, path.join(folder, 'nova-20261104T000000.sqlite.bak'));
     const third = await run(['backup']);
     expect(third.code).toBe(0);
-    const names = readdirSync(folder).filter((name) =>
-      name.endsWith('.sqlite'),
+    const names = readdirSync(folder).filter(
+      (name) => name.startsWith('nova-') && name.endsWith('.sqlite'),
     );
     expect(names).toHaveLength(3);
     const bytes = names.reduce(
