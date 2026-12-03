@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { placeId } from '../../../core/place.ts';
 import { addPlanet, addUser, testCtx } from '../../test-helpers.ts';
 
+/** What a place of the map carries: the coordinates, the owner, nothing of the parts. */
+const SHOWN = ['id', 'kind', 'name', 'g', 's', 'p', 'temp', 'owner'];
+
 describe('planets repository', () => {
   it('saves a planet with its buildings, units, shares and queues', () => {
     const ctx = testCtx();
@@ -35,6 +38,16 @@ describe('planets repository', () => {
       { kind: 'defense', key: 'rl', count: 4 },
     ]);
     expect(ctx.planets.get('none')).toBeNull();
+    // All planets read as each one does, in the same key order (#480, D2).
+    expect(JSON.stringify(ctx.planets.all())).toBe(
+      JSON.stringify([ctx.planets.get(p.id)]),
+    );
+    // The places carry the coordinates and the owner, nothing of the parts.
+    expect(ctx.planets.places()).toEqual([
+      Object.fromEntries(
+        Object.entries(p).filter(([name]) => SHOWN.includes(name)),
+      ),
+    ]);
   });
 
   it('replaces the parts of a planet on save', () => {
@@ -300,5 +313,80 @@ describe('planets repository', () => {
       );
     ctx.planets.delete('none');
     expect(ctx.planets.all()).toEqual([p]);
+  });
+
+  it('reads each of several planets with its own parts, all() as get() and places() as all() (#480, D2)', () => {
+    const context = testCtx();
+    addUser(context, 'Anna');
+    addUser(context, 'Bert');
+    // The keys of the model are short; here they are named by their strings,
+    // and the rows of a part are listed in an order that is not that of their keys.
+    const made = (owner: string, spot: number[], parts: [string, unknown][]) =>
+      addPlanet(context, owner, {
+        ...Object.fromEntries(
+          ['g', 's', 'p'].map((name, index) => [name, spot[index]]),
+        ),
+        ...Object.fromEntries(parts),
+      });
+    const rows = (...entries: [string, number][]) =>
+      Object.fromEntries(entries);
+    const queued = (which: string, count: number, unit: number) =>
+      Object.fromEntries([
+        ['key', which],
+        ['n', count],
+        ['unit', unit],
+      ]);
+    const first = made(
+      'u_Anna',
+      [1, 1, 1],
+      [
+        ['b', rows(['solar', 2], ['metal', 3], ['crystal', 1])],
+        ['ships', rows(['sc', 2], ['lf', 1])],
+        ['def', rows(['rl', 4], ['ll', 1])],
+        ['pct', rows(['solar', 100], ['metal', 50])],
+        ['sq', [queued('rl', 1, 50), queued('lf', 2, 1000)]],
+      ],
+    );
+    // A planet without any row of a part.
+    made('u_Anna', [1, 1, 2], []);
+    made(
+      'u_Bert',
+      [1, 2, 1],
+      [
+        ['b', rows(['metal', 7])],
+        ['ships', rows(['lf', 9], ['sc', 8])],
+        ['pct', rows(['metal', 20], ['solar', 30])],
+        ['sq', [...first.sq].reverse()],
+      ],
+    );
+    // A moon at the coordinates of a planet, of the other owner.
+    made(
+      'u_Bert',
+      [1, 1, 1],
+      [
+        ['id', placeId({ ...first, kind: 'moon' })],
+        ['kind', 'moon'],
+        ['b', rows(['crystal', 5], ['metal', 4])],
+        ['def', rows(['ll', 3], ['rl', 2])],
+      ],
+    );
+    const listed = context.planets.all();
+    expect(listed).toHaveLength(4);
+    // Each planet has the parts it was saved with, not those of another.
+    for (const planet of listed)
+      expect(planet).toEqual(context.planets.get(planet.id));
+    expect(JSON.stringify(listed)).toBe(
+      JSON.stringify(listed.map((planet) => context.planets.get(planet.id))),
+    );
+    const buildings = listed.map((planet) => JSON.stringify(planet.b));
+    expect(new Set(buildings).size).toBe(buildings.length);
+    expect(listed.map((planet) => Object.keys(planet.b).length)).toContain(0);
+    expect(context.planets.places()).toEqual(
+      listed.map((planet) =>
+        Object.fromEntries(
+          Object.entries(planet).filter(([name]) => SHOWN.includes(name)),
+        ),
+      ),
+    );
   });
 });
