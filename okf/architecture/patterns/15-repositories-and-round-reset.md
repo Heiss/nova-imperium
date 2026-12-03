@@ -45,12 +45,18 @@ description: 'A repository exports repository, the tables a new round empties or
 * **[E]** The deletion of an account (owner, 2026-12-01, #578): every table
   declares what the deletion of an account does to it, in its module, like
   the round reset (`cascade | setNull | deleteWhere | keepUntilRoundEnd |
-  keepAnonymised`); a test seeds a row of the account in every table of the
+  keepUntilPurge | keepAnonymised`); a test seeds a row of the account in every table of the
   schema, deletes it and fails with „table X still holds a row of the
   deleted account; declare accountDeletion in its module“. Every report
   that names a player stores the ids of the players it names
   (`participants`); the deletion finds reports only by them, never by a
   title or a name.
+* **[V]** `keepUntilPurge` (#540, #578): the rows stay with the account in
+  them until a purge by age removes them; the schema test exempts such a
+  table like one that is `keepUntilRoundEnd`. Used by the cases of the
+  account watch: an open case is anonymised at once (`forgetAccount`), a
+  closed one keeps the id until it is purged 30 days after its closing
+  (owner, 2026-12-02: open cases only).
 * **[V]** As built (#578): a file of `src/server` exports `accountDeletion`,
   a list of `{ table, how, why, holds? }` (`src/server/db/account-deletion.ts`);
   `deleteWhere` adds `order` and `where` (SQL with `@id`, `@name`,

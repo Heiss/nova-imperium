@@ -107,7 +107,9 @@ describe('the deletion of an account over the whole schema (#578)', () => {
       expect(holding(context.db).length).toBeGreaterThan(others ? 5 : 20);
       deleteAccount(context, gone, 'secret1');
       const kept = (table: string) =>
-        declared().get(table)?.handling === 'keepUntilRoundEnd';
+        ['keepUntilRoundEnd', 'keepUntilPurge'].includes(
+          declared().get(table)?.handling ?? '',
+        );
       expect(
         holding(context.db)
           .filter((table) => !kept(table))
@@ -142,7 +144,7 @@ describe('the deletion of an account over the whole schema (#578)', () => {
   });
 
   it('names a known way for every declaration', () => {
-    // The five ways are pinned by hand: a way a typo or a change turned into
+    // The six ways are pinned by hand: a way a typo or a change turned into
     // another word would still run (a cascade by the foreign key deletes the
     // rows whatever the word says), so nothing else tells it.
     const ways = [
@@ -150,12 +152,19 @@ describe('the deletion of an account over the whole schema (#578)', () => {
       'setNull',
       'deleteWhere',
       'keepUntilRoundEnd',
+      'keepUntilPurge',
       'keepAnonymised',
     ];
     const unknown = [...declared().values()]
       .filter((data) => !ways.includes(data.handling))
       .map((data) => `${data.table}: ${data.handling}`);
     expect(unknown).toEqual([]);
+  });
+
+  it('declares the cases of the account watch as kept until the purge: closed ones keep the id for 30 days', () => {
+    // An open case is anonymised at once (forgetAccount, game/account-watch.test.ts);
+    // a closed one stays as it was until the purge by age (#540, #578).
+    expect(declared().get('account_cases')?.handling).toBe('keepUntilPurge');
   });
 
   it('says why of every declaration, in words', () => {

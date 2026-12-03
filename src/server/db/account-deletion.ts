@@ -6,7 +6,7 @@
 // `removeAccount` in delete-account.ts names no table; a test seeds a row of
 // the deleted account in every table of the schema and requires that no row
 // still holds the account unless its table keeps it until the end of the
-// round (src/server/delete-account.schema.test.ts).
+// round or until a purge by age (src/server/delete-account.schema.test.ts).
 import { claim } from '../claim.ts';
 
 /**
@@ -59,6 +59,15 @@ interface KeepUntilRoundEnd extends Common {
   handling: 'keepUntilRoundEnd';
 }
 
+/**
+ * The rows stay, with the account in them, until a purge by age removes them
+ * (the account watch: a closed case goes 30 days after it was closed) [V]. Not
+ * for rows that a round reset empties: that is `keepUntilRoundEnd`.
+ */
+interface KeepUntilPurge extends Common {
+  handling: 'keepUntilPurge';
+}
+
 /** The rows stay and hold nothing of the account (or the database makes them anonymous). */
 interface KeepAnonymised extends Common {
   handling: 'keepAnonymised';
@@ -66,7 +75,12 @@ interface KeepAnonymised extends Common {
 
 /** One declaration of what a module exports as `accountDeletion`. */
 export type AccountDeletion =
-  Cascade | SetNull | DeleteWhere | KeepUntilRoundEnd | KeepAnonymised;
+  | Cascade
+  | SetNull
+  | DeleteWhere
+  | KeepUntilRoundEnd
+  | KeepUntilPurge
+  | KeepAnonymised;
 
 /** The modules as the generated list gives them: `[path in src/server, accountDeletion]`. */
 export type ListedDeletions = readonly (readonly [
