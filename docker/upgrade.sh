@@ -12,6 +12,7 @@ MAIL="${3:-http://localhost:8025}"
 who=upgrade
 pass=upgrade-test-passphrase
 state=upgrade-from.txt
+planet=upgrade-from-planet.json
 fail=0
 ok() { echo "ok    $1"; }
 bad() { echo "FAIL  $1"; fail=1; }
@@ -41,6 +42,9 @@ if [ "$step" = before ]; then
   reg="$(curl -s -X POST -H 'content-type: application/json' -H "origin: $GAME" \
     -d "{\"token\":\"$token\",\"name\":\"$who\",\"password\":\"$pass\",\"gal\":1}" "$GAME/api/register")"
   case "$reg" in *'"ok":true'*) ok "registered with the last release" ;; *) bad "registration: $reg" ;; esac
+  # What the planet was at the registration: the check of the views compares
+  # it with the screen after the upgrade (e2e-upgrade/views.check.ts, #653).
+  printf '%s' "$reg" | node -e 'const text=require("fs").readFileSync(0,"utf8");const home=JSON.parse(text).state.planet;console.log(JSON.stringify({name:home.name,position:"["+[home.g,home.s,home.p].join(":")+"]",resources:[home.res.m,home.res.c,home.res.d]}))' > "$planet" || bad "no planet in the registration answer"
   docker compose exec -T app nova admin "$who" > /dev/null && ok "made admin" || bad "admin command"
   schema > "$state"
   echo "schema version of the last release: $(cat "$state")"

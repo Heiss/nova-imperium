@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 // Every view of the game on the volume of the last release, after the upgrade
@@ -7,6 +8,10 @@ import { expect, test, type Page } from '@playwright/test';
 // an answer 5xx of the server, a toast of an error.
 const MAIL = process.env.UPGRADE_MAIL ?? 'http://localhost:8025';
 const NAME = process.env.UPGRADE_NAME ?? 'upgrade';
+// What docker/upgrade.sh saw of the planet at the registration, before the upgrade.
+const BEFORE = process.env.UPGRADE_BEFORE ?? 'upgrade-from-planet.json';
+// A folder: a screenshot of every view goes there (the night run keeps them).
+const SHOTS = process.env.UPGRADE_SCREENSHOTS ?? '';
 const PASSWORD = process.env.UPGRADE_PASSWORD ?? 'upgrade-test-passphrase';
 
 /** The code of the last mail of Mailpit, as docker/signin.sh finds it. */
@@ -39,6 +44,35 @@ async function signIn(page: Page): Promise<void> {
   await expect(menu).toBeVisible();
 }
 
+interface Planet {
+  name: string;
+  /** `[1:14:12]`, as the header shows it. */
+  position: string;
+  /** Metal, crystal, deuterium. */
+  resources: number[];
+}
+
+/** The numbers of the resource bar as shown ("1.234" is 1234): metal, crystal, deuterium. */
+async function shownResources(page: Page): Promise<number[]> {
+  const cells = await page.locator('#resbar .res .v').allTextContents();
+  return cells.slice(0, 3).map((text) => Number(text.replace(/\./g, '')));
+}
+
+/** The planet the player had before the upgrade is the one on the screen, and nothing of its stock is lost. */
+async function expectPlanetKept(page: Page): Promise<void> {
+  const before = JSON.parse(readFileSync(BEFORE, 'utf8')) as Planet;
+  await expect(page.locator('#pinfo')).toContainText(before.name);
+  await expect(page.locator('#pinfo')).toContainText(before.position);
+  // Production runs between the registration and now, so the stock may be higher, not lower.
+  const shown = await shownResources(page);
+  expect(shown).toHaveLength(3);
+  shown.forEach((value, index) =>
+    expect(value, `resource ${index} after the upgrade`).toBeGreaterThanOrEqual(
+      before.resources[index] ?? 0,
+    ),
+  );
+}
+
 test('every view opens on the upgraded volume without an error', async ({
   page,
 }) => {
@@ -53,6 +87,7 @@ test('every view opens on the upgraded volume without an error', async ({
     if (response.status() >= 500)
       problems.push(`${response.status()} ${response.url()}`);
   });
+  await expectPlanetKept(page);
   const entries = page.locator('#menu [data-v]');
   await expect(entries.first()).toBeVisible();
   const views = await entries.evaluateAll((links) =>
@@ -68,6 +103,8 @@ test('every view opens on the upgraded volume without an error', async ({
       `an error toast in ${view}`,
     ).toHaveCount(0);
     await expect(page.locator('#view'), `${view} is empty`).not.toBeEmpty();
+    if (SHOTS)
+      await page.screenshot({ path: `${SHOTS}/${view}.png`, fullPage: true });
   }
   expect(problems).toEqual([]);
 });
