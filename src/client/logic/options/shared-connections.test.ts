@@ -38,36 +38,34 @@ describe('the box', () => {
         u_Anna: { name: 'Anna' },
       },
     };
-    expect(sharedConnectionPart({ ['s']: state } as never).connections).toEqual(
-      [
-        {
-          userId: 'u_Gone',
-          name: '',
-          status: 'bittet um deine Bestätigung',
-          asked: true,
-        },
-        {
-          userId: 'u_Anna',
-          name: 'Anna',
-          status: 'wartet auf die Spielleitung',
-          asked: false,
-        },
-        {
-          userId: 'u_Bert',
-          name: 'Bert',
-          status: 'bittet um deine Bestätigung',
-          asked: true,
-        },
-        {
-          userId: 'u_Zora',
-          name: 'Zora',
-          status: 'wartet auf die Bestätigung des anderen Spielers',
-          asked: false,
-        },
-      ],
-    );
+    expect(sharedConnectionPart({ s: state } as never).connections).toEqual([
+      {
+        userId: 'u_Gone',
+        name: '',
+        status: 'bittet um deine Bestätigung',
+        asked: true,
+      },
+      {
+        userId: 'u_Anna',
+        name: 'Anna',
+        status: 'wartet auf die Spielleitung',
+        asked: false,
+      },
+      {
+        userId: 'u_Bert',
+        name: 'Bert',
+        status: 'bittet um deine Bestätigung',
+        asked: true,
+      },
+      {
+        userId: 'u_Zora',
+        name: 'Zora',
+        status: 'wartet auf die Bestätigung des anderen Spielers',
+        asked: false,
+      },
+    ]);
     expect(
-      sharedConnectionPart({ ['s']: { players: {} } } as never).connections,
+      sharedConnectionPart({ s: { players: {} } } as never).connections,
     ).toEqual([]);
   });
 });

@@ -31,10 +31,10 @@ notices when a wrong proxy setup hides the real addresses.
   admin), in „Automatisierung“. **No automatic suspension at all** (owner,
   2026-12-01; a change, also not for a transport between two accounts):
   every case is a note for the admin, who decides.
-* **[E]** Shared connections: a player names in „Optionen“ another player with
+* **[E]** Shared connections (owner, 2026-11-30, #540): a player names in „Optionen“ another player with
   whom they share a connection; both agree and the admin confirms; a confirmed
   pair triggers no report of multiple accounts (sharing still counts).
-* **[E]** Addresses are stored only as a salted hash (a secret salt per
+* **[E]** Addresses are stored only as a salted hash (#540; a secret salt per
   server), rolling 30 days; the admin sees no plain addresses.
 * **[E]** An account is deleted (owner, 2026-12-02, #540, option 4): its id is
   removed from the open cases (the accounts and the senders of the contacts)
@@ -54,7 +54,7 @@ notices when a wrong proxy setup hides the real addresses.
   Spielleitung can check shared connections and simultaneous sign-ins; the
   D5 notes in [Lexicanum texts](/features/lexicanum-texts.md) and
   [Bot check](/features/bot-check.md) say so.
-* **[E]** „Fair spielen“ gets the owner's section on accounts
+* **[E]** „Fair spielen“ gets the owner's section on accounts (#540)
   ([Lexicanum texts](/features/lexicanum-texts.md)).
 
 # Built (#540)

@@ -5,7 +5,6 @@
 // in any order; a confirmed pair; never an automatic suspension; the proxy
 // warning that only warns; 30 days.
 import { describe, expect, it, vi } from 'vitest';
-import type { Fleet } from '../../core/types.ts';
 import { WARNINGS } from '../../core/account-watch-texts.ts';
 import { DAY } from '../audit.ts';
 import { deleteAccount } from '../delete-account.ts';
@@ -40,6 +39,7 @@ import {
   watchSwitches,
 } from './account-watch.ts';
 import { arrive } from './arrival.ts';
+import { runAction } from './dispatch.ts';
 
 /** A moment of 2026-12-01 in UTC. */
 const NOON = Date.UTC(2026, 11, 1, 12, 0, 30);
@@ -633,39 +633,20 @@ describe('the repository of the watch (#540)', () => {
 });
 
 describe('a fleet that arrives (#540)', () => {
-  /**
-   * A position as the game writes it. The keys of the type are short, which
-   * `id-length` refuses in new code (#546): computed keys name them without
-   * adding to the list of short names.
-   */
-  const spot = (galaxy: number, system: number, position: number) => ({
-    ['g']: galaxy,
-    ['s']: system,
-    ['p']: position,
-  });
-
-  /** Anna's transport to the planet of <owner>. */
+  /** Anna's transport to the planet of <owner>, sent as a player sends it and arrived. */
   function transportTo(context: TestCtx, owner: string): void {
-    addPlanet(context, 'u_Anna', spot(1, 1, 5));
-    const target = addPlanet(context, owner, spot(1, 2, 6));
-    const fleet: Fleet = {
-      id: 'f1',
-      owner: 'u_Anna',
-      from: 'p1_1_5',
-      fromC: spot(1, 1, 5),
-      ['to']: target.id,
-      ['toC']: spot(1, 2, 6),
+    addPlanet(context, 'u_Anna', { g: 1, s: 1, p: 5, ships: { probe: 1 } });
+    addPlanet(context, owner, { g: 1, s: 2, p: 6 });
+    runAction(context, 'u_Anna', {
+      type: 'send',
       mission: 'transport',
-      ships: { scouts: 1 },
-      cargo: { ['m']: 10, ['c']: 0, ['d']: 0 },
-      ['dep']: NOON - 10,
-      ['arr']: NOON,
-      ['ret']: NOON + 10,
-      state: 'out',
-      recalled: false,
-      fuel: 1,
-    };
-    context.fleets.save(fleet);
+      ships: { probe: 1 },
+      to: { g: 1, s: 2, p: 6 },
+      cargo: {},
+    });
+    const [fleet] = context.fleets.all();
+    if (!fleet) throw new Error('the fleet was not sent');
+    setClock(context, fleet.arr);
     arrive(context, fleet);
   }
 
@@ -675,7 +656,12 @@ describe('a fleet that arrives (#540)', () => {
     acts(context, NOON, mark('s2', 'same'), 'Bert');
     transportTo(context, 'u_Bert');
     expect(context.accountWatch.sharedContacts(0)).toMatchObject([
-      { sender: 'u_Anna', receiver: 'u_Bert', kind: 'transport', moment: NOON },
+      {
+        sender: 'u_Anna',
+        receiver: 'u_Bert',
+        kind: 'transport',
+        moment: context.now(),
+      },
     ]);
     const ownWorld = world();
     transportTo(ownWorld, 'u_Anna');

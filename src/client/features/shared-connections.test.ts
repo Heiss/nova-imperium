@@ -2,6 +2,7 @@
 // (#540): each sends its action with the data of the button.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clientFeature } from './shared-connections.ts';
+import { fakeCtx } from './test-ctx.ts';
 
 let typed: string;
 beforeEach(() => {
@@ -13,10 +14,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const acts = (action = vi.fn(async () => true)) => ({
-  action,
-  handlers: clientFeature.acts({ ['act']: action } as never),
-});
+const acts = () => {
+  const context = fakeCtx();
+  return {
+    action: vi.mocked(context.act),
+    handlers: clientFeature.acts(context),
+  };
+};
 
 describe('the shared connections in „Optionen“ (#540)', () => {
   it('report the typed name, trimmed, and nothing without one', async () => {

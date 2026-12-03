@@ -53,6 +53,17 @@ const SWITCH = [
   { value: 0, label: 'Aus' },
 ] as const;
 
+/** A setting that is on or off, off at the start. */
+const onOff = (name: string, label: string, explain: string): BotSetting => ({
+  key: name,
+  label,
+  min: 0,
+  max: 1,
+  def: 0,
+  choices: SWITCH,
+  explain,
+});
+
 /**
  * The settings with their starting values [V] (the issue's examples: light
  * 30 per minute and 1 s, strong 10 per minute and 5 s; the message off by
@@ -95,25 +106,12 @@ export const BOT_SETTINGS: readonly BotSetting[] = [
     explain:
       'So viele Sekunden müssen bei starker Bremse mindestens zwischen zwei angenommenen Aktionen liegen; 0 heißt ohne Mindestabstand.',
   },
-  {
-    key: 'botBrakeMessage',
-    label: 'Nachricht bei Bremse',
-    min: 0,
-    max: 1,
-    def: 0,
-    choices: SWITCH,
-    explain:
-      'An: Der Spieler erhält einen Bericht, wenn eine Bremse eingeschaltet wird, und eine abgelehnte Aktion nennt die Bremse. Aus: Eine abgelehnte Aktion zeigt nur den allgemeinen Hinweis auf zu viele Aktionen; nichts verrät die Bremse.',
-  },
-  {
-    key: ACCOUNT_DETECT,
-    label: ACCOUNT_DETECT_LABEL,
-    ['min']: 0,
-    ['max']: 1,
-    ['def']: 0,
-    choices: SWITCH,
-    explain: ACCOUNT_DETECT_EXPLAIN,
-  },
+  onOff(
+    'botBrakeMessage',
+    'Nachricht bei Bremse',
+    'An: Der Spieler erhält einen Bericht, wenn eine Bremse eingeschaltet wird, und eine abgelehnte Aktion nennt die Bremse. Aus: Eine abgelehnte Aktion zeigt nur den allgemeinen Hinweis auf zu viele Aktionen; nichts verrät die Bremse.',
+  ),
+  onOff(ACCOUNT_DETECT, ACCOUNT_DETECT_LABEL, ACCOUNT_DETECT_EXPLAIN),
 ];
 
 /** The values of the settings by key. */

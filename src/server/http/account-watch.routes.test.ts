@@ -24,7 +24,7 @@ describe('the account watch of the API', () => {
       ctx: context,
       cfg: config,
       call,
-    } = await start({ ['cfg']: { trustProxy: true } });
+    } = await start({}, { trustProxy: true });
     context.admin.putSettings([[DETECT, 1]]);
     const anna = addUser(context, 'Anna');
     addPlanet(context, anna.id);
@@ -61,9 +61,7 @@ describe('the account watch of the API', () => {
   });
 
   it('raises no warning for requests without a sign-in: the health check, forwarding headers', async () => {
-    const { ctx: context, call } = await start({
-      ['cfg']: { trustProxy: false },
-    });
+    const { ctx: context, call } = await start();
     context.admin.putSettings([[DETECT, 1]]);
     for (let index = 0; index < 250; index++)
       await call('GET', '/healthz', undefined, {
