@@ -597,7 +597,7 @@ export const accountDeletion = [
     table: 'account_cases',
     handling: 'keepAnonymised',
     reason:
-      'the cases stay for the admin; forgetAccount marks the id as deleted in the members and the contacts first',
+      'open cases are anonymised at once (forgetAccount: the id becomes deleted in members and contacts); a closed case keeps the id until its purge 30 days after closing (owner, 2026-12-02: open cases only)',
   },
 ] satisfies readonly AccountDeletion[];
 
