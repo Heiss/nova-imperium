@@ -59,6 +59,7 @@
       ],
       "specs": [
         "e2e/abandon-colony.spec.ts",
+        "e2e/debris-tap.spec.ts",
         "e2e/debris.spec.ts",
         "e2e/espionage.spec.ts",
         "e2e/expedition.spec.ts",
