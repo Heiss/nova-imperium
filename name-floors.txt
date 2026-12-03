@@ -1202,7 +1202,7 @@ src/server/game/state.test.ts 30
 src/server/game/state.ts 59
 src/server/game/surveys.ts 1
 src/server/game/trading-post-off.test.ts 35
-src/server/game/union-start.test.ts 219
+src/server/game/union-start.test.ts 218
 src/server/game/union-start.ts 42
 src/server/game/union.test.ts 263
 src/server/game/union.ts 97
