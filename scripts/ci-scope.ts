@@ -27,6 +27,13 @@ export interface Scope {
   reads: Record<string, string[]>;
   /** Tests that use fs, child processes or dynamic imports only on data of their own (a temporary folder). */
   isolated: string[];
+  /** Tests that read the source tree, under Stryker (src/test/stryker-tests.test.ts). */
+  stryker: {
+    /** Left out of Stryker's runs: the instrumented copy of a source file fails them. */
+    excluded: string[];
+    /** Passed a dry run with every file instrumented; they run under Stryker. */
+    robust: string[];
+  };
 }
 
 /** The tables of the E2E selection (e2e/areas.json). */
