@@ -35,12 +35,14 @@ test('displays an announcement received by the push worker', async ({
     });
   });
   await cdp.send('ServiceWorker.enable');
-  const registration = context.waitForEvent('serviceworker');
   await page.evaluate(async () => {
     await navigator.serviceWorker.register('/push-worker.js');
     await navigator.serviceWorker.ready;
   });
-  const worker = await registration;
+  // The page registers the worker itself once it has loaded (#482 D4), so it
+  // may be there before this test looks: poll the context, not an event.
+  await expect.poll(() => context.serviceWorkers().length).toBeGreaterThan(0);
+  const worker = context.serviceWorkers()[0]!;
   await worker.evaluate(() => {
     const scope = globalThis as unknown as {
       registration: ServiceWorkerRegistration;
