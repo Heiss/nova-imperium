@@ -13,7 +13,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { chunkName } from '../../scripts/budgets.ts';
-import { buildIdOf, nameBuilt, withBuildId } from '../../vite.config.ts';
+import {
+  buildIdOf,
+  nameBuilt,
+  renameReferences,
+  withBuildId,
+} from '../../vite.config.ts';
 
 const BUILD_ID = 'nova-build-0123456789abcdef';
 
@@ -37,6 +42,51 @@ describe('the name of a script with the build id', () => {
     );
     expect(chunkName('style.css')).toBe('style.css');
     expect(chunkName('push-worker.js')).toBe('push-worker.js');
+  });
+});
+
+describe('the references of the scripts to each other', () => {
+  const names = new Map(
+    [
+      'app.js',
+      'assets/LevelOverview-Aa1Bb2Cc.js',
+      'assets/LevelTable-Dd3Ee4Ff.js',
+    ].map((file) => [file, withBuildId(file, BUILD_ID)]),
+  );
+  const id = '0123456789abcdef';
+
+  it('are renamed as each script writes them: from the entry, from a script beside the other, from a script that goes up', () => {
+    // The entry names the lazy scripts by their folder.
+    expect(
+      renameReferences(
+        'import("./assets/LevelOverview-Aa1Bb2Cc.js")',
+        'app.js',
+        names,
+      ),
+    ).toBe(`import("./assets/LevelOverview.${id}.js")`);
+    // A script of assets/ names one beside it without the folder (the bug of
+    // D1: the page of a lazy view failed with a 404 on `./LevelTable-Dd3Ee4Ff.js`).
+    expect(
+      renameReferences(
+        'import("./LevelTable-Dd3Ee4Ff.js")',
+        'assets/LevelOverview-Aa1Bb2Cc.js',
+        names,
+      ),
+    ).toBe(`import("./LevelTable.${id}.js")`);
+    // And the entry by the way up.
+    expect(
+      renameReferences(
+        'import("../app.js")',
+        'assets/LevelOverview-Aa1Bb2Cc.js',
+        names,
+      ),
+    ).toBe(`import("../app.${id}.js")`);
+  });
+
+  it('leaves a script that is none of the build alone', () => {
+    expect(
+      renameReferences('import("./Other-Gg5Hh6Ii.js")', 'assets/X.js', names),
+    ).toBe('import("./Other-Gg5Hh6Ii.js")');
   });
 });
 
