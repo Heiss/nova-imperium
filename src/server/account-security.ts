@@ -49,7 +49,7 @@ function codeLocked(ctx: Ctx, uid: string): boolean {
       .prepare(
         'SELECT 1 FROM login_failures WHERE user_id = ? AND locked_until > ?',
       )
-      .get(uid, ctx.now()) !== undefined
+      .get(uid, ctx.wall()) !== undefined
   );
 }
 
@@ -63,7 +63,7 @@ const refuseWhileLocked = (ctx: Ctx, uid: string): void => {
  * locks the code login for a quarter of an hour; true when it locks now.
  */
 function countFailure(ctx: Ctx, uid: string): boolean {
-  const now = ctx.now();
+  const now = ctx.wall();
   const row = ctx.db
     .prepare('SELECT failures, at FROM login_failures WHERE user_id = ?')
     .get(uid) as { failures: number; at: number } | undefined;
@@ -104,7 +104,7 @@ function saveToken(
       expires = excluded.expires, attempts = 0
   `,
     )
-    .run(hashToken(token), uid, purpose, code, ctx.now() + life);
+    .run(hashToken(token), uid, purpose, code, ctx.wall() + life);
 }
 
 export function issueReset(
@@ -122,7 +122,7 @@ export function issueReset(
       .prepare(
         "SELECT 1 FROM account_tokens WHERE user_id = ? AND purpose = 'reset' AND expires > ?",
       )
-      .get(user.id, ctx.now() + RESET_LIFE - RESET_COOLDOWN);
+      .get(user.id, ctx.wall() + RESET_LIFE - RESET_COOLDOWN);
     if (pending) return null;
     const token = newToken();
     saveToken(ctx, user.id, 'reset', token, RESET_LIFE, null);
@@ -166,7 +166,7 @@ function resetUserOf(ctx: Ctx, token: unknown): User | null {
     .prepare(
       "SELECT user_id FROM account_tokens WHERE token_hash = ? AND purpose = 'reset' AND expires > ? AND attempts < ?",
     )
-    .get(hashToken(String(token ?? '')), ctx.now(), CODE_ATTEMPTS) as
+    .get(hashToken(String(token ?? '')), ctx.wall(), CODE_ATTEMPTS) as
     Pick<AccountToken, 'user_id'> | undefined;
   return (record && ctx.players.get(record.user_id)) ?? null;
 }
@@ -304,7 +304,7 @@ function liveLogin(
     .prepare(
       "SELECT * FROM account_tokens WHERE token_hash = ? AND purpose = 'login' AND expires > ? AND attempts < ?",
     )
-    .get(hashToken(challenge), ctx.now(), CODE_ATTEMPTS) as
+    .get(hashToken(challenge), ctx.wall(), CODE_ATTEMPTS) as
     (AccountToken & { expires: number }) | undefined;
 }
 
@@ -334,7 +334,7 @@ export function resendLoginCode(
   challenge: unknown,
 ): { user: User; code: string } | null {
   const c = String(challenge ?? '');
-  const now = ctx.now();
+  const now = ctx.wall();
   const record = liveLogin(ctx, c);
   const user = record && ctx.players.get(record.user_id);
   // A sign-in with the app has no mail code and no way out by mail (102a),
@@ -392,12 +392,12 @@ const appLogin = (ctx: Ctx, challenge: unknown): boolean =>
 export function purgeAccountTokens(ctx: Ctx): void {
   ctx.db
     .prepare('DELETE FROM account_tokens WHERE expires <= ?')
-    .run(ctx.now());
+    .run(ctx.wall());
   ctx.db
     .prepare(
       'DELETE FROM login_failures WHERE at + ? <= ? AND locked_until <= ?',
     )
-    .run(FAILURE_LIFE, ctx.now(), ctx.now());
+    .run(FAILURE_LIFE, ctx.wall(), ctx.wall());
 }
 
 export const roundReset = [

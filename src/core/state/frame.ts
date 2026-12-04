@@ -76,6 +76,12 @@ export interface Players {
   [id: string]: {
     name: string;
     /**
+     * The effective main planet, or null without a planet. Sent for every
+     * player while the highscore is visible, and always for the player
+     * themselves and for their friends (#550).
+     */
+    mainPlanet?: string | null;
+    /**
      * The total. None for another player while the highscore shows nothing
      * (#422, 176a, 182a); the own points are always there.
      */

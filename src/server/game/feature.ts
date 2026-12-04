@@ -8,11 +8,13 @@ import type { PmOpen } from '../../core/private-messages.ts';
 import type { Main } from '../../core/main-planet.ts';
 import type { RoundRules } from '../../core/round.ts';
 import type { Planet } from '../../core/types.ts';
+import type { Place } from '../db/repos/planets.ts';
 import type { User } from '../db/repos/players.ts';
 import type { ActionName } from '../../core/actions.ts';
 import type { Handler } from './actions.ts';
 import type { Ctx } from './context.ts';
 import type { ShownSystem } from '../../core/galaxy-shown.ts';
+import type { FriendLink } from '../../core/friends.ts';
 import type { ScorePass } from './scores.ts';
 
 /** What `stateFor` works out once for all parts of the state. */
@@ -22,6 +24,10 @@ export interface StateView {
   main: Main<Planet>;
   /** The shown planet: the selected own planet, else the main planet. */
   planet: Planet | null;
+  /** The planets and moons of the universe, shared by the ranking and the galaxy view. */
+  places: readonly Place[];
+  /** The friendships and requests of the player, read once for the buddy list and the main planets of the ranking. */
+  friendLinks: readonly FriendLink[];
   /** The points of every player: the total of `scores`. */
   pts: Readonly<Record<string, number>>;
   /**

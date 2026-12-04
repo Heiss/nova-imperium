@@ -7,6 +7,7 @@
 import {
   type FriendAction,
   type FriendError,
+  type FriendLink,
   friendError,
   isOnline,
   relationOf,
@@ -14,6 +15,8 @@ import {
 import type { User } from '../db/repos/players.ts';
 import type { Handler } from './actions.ts';
 import { type Ctx, fail, str } from './context.ts';
+import { MAX_USER_ID } from '../../core/ids.ts';
+import { playerNamed } from './player-named.ts';
 import { recheckHolds } from './holding.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 import type { StateShape } from '../../core/state/friends.ts';
@@ -48,11 +51,11 @@ function check(
 
 /** The other player of an answer, a cancel or a removal, by id. */
 const byId = (ctx: Ctx, uid: unknown): User | null =>
-  ctx.players.get(str(uid, 40)) ?? null;
+  ctx.players.get(str(uid, MAX_USER_ID)) ?? null;
 
 /** Asks the player named `d.name` for a friendship. */
 const requestFriend: Handler<'requestFriend'> = (ctx, u, d) => {
-  const other = check(ctx, u, 'request', ctx.players.byName(str(d.name, 20)));
+  const other = check(ctx, u, 'request', playerNamed(ctx, d.name));
   ctx.friends.request(u.id, other.id);
   return 'Anfrage gesendet.';
 };
@@ -100,11 +103,11 @@ export function friendState(
   ctx: Ctx,
   uid: string,
   recentMinutes: number,
+  links: readonly FriendLink[] = ctx.friends.links(uid),
 ): { list: FriendView[]; incoming: string[]; outgoing: string[] } {
   const names = new Map(ctx.players.all().map((p) => [p.id, p.name]));
   const byName = (a: string, b: string): number =>
     (names.get(a) ?? '').localeCompare(names.get(b) ?? '', 'de');
-  const links = ctx.friends.links(uid);
   const other = (from: string, to: string): string =>
     from === uid ? to : from;
   const ids = (keep: (from: string) => boolean): string[] =>
@@ -136,7 +139,7 @@ export const serverFeature = {
     keys: ['friends'],
     // The buddy list (#227): only the player's own friends and requests.
     build: (ctx, u, view) => ({
-      friends: friendState(ctx, u.id, view.limits.recent),
+      friends: friendState(ctx, u.id, view.limits.recent, view.friendLinks),
     }),
   } satisfies StatePart<StateShape>,
 } satisfies ServerFeature;

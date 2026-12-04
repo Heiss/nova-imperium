@@ -133,3 +133,59 @@ test('a „?“ whose side panel did not load is handled again by the next click
   await expect.poll(() => seen.reports.length).toBe(2);
   await expect(page.locator('#lexicanum-panel')).toHaveCount(0);
 });
+
+test('the Lexicanum page that did not load for another cause says so, with a button that loads the page again and keeps the drafts (#718)', async ({
+  page,
+}) => {
+  await playerOnBuildings(page);
+  const seen = watching(page);
+  // What the page keeps over a reload is written to the storage of the tab
+  // before it goes; the watchKept reports each write of that key to the test.
+  const kept: string[] = [];
+  await page.exposeFunction('recordKept', (value: string) => kept.push(value));
+  const watchKept = () => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name: string, value: string) {
+      if (name === 'nova-reload-kept')
+        void Reflect.get(window, 'recordKept')(value);
+      original.call(this, name, value);
+    };
+  };
+  await page.evaluate(watchKept);
+  await page.route('**/assets/Lexicanum*.js', GONE);
+  await nav(page, 'lexicanum');
+  await expect(
+    page.getByText('Das Lexicanum konnte nicht geladen werden.'),
+  ).toBeVisible();
+  await expect(page.getByText('Lade …')).toHaveCount(0);
+  await expect.poll(() => seen.reports.length).toBe(1);
+  await expect(page.locator('#new-version')).toHaveCount(0);
+  const before = seen.loads.count;
+  await page.getByRole('button', { name: 'Erneut versuchen' }).click();
+  await expect.poll(() => seen.loads.count).toBeGreaterThan(before);
+  // Written before the page went: the forms and drafts of the page that loads again.
+  expect(kept).toHaveLength(1);
+  expect(JSON.parse(kept[0]!)).toEqual({
+    forms: expect.any(Object),
+    drafts: expect.any(Object),
+  });
+});
+
+test('the Lexicanum page of an older build shows no failure: the page loads again', async ({
+  page,
+}) => {
+  await playerOnBuildings(page);
+  const seen = watching(page);
+  await page.route('**/assets/Lexicanum*.js', GONE);
+  let asked = 0;
+  await page.route('**/api/account/policy', (route) =>
+    asked++ === 0 ? STALE(route) : route.continue(),
+  );
+  const before = seen.loads.count;
+  await nav(page, 'lexicanum');
+  await expect.poll(() => seen.loads.count).toBeGreaterThan(before);
+  await expect(
+    page.getByText('Das Lexicanum konnte nicht geladen werden.'),
+  ).toHaveCount(0);
+  expect(seen.reports).toEqual([]);
+});

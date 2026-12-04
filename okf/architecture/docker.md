@@ -69,6 +69,35 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   application), `nova` with a shebang to `node` and maintenance commands for
   an operator without a shell, the Trivy gate on an SBOM of the build stage,
   size and layers measured and kept by a ratchet.
+* **[E]** Four layers, a reproducible build and the ratchet of what an update
+  pulls (#484; owner, 2026-12-03, Geklärt of #484): the layers are, from the one
+  that changes least, 1) the Node binary alone, 2) the libraries of Node and of
+  the addon with the loader (they change with Debian's updates), 3) the
+  production `node_modules`, 4) the application. The build is reproducible: one
+  fixed time for the files of the image (`docker/source-date-epoch`, as
+  `SOURCE_DATE_EPOCH`) and `rewrite-timestamp=true` on the image output of
+  `release.yml`, `next-image.yml` and the CI check; pnpm's notes of the install
+  (`.modules.yaml`, `.pnpm-workspace-state-v1.json`, which carry the time of the
+  install) are not in the layer. Found by building twice from scratch and
+  comparing: with those two files out, all layers have the same digests, the
+  compressed ones too. So a release that changes only code pulls layer 4
+  (about 1 MB compressed), and a layer whose files did not change has the
+  digest of the last release. `scripts/image-layers.ts` reads the compressed
+  layers of the image (an OCI archive of the CI, or the registry) and checks:
+  the whole image is no more than 10 % above the measured value
+  (`image.fullBytes` of `budgets.json`, the compressed bytes of its layers); and
+  when neither `pnpm-lock.yaml`/`pnpm-workspace.yaml` nor the Node layer differs
+  from the last release, the node_modules layer has the digest of the last
+  release (else the build is not reproducible) and the update pulls at most
+  15 MB and no more than 10 % above the measured value (`image.updateBytes`:
+  the application and the libraries, which Debian's updates may change). A last
+  release of another layout (another number of layers) is no baseline: only
+  the size is checked. The Docker job of the CI builds the image once more as
+  the release does and checks it against `ghcr.io/heiss/nova-imperium:latest`;
+  `release.yml` checks the pushed image against the release before and holds
+  back the aliases when the check fails. **[V]** The measured values come from
+  a build without Debian's updates (the sandbox had no access to the Debian
+  mirrors); the CI of the pull request shows the values with them.
 * **[E]** No package may need AVX: the server is a Celeron J4104 without it
   (owner, 2026-11-27, #449). The CI starts the built app a second time on an
   emulated CPU without AVX and runs the smoke test against it (291a).

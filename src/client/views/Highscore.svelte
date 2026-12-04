@@ -30,11 +30,10 @@
     <table class="scores">
       <tbody>
         <tr>
-          <th class="n">Platz</th><th>Spieler</th><th>Heimatplanet</th><th
-            class="n"
-          >
-            Punkte
-          </th>
+          <th class="n">Platz</th>
+          <th>Spieler</th>
+          <th>Hauptplanet</th>
+          <th class="n">Punkte</th>
         </tr>
         {#each page.rows as row (row.id)}
           <tr class={row.me ? 'me' : ''}>

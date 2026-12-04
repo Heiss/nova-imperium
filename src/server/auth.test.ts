@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import * as auth from './auth.ts';
 import { addUser, testConfig, testCtx } from './test-helpers.ts';
 import { fast, HOSTILE, sameOn } from '../test/redos.ts';
+import { PLANET_NAME_ERROR } from '../core/planet-name-texts.ts';
+import { PLAYER_NAME_ERROR } from '../core/player-name-texts.ts';
 
 const cfg = testConfig();
 const DAY = 86400000;
@@ -113,6 +115,57 @@ describe('registration', () => {
     const u = auth.register(ctx, reg(token));
     expect(u.explain).toBe('icon');
     expect(ctx.players.get(u.id)!.explain).toBe('icon');
+  });
+
+  it('refuses a name or a planet name longer than 20 characters, nothing cut (#581)', () => {
+    const { ctx: context, token } = invited();
+    expect(() =>
+      auth.register(context, reg(token, { name: 'x'.repeat(21) })),
+    ).toThrow(PLAYER_NAME_ERROR.long);
+    expect(() =>
+      auth.register(context, reg(token, { planet: 'y'.repeat(21) })),
+    ).toThrow(PLANET_NAME_ERROR.long);
+    expect(context.players.byName('x'.repeat(20))).toBeNull();
+    const account = auth.register(
+      context,
+      reg(token, { name: 'x'.repeat(20), planet: 'y'.repeat(20) }),
+    );
+    expect(account.name).toBe('x'.repeat(20));
+    expect(context.planets.home(account.id)!.name).toBe('y'.repeat(20));
+  });
+
+  it('counts a name in grapheme clusters: 11 emoji are 11 characters, 21 are too many (#581)', () => {
+    const { ctx: context, token } = invited();
+    const smile = '\u{1F600}';
+    expect(() =>
+      auth.register(context, reg(token, { name: smile.repeat(21) })),
+    ).toThrow(PLAYER_NAME_ERROR.long);
+    expect(() =>
+      auth.register(context, reg(token, { planet: smile.repeat(21) })),
+    ).toThrow(PLANET_NAME_ERROR.long);
+    const family = '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}';
+    const account = auth.register(
+      context,
+      reg(token, { name: smile.repeat(11), planet: family.repeat(20) }),
+    );
+    expect(account.name).toBe(smile.repeat(11));
+    expect(context.planets.home(account.id)!.name).toBe(family.repeat(20));
+  });
+
+  it('refuses a flood of marks and joiners as a too long name, nothing stored (#581)', () => {
+    const { ctx: context, token } = invited();
+    const flood = 'ab' + '\u0301'.repeat(30000);
+    const chain = '\u{1F468}\u200d'.repeat(10000) + '\u{1F468}';
+    for (const name of [flood, chain])
+      expect(() => auth.register(context, reg(token, { name }))).toThrow(
+        PLAYER_NAME_ERROR.long,
+      );
+    expect(() => auth.register(context, reg(token, { planet: flood }))).toThrow(
+      PLANET_NAME_ERROR.long,
+    );
+    expect(() => auth.register(context, reg(token, { planet: chain }))).toThrow(
+      PLANET_NAME_ERROR.long,
+    );
   });
 
   it('uses defaults for planet name and galaxy', () => {

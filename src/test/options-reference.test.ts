@@ -227,7 +227,7 @@ const sharedConnectionBox = (): string =>
   sbox(
     'account',
     'Gemeinsamer Internetanschluss',
-    '<p>Teilst du einen Internetanschluss mit anderen Spielern, melde das hier. Der andere Spieler bestätigt es, danach prüft die Spielleitung.</p><p><label for="shared_name">Spielername</label> <input id="shared_name" maxlength="20" autocomplete="off"> <button data-act="askSharedConnection">Melden</button></p>',
+    '<p>Teilst du einen Internetanschluss mit anderen Spielern, melde das hier. Der andere Spieler bestätigt es, danach prüft die Spielleitung.</p><p><label for="shared_name">Spielername</label> <input id="shared_name" autocomplete="off"> <button data-act="askSharedConnection">Melden</button></p>',
   );
 const notificationBoxes = (
   s: Pick<GameState, 'me' | 'round'>,

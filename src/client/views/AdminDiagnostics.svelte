@@ -8,6 +8,8 @@
   // read.
   import {
     DELETE_ACCOUNT_OPTION,
+    MAX_CONFIRMED_NAME,
+    MAX_DELETION_REASON,
     NAME_TO_CONFIRM,
   } from '../../core/account-deletion-texts.ts';
   import { lockedSubmit } from '../logic/act-lock.ts';
@@ -196,11 +198,18 @@
           Sperrdauer in Stunden (0 = unbefristet)
           <input name="hours" type="number" min="0" max="720" value="0" />
         </label>
-        <label>Grund <input name="reason" maxlength="200" required /></label>
+        <label>
+          Grund <input name="reason" maxlength={MAX_DELETION_REASON} required />
+        </label>
         {#if action === 'delete'}
           <label>
             {NAME_TO_CONFIRM}
-            <input name="name" maxlength="40" autocomplete="off" required />
+            <input
+              name="name"
+              maxlength={MAX_CONFIRMED_NAME}
+              autocomplete="off"
+              required
+            />
           </label>
         {/if}
         <button type="submit">Ausführen</button>

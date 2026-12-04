@@ -4,6 +4,7 @@
 import { noVault, type Vault } from '../data-key.ts';
 import { randomBytes } from 'node:crypto';
 import type { Rng } from '../../core/battle.ts';
+import { clean, UNSEEN } from '../../core/clean-text.ts';
 import type { Coords, Resources, Universe } from '../../core/types.ts';
 import type { Db } from '../db/database.ts';
 import type { Repositories } from '../db/repos/index.ts';
@@ -17,7 +18,18 @@ export interface Ctx extends Repositories {
   tx: <T>(fn: () => T) => T;
   /** For the SQL that has no repository yet (#117). */
   db: Db;
+  /**
+   * The game clock (#654, #556): production, flights, queues, rounds and
+   * rewards read it. It is the wall clock until the operator pauses or moves
+   * it.
+   */
   now: () => number;
+  /**
+   * The wall clock (#654): sessions, login codes, rate limits, the audit and
+   * error log, mails and push always run in real time, whatever the game
+   * clock does. A test that passes only `now` gets the same clock for both.
+   */
+  wall: () => number;
   rng: Rng;
   id: () => string;
   /** Seals the secrets of the database (#620). */
@@ -28,13 +40,14 @@ const randomId = (): string => randomBytes(9).toString('base64url');
 
 export function createCtx(
   store: Store,
-  over: Partial<Pick<Ctx, 'now' | 'rng' | 'id' | 'vault'>> = {},
+  over: Partial<Pick<Ctx, 'now' | 'wall' | 'rng' | 'id' | 'vault'>> = {},
 ): Ctx {
   const ctx: Ctx = {
     ...store.repos,
     db: store.db,
     tx: (fn) => store.tx(fn),
     now: Date.now,
+    wall: over.wall ?? over.now ?? Date.now,
     rng: Math.random,
     id: randomId,
     vault: noVault,
@@ -56,28 +69,8 @@ export const universe = (ctx: Ctx): Universe => ctx.admin.universe();
 export const int = (v: unknown, lo: number, hi: number): number =>
   Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
 
-// What no text of the server keeps (#618): the C0 and C1 controls, the
-// bidirectional overrides, isolates and marks (they reverse the display of
-// what follows), the zero-width and invisible characters and the soft hyphen
-// (they hide a difference between two names) and the line and paragraph
-// separators (a name is one line).
-// The class (inside `[]`) of what no text keeps besides the C0 controls: the
-// C1 controls, the soft hyphen, the zero-width, directional and separator
-// characters. The error log takes it too (`UNSEEN`, #626): one place.
-const UNSEEN_CLASS =
-  '\\u007f-\\u009f\\u00ad\\u200b-\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff';
-const CONTROL = new RegExp(`[\\u0000-\\u001f${UNSEEN_CLASS}]`, 'g');
-/**
- * The characters no text keeps besides the C0 controls, for a text that treats
- * those on its own (the error log, #626). Only for `String.replace`: the flag
- * `g` makes `test` and `exec` carry `lastIndex` from one call to the next.
- */
-export const UNSEEN = new RegExp(`[${UNSEEN_CLASS}]`, 'g');
-/** A text without control, bidirectional and invisible characters, trimmed. */
-export const clean = (v: unknown): string =>
-  String(v ?? '')
-    .replace(CONTROL, '')
-    .trim();
+/** Shared with the client and the error log: one place for what no text keeps (#581). */
+export { clean, UNSEEN };
 export const str = (v: unknown, max: number): string => clean(v).slice(0, max);
 
 // The same, but the line break stays (the separators U+2028 and U+2029 become

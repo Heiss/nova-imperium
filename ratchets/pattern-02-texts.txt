@@ -17,11 +17,11 @@ src/client/logic/activity.ts 2
 src/client/logic/admin-panels.svelte.ts 2
 src/client/logic/admin-panels.ts 16
 src/client/logic/admin.ts 2
-src/client/logic/catalog-list.ts 18
+src/client/logic/catalog-list.ts 16
 src/client/logic/chat-window.ts 2
 src/client/logic/debris.ts 3
 src/client/logic/delete-account.ts 4
-src/client/logic/demolition.ts 12
+src/client/logic/demolition.ts 11
 src/client/logic/endzeit.ts 2
 src/client/logic/error-report.ts 1
 src/client/logic/fleet-target.ts 5
@@ -149,7 +149,7 @@ src/core/push-topics/fleet.ts 3
 src/core/push-topics/guild-chat.ts 1
 src/core/push-topics/private-messages.ts 1
 src/core/push-topics/queues.ts 2
-src/core/requirements.ts 4
+src/core/requirements.ts 2
 src/core/round-report.ts 1
 src/core/round.ts 1
 src/core/union.ts 19
@@ -169,11 +169,11 @@ src/server/delete-account.ts 1
 src/server/error-log.ts 3
 src/server/game/abandon.ts 8
 src/server/game/achievements.ts 4
-src/server/game/actions.ts 22
+src/server/game/actions.ts 19
 src/server/game/admin.ts 3
 src/server/game/arrival.ts 7
 src/server/game/bot-check.ts 2
-src/server/game/demolition.ts 5
+src/server/game/demolition.ts 4
 src/server/game/diagnostics.ts 1
 src/server/game/endzeit.ts 5
 src/server/game/fight.ts 2
@@ -182,7 +182,7 @@ src/server/game/friends.ts 6
 src/server/game/guild-chat.ts 7
 src/server/game/guild-events.ts 1
 src/server/game/guild-ranks.ts 16
-src/server/game/guilds.ts 12
+src/server/game/guilds.ts 9
 src/server/game/holding.ts 9
 src/server/game/jump-gate.ts 9
 src/server/game/main-planet.ts 5

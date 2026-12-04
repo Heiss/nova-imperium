@@ -376,7 +376,6 @@ describe('the forms', () => {
     });
     expect(out).toContain('for="pm-to"');
     expect(out).toContain('>Empfänger<');
-    expect(out).toContain('maxlength="20"');
     expect(out).toContain('maxlength="1000"');
     expect(out).toContain('>Senden<');
     expect(out).toContain('<option value="Bert">');

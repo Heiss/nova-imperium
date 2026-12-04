@@ -3,6 +3,8 @@
 // of a guild; the forms of a guild, of a transfer and of a dissolution. The
 // chat and the buddy list of the members are in features/social.ts, the
 // markup in views/guilds.ts.
+import { profileError, typedProfile } from '../../core/guild-checks.ts';
+import { PROFILE_ERROR } from '../../core/guild-checks-texts.ts';
 import { $, byId, keepChatScroll, val } from '../dom.ts';
 import { sameSignIn } from '../logic/guild-chat.ts';
 import { guildForm } from '../logic/guild-form.svelte.ts';
@@ -107,15 +109,20 @@ const rankActs = (ctx: ClientCtx): Record<string, Handler> => {
 /** The data-act handlers and the forms of the guilds. */
 export const clientFeature = {
   acts: (ctx) => ({ ...guildActs(ctx), ...rankActs(ctx) }),
-  forms: ({ act, go, modal }) => ({
+  forms: ({ act, go, modal, toast }) => ({
     guildform: async () => {
       const edit = $('#guildform')?.dataset.edit === '1';
-      const ok = await act(edit ? 'updateGuild' : 'createGuild', {
+      const typed = {
         tag: val('#guild_tag'),
         name: val('#guild_name'),
         description: val('#guild_description'),
-      });
-      if (ok && !edit) go('guilds', true, client.game?.guilds?.own?.id ?? null);
+      };
+      // The check of the server (#581): the same rule and words before sending.
+      const refused = profileError(typedProfile(typed), false);
+      if (refused) return toast(PROFILE_ERROR[refused]);
+      const accepted = await act(edit ? 'updateGuild' : 'createGuild', typed);
+      if (accepted && !edit)
+        go('guilds', true, client.game?.guilds?.own?.id ?? null);
     },
     guildtransferform: async () => {
       const ok = await act('manageGuildMember', {

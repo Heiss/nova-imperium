@@ -6,7 +6,7 @@
 // those declarations: a rule changed from `length` to `keep` fails here, which
 // a table derived from the declarations would not notice. Every action of the
 // server has a rule, and no rule keeps a field named like a secret.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DECLARED_ACTIONS } from '../../core/actions.ts';
 import { addUser, testCtx } from '../test-helpers.ts';
 import { ACTIONS } from './dispatch.ts';
@@ -433,5 +433,20 @@ describe('the texts a refusal must not quote', () => {
       'secret',
     ]);
     expect(hiddenTexts('rename', { type: 'rename', planet: 'p1' })).toEqual([]);
+  });
+});
+
+describe('the account name stored as a seat (#581)', () => {
+  it('stores nothing for a name of 64 KB, as for an unknown name, without a query', () => {
+    const context = testCtx();
+    addUser(context, 'Bert');
+    const seatOf = (id: string) => (id === 'u_Bert' ? 3 : null);
+    const stored = (name: string) =>
+      inputOf(context, seatOf, 'requestFriend', { name });
+    expect(stored('bert')).toEqual({ name: 3 });
+    expect(stored('Nobody')).toEqual({});
+    const lookup = vi.spyOn(context.players, 'byName');
+    expect(stored('x'.repeat(65536))).toEqual({});
+    expect(lookup).not.toHaveBeenCalled();
   });
 });

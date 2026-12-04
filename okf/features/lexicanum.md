@@ -220,6 +220,15 @@ their own.
   every string of every page.
 * **[V]** „Optionen“ has a line below its boxes with a link to „Dieses
   Universum“; the old box and its CSS are gone.
+* **[E]** The page that does not load (#718; owner, 2026-12-03): when the lazy
+  import of the Lexicanum page fails for a reason other than a stale build
+  (a 409 of the build check, which loads the page again by itself), the view
+  leaves „Lade …“ and shows „Das Lexicanum konnte nicht geladen werden.“
+  with the button „Erneut versuchen“. The button loads the page again
+  through the path that keeps the forms and drafts (`reloadKeeping`), not the
+  import again in place, because the browser keeps a failed script for the
+  whole document. The error is reported as before. The side panel shows
+  nothing of it (`src/client/views/lexicanum-failed.ts`).
 * **[E]** The page of a feature switched off for the round is hidden for
   every player and the admin (#404; owner, 2026-11-25, 113a, 114a).
   **[V]** A page names the rule of its feature's view (`offered` of

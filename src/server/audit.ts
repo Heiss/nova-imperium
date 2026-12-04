@@ -16,7 +16,7 @@ export interface AuditEntry {
 
 export function record(ctx: Ctx, entry: AuditEntry, outcome = 'ok'): void {
   ctx.admin.addAuditEvent({
-    time: ctx.now(),
+    time: ctx.wall(),
     actor: entry.actor ?? null,
     category: entry.category,
     action: entry.action,
@@ -73,7 +73,7 @@ export function events(ctx: Ctx, filter: AuditFilter, limit = 51, offset = 0) {
 }
 
 export function auditPage(ctx: Ctx, body: Record<string, unknown>) {
-  const filter = auditFilter(body, ctx.now());
+  const filter = auditFilter(body, ctx.wall());
   filter.before = Math.min(filter.before, ctx.admin.lastAuditId() + 1);
   const count = ctx.admin.countAuditEvents(filter);
   const { page, pages, limit, offset } = pageWindow(body, count);
@@ -100,5 +100,5 @@ export function pageWindow(body: Record<string, unknown>, count: number) {
 }
 
 export function purgeAudit(ctx: Ctx): void {
-  ctx.admin.purge(ctx.now() - RETENTION, DAY);
+  ctx.admin.purge(ctx.wall() - RETENTION, DAY);
 }

@@ -917,12 +917,16 @@ function world(w: World): { ctx: TestCtx; anna: User } {
 /**
  * Every table of the database, row by row, but the last targets of #292: a
  * send writes them now, the frozen code before does not (they are tested
- * with the Schnellwahl, src/server/game/quick-targets.test.ts).
+ * with the Schnellwahl, src/server/game/quick-targets.test.ts), and the
+ * progress of the achievements: before a battle or a missile lowers the main
+ * planet of a player, the clock writes its highest levels into it (owner,
+ * 2026-12-03, D3 of #480). Those rows are checked on their own, by `peaksOf`
+ * below, and nowhere else may the database differ.
  */
 function dump(ctx: Ctx): Record<string, unknown[]> {
   const tables = ctx.db
     .prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'last_targets' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('last_targets', 'achievement_progress') ORDER BY name",
     )
     .all() as { name: string }[];
   return Object.fromEntries(
@@ -994,6 +998,48 @@ const flights: fc.Arbitrary<Flight> = fc
         : { lc: 1, ...x.ships },
   }));
 
+/** The levels of a player that count for the achievements: the research and, of the main planet, buildings, ships and defense. */
+function levelsOf(game: Ctx, player: User): Record<string, number> {
+  const found: Record<string, number> = {};
+  const home = game.planets.home(player.id);
+  const groups: [string, Levels][] = [
+    ['research', techAt(player, NOW)],
+    ['buildings', home?.b ?? {}],
+    ['ships', home?.ships ?? {}],
+    ['defense', home?.def ?? {}],
+  ];
+  for (const [group, levels] of groups)
+    for (const [name, level] of Object.entries(levels))
+      if (level > 0) found[`${group}:${name}`] = level;
+  return found;
+}
+
+/**
+ * The rows the clock wrote into the progress of the achievements. The frozen
+ * code writes none; the code of today writes, before a battle or a missile
+ * lowers the main planet of a player, the levels that planet had (owner,
+ * 2026-12-03): so every row is a level of a player as it was before the
+ * flight, and no row is more than that.
+ */
+function peaksOf(
+  game: Ctx,
+  before: Record<string, Record<string, number>>,
+): { rows: unknown[]; ofBefore: boolean } {
+  const rows = game.db
+    .prepare(
+      'SELECT user_id, metric, value FROM achievement_progress ORDER BY user_id, metric',
+    )
+    .all() as { user_id: string; metric: string; value: number }[];
+  return {
+    rows,
+    ofBefore: rows.every(
+      (entry) => before[entry.user_id]?.[entry.metric] === entry.value,
+    ),
+  };
+}
+
+type Flown = ReturnType<typeof fly>;
+
 /** One flight from Anna's home: arrival, then coming home at its return. */
 function fly(w: World, x: Flight, arrive: Arrive, comeHome: Arrive) {
   const { ctx } = world(w);
@@ -1015,6 +1061,9 @@ function fly(w: World, x: Flight, arrive: Arrive, comeHome: Arrive) {
     recalled: x.recalled,
     fuel: x.fuel,
   });
+  const before = Object.fromEntries(
+    ctx.players.all().map((player) => [player.id, levelsOf(ctx, player)]),
+  );
   const steps: unknown[] = [];
   const step = (run: () => void): void => {
     try {
@@ -1032,8 +1081,9 @@ function fly(w: World, x: Flight, arrive: Arrive, comeHome: Arrive) {
     step(() => comeHome(ctx, back));
   }
   const next = ctx.rng();
+  const peaks = peaksOf(ctx, before);
   caseDb.rewind();
-  return { steps, next };
+  return { steps, next, peaks };
 }
 
 /** Mostly a load that fits, sometimes more than any hold or stock. */
@@ -1127,7 +1177,7 @@ const isDump = (x: unknown): x is Dump =>
  * The Trümmerfeld after a flight: the losses of its battle report, or none.
  * Whether the flight left a field.
  */
-function checkDebris(x: Flight, r: ReturnType<typeof fly>): boolean {
+function checkDebris(x: Flight, r: Omit<Flown, 'peaks'>): boolean {
   const last = r.steps.filter(isDump).at(-1)!;
   const battles = (last.reports as ReportRow[])
     .filter((row) => row.type === 'battle')
@@ -1167,7 +1217,7 @@ function checkDebris(x: Flight, r: ReturnType<typeof fly>): boolean {
  * moon row stands exactly when the reports say it formed. Whether the flight
  * rolled a chance, and whether a moon formed.
  */
-function checkMoon(r: ReturnType<typeof fly>): {
+function checkMoon(r: Omit<Flown, 'peaks'>): {
   rolled: boolean;
   formed: boolean;
 } {
@@ -1208,15 +1258,20 @@ describe(
       let fields = 0;
       let rolled = 0;
       let formed = 0;
+      let written = 0;
       fc.assert(
         fc.property(worlds, flights, (w, x) => {
           // N is today's code; arrive and comeHome are the reference above.
-          const today = fly(w, x, N.arrive, N.comeHome);
+          const { peaks, ...today } = fly(w, x, N.arrive, N.comeHome);
+          expect(peaks.ofBefore).toBe(true);
+          if (peaks.rows.length) written++;
           if (checkDebris(x, today)) fields++;
           const moon = checkMoon(today);
           if (moon.rolled) rolled++;
           if (moon.formed) formed++;
-          expect(today).toEqual(fly(w, x, arrive, comeHome));
+          const { peaks: frozen, ...reference } = fly(w, x, arrive, comeHome);
+          expect(frozen.rows).toEqual([]);
+          expect(today).toEqual(reference);
         }),
         { seed: 116, numRuns: 400 },
       );
@@ -1226,6 +1281,8 @@ describe(
       expect(fields).toBeGreaterThan(0);
       expect(rolled).toBeGreaterThan(formed);
       expect(formed).toBeGreaterThan(0);
+      // Some of the generated flights hit a main planet, whose levels are kept.
+      expect(written).toBeGreaterThan(0);
     });
 
     it('send with the same answers, messages and changes', () => {

@@ -405,10 +405,16 @@ describe('points and state', () => {
     expect(sb.players).toEqual({
       u_Anna: {
         name: 'Anna',
+        mainPlanet: 'p1_1_5',
         points: 12,
         scores: { economy: 0, military: 3 },
       },
-      u_Bert: { name: 'Bert', points: 0, scores: { economy: 0, military: 0 } },
+      u_Bert: {
+        name: 'Bert',
+        mainPlanet: 'p1_2_5',
+        points: 0,
+        scores: { economy: 0, military: 0 },
+      },
     });
     expect(sb.galaxy).toHaveLength(2);
     expect(sb.me).toEqual({

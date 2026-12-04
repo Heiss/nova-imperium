@@ -1,0 +1,8 @@
+---
+type: log-entry
+date: 2026-12-03T23:59
+kind: Code
+issues: [718, 482]
+---
+
+#718 (owner, 2026-12-03, comments of 22:29 and 22:46 UTC; the second replaces the retry of the first): the page of the Lexicanum no longer stays on „Lade …“ for ever when its lazy import fails for a reason other than a stale build (#482 D1, `src/client/lazy.ts`). `loadLazy` takes an optional second argument that runs after the failure was reported, and not for a stale build (the 409 loads the page again or shows the note by itself); the view `mountLexicanum` (`src/client/views/lexicanum.ts`) then shows, through `showLoadFailed` (`src/client/views/lexicanum-failed.ts`), the text „Das Lexicanum konnte nicht geladen werden.“ with the button „Erneut versuchen“ (the two words in `lexicanum-texts.ts`, no others). The button calls `reloadKeeping` of `src/client/network.ts` (exported for it), the existing path that writes the forms and drafts to the storage of the tab and loads the page again; it does not import in place, because Chrome keeps a failed script for the whole document (measured on D1, no second request). The error is still reported as a `rejection`, once. The side panel (the „?“ on a desktop) shows nothing of the failure; the issue names the view only. Tests: `src/client/views/lexicanum-failed.test.ts` (text, button, role alert, the click loads the page again), `src/client/lazy.test.ts` (the view is told of another cause and of maintenance, not of an older build, not of a success), and two specs in `e2e/stale-chunk.spec.ts` (a 404 for the script: text and button, no „Lade …“, one report, the button loads the page again and writes the kept forms and drafts once; a 409: no failure text, the page loads again, nothing is reported).

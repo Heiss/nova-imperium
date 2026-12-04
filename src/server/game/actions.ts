@@ -23,11 +23,8 @@ import {
 import { cancelOrder as takeOutOrder } from '../../core/cancel-order.ts';
 import { type ExplainMode, storedMode } from '../../core/explain.ts';
 import { isLevelMode, type LevelMode } from '../../core/level-overview.ts';
-import {
-  MAX_PLANET_NAME,
-  type PlanetNameError,
-  planetNameError,
-} from '../../core/planet-name.ts';
+import { planetNameError } from '../../core/planet-name.ts';
+import { PLANET_NAME_ERROR } from '../../core/planet-name-texts.ts';
 import {
   energyNeed,
   energyShort,
@@ -48,8 +45,12 @@ import {
   scheduleShipyard,
 } from '../push-store.ts';
 import type { User } from '../db/repos/players.ts';
-import { type Ctx, fail, fmt, int, str, universe } from './context.ts';
+import { clean, type Ctx, fail, fmt, int, universe } from './context.ts';
 import { mainPlanet } from './main-planet.ts';
+import {
+  BUILD_BUSY_REFUSAL,
+  RESEARCH_BUSY_REFUSAL,
+} from '../../core/queue-texts.ts';
 
 export type Data = Record<string, unknown>;
 
@@ -152,7 +153,7 @@ const PLACE_ERROR = {
 } as const;
 
 /** The messages of the codes of `buildErrors` but the place and the energy. */
-const BUILD_ERROR: Readonly<
+export const BUILD_ERROR: Readonly<
   Record<Exclude<BuildError, 'place' | 'noEnergy'>, string>
 > = {
   // The Handelsposten while the marketplace is off (#442, the text of the marketplace).
@@ -160,9 +161,7 @@ const BUILD_ERROR: Readonly<
   locked: LOCKED,
   // Every building level takes a field (#51).
   full: 'Keine freien Felder.',
-  busy: 'Es wird bereits gebaut.',
-  yardBusy: 'Die Schiffsschmiede arbeitet gerade.',
-  labBusy: 'Das Scholarium forscht gerade.',
+  ...BUILD_BUSY_REFUSAL,
   cost: POOR,
 };
 
@@ -226,7 +225,7 @@ export const cancelBuild: Handler<'cancelBuild'> = (ctx, u, d) => {
 };
 
 /** The messages of the codes of `researchErrors` but the energy. */
-const RESEARCH_ERROR: Readonly<
+export const RESEARCH_ERROR: Readonly<
   Record<Exclude<ResearchError, 'noEnergy'>, string>
 > = {
   // The Kolonialverwaltung of a round without it, or at its highest level (#237) [V].
@@ -234,8 +233,7 @@ const RESEARCH_ERROR: Readonly<
   maxLevel: 'Die höchste Stufe dieser Forschung ist erreicht.',
   noLab: 'Du brauchst ein Scholarium.',
   locked: LOCKED,
-  busy: 'Es wird bereits geforscht.',
-  labUpgrading: 'Das Scholarium wird ausgebaut.',
+  ...RESEARCH_BUSY_REFUSAL,
   cost: POOR,
 };
 
@@ -363,18 +361,13 @@ export const pct: Handler<'pct'> = (ctx, u, d) => {
   return null;
 };
 
-/** The refusals of `planetNameError` (#214). */
-const RENAME_ERROR: Readonly<Record<PlanetNameError, string>> = {
-  empty: 'Bitte einen Namen eingeben.',
-};
-
 export const rename: Handler<'rename'> = (ctx, u, d) => {
-  const n = str(d.name, MAX_PLANET_NAME);
-  const error = planetNameError(n);
-  if (error) fail(RENAME_ERROR[error]);
-  const p = mine(ctx, u, d.planet);
-  p.name = n;
-  ctx.planets.save(p);
+  const total = clean(d.name);
+  const error = planetNameError(total);
+  if (error) fail(PLANET_NAME_ERROR[error]);
+  const planet = mine(ctx, u, d.planet);
+  planet.name = total;
+  ctx.planets.save(planet);
   return null;
 };
 

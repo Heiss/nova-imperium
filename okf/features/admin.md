@@ -580,6 +580,23 @@ universe settings) and their ranges are not decided yet.
 * **[E]** The streak stays, but only as a display: a missed UTC day starts
   the shown „Anmeldeserie“ at 1 again and does not change the reward (#220
   D3).
+* **[E]** A read never writes (#480 D3, owner, 2026-11-28): `GET /api/state`
+  stores neither the progress of the achievements nor the day of the streak;
+  it shows the higher of the stored and the present values, and today as a day
+  of the streak as the rule would count it. They are written by **actions**
+  (at their start, before they can lower a value), by **claims**, and: the
+  day of the streak by the **first authenticated request of a reward day** and
+  by a login, in the session layer (`sessionUser`, `startSession`), never in
+  the state; at most one write per player and day, since the stored day tells
+  whether it is counted, no state is kept in memory, and a day on which the
+  player only looks counts as before (owner, 2026-12-03). Before a battle or a
+  missile lowers the main planet, the clock **stores** its highest levels in
+  the table of the progress (`keepPeak`, only the rows that rise; owner,
+  2026-12-03: no state in memory, a restart loses nothing); the frozen
+  reference of the missions differs in exactly those rows, which
+  `src/server/game/missions-reference.test.ts` checks on their own (each row
+  is a level the player had before the flight) and nowhere else.
+  in `src/server/game/state-read-only.test.ts`.
 * **[V]** Taken as recommended when building #220: rounding to the nearest
   whole minute (the owner's list named 61 for day 6, which is the value cut
   off, not rounded; 61.608 rounds to 62); the reward in whole resources

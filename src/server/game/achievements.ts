@@ -41,6 +41,7 @@ const dayOf = (ctx: Ctx): number => rewardDayOf(ctx.now());
 interface Daily {
   streak: number;
   claimed_day: number | null;
+  last_day: number;
 }
 
 function recordDay(ctx: Ctx, uid: string, day: number): Daily {
@@ -60,8 +61,26 @@ function recordDay(ctx: Ctx, uid: string, day: number): Daily {
 /** The streak as it stands, without counting the day; none before the first visit. */
 const storedDay = (ctx: Ctx, uid: string): Daily | undefined =>
   ctx.db
-    .prepare('SELECT streak, claimed_day FROM daily_rewards WHERE user_id = ?')
+    .prepare(
+      'SELECT streak, claimed_day, last_day FROM daily_rewards WHERE user_id = ?',
+    )
     .get(uid) as Daily | undefined;
+
+/**
+ * The streak a look shows on `day`, worked out from what is stored and not
+ * written (D3 of #480: a read never writes): the same rule as `recordDay`
+ * (the next day goes on, a gap starts at 1, a day that is not later changes
+ * nothing). Written are the day of a login, of an action and of a claim.
+ */
+function shownDay(stored: Daily | undefined, today: number): Daily {
+  if (!stored) return { streak: 1, claimed_day: null, last_day: today };
+  if (today <= stored.last_day) return stored;
+  return {
+    streak: today === stored.last_day + 1 ? stored.streak + 1 : 1,
+    claimed_day: stored.claimed_day,
+    last_day: today,
+  };
+}
 
 function progressOf(ctx: Ctx, uid: string): Record<string, number> {
   const rows = ctx.db
@@ -70,31 +89,52 @@ function progressOf(ctx: Ctx, uid: string): Record<string, number> {
   return Object.fromEntries(rows.map((r) => [r.metric, r.value]));
 }
 
+/** What the player has now: the research and, of the main planet, the buildings, the ships and the defense. */
+function valuesOf(
+  context: Ctx,
+  user: User,
+  planet: Planet | null,
+): Record<string, number> {
+  const values: Record<string, number> = {};
+  const collect = (category: string, found: Levels): void => {
+    for (const [key, value] of Object.entries(found))
+      values[`${category}:${key}`] = value;
+  };
+  collect('research', settleR(user, context.now()).research);
+  if (planet) {
+    collect('buildings', planet.b);
+    collect('ships', planet.ships);
+    collect('defense', planet.def);
+  }
+  return values;
+}
+
+/** The progress as the high-water mark of what is stored and what there is now (never lower than either). */
+function highWater(
+  stored: Readonly<Record<string, number>>,
+  values: Readonly<Record<string, number>>,
+): Record<string, number> {
+  const merged = { ...stored };
+  for (const [metric, value] of Object.entries(values))
+    if (value > (merged[metric] ?? 0)) merged[metric] = value;
+  return merged;
+}
+
+/** Writes the progress: only what is higher than stored. A read never calls this (D3 of #480). */
 function recordProgress(
   ctx: Ctx,
   u: User,
   p: Planet | null,
 ): Record<string, number> {
-  const progress = new Map(Object.entries(progressOf(ctx, u.id)));
+  const stored = progressOf(ctx, u.id);
+  const merged = highWater(stored, valuesOf(ctx, u, p));
   const put = ctx.db.prepare(`
     INSERT INTO achievement_progress VALUES (?, ?, ?)
     ON CONFLICT(user_id, metric) DO UPDATE SET value = max(value, excluded.value)
   `);
-  const capture = (category: string, values: Levels): void => {
-    for (const [key, value] of Object.entries(values)) {
-      const metric = `${category}:${key}`;
-      if (value <= (progress.get(metric) ?? 0)) continue;
-      put.run(u.id, metric, value);
-      progress.set(metric, value);
-    }
-  };
-  capture('research', settleR(u, ctx.now()).research);
-  if (p) {
-    capture('buildings', p.b);
-    capture('ships', p.ships);
-    capture('defense', p.def);
-  }
-  return Object.fromEntries(progress);
+  for (const [metric, value] of Object.entries(merged))
+    if (value > (stored[metric] ?? 0)) put.run(u.id, metric, value);
+  return merged;
 }
 
 function settledPlanet(ctx: Ctx, uid: string): Planet | null {
@@ -211,7 +251,9 @@ function dailyState(
   const at = live.now();
   const ctx: Ctx = { ...live, now: () => at };
   const day = dayOf(ctx);
-  const daily = on ? recordDay(ctx, uid, day) : storedDay(ctx, uid);
+  const stored = storedDay(ctx, uid);
+  // Switched on, today counts in what is shown, but nothing is written here.
+  const daily = on ? shownDay(stored, day) : stored;
   if (!daily) return null;
   return {
     streak: daily.streak,
@@ -220,28 +262,75 @@ function dailyState(
   };
 }
 
+/**
+ * What a look at the achievements shows. A read never writes (D3 of #480,
+ * owner, 2026-11-28): the progress is the higher of the stored and the present
+ * values, and the streak counts today as `recordDay` would, both worked out
+ * and not stored. They are written by the actions of the player (before and
+ * at its start), the claims, a login, and the battles and missiles that
+ * lower the main planet.
+ */
 export function achievementState(
   ctx: Ctx,
   u: User,
   rules: RoundRules = roundRules(ctx),
 ): AchievementState {
-  return ctx.tx(() => {
-    // Switched off, the progress is kept as it stands and not counted on;
-    // the claims and the streak stay (owner, 2026-12-01, #579).
-    const progress = achievementsOn(rules)
-      ? recordProgress(ctx, u, settledPlanet(ctx, u.id))
-      : progressOf(ctx, u.id);
-    const rows = ctx.db
-      .prepare(
-        'SELECT achievement_id FROM achievement_claims WHERE user_id = ?',
-      )
-      .all(u.id) as { achievement_id: string }[];
-    return {
-      progress,
-      claimed: rows.map((row) => row.achievement_id),
-      daily: dailyState(ctx, u.id, dailyOn(rules)),
-    };
-  });
+  // Switched off, the progress is kept as it stands and not counted on;
+  // the claims and the streak stay (owner, 2026-12-01, #579).
+  const stored = progressOf(ctx, u.id);
+  const progress = achievementsOn(rules)
+    ? highWater(stored, valuesOf(ctx, u, settledPlanet(ctx, u.id)))
+    : stored;
+  const rows = ctx.db
+    .prepare('SELECT achievement_id FROM achievement_claims WHERE user_id = ?')
+    .all(u.id) as { achievement_id: string }[];
+  return {
+    progress,
+    claimed: rows.map((row) => row.achievement_id),
+    daily: dailyState(ctx, u.id, dailyOn(rules)),
+  };
+}
+
+/**
+ * Writes what the player has now into the progress and counts today for the
+ * streak, with the switches of the round: at the start of every action of the
+ * player (the dispatcher), before the action can lower it.
+ */
+export function keepAchievements(context: Ctx, playerId: string): void {
+  const rules = roundRules(context);
+  const user = context.players.get(playerId);
+  if (!user) return;
+  if (achievementsOn(rules))
+    recordProgress(context, user, settledPlanet(context, playerId));
+  if (dailyOn(rules)) recordVisitDay(context, playerId);
+}
+
+/**
+ * The first authenticated request of a day, and a login, count that day for
+ * the streak (owner, 2026-12-03, D3 of #480): at most one write per player and
+ * day, from the session layer and never from the state, which only reads.
+ * What is stored tells whether the day is counted already, so no state is
+ * kept in memory and a restart changes nothing; one read per request, the
+ * write only when the day is later than the stored one.
+ */
+export function recordVisitDay(context: Ctx, playerId: string): void {
+  if (!dailyOn(roundRules(context))) return;
+  const today = dayOf(context);
+  const stored = storedDay(context, playerId);
+  if (!stored || stored.last_day < today) recordDay(context, playerId, today);
+}
+
+/**
+ * Writes the values of the owner of a planet as they are before a battle or a
+ * missile lowers them, into the table of the progress, so that a restart of
+ * the server does not lose them (owner, 2026-12-03, D3 of #480: no state in
+ * memory). Only the main planet counts, and `planet` is the settled one.
+ */
+export function keepPeak(context: Ctx, planet: Planet | null): void {
+  if (!planet || !achievementsOn(roundRules(context))) return;
+  const owner = context.players.get(planet.owner);
+  if (!owner || context.planets.home(owner.id)?.id !== planet.id) return;
+  recordProgress(context, owner, planet);
 }
 
 function credit(ctx: Ctx, p: Planet, reward: Cost): void {

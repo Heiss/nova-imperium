@@ -40,8 +40,13 @@ describe('runAction', () => {
       b: { yard: 1 },
       res: { m: 1e6, c: 1e6, d: 1e6 },
     });
+    // Every action also keeps the values of the player (research, buildings, …); this counts the orders.
     const progress = () =>
-      ctx.db.prepare('SELECT metric, value FROM achievement_progress').all();
+      ctx.db
+        .prepare(
+          "SELECT metric, value FROM achievement_progress WHERE metric LIKE 'yard:%'",
+        )
+        .all();
     expect(progress()).toEqual([]);
     runAction(ctx, 'u_Anna', { type: 'order', key: 'lf', n: 1 });
     runAction(ctx, 'u_Anna', { type: 'order', key: 'lf', n: 1 });

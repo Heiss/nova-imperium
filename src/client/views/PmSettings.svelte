@@ -59,7 +59,6 @@
       <label for="pm-block-name">{PM_LABELS.player}</label>
       <input
         id="pm-block-name"
-        maxlength="20"
         required
         autocomplete="off"
         value={name}

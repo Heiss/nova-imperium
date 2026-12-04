@@ -1,22 +1,26 @@
 {
   "state": {
     "plain": {
-      "prepares": 7,
-      "statements": 167,
+      "prepares": 5,
+      "statements": 165,
       "settles": 21
     },
     "shown": {
-      "prepares": 7,
-      "statements": 245,
+      "prepares": 5,
+      "statements": 243,
       "settles": 41
     },
     "heavy": {
-      "prepares": 7,
-      "statements": 518,
+      "prepares": 5,
+      "statements": 516,
       "settles": 41
     },
     "ms": 20,
     "heavyMs": 30
+  },
+  "image": {
+    "fullBytes": 58944095,
+    "updateBytes": 3629256
   },
   "bundle": {
     "app.js": 179952,
@@ -32,5 +36,8 @@
   },
   "ciTime": {
     "prMinutes": 6
+  },
+  "sql": {
+    "texts": 77
   }
 }
