@@ -12,29 +12,31 @@ export interface PushOff {
 }
 
 class SqlitePushOff implements PushOff {
-  private readonly db: Db;
-  constructor(db: Db) {
-    this.db = db;
+  private readonly database: Db;
+  constructor(database: Db) {
+    this.database = database;
   }
 
   topics(user: string): string[] {
-    const rows = this.db
-      .prepare('SELECT topic FROM push_off WHERE user_id = ?')
-      .all(user) as { topic: string }[];
-    return rows.map((r) => r.topic);
+    const rows = this.database
+      .prepare<[string], { topic: string }>(
+        'SELECT topic FROM push_off WHERE user_id = ?',
+      )
+      .all(user);
+    return rows.map((entry) => entry.topic);
   }
 
   replace(user: string, topics: Iterable<string>): void {
-    this.db.prepare('DELETE FROM push_off WHERE user_id = ?').run(user);
-    const add = this.db.prepare(
+    this.database.prepare('DELETE FROM push_off WHERE user_id = ?').run(user);
+    const insert = this.database.prepare(
       'INSERT INTO push_off (user_id, topic) VALUES (?, ?)',
     );
-    for (const topic of topics) add.run(user, topic);
+    for (const topic of topics) insert.run(user, topic);
   }
 }
 
 /** The push kinds switched off per account (#480, D7). */
 export const repository = {
   key: 'pushOff',
-  make: (db: Db): PushOff => new SqlitePushOff(db),
+  make: (database: Db): PushOff => new SqlitePushOff(database),
 } as const satisfies RepositoryModule;

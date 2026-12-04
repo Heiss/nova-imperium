@@ -29,7 +29,7 @@ const placeOf = (uid: string): string => `totp:${uid}`;
 
 /** The row of the account, its secret opened (#620). */
 function rowOf(ctx: Ctx, uid: string): Row | undefined {
-  const row = ctx.totp.get(uid);
+  const row = ctx.totp.find(uid);
   return row && { ...row, secret: ctx.vault.open(row.secret, placeOf(uid)) };
 }
 

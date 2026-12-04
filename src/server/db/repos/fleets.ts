@@ -21,7 +21,7 @@ export interface Fleets {
   /** How many fleets of a player fly one mission, out or back (#93, the expedition slots). */
   countMission(owner: string, mission: string): number;
   /** The flights of every player that start from or fly to one of the places `ids`. */
-  flightsAt(ids: readonly string[]): FlightRef[];
+  flightsAt(places: readonly string[]): FlightRef[];
   /** Fleets whose next event (arrival, end of holding or return) is due, the earliest first. */
   due(now: number): Fleet[];
   /** The first of `due` but the fleets of `skip`, or null when none is due (#556, 2). */
@@ -176,14 +176,14 @@ class SqliteFleets implements Fleets {
     return r.n as number;
   }
 
-  flightsAt(ids: readonly string[]): FlightRef[] {
+  flightsAt(places: readonly string[]): FlightRef[] {
     return this.db
-      .prepare(
+      .prepare<[string, string], FlightRef>(
         `SELECT from_planet AS "from", to_planet AS "to" FROM fleets
          WHERE from_planet IN (SELECT value FROM json_each(?))
             OR to_planet IN (SELECT value FROM json_each(?))`,
       )
-      .all(JSON.stringify(ids), JSON.stringify(ids)) as FlightRef[];
+      .all(JSON.stringify(places), JSON.stringify(places));
   }
 
   due(now: number): Fleet[] {

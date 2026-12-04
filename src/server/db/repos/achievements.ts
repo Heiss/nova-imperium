@@ -23,31 +23,31 @@ export interface Achievements {
   claimed(user: string): string[];
   /** Claims an achievement; false when it was claimed already. */
   claim(user: string, achievement: string): boolean;
-  /** The streak as stored, without counting a day; undefined before the first visit. */
+  /** The streak as stored, without counting a date; undefined before the first visit. */
   daily(user: string): DailyRow | undefined;
-  /** Counts `day` for the streak (no change for a day that is not later) and returns the streak. */
-  recordDay(user: string, day: number): DailyRow;
-  /** Marks `day` as claimed; false when it was claimed already or is not the last day. */
-  claimDay(user: string, day: number): boolean;
+  /** Counts `date` for the streak (no change for a date that is not later) and returns the streak. */
+  recordDay(user: string, date: number): DailyRow;
+  /** Marks `date` as claimed; false when it was claimed already or is not the last date. */
+  claimDay(user: string, date: number): boolean;
 }
 
 class SqliteAchievements implements Achievements {
-  private readonly db: Db;
-  constructor(db: Db) {
-    this.db = db;
+  private readonly database: Db;
+  constructor(database: Db) {
+    this.database = database;
   }
 
   progress(user: string): Record<string, number> {
-    const rows = this.db
-      .prepare(
+    const rows = this.database
+      .prepare<[string], { metric: string; value: number }>(
         'SELECT metric, value FROM achievement_progress WHERE user_id = ?',
       )
-      .all(user) as { metric: string; value: number }[];
-    return Object.fromEntries(rows.map((r) => [r.metric, r.value]));
+      .all(user);
+    return Object.fromEntries(rows.map((entry) => [entry.metric, entry.value]));
   }
 
   raise(user: string, metric: string, value: number): void {
-    this.db
+    this.database
       .prepare(
         `INSERT INTO achievement_progress VALUES (?, ?, ?)
          ON CONFLICT(user_id, metric) DO UPDATE SET value = max(value, excluded.value)`,
@@ -56,7 +56,7 @@ class SqliteAchievements implements Achievements {
   }
 
   bump(user: string, metric: string): void {
-    this.db
+    this.database
       .prepare(
         `INSERT INTO achievement_progress VALUES (?, ?, 1)
          ON CONFLICT(user_id, metric) DO UPDATE SET value = value + 1`,
@@ -65,32 +65,32 @@ class SqliteAchievements implements Achievements {
   }
 
   claimed(user: string): string[] {
-    const rows = this.db
-      .prepare(
+    const rows = this.database
+      .prepare<[string], { achievement_id: string }>(
         'SELECT achievement_id FROM achievement_claims WHERE user_id = ?',
       )
-      .all(user) as { achievement_id: string }[];
-    return rows.map((row) => row.achievement_id);
+      .all(user);
+    return rows.map((found) => found.achievement_id);
   }
 
   claim(user: string, achievement: string): boolean {
     return (
-      this.db
+      this.database
         .prepare('INSERT OR IGNORE INTO achievement_claims VALUES (?, ?)')
         .run(user, achievement).changes > 0
     );
   }
 
   daily(user: string): DailyRow | undefined {
-    return this.db
-      .prepare(
+    return this.database
+      .prepare<[string], DailyRow>(
         'SELECT streak, claimed_day, last_day FROM daily_rewards WHERE user_id = ?',
       )
-      .get(user) as DailyRow | undefined;
+      .get(user);
   }
 
-  recordDay(user: string, day: number): DailyRow {
-    this.db
+  recordDay(user: string, date: number): DailyRow {
+    this.database
       .prepare(
         `INSERT INTO daily_rewards (user_id, last_day, streak) VALUES (?, ?, 1)
          ON CONFLICT(user_id) DO UPDATE SET
@@ -98,18 +98,20 @@ class SqliteAchievements implements Achievements {
            last_day = excluded.last_day
          WHERE excluded.last_day > last_day`,
       )
-      .run(user, day);
-    return this.daily(user)!;
+      .run(user, date);
+    const stored = this.daily(user);
+    if (!stored) throw new Error('the streak was written just now');
+    return stored;
   }
 
-  claimDay(user: string, day: number): boolean {
+  claimDay(user: string, date: number): boolean {
     return (
-      this.db
+      this.database
         .prepare(
           `UPDATE daily_rewards SET claimed_day = ?
            WHERE user_id = ? AND last_day = ? AND (claimed_day IS NULL OR claimed_day < ?)`,
         )
-        .run(day, user, day, day).changes > 0
+        .run(date, user, date, date).changes > 0
     );
   }
 }
@@ -117,5 +119,5 @@ class SqliteAchievements implements Achievements {
 /** Progress, claims and the daily reward of the players (#480, D7). */
 export const repository = {
   key: 'achievements',
-  make: (db: Db): Achievements => new SqliteAchievements(db),
+  make: (database: Db): Achievements => new SqliteAchievements(database),
 } as const satisfies RepositoryModule;

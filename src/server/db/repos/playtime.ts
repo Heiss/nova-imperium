@@ -222,7 +222,10 @@ class SqlitePlaytime implements Playtime {
     kind: string,
   ): { day: number; cause: string; actions: number }[] {
     return this.db
-      .prepare(
+      .prepare<
+        [number, string, string, number],
+        { day: number; cause: string; actions: number }
+      >(
         `SELECT e.recorded - e.recorded % ? AS day,
            json_extract(e.payload, '$.cause') AS cause, COUNT(*) AS actions
          FROM round_events e
@@ -231,11 +234,7 @@ class SqlitePlaytime implements Playtime {
            AND json_extract(e.payload, '$.ok') = 1
          GROUP BY day, cause`,
       )
-      .all(dayMs, user, kind, from) as {
-      day: number;
-      cause: string;
-      actions: number;
-    }[];
+      .all(dayMs, user, kind, from);
   }
 
   auditActions(
@@ -244,25 +243,26 @@ class SqlitePlaytime implements Playtime {
     dayMs: number,
   ): { day: number; action: string; actions: number }[] {
     return this.db
-      .prepare(
+      .prepare<
+        [number, string, number],
+        { day: number; action: string; actions: number }
+      >(
         `SELECT time - time % ? AS day, action, COUNT(*) AS actions
          FROM audit_events
          WHERE actor = ? AND category = 'game' AND outcome = 'ok' AND time >= ?
          GROUP BY day, action`,
       )
-      .all(dayMs, user, from) as {
-      day: number;
-      action: string;
-      actions: number;
-    }[];
+      .all(dayMs, user, from);
   }
 
   firstJournalAction(kind: string): number | null {
     return (
       this.db
-        .prepare('SELECT MIN(recorded) AS t FROM round_events WHERE kind = ?')
-        .get(kind) as { t: number | null }
-    ).t;
+        .prepare<[string], { t: number | null }>(
+          'SELECT MIN(recorded) AS t FROM round_events WHERE kind = ?',
+        )
+        .get(kind)?.t ?? null
+    );
   }
 
   lastActiveEnds(): Record<string, number> {

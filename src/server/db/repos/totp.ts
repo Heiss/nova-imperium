@@ -16,7 +16,7 @@ export interface TotpRow {
 
 export interface Totp {
   /** The row of the account, or undefined. */
-  get(user: string): TotpRow | undefined;
+  find(user: string): TotpRow | undefined;
   /** Stores the step of the last code taken. */
   takeStep(user: string, step: number): void;
   /** A new, unconfirmed setup with a sealed secret; replaces an earlier one. */
@@ -30,24 +30,25 @@ export interface Totp {
 }
 
 class SqliteTotp implements Totp {
-  private readonly db: Db;
-  constructor(db: Db) {
-    this.db = db;
+  private readonly database: Db;
+  constructor(database: Db) {
+    this.database = database;
   }
 
-  get(user: string): TotpRow | undefined {
-    return this.db.prepare('SELECT * FROM totp WHERE user_id = ?').get(user) as
-      TotpRow | undefined;
+  find(user: string): TotpRow | undefined {
+    return this.database
+      .prepare<[string], TotpRow>('SELECT * FROM totp WHERE user_id = ?')
+      .get(user);
   }
 
   takeStep(user: string, step: number): void {
-    this.db
+    this.database
       .prepare('UPDATE totp SET last_step = ? WHERE user_id = ?')
       .run(step, user);
   }
 
   begin(user: string, sealed: string, created: number): void {
-    this.db
+    this.database
       .prepare(
         `INSERT INTO totp (user_id, secret, confirmed, created) VALUES (?, ?, 0, ?)
          ON CONFLICT (user_id) DO UPDATE SET secret = excluded.secret,
@@ -57,13 +58,13 @@ class SqliteTotp implements Totp {
   }
 
   countAttempt(user: string): void {
-    this.db
+    this.database
       .prepare('UPDATE totp SET attempts = attempts + 1 WHERE user_id = ?')
       .run(user);
   }
 
   confirm(user: string, step: number): void {
-    this.db
+    this.database
       .prepare(
         'UPDATE totp SET confirmed = 1, last_step = ?, attempts = 0 WHERE user_id = ?',
       )
@@ -71,12 +72,12 @@ class SqliteTotp implements Totp {
   }
 
   remove(user: string): void {
-    this.db.prepare('DELETE FROM totp WHERE user_id = ?').run(user);
+    this.database.prepare('DELETE FROM totp WHERE user_id = ?').run(user);
   }
 }
 
 /** The authenticator apps of the accounts (#480, D7). */
 export const repository = {
   key: 'totp',
-  make: (db: Db): Totp => new SqliteTotp(db),
+  make: (database: Db): Totp => new SqliteTotp(database),
 } as const satisfies RepositoryModule;
