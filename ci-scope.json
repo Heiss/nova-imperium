@@ -250,6 +250,7 @@
       "src/test/night-culprit.test.ts",
       "src/test/no-script-regex.test.ts",
       "src/test/okf-log.test.ts",
+      "src/test/old-owner.test.ts",
       "src/test/pattern-checks.test.ts",
       "src/test/pattern-pages.test.ts",
       "src/test/ratchet.test.ts",
