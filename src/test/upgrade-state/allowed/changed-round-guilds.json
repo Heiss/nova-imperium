@@ -1,0 +1,12 @@
+{
+  "path": "*.round.guilds",
+  "kind": "changed",
+  "reason": "round.guilds was the boolean true at 26.11.32 (observed by the compare at 3b921017) and is the stored switch value 1 now: its registry entry is a switchSetting of kind number whose isOn takes numbers, and the client reads it by truthiness. The switches of guilds, achievements and the daily reward became entries of the switch registry in #579.",
+  "source": [
+    "commit 2af243a2 (#579, #597)",
+    "src/core/live-switch.ts:55,61",
+    "src/core/guild-chat.ts:24-34",
+    "src/client/logic/delete-account.ts:11-12",
+    "okf/features/guild-switch.md:90-91,106"
+  ]
+}

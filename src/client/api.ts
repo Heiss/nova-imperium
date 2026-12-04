@@ -6,6 +6,7 @@ import { createApi } from './logic/transport.ts';
 import { client } from './logic/state.svelte.ts';
 import { showMaintenance } from './maintenance.ts';
 import { network } from './network.ts';
+import { hideResending, showResending, showSending } from './resend-notice.ts';
 import { signedOut } from './session.ts';
 
 export const api = createApi({
@@ -16,4 +17,8 @@ export const api = createApi({
   requestId: (id) => void (client.ui.lastRequestId = id),
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   key: () => crypto.randomUUID(),
+  reachable: () => navigator.onLine,
+  sending: showSending,
+  resending: showResending,
+  resendEnded: hideResending,
 });

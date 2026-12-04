@@ -13,7 +13,10 @@ export const debrisAt = (
 ): DebrisField | undefined =>
   fields?.find((d) => d.g === c.g && d.s === c.s && d.p === c.p);
 
-/** The tooltip of the symbol. */
+/** The id of the button of a field's symbol on the Sternenkarte: stable, so the focus stays over a new render (#717). */
+export const debrisMarkId = (id: string): string => `debris-${id}`;
+
+/** The tooltip of the symbol, and the text of its popover. */
 export const debrisTip = (d: Debris): string =>
   `Trümmerfeld: ${fmt(d.m)} Adamant, ${fmt(d.c)} Psikristall`;
 

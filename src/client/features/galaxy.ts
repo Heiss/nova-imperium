@@ -53,6 +53,17 @@ function focusScanButton(target: string): void {
   )?.focus();
 }
 
+/** The state of the interface the popover of a Trümmerfeld keeps its field in (#717). */
+const screen = client.ui;
+
+/** The symbol of a Trümmerfeld opens or closes its popover (#717). */
+const debrisActs = ({ render }: ClientCtx): Record<string, Handler> => ({
+  gdebris: (data) => {
+    screen.gdebris = screen.gdebris === data.id ? null : (data.id ?? null);
+    render(true);
+  },
+});
+
 /** What a planet of the map offers: its moon, a scan, the fleet form, a probe. */
 const targetActs = ({
   act,
@@ -136,7 +147,22 @@ export const clientFeature = {
       const id = (e.target as HTMLElement).id;
       if (e.key === 'Enter' && id?.startsWith('g_')) moves.ggo!({});
     });
+    // A tap outside the symbol and its popover closes the popover (#717).
+    document.addEventListener('click', (event) => {
+      if (screen.gdebris == null) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('.debris-wrap')
+      )
+        return;
+      screen.gdebris = null;
+      ctx.render(true);
+    });
   },
-  acts: (ctx) => ({ ...moveActs(ctx), ...targetActs(ctx) }),
+  acts: (ctx) => ({
+    ...moveActs(ctx),
+    ...targetActs(ctx),
+    ...debrisActs(ctx),
+  }),
   afterRender: askProtection,
 } satisfies ClientFeature;

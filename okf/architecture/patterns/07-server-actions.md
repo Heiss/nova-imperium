@@ -108,6 +108,23 @@ description: 'Server actions as commands, their checks in pure functions of the 
   fresh keys writes no rows), and an outcome above `MAX_OUTCOME` (2,000
   characters [V]); those stay in memory only, as before. At most
   `KEYS_PER_PLAYER` rows per player, the newest.
+  **[E]** What a repeat does after a restart for what is not stored (owner,
+  2026-12-03, Geklärt Q32 of #551, measured with a restart on the same
+  database): **only the invitation gap is closed.** An invitation that was
+  mailed is stored as `{ ok, msg, mailed }` without its link (`unkept` of the
+  reply): the repeat makes no second invitation, sends no second mail and
+  answers „sent“ without a link; the server keeps only a hash of the token, so
+  an admin who lost the answer invites again, which revokes the first one.
+  **[V]** An invitation that was not mailed stays in memory only (its link is
+  all the admin has): after a restart the repeat makes a second one and revokes
+  the first, but sends no mail. **[E]** The other cases stay as they are and
+  are documented here and in the header of `action-keys.ts`: a read with `data`
+  (a page of private messages, a report of the round) answers again, writing a
+  further audit entry and journal event; the refusal of the limit of actions
+  and of the brake did not run the action, so the repeat runs it once as a first
+  run; the counters of the limit stay in memory (only the operator restarts the
+  server); an outcome above `MAX_OUTCOME` runs again (no handler is known to
+  answer so much, `scan` keeps its answer without `data`).
   **[E]** The row of a game action is written inside the transaction of the
   action (owner, 2026-12-01, #551 Geklärt): the run gets a `seal`, which
   `playerAction` calls after the action ran and before its audit entry and

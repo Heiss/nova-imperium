@@ -1,0 +1,10 @@
+{
+  "path": "*.round.daily",
+  "kind": "changed",
+  "reason": "round.daily was the boolean true at 26.11.32 (observed by the compare at 3b921017) and is the stored switch value 1 now: the round rules type it as a number (rewardsOn takes achievements and daily as numbers). The switches of guilds, achievements and the daily reward became entries of the switch registry in #579.",
+  "source": [
+    "commit 2af243a2 (#579, #597)",
+    "src/core/achievements.ts:203-206",
+    "okf/features/guild-switch.md:90-91,106"
+  ]
+}
