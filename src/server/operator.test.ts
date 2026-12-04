@@ -5,11 +5,15 @@
 // audited as `source: operator` where the database can take the entry.
 import {
   closeSync,
+  copyFileSync,
   fstatSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readdirSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -457,13 +461,17 @@ describe('commands on the database file', () => {
     const r = await run(['backup']);
     expect(r.code).toBe(0);
     const target = path.join(dir, 'backups', 'nova-20261202T030405.sqlite');
-    expect(r.out).toEqual([
-      `Backup written: ${target}`,
-      'Write lock held: 0 ms',
-    ]);
+    // One open file for the size and the mode: no look at the name before it is opened.
     const fd = openSync(target, 'r');
     try {
-      expect(fstatSync(fd).mode & 0o777).toBe(0o600);
+      const { mode, size } = fstatSync(fd);
+      expect(mode & 0o777).toBe(0o600);
+      expect(r.out).toEqual([
+        `Backup written: ${target}`,
+        'backups: 1',
+        `backup bytes: ${size}`,
+        'Write lock held: 0 ms',
+      ]);
     } finally {
       closeSync(fd);
     }
@@ -620,6 +628,67 @@ describe('commands on the database file', () => {
     const again = await run(['backup']);
     expect(again.code).toBe(1);
     expect(again.err[0]).toContain('exists');
+  });
+
+  // #657 (owner, 2026-12-02): manual backups accumulate and the operator
+  // removes them, so every run says how many lie there and what they take.
+  it('`nova backup` names the count and the size of all backups, older ones too', async () => {
+    seed();
+    const folder = path.join(dir, 'backups');
+    mkdirSync(folder);
+    // Two older backups and a file that is no backup of `nova backup`.
+    copyFileSync(file, path.join(folder, 'nova-20261101T000000.sqlite'));
+    copyFileSync(file, path.join(folder, 'nova-20261102T000000.sqlite'));
+    writeFileSync(path.join(folder, 'notes.txt'), 'x'.repeat(5000));
+    // Names that only look like a backup: a prefix, a suffix.
+    copyFileSync(file, path.join(folder, 'old-nova-20261103T000000.sqlite'));
+    copyFileSync(file, path.join(folder, 'nova-20261104T000000.sqlite.bak'));
+    const third = await run(['backup']);
+    expect(third.code).toBe(0);
+    const names = readdirSync(folder).filter(
+      (name) => name.startsWith('nova-') && name.endsWith('.sqlite'),
+    );
+    expect(names).toHaveLength(3);
+    const bytes = names.reduce(
+      (total, name) => total + statSync(path.join(folder, name)).size,
+      0,
+    );
+    expect(third.out.slice(1)).toEqual([
+      'backups: 3',
+      `backup bytes: ${bytes}`,
+      'Write lock held: 0 ms',
+    ]);
+  });
+
+  it('`nova backup` skips a backup that is gone between the listing and the size, and ends as usual', async () => {
+    seed();
+    const folder = path.join(dir, 'backups');
+    mkdirSync(folder);
+    // A link to nothing: the name is listed, its size cannot be read (ENOENT).
+    symlinkSync(
+      path.join(folder, 'removed.sqlite'),
+      path.join(folder, 'nova-20261105T000000.sqlite'),
+    );
+    const found = await run(['backup']);
+    expect(found.code).toBe(0);
+    expect(found.out.slice(1)).toEqual([
+      'backups: 1',
+      expect.stringMatching(/^backup bytes: [1-9]\d*$/),
+      'Write lock held: 0 ms',
+    ]);
+    expect(found.err).toEqual([]);
+  });
+
+  it('`nova backup` names the count and the size when it refuses a second one of the same second', async () => {
+    seed();
+    await run(['backup']);
+    const only = path.join(dir, 'backups', 'nova-20261202T030405.sqlite');
+    const again = await run(['backup']);
+    expect(again.code).toBe(1);
+    expect(again.out).toEqual([
+      'backups: 1',
+      `backup bytes: ${statSync(only).size}`,
+    ]);
   });
 
   it('`nova stats` counts what the world holds and the size of the file', async () => {
