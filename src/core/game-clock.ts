@@ -4,7 +4,7 @@
 // `clockFrozen`, `clockSkew`) because the server and `nova` are separate
 // processes.
 
-/** `frozen`: the game time (ms) the clock stands at, or null while it runs. `skew`: ms the game clock is ahead of the wall clock while it runs. */
+/** `frozen`: the game time (millis) the clock stands at, or null while it runs. `skew`: millis the game clock is ahead of the wall clock while it runs. */
 export interface ClockState {
   frozen: number | null;
   skew: number;
@@ -24,48 +24,50 @@ export const pause = (state: ClockState, wall: number): ClockState =>
 export const resume = (state: ClockState, wall: number): ClockState =>
   state.frozen === null ? state : { frozen: null, skew: state.frozen - wall };
 
-/** Moves the game time forward by `ms` (no rewind), paused or running. */
-export const advance = (state: ClockState, ms: number): ClockState =>
+/** Moves the game time forward by `millis` (no rewind), paused or running. */
+export const advance = (state: ClockState, millis: number): ClockState =>
   state.frozen === null
-    ? { frozen: null, skew: state.skew + ms }
-    : { frozen: state.frozen + ms, skew: 0 };
+    ? { frozen: null, skew: state.skew + millis }
+    : { frozen: state.frozen + millis, skew: 0 };
 
-const UNITS: Readonly<Record<string, number>> = {
-  s: 1000,
-  m: 60_000,
-  h: 3_600_000,
-  d: 86_400_000,
-};
+const UNITS: ReadonlyMap<string, number> = new Map([
+  ['s', 1000],
+  ['m', 60_000],
+  ['h', 3_600_000],
+  ['d', 86_400_000],
+]);
 
 /** The longest step: one year. Beyond it a typo is more likely than a wish. */
-export const MAX_ADVANCE = 365 * UNITS.d!;
+export const MAX_ADVANCE = 365 * 86_400_000;
 
 /**
  * A duration like `90s`, `15m`, `3h`, `2d` or `1h30m` in ms, or null when the
  * text is not one, is zero, or is longer than a year.
  */
 export function parseDuration(text: string): number | null {
-  const t = text.trim().toLowerCase();
-  if (!/^(\d{1,6}[smhd])+$/.test(t)) return null;
+  const lower = text.trim().toLowerCase();
+  if (!/^(\d{1,6}[smhd])+$/.test(lower)) return null;
   let total = 0;
-  for (const [, n, unit] of t.matchAll(/(\d+)([smhd])/g))
-    total += Number(n) * UNITS[unit!]!;
+  for (const [, count, unit] of lower.matchAll(/(\d+)([smhd])/g))
+    total += Number(count) * UNITS.get(unit!)!;
   return total > 0 && total <= MAX_ADVANCE ? total : null;
 }
 
+const STEPS: readonly (readonly [string, number])[] = [
+  ['d', 86_400],
+  ['h', 3600],
+  ['m', 60],
+  ['s', 1],
+];
+
 /** A duration for people: `1d 2h 3m 4s`, without the units that are zero. */
-export function formatDuration(ms: number): string {
-  let rest = Math.floor(Math.abs(ms) / 1000);
+export function formatDuration(millis: number): string {
+  let rest = Math.floor(Math.abs(millis) / 1000);
   const parts: string[] = [];
-  for (const [unit, size] of [
-    ['d', 86400],
-    ['h', 3600],
-    ['m', 60],
-    ['s', 1],
-  ] as const) {
-    const n = Math.floor(rest / size);
-    rest -= n * size;
-    if (n) parts.push(`${n}${unit}`);
+  for (const [unit, size] of STEPS) {
+    const count = Math.floor(rest / size);
+    rest -= count * size;
+    if (count) parts.push(`${count}${unit}`);
   }
   return parts.join(' ') || '0s';
 }

@@ -12,96 +12,103 @@ import {
 } from '../core/game-clock.ts';
 import { audited } from './audit.ts';
 import type { Config } from './config.ts';
+import type { Output } from './commands.ts';
 import type { Ctx } from './game/context.ts';
 
-interface Output {
-  out: (line: string) => void;
-  err: (line: string) => void;
-}
+const isoTime = (millis: number): string => new Date(millis).toISOString();
 
-const iso = (ms: number): string => new Date(ms).toISOString();
-
-function status(ctx: Ctx, o: Output): void {
-  const state = ctx.admin.clock();
-  const wall = ctx.wall();
+function status(context: Ctx, output: Output): void {
+  const state = context.admin.clock();
+  const wall = context.wall();
   const game = gameNow(state, wall);
-  o.out(`Game clock: ${state.frozen === null ? 'running' : 'paused'}`);
-  o.out(`Game time: ${iso(game)}`);
-  o.out(`Wall time: ${iso(wall)}`);
+  output.out(`Game clock: ${state.frozen === null ? 'running' : 'paused'}`);
+  output.out(`Game time: ${isoTime(game)}`);
+  output.out(`Wall time: ${isoTime(wall)}`);
   if (game !== wall)
-    o.out(
+    output.out(
       `The game time is ${formatDuration(game - wall)} ${game > wall ? 'ahead of' : 'behind'} the wall time.`,
     );
 }
 
-function setPaused(ctx: Ctx, sub: 'pause' | 'resume', o: Output): number {
-  const wasPaused = ctx.admin.clock().frozen !== null;
-  if (wasPaused === (sub === 'pause'))
-    o.out(`The game clock is already ${wasPaused ? 'paused' : 'running'}.`);
+function setPaused(
+  context: Ctx,
+  verb: 'pause' | 'resume',
+  output: Output,
+): number {
+  const wasPaused = context.admin.clock().frozen !== null;
+  if (wasPaused === (verb === 'pause'))
+    output.out(
+      `The game clock is already ${wasPaused ? 'paused' : 'running'}.`,
+    );
   else
     audited(
-      ctx,
+      context,
       {
         category: 'admin.write',
-        action: sub === 'pause' ? 'clockPause' : 'clockResume',
+        action: verb === 'pause' ? 'clockPause' : 'clockResume',
         detail: { source: 'operator' },
       },
       () => {
-        const state = ctx.admin.clock();
-        const wall = ctx.wall();
-        ctx.admin.saveClock(
-          sub === 'pause' ? pause(state, wall) : resume(state, wall),
+        const state = context.admin.clock();
+        const wall = context.wall();
+        context.admin.saveClock(
+          verb === 'pause' ? pause(state, wall) : resume(state, wall),
         );
       },
     );
-  status(ctx, o);
+  status(context, output);
   return 0;
 }
 
-function moveForward(ctx: Ctx, cfg: Config, text: string, o: Output): number {
-  if (cfg.instance === 'production') {
-    o.err(
+function moveForward(
+  context: Ctx,
+  config: Config,
+  text: string,
+  output: Output,
+): number {
+  if (config.instance === 'production') {
+    output.err(
       'The game time cannot be moved forward in production. Start the instance with NOVA_INSTANCE=demo or test.',
     );
     return 1;
   }
-  const ms = parseDuration(text);
-  if (ms === null) {
-    o.err(
+  const millis = parseDuration(text);
+  if (millis === null) {
+    output.err(
       `"${text}" is not a duration: use seconds, minutes, hours or days, e.g. 90s, 15m, 3h, 2d or 1h30m (at most one year).`,
     );
     return 1;
   }
   audited(
-    ctx,
+    context,
     {
       category: 'admin.write',
       action: 'clockAdvance',
-      detail: { source: 'operator', ms },
+      detail: { source: 'operator', millis },
     },
-    () => ctx.admin.saveClock(advance(ctx.admin.clock(), ms)),
+    () => context.admin.saveClock(advance(context.admin.clock(), millis)),
   );
-  o.out(`The game time moved forward by ${formatDuration(ms)}.`);
-  status(ctx, o);
+  output.out(`The game time moved forward by ${formatDuration(millis)}.`);
+  status(context, output);
   return 0;
 }
 
 /** The exit code, or 2 for a command it does not know. */
 export function clockCommand(
-  ctx: Ctx,
-  cfg: Config,
+  context: Ctx,
+  config: Config,
   args: readonly string[],
-  o: Output,
+  output: Output,
 ): number {
-  const [sub, arg] = args;
-  if (sub === 'status' && args.length === 1) {
-    status(ctx, o);
+  const [verb, text] = args;
+  if (verb === 'status' && args.length === 1) {
+    status(context, output);
     return 0;
   }
-  if ((sub === 'pause' || sub === 'resume') && args.length === 1)
-    return setPaused(ctx, sub, o);
-  if (sub === 'advance' && args.length === 2)
-    return moveForward(ctx, cfg, arg!, o);
-  o.err('Usage: nova clock pause|resume|status|advance <duration>');
+  if ((verb === 'pause' || verb === 'resume') && args.length === 1)
+    return setPaused(context, verb, output);
+  if (verb === 'advance' && args.length === 2)
+    return moveForward(context, config, text!, output);
+  output.err('Usage: nova clock pause|resume|status|advance <duration>');
   return 2;
 }

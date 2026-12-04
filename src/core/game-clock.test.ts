@@ -53,8 +53,18 @@ describe('game clock (#654)', () => {
   });
 
   it('refuses what is not a duration', () => {
-    for (const bad of ['', '0s', '-3h', '3', 'h', '3x', '1.5h', '3 h', '366d'])
-      expect(parseDuration(bad)).toBeNull();
+    for (const wrong of [
+      '',
+      '0s',
+      '-3h',
+      '3',
+      'h',
+      '3x',
+      '1.5h',
+      '3 h',
+      '366d',
+    ])
+      expect(parseDuration(wrong)).toBeNull();
   });
 
   it('writes durations for people', () => {

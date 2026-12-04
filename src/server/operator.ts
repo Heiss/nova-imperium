@@ -64,7 +64,7 @@ const VALUES: Readonly<Record<string, (cfg: Config) => string | number>> = {
   NOVA_TRUST_PROXY: (c) => flag(c.trustProxy),
   NOVA_EMAIL_LOGIN_CODES: (c) => flag(c.emailLoginCodes),
   NOVA_WEB_PUSH: (c) => flag(c.webPush),
-  NOVA_INSTANCE: (c) => c.instance,
+  NOVA_INSTANCE: (settings) => settings.instance,
   NOVA_PORT: (c) => c.port,
   NOVA_SESSION_DAYS: (c) => c.sessionDays,
   NOVA_PASSWORD_MIN_LENGTH: (c) => c.passwordMinLength,
