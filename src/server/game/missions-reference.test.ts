@@ -864,10 +864,13 @@ const MISSIONS: Mission[] = [
   'deploy',
 ];
 /**
- * The ships before #45, so that the generated cases stay those of #116
- * (the generators draw from these lists).
+ * The ships before #45 and #747 (the Auspex-Sondenschiff has no mission of
+ * its own yet), so that the generated cases stay those of #116 (the
+ * generators draw from these lists).
  */
-const SHIP_KEYS = Object.keys(SHIPS).filter((k) => k !== 'recycler');
+const SHIP_KEYS = Object.keys(SHIPS).filter(
+  (k) => k !== 'recycler' && k !== 'sonarship',
+);
 /** The defense before #54: the missiles do not fight and came later. */
 const DEF_KEYS = Object.keys(DEF).filter((k) => !Object.hasOwn(MISSILE, k));
 const FLYING = SHIP_KEYS.filter(canFly);
