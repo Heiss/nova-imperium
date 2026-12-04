@@ -11,17 +11,17 @@ value below marked [U] waits for the owner's answer (O35); nothing is invented.
 
 ## Today (checked in the code, 2026-12-04)
 
-* **[E]** The only way to see flights of foreign players is the Auspex-Phalanx
+* **[E, #53 and #190, code checked 2026-12-04]** The only way to see flights of foreign players is the Auspex-Phalanx
   on a moon ([Moons](/features/moons.md), `src/core/phalanx.ts`,
   `src/server/game/phalanx.ts`): range level² − 1 systems in the own galaxy,
   one scan of one foreign planet costs 5,000 Promethium, shows every flight to
   and from that planet (ships, origin, target, arrival, no cargo), the scanned
   player is not told, moons and own planets cannot be scanned.
-* **[E]** Spähschädel (key `probe`, 1,000 Psikristall, speed 100,000,000, fuel
+* **[E, #53 and #190, code checked 2026-12-04]** Spähschädel (key `probe`, 1,000 Psikristall, speed 100,000,000, fuel
   1, needs Schiffswerft 3, Verbrennungsantrieb 3, Auspex-Lehre 2) fly one-way
   spy missions ([Espionage](/features/espionage-defense.md)). Research `spy`
   is „Auspex-Lehre“.
-* **[E]** A free position (no planet, no moon) is a place of its own and the
+* **[E, #53 and #190, code checked 2026-12-04]** A free position (no planet, no moon) is a place of its own and the
   target of colonization; a phalanx scan of it is refused (`free`).
 
 ## Owner's wish [E] (2026-12-04)
@@ -48,11 +48,11 @@ value below marked [U] waits for the owner's answer (O35); nothing is invented.
 
 ## Answered by the owner [E] (2026-12-04, thread)
 
-* **[E]** „Leerer Planet“ = a free position **without a planet** (a).
-* **[E]** Range as the Phalanx: ±N systems, N = level² − 1 (b).
-* **[E]** Cost by **operating time** (c): the ship works as long as Spähschädel are aboard; they are used up by the scanning (sent back and forth, they slowly break). While probes are aboard it can scan. The research level **slows the use**. It flies home when the Promethium no longer suffices, so it needs a lot of it. It is **no permanent solution** (that is the moon's job); **no resupply** at the position, for balance.
-* **[E]** Visible and attackable for players with **Auspex-Kartographie** (`carto`) (d).
-* **[E]** One per position (g). It shows what happens in the whole scan area (all flights in range), not one chosen planet.
+* **[E, owner, 2026-12-04]** „Leerer Planet“ = a free position **without a planet** (a).
+* **[E, owner, 2026-12-04]** Range as the Phalanx: ±N systems, N = level² − 1 (b).
+* **[E, owner, 2026-12-04]** Cost by **operating time** (c): the ship works as long as Spähschädel are aboard; they are used up by the scanning (sent back and forth, they slowly break). While probes are aboard it can scan. The research level **slows the use**. It flies home when the Promethium no longer suffices, so it needs a lot of it. It is **no permanent solution** (that is the moon's job); **no resupply** at the position, for balance.
+* **[E, owner, 2026-12-04]** Visible and attackable for players with **Auspex-Kartographie** (`carto`) (d).
+* **[E, owner, 2026-12-04]** One per position (g). It shows what happens in the whole scan area (all flights in range), not one chosen planet.
 * **[U]** The cost over the duration is still to be settled (below).
 
 ## Confirmed by the owner [E] (2026-12-04)
