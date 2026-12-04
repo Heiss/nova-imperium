@@ -24,6 +24,10 @@ description: How Claude works through a release with /loop - plan with the owner
   development performance (the DORA metrics, reported weekly) is high and the
   merge conflicts are low; the thresholds are open, O34 in
   [Open points](/open-points.md). Until the owner raises it, it stays two.
+* **[E]** Merging and problems (owner, 2026-12-04): with a green CI Gate a
+  pull request is merged into `main`; when a problem appears, an issue with
+  the explanation and the description of the problem is opened and a matching
+  deterministic test is built into the CI gate. This confirms O4.
 * **[E]** `.claude/memory.md` is the standing brief that every issue thread
   reads first (owner, 2026-12-04): role, language, order of reading, labels,
   checks, report, never. The coordinator maintains it and adds what a result

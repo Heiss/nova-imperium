@@ -69,7 +69,10 @@ fewer than two run. A step that needs the owner does not wait (owner,
    a pull request once your own review with the code-review skill found
    nothing open and the CI Gate is green. Every finding of that review is
    first caught by a deterministic test or gate that fails (generic where it
-   can be), then fixed. You never loosen a ratchet or budget; if one is in
+   can be), then fixed. When a problem appears (a red gate
+   or a finding that slipped through), open an issue with the explanation and
+   the description of the problem, and build a matching deterministic test
+   into the CI gate (owner, 2026-12-04). You never loosen a ratchet or budget; if one is in
    the way, improve the code or ask with `frage-owner`. A step that needs no
    decision, or only recommendations taken as [V], asks nothing.
 3. **Idle work** (owner, 2026-12-02: the loop never stands still): when the
