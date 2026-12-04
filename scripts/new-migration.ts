@@ -60,6 +60,11 @@ const migrations: Migration[] = [
     id: '${id}',
     sql: \`
   \`,
+    // What this migration does on purpose to data that exist before it: a
+    // row it removes, a value it changes, a table or column that goes (the
+    // type Change of migration-files.ts). The upgrade test fails on any
+    // other difference; an empty list says it changes none.
+    changes: [],
   },
 ];
 

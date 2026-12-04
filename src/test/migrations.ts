@@ -321,7 +321,7 @@ function borrow(
 }
 
 /** Migration n on the generated data; `take` records the state before and after. */
-function upgradeWith<S>(
+export function upgradeWith<S>(
   n: number,
   plan: Plan,
   migrations: readonly Migration[],

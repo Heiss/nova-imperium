@@ -83,6 +83,12 @@ export type Reply = {
   file?: { type: string; name: string; body: Uint8Array };
   /** The action changed the game and its `data` is part of its outcome: the table of action keys keeps it too (#551, KEEPS_DATA). */
   keepData?: boolean;
+  /**
+   * Fields of the `json` that the table of action keys leaves out when it keeps
+   * the outcome: a secret the answer carries (the link of an invitation), which a
+   * repeat after a restart does not get again but does not need to run for.
+   */
+  unkept?: readonly string[];
 };
 /** Refuses a request that exceeds the rate limit. */
 export type Guard = (req: IncomingMessage) => void;
@@ -642,7 +648,13 @@ async function invite(
     }
   }
   const msg = mailed ? `Einladung an ${invitation.email} gesendet.` : mailError;
-  return { json: { ok: true, msg, link, mailed, state: stateFor(d.ctx, u) } };
+  return {
+    json: { ok: true, msg, link, mailed, state: stateFor(d.ctx, u) },
+    // A mailed invitation is kept without its link, so a repeat after a restart
+    // sends no second mail and makes no second invitation (#551, Q32 [V]); one
+    // that was not mailed is the only place of its link and stays in memory.
+    ...(mailed && { unkept: ['link'] }),
+  };
 }
 
 /** How many pairs of build ids one server logs (a forged id of the right shape is a new pair). */
