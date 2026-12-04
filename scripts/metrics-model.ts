@@ -313,7 +313,7 @@ export interface DoraReport {
   };
 }
 
-/** The tag of a hotfix base branch, a revert or a bug issue that names the release, between it and the next release. */
+/** The tag of a hotfix base branch, a revert or a bug issue that names the release (the first one it names), between it and the next release. */
 export function failedReleases(
   releases: readonly Release[],
   signs: readonly FailureSign[],
@@ -323,6 +323,8 @@ export function failedReleases(
     (first, second) => time(first.when) - time(second.when),
   );
   const failed: { version: string; signs: string[] }[] = [];
+  // A bug issue that names several releases counts for the first of them only.
+  const claimed = new Set<string>();
   ordered.forEach((release, index) => {
     const start = time(release.when);
     const stop =
@@ -340,10 +342,14 @@ export function failedReleases(
         .filter(
           (sign) =>
             sign.kind === 'bug' &&
+            !claimed.has(sign.label) &&
             time(sign.when) > start &&
             namesTag(sign.text, release.version),
         )
-        .map((sign) => `bug #${sign.label}`),
+        .map((sign) => {
+          claimed.add(sign.label);
+          return `bug #${sign.label}`;
+        }),
     ];
     if (found.length > 0)
       failed.push({ version: release.version, signs: found });
@@ -614,7 +620,7 @@ export function renderReport(
   const lines = [
     `# Delivery metrics of ${repo}`,
     '',
-    `${dora.since.slice(0, 10)} last ${dora.until.slice(0, 10)} (${dora.weeks} weeks); the merge conflicts of the last ${conflicts.pulls} merged pull requests.`,
+    `${dora.since.slice(0, 10)} to ${dora.until.slice(0, 10)} (${dora.weeks} weeks); the merge conflicts of the last ${conflicts.pulls} merged pull requests.`,
     '',
     ...doraLines(dora),
     '',

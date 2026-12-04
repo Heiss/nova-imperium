@@ -6,6 +6,7 @@
 //
 //   pnpm metrics                    Markdown for reading
 //   pnpm metrics --json             the numbers
+//   pnpm metrics issue              also opens or updates the issue of the weekly report
 //   pnpm metrics --pulls 50 --weeks 8
 //
 // A conflict is counted where it is visible in git: a merge of `main` into the
@@ -18,7 +19,9 @@ import { promisify } from 'node:util';
 import { ghApi, inParallel, repoOf, type RestApi } from './loop-github.ts';
 import {
   conflictReport,
+  type ConflictReport,
   doraReport,
+  type DoraReport,
   ownCommits,
   renderReport,
   type CiRun,
@@ -425,6 +428,44 @@ async function deliveryOf(
 const sinceOf = (today: Date, weeks: number): string =>
   new Date(today.getTime() - weeks * 7 * 86_400_000).toISOString();
 
+/** The marker of the issue, so the weekly report updates its issue. */
+export const MARKER = '<!-- metrics-report -->';
+
+/** Opens the issue of the report, or replaces the text of the open one. */
+async function publish(repo: string, text: string): Promise<void> {
+  const issues = (await ghApi(
+    `repos/${repo}/issues?state=open&per_page=100`,
+  )) as { number: number; body?: string }[];
+  const open = issues.find((issue) => issue.body?.includes(MARKER));
+  await execFileAsync('gh', [
+    'api',
+    '--method',
+    open ? 'PATCH' : 'POST',
+    open ? `repos/${repo}/issues/${open.number}` : `repos/${repo}/issues`,
+    '-f',
+    'title=Delivery metrics: DORA and merge conflicts of the last pull requests',
+    '-f',
+    `body=${MARKER}\n${text}`,
+  ]);
+}
+
+/** Prints the report (or the numbers) and, for `issue`, publishes it. */
+async function output(
+  args: readonly string[],
+  repo: string,
+  conflicts: ConflictReport,
+  dora: DoraReport,
+): Promise<number> {
+  const text = renderReport(conflicts, dora, repo);
+  process.stdout.write(
+    args.includes('--json')
+      ? `${JSON.stringify({ repo, conflicts, dora }, null, 2)}\n`
+      : text,
+  );
+  if (args.includes('issue')) await publish(repo, text);
+  return 0;
+}
+
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const weeks = option(args, 'weeks', 8);
@@ -468,12 +509,7 @@ async function main(): Promise<number> {
     signs,
     runs,
   });
-  process.stdout.write(
-    args.includes('--json')
-      ? `${JSON.stringify({ repo, conflicts, dora }, null, 2)}\n`
-      : renderReport(conflicts, dora, repo),
-  );
-  return 0;
+  return output(args, repo, conflicts, dora);
 }
 
 if (import.meta.main) {

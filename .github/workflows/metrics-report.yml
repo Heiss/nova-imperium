@@ -1,0 +1,35 @@
+name: Metrics report
+
+# A weekly report of the DORA metrics and the merge conflicts of the last
+# pull requests (scripts/metrics.ts, #612; owner, 2026-12-01). It only reads
+# GitHub and the git history and writes one report into the job summary and
+# one issue; it changes nothing else. The loop reads the issue.
+on:
+  schedule:
+    - cron: '43 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: DORA metrics and merge conflicts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node scripts/metrics.ts issue --quiet | tee -a "$GITHUB_STEP_SUMMARY"
