@@ -319,6 +319,9 @@ jobs:
             case "$file" in
               Dockerfile|.dockerignore|compose*.yaml|docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.node-version|scripts/gen-features.ts|scripts/gen-sdk.ts|scripts/gen-write.ts|scripts/static-qemu.sh|scripts/os-coverage.ts) image=true ;;
               src/server/db/*|src/server/main.ts|src/server/server.ts|src/server/config.ts|src/server/cli.ts|src/server/maintenance.ts) image=true ;;
+              # The smoke test of the image asks these for their output (#657): the
+              # operator commands, the sealing of the stored secrets and the TOTP.
+              src/server/operator.ts|src/server/operator-accounts.ts|src/server/commands.ts|src/server/web-push.ts|src/server/seal-stored.ts|src/server/data-key.ts|src/server/authenticator.ts|src/server/totp.ts) image=true ;;
               .github/workflows/ci.yml) image=true ;;
             esac
             # What the documentation website is built from (okf/ops/website.md);

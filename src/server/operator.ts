@@ -5,7 +5,7 @@
 // Each one that touches the database writes an audit entry `source: operator`
 // where the database can take it; an old schema without the table goes on
 // with a note.
-import { chmodSync, mkdirSync, statSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { type Config, SETTINGS } from './config.ts';
 import {
@@ -153,6 +153,31 @@ function audit(
 const stamp = (ms: number): string =>
   new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15);
 
+/** Whether the error says that a file is not there (ENOENT). */
+const isMissing = (error: unknown): boolean =>
+  error instanceof Error && 'code' in error && error.code === 'ENOENT';
+
+/** The files `nova backup` wrote: `nova-<date>T<time>.sqlite`. */
+const BACKUP_FILE = /^nova-\d{8}T\d{6}\.sqlite$/;
+
+/** How many backups lie in the folder and what they take (#657 [V]). */
+function backupTotals(folder: string, output: Output): void {
+  // A file the operator removes while this runs is no backup any more: it is
+  // skipped, so a verified backup never ends with an error (#657, review of #702).
+  const sizes = readdirSync(folder)
+    .filter((name) => BACKUP_FILE.test(name))
+    .flatMap((name) => {
+      try {
+        return [statSync(path.join(folder, name)).size];
+      } catch (error) {
+        if (isMissing(error)) return [];
+        throw error;
+      }
+    });
+  output.out(`backups: ${sizes.length}`);
+  output.out(`backup bytes: ${sizes.reduce((total, size) => total + size, 0)}`);
+}
+
 /**
  * A backup of a database a server may be writing to (#681, owner,
  * 2026-12-03): a second, writing connection holds the lock only for the copy
@@ -194,6 +219,7 @@ function backup(
   } catch (e) {
     if (/already exists/i.test((e as Error).message)) {
       o.err(`A backup of this second exists: ${target}.`);
+      backupTotals(dir, o);
       return 1;
     }
     if (isDatabaseBusy(e)) {
@@ -206,6 +232,7 @@ function backup(
   }
   verifyCopy(target, source.version, source.counts);
   o.out(`Backup written: ${target}`);
+  backupTotals(dir, o);
   // What the owner asked to see after every run (#681, 2026-12-03): the time
   // game writes waited.
   o.out(`Write lock held: ${heldMs} ms`);
