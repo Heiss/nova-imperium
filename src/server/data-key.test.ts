@@ -4,7 +4,13 @@
 // the data folder; a backup of the data alone gives none of them away.
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { createVault, noVault, parseDataKey, SEALED } from './data-key.ts';
+import {
+  createVault,
+  noVault,
+  parseDataKey,
+  SEALED,
+  SealedValueRefused,
+} from './data-key.ts';
 
 const key = (): Buffer => randomBytes(32);
 
@@ -48,14 +54,20 @@ describe('the vault', () => {
 
   it('does not open with another key, and refuses a changed text', () => {
     const sealed = createVault(key()).seal('geheim', 'a');
-    expect(() => createVault(key()).open(sealed, 'a')).toThrow();
+    expect(() => createVault(key()).open(sealed, 'a')).toThrow(
+      SealedValueRefused,
+    );
+    // A place that is not the one it was sealed for opens nothing either, and no text of the cipher is passed on.
+    expect(() => createVault(key()).open(sealed, 'b')).toThrow(
+      'A sealed value does not open.',
+    );
     const vault = createVault(key());
     const mine = vault.seal('geheim', 'a');
     const bytes = Buffer.from(mine.slice(SEALED.length), 'base64url');
     bytes[bytes.length - 1] = bytes[bytes.length - 1]! ^ 1;
-    expect(() =>
-      vault.open(SEALED + bytes.toString('base64url'), 'a'),
-    ).toThrow();
+    expect(() => vault.open(SEALED + bytes.toString('base64url'), 'a')).toThrow(
+      SealedValueRefused,
+    );
     expect(() => vault.open(SEALED + 'AAAA', 'a')).toThrow();
   });
 
