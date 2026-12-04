@@ -16,17 +16,17 @@ const ALLOWED = [
 describe('no hardcoded old owner in scripts and workflows (#755)', () => {
   it('names the old owner only where it is allowed', () => {
     const found: string[] = [];
-    for (const dir of DIRS)
-      for (const name of readdirSync(join(ROOT, dir))) {
+    for (const folder of DIRS)
+      for (const name of readdirSync(join(ROOT, folder))) {
         if (!/\.(ts|sh|ya?ml)$/.test(name)) continue;
-        readFileSync(join(ROOT, dir, name), 'utf8')
+        readFileSync(join(ROOT, folder, name), 'utf8')
           .split('\n')
-          .forEach((line, i) => {
+          .forEach((line, index) => {
             if (
               /\bheiss\b/i.test(line) &&
-              !ALLOWED.some((a) => line.toLowerCase().includes(a))
+              !ALLOWED.some((allowed) => line.toLowerCase().includes(allowed))
             )
-              found.push(`${dir}/${name}:${i + 1}: ${line.trim()}`);
+              found.push(`${folder}/${name}:${index + 1}: ${line.trim()}`);
           });
       }
     expect(found).toEqual([]);
