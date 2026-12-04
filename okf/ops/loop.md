@@ -6,6 +6,35 @@ description: How Claude works through a release with /loop - plan with the owner
 
 # Release loop
 
+* **[E]** The loop runs in Claude Projects, not with `/loop` (owner,
+  2026-12-04). The project coordinator is the loop: it follows
+  `.claude/loop.md` and `AGENTS.md`, takes the order from `pnpm loop:queue`,
+  starts one thread per package (usually one issue), supervises the threads
+  and talks to the owner; each thread implements its package, opens the pull
+  request and drives it through the CI Gate. The coordinator also keeps this
+  OKF bundle and `.claude/loop.md` current. Consequences: the limits of
+  `/loop` below (the file is read by `/loop`, the seven days, the stop after
+  the retrospective) no longer apply; the coordinator is woken by replies of
+  threads and by GitHub events, with the server-side fallback wake of about 50
+  minutes; after the retrospective of a release it goes on and plans the next
+  one **[V]**. The size limit of 25,000 bytes of `.claude/loop.md` stays as a
+  guide **[V]**.
+* **[E]** At most two issue threads run at the same time (owner, 2026-12-04;
+  the script's limit of two builders). The number is raised only when the
+  development performance (the DORA metrics, reported weekly) is high and the
+  merge conflicts are low; the thresholds are open, O34 in
+  [Open points](/open-points.md). Until the owner raises it, it stays two.
+* **[E]** Merging and problems (owner, 2026-12-04): with a green CI Gate a
+  pull request is merged into `main`; when a problem appears, an issue with
+  the explanation and the description of the problem is opened and a matching
+  deterministic test is built into the CI gate. This confirms O4.
+* **[E]** `.claude/memory.md` is the standing brief that every issue thread
+  reads first (owner, 2026-12-04): role, language, order of reading, labels,
+  checks, report, never. The coordinator maintains it and adds what a result
+  teaches, next to [Briefs for subagents](/ops/subagent-briefs.md). The
+  settings „project instructions“ of the Claude Project are outside the
+  repository; they point to the same rules **[V]**.
+
 The owner runs `/loop` in Claude Code without a prompt; Claude Code then
 reads `.claude/loop.md` (project file, plain Markdown, at most 25,000 bytes,
 edits apply from the next iteration). Without an interval Claude chooses the
