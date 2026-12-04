@@ -44,7 +44,7 @@ writeFileSync(
   join(bin, 'git'),
   [
     '#!/bin/sh',
-    'if [ "$1 $2" = "remote get-url" ]; then echo https://github.com/Heiss/nova-imperium.git; exit 0; fi',
+    'if [ "$1 $2" = "remote get-url" ]; then echo "${NOVA_TEST_ORIGIN:-https://github.com/nova-imperium-game/nova-imperium.git}"; exit 0; fi',
     `exec ${REAL_GIT} "$@"`,
     '',
   ].join('\n'),
@@ -57,9 +57,9 @@ chmodSync(join(bin, 'git'), 0o755);
 chmodSync(join(bin, 'curl'), 0o755);
 
 /** main with 26.11.0, a hotfix that released 26.11.1, and main's own release commit of 26.11.1. */
-function repository(): { dir: string; release: string } {
-  const dir = join(root, 'repo');
-  const origin = join(root, 'repo.git');
+function repository(name = 'repo'): { dir: string; release: string } {
+  const dir = join(root, name);
+  const origin = join(root, `${name}.git`);
   mkdirSync(join(dir, 'scripts'), { recursive: true });
   const git = (...args: string[]) =>
     execFileSync(REAL_GIT, args, {
@@ -96,6 +96,34 @@ describe(
   'the tag of a release whose version a hotfix took first (O25)',
   SLOW,
   () => {
+    it('is refused when origin is the repository before the move (#756)', () => {
+      const { dir, release } = repository('old-origin');
+      let out = '';
+      let code = 0;
+      try {
+        execFileSync('sh', ['scripts/release.sh'], {
+          cwd: dir,
+          env: {
+            PATH: `${bin}:${process.env.PATH}`,
+            ...ENV,
+            NOVA_TEST_ORIGIN: 'https://github.com/Heiss/nova-imperium.git',
+            NOVA_RELEASE_EXPECTED_SHA: release,
+            NOVA_RELEASE_BRANCH: 'main',
+          },
+          encoding: 'utf8',
+          stdio: 'pipe',
+        });
+      } catch (error) {
+        const e = error as { status: number; stderr: string };
+        code = e.status;
+        out = e.stderr;
+      }
+      expect(code).toBe(1);
+      expect(out).toContain(
+        'Set origin to the canonical GitHub repository (nova-imperium-game/nova-imperium).',
+      );
+    });
+
     it('is refused, and the refusal names a new release pull request on the owner’s word', () => {
       const { dir, release } = repository();
       let out = '';

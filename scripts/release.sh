@@ -75,8 +75,8 @@ case "$release_branch" in
   *) fail "Releases come from main or hotfix/*, not $release_branch." ;;
 esac
 
-repo=Heiss/nova-imperium
-origin_pattern='^(https://github[.]com/|git@github[.]com:|ssh://git@github[.]com/)heiss/nova-imperium([.]git)?/?$'
+repo=nova-imperium-game/nova-imperium
+origin_pattern='^(https://github[.]com/|git@github[.]com:|ssh://git@github[.]com/)nova-imperium-game/nova-imperium([.]git)?/?$'
 branch=$(git branch --show-current)
 [ "$branch" = "$release_branch" ] || fail "Switch to $release_branch before creating a release."
 changes=$(git status --porcelain)
