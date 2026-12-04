@@ -1307,6 +1307,18 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
+      # The state of every player before and after the upgrade from the last
+      # release (owner, 2026-12-03, #653 layer 2): this job has the tags
+      # (`fetch-depth: 0`) the compare needs. The differences it may find are
+      # the files of src/test/upgrade-state/allowed/.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - name: The state after the upgrade differs only as declared
+        env:
+          NOVA_UPGRADE_STATE: '1'
+        run: |
+          node scripts/gen-features.ts
+          pnpm exec vitest run src/test/upgrade-state/upgrade-state.test.ts
       - name: Released migrations are unchanged
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
