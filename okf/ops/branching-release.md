@@ -703,6 +703,11 @@ and one CI run (26.11.24; #347 for 26.11.25).
   `main` that took a hotfix's version (O25) stays refused, and the rule
   against a release after a newer one (108) is unchanged for new tags.
   `release-pr.sh` rebuilds the release pull request of `main` on that push.
+  **[V]** A hotfix that does not merge cleanly (`hotfix-back.sh` stops and
+  names the files) is merged back by hand: the squash may differ from the
+  clean merge in the files that conflicted and in no other; a conflict in
+  `VERSION`, `CHANGELOG.md` or `changes/` is the mark of a release of `main`
+  and stays refused (#741).
   Tests: `src/test/release-tag.test.ts`, `src/test/release-pr.test.ts`. While a released hotfix is not merged back, the release pull
   request of `main` stays a draft (`scripts/release-pr.sh`; its body says
   so with its marker, #147; since #387 the same run creates it as a draft
