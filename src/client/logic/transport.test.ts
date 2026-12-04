@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   BUILD_HEADER,
@@ -6,6 +6,7 @@ import {
   createQuiet,
   createRaw,
   requestIdOf,
+  NO_ANSWER,
   STALE_BUILD,
   RETRY_AFTER_MS,
   type TransportDeps,
@@ -62,6 +63,7 @@ describe('a call', () => {
           headers: { 'x-nova-build': 'b1' },
           body: undefined,
           credentials: 'same-origin',
+          signal: expect.any(AbortSignal),
         },
       ],
       [
@@ -75,6 +77,7 @@ describe('a call', () => {
           },
           body: '{"a":1}',
           credentials: 'same-origin',
+          signal: expect.any(AbortSignal),
         },
       ],
     ]);
@@ -443,5 +446,117 @@ describe('the raw call (#560)', () => {
     await raw('/api/x', { body: {} });
     await raw('/api/x', { body: {} });
     expect(deps.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the time a call may take (#482, D2)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** A fetch that answers when `answer` says so and fails when the call is stopped. */
+  function slow(answer?: () => Promise<Response>) {
+    const signals: AbortSignal[] = [];
+    const fetch = vi.fn(
+      (_address: string, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          const signal = init!.signal!;
+          signals.push(signal);
+          signal.addEventListener('abort', () =>
+            reject(new DOMException('stopped', 'AbortError')),
+          );
+          if (answer) void answer().then(resolve, reject);
+        }),
+    );
+    const { deps: wiring } = setup();
+    const request = createApi({
+      ...wiring,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+    });
+    return { request, fetch, signals, wiring };
+  }
+
+  it('stops a poll after 8 s and answers with the words of no answer', async () => {
+    vi.useFakeTimers();
+    const { request, signals, wiring } = slow();
+    const outcome = request('/api/state').catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(8000 - 1);
+    expect(signals[0]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signals[0]!.aborted).toBe(true);
+    const error = await outcome;
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).message).toBe(NO_ANSWER);
+    expect(requestIdOf(error)).toBeNull();
+    expect(wiring.report).toHaveBeenCalledWith({
+      kind: 'api',
+      message: 'No answer: /api/state',
+      detail: '',
+      requestId: null,
+    });
+  });
+
+  it('gives an action 15 s', async () => {
+    vi.useFakeTimers();
+    const { request, signals } = slow();
+    const outcome = request('/api/action', { type: 'build' }).catch(
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(signals[0]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(15000 - 8000 - 1);
+    expect(signals[0]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signals[0]!.aborted).toBe(true);
+    expect(((await outcome) as ApiError).message).toBe(NO_ANSWER);
+  });
+
+  it('stops when the body of the answer does not come in time', async () => {
+    vi.useFakeTimers();
+    const { request } = slow(async () => {
+      const response = answer(200, { fine: true });
+      // The headers are there, the body never is.
+      Object.defineProperty(response, 'json', {
+        value: () => new Promise(() => undefined),
+      });
+      return response;
+    });
+    const outcome = request('/api/state').catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(((await outcome) as ApiError).message).toBe(NO_ANSWER);
+  });
+
+  it('leaves no timer behind after an answer in time, and does not stop it', async () => {
+    vi.useFakeTimers();
+    const { request, signals } = slow(async () => answer(200, { fine: true }));
+    expect(await request('/api/state')).toEqual({ fine: true });
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(15000 * 2);
+    expect(signals[0]!.aborted).toBe(false);
+  });
+
+  it('gives the busy action sent once more a time of its own', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const { request, signals } = slow(() =>
+      ++calls === 1
+        ? Promise.resolve(
+            answer(503, { code: 'ACTION_DB_BUSY', error: 'busy' }),
+          )
+        : new Promise(() => undefined),
+    );
+    const outcome = request('/api/action', { type: 'build' }).catch(
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(15000 - 1);
+    expect(signals).toHaveLength(2);
+    expect(signals[1]!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signals[1]!.aborted).toBe(true);
+    expect(((await outcome) as ApiError).message).toBe(NO_ANSWER);
+  });
+
+  it('keeps the error of any other failure as it is', async () => {
+    const down = new TypeError('network');
+    const found = setup(down);
+    await expect(found.api('/api/state')).rejects.toBe(down);
   });
 });
