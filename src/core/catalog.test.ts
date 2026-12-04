@@ -123,6 +123,7 @@ describe('catalog', () => {
       carto: values(C.RES).carto,
       expo: values(C.RES).expo,
       colonial: values(C.RES).colonial,
+      sonar: values(C.RES).sonar,
     });
     const ships = values(C.SHIPS);
     const added = {
@@ -133,6 +134,7 @@ describe('catalog', () => {
       bb: ships.bb,
       dstar: ships.dstar,
       sat: ships.sat,
+      sonarship: ships.sonarship,
     };
     const defs = values(C.DEF);
     const addedDef = {
@@ -759,6 +761,7 @@ describe('catalog from the entry folders', () => {
       'carto',
       'expo',
       'colonial',
+      'sonar',
     ]);
     const ships = [
       'sc',
@@ -775,6 +778,7 @@ describe('catalog from the entry folders', () => {
       'dstar',
       'probe',
       'sat',
+      'sonarship',
     ];
     const defense = [
       ...['rl', 'll', 'hl', 'gauss', 'ionc', 'pt', 'ssd', 'lsd'],
@@ -800,7 +804,7 @@ describe('catalog from the entry folders', () => {
   });
 
   it('has one folder per entry, each with its kind and its own order', () => {
-    expect(ENTRIES).toHaveLength(60);
+    expect(ENTRIES).toHaveLength(62);
     const kinds = {
       building: C.BUILD,
       research: C.RES,
