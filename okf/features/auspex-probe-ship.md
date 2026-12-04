@@ -1,13 +1,17 @@
 ---
 type: feature
 title: Auspex-Sondenschiff (stationary scan ship)
-description: Proposed stationary ship that consumes Spähschädel to scan a system's fleet movements like an Auspex-Phalanx, without a moon; placed on an empty position, very slow. Design proposal, not built; the parameters are open points (O35).
+description: Stationary ship that consumes Spähschädel to scan the flights of its range like an Auspex-Phalanx, without a moon; placed on a free position, very slow. Core and server built (#747, parts 1 and 2), client open; an admin switch of the round, off by default.
 ---
 
 # Auspex-Sondenschiff
 
-Wish of the owner (Peter, 2026-12-04). Status: **proposal, not built**. Every
-value below marked [U] waits for the owner's answer (O35); nothing is invented.
+Wish of the owner (Peter, 2026-12-04). Status: **core and server built** (#747, parts 1 and 2), the client (Sternenkarte, scan view, Lexicanum) and the attack on a standing ship are open. Every value below marked [U] waits for the owner's answer (O35); nothing is invented.
+
+## Switch of the round [E] (owner, 2026-12-04)
+
+* **[E]** The ship is a **customization the admin can turn off** ([A switch for every feature](/ops/feature-switches.md)): `roundSonarOn`, label „Auspex-Sondenschiff“, **off by default**, in a running universe too (the owner, 2026-12-04: „default ist aus“). Off: the mission is not offered, a launch and the action `sonarScan` are refused, and every ship on its way or standing flies home at once with what it has left, and its owner gets a report. The ship and the research stay in the catalog. The Lexicanum article of the mission is hidden while it is off.
+* **[V]** Built as in the log [2026-12-04 Auspex-Sondenschiff, server](/log/2026-12-04-auspex-sonar-server.md): the mission `sonar`, load at the launch, run time in real time, use computed from the hours (no tick), the scan `sonarScan` with `data.watch`.
 
 ## Today (checked in the code, 2026-12-04)
 

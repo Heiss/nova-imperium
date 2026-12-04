@@ -94,6 +94,12 @@ const DUE_COLUMN = 'due';
  * 2026-12-01: not the rowid, which VACUUM may renumber).
  */
 const DUE_FROM = `SELECT * FROM fleets WHERE due <= ?`;
+/** Whether the fleets of a mission have a holding time: the Halten, and the Sondenschiff for its run time (#747). */
+const isHolding = (mission: string): boolean => {
+  const rules = missionRules(mission);
+  return !!rules && (rules.holds || rules.station !== undefined);
+};
+
 const DUE_ORDER = `ORDER BY due, CASE state WHEN 'back' THEN 0 WHEN 'hold' THEN 1 ELSE 2 END, dep, seq, id`;
 const DUE = `${DUE_FROM} ${DUE_ORDER}`;
 
@@ -134,8 +140,9 @@ class SqliteFleets implements Fleets {
       ...(r.gift === 1 && { gift: true as const }),
       ...(typeof r.aim === 'string' && { aim: r.aim }),
       ...(typeof r.union_id === 'string' && { union: r.union_id }),
-      // Only a fleet that holds has a holding time (#55).
-      ...(missionRules(r.mission as string)?.holds && {
+      // Only a fleet that holds, or a Sondenschiff that stands (#747), has a
+      // holding time (#55).
+      ...(isHolding(r.mission as string) && {
         hold: r.hold as number,
       }),
     };
