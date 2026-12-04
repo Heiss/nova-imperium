@@ -59,7 +59,7 @@ request, the fallback wake, or a message of the owner.
    owner's tick there), the Dependabot alerts that have no Renovate
    security pull request.
 2. Do what the phase says: the first package, or the release section: start a thread per package while
-fewer than two run. A step that needs the owner does not wait (owner,
+   fewer than two run. A step that needs the owner does not wait (owner,
    2026-11-30, #547): write the questions into the body of the issue as a
    section „Offene Fragen“ (numbered, 3 to 5 options each, the recommended
    one first and marked), set the label `frage-owner`, remove `ready`, and go
