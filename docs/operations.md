@@ -235,7 +235,7 @@ bypass in the ruleset that restricts creating `hotfix/**`.
 
 ## Updates
 
-Images are published for release tags with successful CI (`ghcr.io/heiss/nova-imperium`,
+Images are published for release tags with successful CI (`ghcr.io/nova-imperium-game/nova-imperium`,
 CalVer like `26.11.0`). Pin a version in `.env` and pull it:
 
 ```bash
@@ -256,7 +256,7 @@ Every release image has a provenance attestation (where and how it was built),
 stored in the registry next to it. Check it before you run an image:
 
 ```bash
-gh attestation verify oci://ghcr.io/heiss/nova-imperium:26.11.0 --repo heiss/nova-imperium
+gh attestation verify oci://ghcr.io/nova-imperium-game/nova-imperium:26.11.0 --repo nova-imperium-game/nova-imperium
 ```
 
 Tags: `26.11.0` for every release, `latest` and `stable` for the newest

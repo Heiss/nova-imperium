@@ -13,7 +13,7 @@ battles), also while nobody is online. Players only need a browser.
 ## Quick start
 
 ```bash
-git clone https://github.com/Heiss/nova-imperium.git && cd nova-imperium
+git clone https://github.com/nova-imperium-game/nova-imperium.git && cd nova-imperium
 docker/init-env.sh                     # creates .env and secrets/
 $EDITOR .env                           # set NOVA_PUBLIC_URL (and SMTP if wanted)
 docker compose up -d
@@ -28,7 +28,7 @@ http://localhost:8025.
 
 ## Documentation
 
-The documentation website, <https://heiss.github.io/nova-imperium/>, brings
+The documentation website, <https://nova-imperium-game.github.io/nova-imperium/>, brings
 all of it together with the Git workflow, the checks and the automation
 (built from `docs/` and `okf/` by `website/`).
 
