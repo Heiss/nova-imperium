@@ -91,10 +91,11 @@ docker compose exec app nova whoami                       # the numeric user id 
 docker compose exec app nova config check                 # the effective settings, secrets only as set/unset
 docker compose exec app nova health                       # asks /healthz; exit code 0 = ok
 docker compose exec app nova health --cmdline             # the command line of process 1
-docker compose exec app nova backup                       # verified copy in /data/backups (0600); game writes wait briefly; the lock time is printed
+docker compose exec app nova backup                       # verified copy in /data/backups (0600), then the count and size of all backups; game writes wait briefly; the lock time is printed
 docker compose exec app nova db check                     # integrity_check and foreign_key_check
 docker compose exec app nova migrations status            # applied and pending migrations
 docker compose exec app nova stats                        # players, planets, fleets, schema, size
+docker compose exec app nova push key                     # the public key of web push (the private one is never printed)
 docker compose cp app:/data/backups/nova-<time>.sqlite .  # take the backup out of the container
 ```
 
@@ -149,7 +150,7 @@ The database is the file `nova.sqlite` (with `-wal` and `-shm`) in the volume
 
 ```bash
 docker compose stop app
-docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f \
+docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf \
   sh -c 'umask 077 && tar czf /backup/nova-data-$(date +%F).tgz -C /data .'
 docker compose start app
 ```
@@ -158,7 +159,7 @@ Restore into the same volume:
 
 ```bash
 docker compose stop app
-docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f \
+docker run --rm -v nova-imperium_data:/data -v "$PWD":/backup alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf \
   sh -c 'rm -rf /data/* && tar xzf /backup/nova-data-YYYY-MM-DD.tgz -C /data && chown -R 1000:1000 /data'
 docker compose start app
 ```
@@ -281,7 +282,7 @@ stop the app, put the backup in place and start the previous tag:
 
 ```bash
 docker compose stop app
-docker run --rm -v nova-imperium_data:/data alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f sh -c \
+docker run --rm -v nova-imperium_data:/data alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf sh -c \
   'cp /data/nova.sqlite.v8.bak /data/nova.sqlite && rm -f /data/nova.sqlite-wal /data/nova.sqlite-shm && chown 1000:1000 /data/nova.sqlite'
 # NOVA_VERSION=<previous tag> in .env
 docker compose up -d

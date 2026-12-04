@@ -1,30 +1,32 @@
 {
   "state": {
     "plain": {
-      "prepares": 1096,
-      "statements": 1095,
+      "prepares": 7,
+      "statements": 167,
       "settles": 21
     },
     "shown": {
-      "prepares": 1914,
-      "statements": 1913,
+      "prepares": 7,
+      "statements": 245,
       "settles": 41
     },
     "heavy": {
-      "prepares": 2206,
-      "statements": 2205,
+      "prepares": 7,
+      "statements": 518,
       "settles": 41
     },
-    "ms": 40,
-    "heavyMs": 60
+    "ms": 20,
+    "heavyMs": 30
   },
   "bundle": {
-    "app.js": 185994,
+    "app.js": 179952,
     "assets/LevelOverview.js": 688,
     "assets/LevelTable.js": 54098,
     "assets/LexicanumArticle.js": 2070,
     "assets/LexicanumPage.js": 2518,
     "assets/LexicanumPanel.js": 795,
+    "assets/qrcode.js": 7223,
+    "assets/webauthn-library.js": 2783,
     "push-worker.js": 387,
     "style.css": 15432
   },

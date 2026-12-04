@@ -34,7 +34,8 @@
     "test:mutation": "node scripts/gen-features.ts && MIGRATION_RUNS=10 stryker run",
     "test:e2e": "playwright test",
     "check:migrations": "node .github/scripts/migrations-gate.mjs --local",
-    "check": "node scripts/gen-features.ts && pnpm check:migrations && pnpm lint:escapes && pnpm lint:names && pnpm lint && pnpm lint:dead && pnpm lint:dupes && pnpm lint:deps && pnpm lint:bounds && pnpm lint:core && pnpm lint:patterns && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build"
+    "check": "node scripts/gen-features.ts && pnpm check:migrations && pnpm lint:escapes && pnpm lint:names && pnpm lint && pnpm lint:dead && pnpm lint:dupes && pnpm lint:deps && pnpm lint:bounds && pnpm lint:core && pnpm lint:patterns && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build",
+    "loop:queue": "node scripts/loop-queue.ts"
   },
   "dependencies": {
     "@simplewebauthn/browser": "14.0.0",
@@ -42,7 +43,7 @@
     "better-sqlite3": "13.2.0",
     "fflate": "0.8.3",
     "markdown-it": "15.0.3",
-    "nodemailer": "10.6.1",
+    "nodemailer": "10.6.2",
     "qrcode-generator": "2.0.4",
     "web-push": "4.0.0",
     "zod": "4.6.7"

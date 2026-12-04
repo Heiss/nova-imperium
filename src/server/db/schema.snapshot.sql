@@ -31,6 +31,8 @@ CREATE INDEX error_events_player ON error_events(player, kind, time);
 
 CREATE INDEX error_events_time ON error_events(time);
 
+CREATE INDEX fleets_due ON fleets (due);
+
 CREATE INDEX fleets_owner ON fleets(owner);
 
 CREATE INDEX friendships_addressee ON friendships (addressee);
@@ -262,7 +264,7 @@ CREATE TABLE fleets (
       gift INTEGER NOT NULL DEFAULT 0 CHECK (gift IN (0, 1)),
       hold INTEGER NOT NULL DEFAULT 0 CHECK (hold >= 0),
       aim TEXT
-    , union_id TEXT, seq INTEGER NOT NULL DEFAULT 0 CHECK (seq >= 0)) STRICT;
+    , union_id TEXT, seq INTEGER NOT NULL DEFAULT 0 CHECK (seq >= 0), due INTEGER NOT NULL DEFAULT 0) STRICT;
 
 CREATE TABLE friendships (
       requester TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

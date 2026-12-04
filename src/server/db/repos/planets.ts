@@ -14,14 +14,57 @@ interface PositionLock extends Coords {
   until: number;
 }
 
+/** A planet or moon as the map shows it: no buildings, units, queues or stock. */
+type Place = Pick<
+  Planet,
+  'id' | 'kind' | 'name' | 'g' | 's' | 'p' | 'temp' | 'owner'
+>;
+
+/** The rows of the child tables of one planet (#117). */
+interface Children {
+  units: Row[];
+  buildings: Row[];
+  queue: Row[];
+  shares: Row[];
+}
+
+const CHILD_TABLES = ['units', 'buildings', 'queue', 'shares'] as const;
+
+const CHILD_QUERIES = {
+  units:
+    'SELECT kind, key, count FROM planet_units WHERE planet_id = ? ORDER BY kind, key',
+  buildings: 'SELECT key, level FROM planet_buildings WHERE planet_id = ?',
+  queue:
+    'SELECT key, n, unit_ms FROM shipyard_queue WHERE planet_id = ? ORDER BY pos',
+  shares: 'SELECT key, pct FROM planet_production WHERE planet_id = ?',
+} as const;
+
+/**
+ * The same rows for every planet at once, in the order of the targeted
+ * queries above within a planet: the primary key (planet, key) is the order
+ * of the ones without `ORDER BY`.
+ */
+const ALL_CHILD_QUERIES = {
+  units:
+    'SELECT planet_id, kind, key, count FROM planet_units ORDER BY planet_id, kind, key',
+  buildings:
+    'SELECT planet_id, key, level FROM planet_buildings ORDER BY planet_id, key',
+  queue:
+    'SELECT planet_id, key, n, unit_ms FROM shipyard_queue ORDER BY planet_id, pos',
+  shares:
+    'SELECT planet_id, key, pct FROM planet_production ORDER BY planet_id, key',
+} as const;
+
 export interface Planets {
   get(id: string): Planet | null;
   /** The home planet: the oldest planet of the player. */
   home(uid: string): Planet | null;
   /** The planets of a player, the oldest first. */
   ofOwner(uid: string): Planet[];
-  /** All planets by their coordinates. */
+  /** All planets by their coordinates, each with its children (one query per child table). */
   all(): Planet[];
+  /** Every planet and moon by its coordinates, without its children: what a map needs. */
+  places(): Place[];
   save(p: Planet): void;
   /**
    * When the Warp-Tor of a moon is ready again (#230): 0 when it never
@@ -50,18 +93,52 @@ export interface Planets {
   activeAt(id: string): number | null;
 }
 
+/** A planet without any child row. */
+const EMPTY: Children = { units: [], buildings: [], queue: [], shares: [] };
+
 class SqlitePlanets implements Planets {
   private readonly db: Db;
   constructor(db: Db) {
     this.db = db;
   }
 
-  private planetOf(r: Row | undefined): Planet | null {
+  private rows(query: string, ...params: string[]): Row[] {
+    return this.db.prepare(query).all(...params) as Row[];
+  }
+
+  /** The children of one planet, by targeted queries. */
+  private childrenOf(id: string): Children {
+    return {
+      units: this.rows(CHILD_QUERIES.units, id),
+      buildings: this.rows(CHILD_QUERIES.buildings, id),
+      queue: this.rows(CHILD_QUERIES.queue, id),
+      shares: this.rows(CHILD_QUERIES.shares, id),
+    };
+  }
+
+  /** The children of every planet: one query per child table, grouped here. */
+  private childrenOfAll(): Map<string, Children> {
+    const grouped = new Map<string, Children>();
+    for (const name of CHILD_TABLES) {
+      for (const entry of this.rows(ALL_CHILD_QUERIES[name])) {
+        const id = String(entry.planet_id);
+        const children = grouped.get(id) ?? {
+          units: [],
+          buildings: [],
+          queue: [],
+          shares: [],
+        };
+        children[name].push(entry);
+        grouped.set(id, children);
+      }
+    }
+    return grouped;
+  }
+
+  private planetOf(r: Row | undefined, children?: Children): Planet | null {
     if (!r) return null;
-    const q = (sql: string): Row[] => this.db.prepare(sql).all(r.id) as Row[];
-    const units = q(
-      'SELECT kind, key, count FROM planet_units WHERE planet_id = ? ORDER BY kind, key',
-    );
+    const { units, buildings, queue, shares } =
+      children ?? this.childrenOf(String(r.id));
     const unitsOf = (kind: string): Levels =>
       levels(
         units.filter((u) => u.kind === kind),
@@ -80,27 +157,17 @@ class SqlitePlanets implements Planets {
       diameter: r.diameter as number,
       unlimited: r.unlimited === 1,
       res: { m: r.res_m as number, c: r.res_c as number, d: r.res_d as number },
-      b: levels(
-        q('SELECT key, level FROM planet_buildings WHERE planet_id = ?'),
-        'key',
-        'level',
-      ),
+      b: levels(buildings, 'key', 'level'),
       ships: unitsOf('ship'),
       def: unitsOf('defense'),
       bq: buildQueueOf(r),
-      sq: q(
-        'SELECT key, n, unit_ms FROM shipyard_queue WHERE planet_id = ? ORDER BY pos',
-      ).map((x) => ({
+      sq: queue.map((x) => ({
         key: x.key as string,
         n: x.n as number,
         unit: Math.ceil(x.unit_ms as number),
       })),
       sqT: (r.sq_t as number | null) ?? null,
-      pct: levels(
-        q('SELECT key, pct FROM planet_production WHERE planet_id = ?'),
-        'key',
-        'pct',
-      ),
+      pct: levels(shares, 'key', 'pct'),
       t: r.t as number,
       created: r.created as number,
     };
@@ -131,10 +198,20 @@ class SqlitePlanets implements Planets {
   }
 
   all(): Planet[] {
-    const rows = this.db
-      .prepare('SELECT * FROM planets ORDER BY g, s, p')
-      .all() as Row[];
-    return rows.map((r) => this.planetOf(r)!);
+    const rows = this.rows('SELECT * FROM planets ORDER BY g, s, p');
+    const children = this.childrenOfAll();
+    return rows.flatMap(
+      (entry) =>
+        this.planetOf(entry, children.get(String(entry.id)) ?? EMPTY) ?? [],
+    );
+  }
+
+  places(): Place[] {
+    return this.db
+      .prepare(
+        'SELECT id, kind, name, g, s, p, temp, owner FROM planets ORDER BY g, s, p',
+      )
+      .all() as Place[];
   }
 
   save(p: Planet): void {

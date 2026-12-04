@@ -998,9 +998,9 @@ src/server/db/repos/last-targets.ts 10
 src/server/db/repos/market.test.ts 21
 src/server/db/repos/market.ts 12
 src/server/db/repos/planets.test.ts 75
-src/server/db/repos/planets.ts 46
+src/server/db/repos/planets.ts 43
 src/server/db/repos/players.test.ts 25
-src/server/db/repos/players.ts 21
+src/server/db/repos/players.ts 20
 src/server/db/repos/playtime.ts 20
 src/server/db/repos/private-messages.ts 31
 src/server/db/repos/reports.test.ts 8
@@ -1196,7 +1196,7 @@ src/server/game/round.ts 10
 src/server/game/scores-restart.test.ts 35
 src/server/game/scores.test.ts 85
 src/server/game/scores.ts 31
-src/server/game/state-budget.test.ts 29
+src/server/game/state-budget.test.ts 28
 src/server/game/state.test.ts 28
 src/server/game/state.ts 50
 src/server/game/surveys.ts 1
@@ -1254,7 +1254,7 @@ src/server/maintenance.ts 5
 src/server/name-key.test.ts 4
 src/server/name-key.ts 7
 src/server/news.test.ts 15
-src/server/news.ts 14
+src/server/news.ts 13
 src/server/operator-accounts.test.ts 35
 src/server/operator-accounts.ts 39
 src/server/operator.test.ts 84
@@ -1271,7 +1271,7 @@ src/server/seal-stored.ts 14
 src/server/sealed-secrets.test.ts 34
 src/server/security-619.test.ts 24
 src/server/server.test.ts 53
-src/server/server.ts 41
+src/server/server.ts 39
 src/server/start.test.ts 16
 src/server/test-helpers.test.ts 12
 src/server/test-helpers.ts 30

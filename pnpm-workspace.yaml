@@ -12,5 +12,5 @@ engineStrict: true
 # moderate qs advisories as it is a trivial patch bump. Remove an entry once
 # no dependency asks for the old range any more.
 overrides:
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.2
   qs@<6.16.1: 6.16.1

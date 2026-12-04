@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { endTotpSetup, qrModules, totpSetup } from './totp-setup.svelte.ts';
 
 describe('the QR code of the setup (#401)', () => {
-  it('is a square of modules with the three finder patterns', () => {
-    const m = qrModules(
+  it('is a square of modules with the three finder patterns', async () => {
+    const m = await qrModules(
       'otpauth://totp/Nova%20Imperium%3AAnna?secret=GEZDGNBV&issuer=Nova%20Imperium',
     );
     const n = m.length;
@@ -26,8 +26,10 @@ describe('the QR code of the setup (#401)', () => {
     expect(finder(n - 7, n - 7)).toBe(false);
   });
 
-  it('differs for another address and forgets the setup', () => {
-    expect(qrModules('otpauth://a')).not.toEqual(qrModules('otpauth://b'));
+  it('differs for another address and forgets the setup', async () => {
+    expect(await qrModules('otpauth://a')).not.toEqual(
+      await qrModules('otpauth://b'),
+    );
     totpSetup.uri = 'otpauth://a';
     totpSetup.secret = 'A';
     endTotpSetup();

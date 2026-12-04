@@ -123,11 +123,15 @@ function joined(ctx: TestCtx, union: string, ships = { bs: 4 }): Fleet {
   return ctx.fleets.all().find((f) => f.owner === 'u_Bert')!;
 }
 
-/** Sets the arrival and the return of a fleet: `save` keeps the times a fleet has. */
+/** Sets the arrival and the return of a fleet: `save` keeps the times a fleet has; `due` is the time of its next event. */
 const retime = (ctx: TestCtx, id: string, arr: number, ret: number): void => {
   ctx.db
-    .prepare('UPDATE fleets SET arr = ?, ret = ? WHERE id = ?')
-    .run(arr, ret, id);
+    .prepare(
+      `UPDATE fleets SET arr = ?, ret = ?,
+         due = CASE state WHEN 'out' THEN ? WHEN 'hold' THEN ? + hold ELSE ? END
+       WHERE id = ?`,
+    )
+    .run(arr, ret, arr, arr, ret, id);
 };
 
 const refused = (fn: () => unknown): string => {

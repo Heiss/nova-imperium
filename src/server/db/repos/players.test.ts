@@ -158,4 +158,16 @@ describe('players repository', () => {
     ctx.players.save({ ...ctx.players.get('u_Anna')!, probes: 9 });
     expect(ctx.players.lastActive().u_Anna).toBe(5000);
   });
+
+  it('reads all players with their research as it reads each one (#480, D2)', () => {
+    const context = testCtx();
+    addUser(context, 'Anna', { research: { laser: 1, energy: 3 } });
+    addUser(context, 'Bert');
+    addUser(context, 'Carl', { research: { weapons: 2 } });
+    const each = context.players
+      .all()
+      .map((user) => context.players.get(user.id));
+    expect(JSON.stringify(context.players.all())).toBe(JSON.stringify(each));
+    expect(context.players.all()).toHaveLength(3);
+  });
 });

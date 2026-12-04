@@ -118,7 +118,7 @@ export function protectedIn(
   at: ShownSystem,
 ): ShownProtection {
   const places = ctx.planets
-    .all()
+    .places()
     .filter((x) => x.g === at.g && x.s === at.s && x.owner !== me);
   const owners = [...new Set(places.map((x) => x.owner))];
   if (owners.length === 0) return { ...at, owners };
