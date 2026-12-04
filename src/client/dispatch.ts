@@ -16,7 +16,8 @@ import { modal } from './modal.ts';
 import { render } from './render.ts';
 import { go } from './routing.ts';
 import { signedOut } from './session.ts';
-import { runLocked, submitLocked } from './logic/act-lock.ts';
+import { client } from './logic/state.svelte.ts';
+import { lockPlanet, runLocked, submitLocked } from './logic/act-lock.ts';
 import { act, actHere, actOwn, apply, quiet, refresh } from './sync.ts';
 import { toast } from './toast.ts';
 
@@ -44,6 +45,7 @@ const ctx: ClientCtx = {
 
 /** Puts the features on the page and listens to the clicks and forms. */
 export function startDispatch(): void {
+  lockPlanet(() => client.game?.planet?.id);
   startListeners(CLIENT_FEATURES, ctx);
   const acts = assembleActs({}, CLIENT_FEATURES, ctx);
   document.addEventListener('click', (e) => {

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAX_GUILD_NAME } from '../../core/guild-checks.ts';
+import { PROFILE_ERROR } from '../../core/guild-checks-texts.ts';
 import { forgetForms } from '../logic/form-state.svelte.ts';
 import { guildForm } from '../logic/guild-form.svelte.ts';
 import { client } from '../logic/state.svelte.ts';
@@ -298,6 +300,34 @@ describe('the forms of the guilds', () => {
     profile();
     await forms(ctx).guildform!();
     expect(ctx.go).not.toHaveBeenCalled();
+  });
+
+  it('refuses a profile the server refuses before sending, with its words (#581)', async () => {
+    const context = fakeCtx();
+    profile();
+    fields['#guild_tag'] = { value: ' a ' };
+    await forms(context).guildform!();
+    fields['#guild_tag'] = { value: 'ABC' };
+    fields['#guild_name'] = { value: 'x'.repeat(MAX_GUILD_NAME + 1) };
+    await forms(context).guildform!();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenNthCalledWith(
+      1,
+      PROFILE_ERROR.abbreviation,
+    );
+    expect(context.toast).toHaveBeenNthCalledWith(2, PROFILE_ERROR.name);
+    expect(context.toast).toHaveBeenCalledTimes(2);
+  });
+
+  it('cleans the name as the server does before it asks the limits (review of #663)', async () => {
+    const context = fakeCtx();
+    profile();
+    fields['#guild_tag'] = { value: 'ABC' };
+    // Three characters typed, two left after the server took the zero-width one out.
+    fields['#guild_name'] = { value: 'Ab\u200b' };
+    await forms(context).guildform!();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenCalledWith(PROFILE_ERROR.name);
   });
 
   it('saves the profile of an own guild and stays', async () => {

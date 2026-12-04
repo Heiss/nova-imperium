@@ -61,7 +61,6 @@
                 value={fleetForm.invite[union.id]}
                 oninput={(e) =>
                   (fleetForm.invite[union.id] = e.currentTarget.value)}
-                maxlength="20"
                 placeholder="Spielername"
                 aria-label="Spieler zum Angriffsverband einladen"
               />

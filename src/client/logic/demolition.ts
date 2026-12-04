@@ -16,6 +16,7 @@ import type { Cost, Levels, Queue } from '../../core/types.ts';
 import type { ClientCtx } from '../features/contract.ts';
 import type { V } from '../views/common.ts';
 import { dur, esc, fmt } from './format.ts';
+import { BUILD_BUSY_REFUSAL } from '../../core/queue-texts.ts';
 
 /**
  * The note of each refusal, the server's words (DEMOLITION_ERROR,
@@ -25,9 +26,7 @@ export const DEMOLITION_NOTE: Readonly<Record<DemolitionError, string>> = {
   place: 'Ungültig.',
   none: 'Ungültig.',
   fields: 'Keine freien Felder.',
-  busy: 'Es wird bereits gebaut.',
-  yardBusy: 'Die Schiffsschmiede arbeitet gerade.',
-  labBusy: 'Das Scholarium forscht gerade.',
+  ...BUILD_BUSY_REFUSAL,
   siloBusy: 'Die Raketenkrypta lagert zu viele Raketen.',
   cost: 'Der Zehnte reicht nicht aus.',
 };

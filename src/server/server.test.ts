@@ -1,5 +1,11 @@
 import Database from 'better-sqlite3';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,18 +26,30 @@ import { rewardDayOf } from '../core/daily-reward.ts';
 
 const PUBLIC = path.resolve(import.meta.dirname, '../test/public');
 
+// `launch` holds the option names of the start (cfg, log) once (#727).
+const launch = (
+  config: ReturnType<typeof testConfig>,
+  more: {
+    logger?: (message: string) => void;
+    dbFile?: string;
+    migrate?: (file: string) => Promise<void>;
+  } = {},
+) =>
+  startServer({
+    cfg: config,
+    publicDir: PUBLIC,
+    log: more.logger,
+    dbFile: more.dbFile,
+    migrate: more.migrate,
+  });
+
 describe('server', () => {
   it('creates the data folder, starts, keeps data over a restart and stops', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'nova-'));
     try {
       const cfg = testConfig({ dataDir: path.join(dir, 'data') });
       expect(databaseFile(cfg)).toBe(path.join(dir, 'data', DB_FILE));
-      const first = await startServer({
-        cfg,
-        publicDir: PUBLIC,
-        mailer: null,
-        log: () => {},
-      });
+      const first = await launch(cfg);
       expect(first.port).toBeGreaterThan(0);
       const res = await fetch(`http://127.0.0.1:${first.port}/healthz`);
       expect(await res.json()).toEqual({ ok: true });
@@ -49,11 +67,7 @@ describe('server', () => {
       await fetch(`http://127.0.0.1:${first.port}/healthz`);
       expect(admin.setting('cache-probe')).toBe(5);
       await first.stop();
-      const second = await startServer({
-        cfg,
-        publicDir: PUBLIC,
-        log: () => {},
-      });
+      const second = await launch(cfg);
       expect(second.ctx!.admin.universe().speed).toBe(7);
       await second.stop();
     } finally {
@@ -96,11 +110,7 @@ describe('server', () => {
       ]);
       expect(logs).toEqual(['Told 1 players about version 26.11.1.']);
       await second.stop();
-      const third = await startServer({
-        cfg,
-        publicDir: PUBLIC,
-        log: () => {},
-      });
+      const third = await launch(cfg);
       expect(third.ctx!.reports.ofPlayer('u1')).toHaveLength(1);
       await third.stop();
     } finally {
@@ -414,5 +424,114 @@ describe('background jobs', () => {
     expect(due).toHaveBeenCalledTimes(3600);
     expect(purge).toHaveBeenCalledTimes(1);
     expect(logs).toEqual([]);
+  });
+});
+
+describe('the start and the stop', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('makes a database file of an older version private before it opens it (#622)', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nova-'));
+    try {
+      const dbPath = path.join(folder, DB_FILE);
+      writeFileSync(dbPath, '');
+      chmodSync(dbPath, 0o644);
+      databaseFile(testConfig({ dataDir: folder }));
+      expect(statSync(dbPath).mode & 0o777).toBe(0o600);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('notices the writes of other connections at every beat', () => {
+    const context = testCtx();
+    const notice = vi.spyOn(context.admin, 'noticeOtherWriters');
+    const before = notice.mock.calls.length;
+    clockBeat(context, () => {}, null);
+    // The beat asks once itself; what it runs asks as well (3 calls in all).
+    expect(notice.mock.calls.length - before).toBe(3);
+  });
+
+  it('sets the timeouts of a request and of its headers, and closes the database at the stop', async () => {
+    const running = await launch(testConfig(), { dbFile: ':memory:' });
+    expect(running.server.requestTimeout).toBe(30000);
+    expect(running.server.headersTimeout).toBe(20000);
+    expect(running.ctx!.db.open).toBe(true);
+    await running.stop();
+    expect(running.ctx!.db.open).toBe(false);
+    expect(running.server.listening).toBe(false);
+  });
+
+  it('closes a connection that is kept alive when it stops', async () => {
+    const running = await launch(testConfig(), { dbFile: ':memory:' });
+    const { Agent, request } = await import('node:http');
+    const agent = new Agent({ keepAlive: true });
+    await new Promise<void>((resolve) => {
+      request(
+        {
+          port: running.port,
+          host: '127.0.0.1',
+          path: '/healthz',
+          agent,
+        },
+        (answer) => {
+          answer.resume();
+          answer.on('end', resolve);
+        },
+      ).end();
+    });
+    await running.stop();
+    expect(running.server.listening).toBe(false);
+    agent.destroy();
+  });
+
+  it('answers „Wartung“ after a refused migration and logs it to the console', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const running = await launch(testConfig(), {
+      dbFile: ':memory:',
+      migrate: () => Promise.reject(new Error('boom')),
+    });
+    expect(errors).toHaveBeenCalledWith(
+      'Nova Imperium stays in maintenance: boom',
+      '',
+    );
+    expect(running.ctx).toBeNull();
+    const answer = await fetch(`http://127.0.0.1:${running.port}/`);
+    expect(answer.status).toBe(503);
+    expect(answer.headers.get('nova-maintenance')).toBe('stopped');
+    await running.stop();
+  });
+
+  it('does not start with a key that does not open what is stored, and closes the database (#620)', async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nova-'));
+    try {
+      const config = testConfig({ dataDir: path.join(folder, 'data') });
+      const first = await launch(config);
+      first
+        .ctx!.db.prepare(
+          "INSERT INTO users (id, name, salt, pw_hash, created) VALUES ('u1', 'Anna', 's', 'h', 0)",
+        )
+        .run();
+      first
+        .ctx!.db.prepare(
+          "INSERT INTO totp (user_id, secret, created) VALUES ('u1', 'plain', 0)",
+        )
+        .run();
+      await first.stop();
+      const logs: string[] = [];
+      const second = await launch(config, {
+        logger: (message) => logs.push(message),
+      });
+      // The plain secret is sealed with the key of the config.
+      expect(logs).toContain('Sealed 1 stored secrets with the data key.');
+      await second.stop();
+      await expect(
+        launch({ ...config, dataKey: Buffer.alloc(32, 9) }),
+      ).rejects.toThrow('The data key does not open');
+      // The database was closed: a third start with the right key works.
+      await (await launch(config)).stop();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

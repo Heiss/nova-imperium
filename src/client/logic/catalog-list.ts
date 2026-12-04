@@ -60,6 +60,7 @@ import {
 import { iconURL } from './icons.ts';
 import { levelsRow, type LevelsRow } from './level-mode.ts';
 import { levelRow } from './level-table.ts';
+import { BUILD_BUSY_NOTE, RESEARCH_BUSY_NOTE } from '../../core/queue-texts.ts';
 
 /** The kinds of catalog entries that have a list. */
 export type CatalogKind = 'building' | 'research' | 'ship' | 'defense';
@@ -277,13 +278,13 @@ function siloLines(v: V, key: string): string[] {
  * The notes of the codes of `buildErrors` (#214); the place is never shown,
  * the list holds only what stands on it, and the energy shows the shortfall.
  */
-const BUILD_WAITS: Partial<Record<BuildState, Note>> = {
+export const BUILD_WAITS: Partial<Record<BuildState, Note>> = {
   // The Handelsposten while the marketplace is off (#442, 278a), the server's words.
   off: note('req', CLOSED),
   locked: LOCKED,
-  busy: note('dim', 'Bauschleife belegt'),
-  yardBusy: note('dim', 'Schiffsschmiede arbeitet gerade'),
-  labBusy: note('dim', 'Scholarium forscht gerade'),
+  busy: note('dim', BUILD_BUSY_NOTE.busy),
+  yardBusy: note('dim', BUILD_BUSY_NOTE.yardBusy),
+  labBusy: note('dim', BUILD_BUSY_NOTE.labBusy),
   full: note('req', 'Keine freien Felder.'),
 };
 
@@ -361,10 +362,10 @@ function researchPlace(v: V, rq: { planet?: string }): string {
  * The notes of the codes of `researchErrors` (#214); without a lab the page
  * shows `noLab` instead of the list.
  */
-const RESEARCH_WAITS: Partial<Record<ResearchUiState, Note>> = {
+export const RESEARCH_WAITS: Partial<Record<ResearchUiState, Note>> = {
   locked: LOCKED,
-  busy: note('dim', 'Es wird bereits geforscht'),
-  labUpgrading: note('dim', 'Scholarium wird ausgebaut'),
+  busy: note('dim', RESEARCH_BUSY_NOTE.busy),
+  labUpgrading: note('dim', RESEARCH_BUSY_NOTE.labUpgrading),
   // The configured highest level (Kolonialverwaltung, #237): no next level to start.
   maxLevel: note('dim', 'höchste Stufe erreicht'),
 };

@@ -16,6 +16,7 @@ import { orderPush, queuePush } from '../push-store.ts';
 import { type Handler, mine, researchOf } from './actions.ts';
 import { fail, universe } from './context.ts';
 import type { ServerFeature } from './feature.ts';
+import { BUILD_BUSY_REFUSAL } from '../../core/queue-texts.ts';
 
 /**
  * The refusal of each code of `demolitionErrors`, the same as the
@@ -27,9 +28,7 @@ export const DEMOLITION_ERROR: Readonly<Record<DemolitionError, string>> = {
   place: 'Ungültig.',
   none: 'Ungültig.',
   fields: 'Keine freien Felder.',
-  busy: 'Es wird bereits gebaut.',
-  yardBusy: 'Die Schiffsschmiede arbeitet gerade.',
-  labBusy: 'Das Scholarium forscht gerade.',
+  ...BUILD_BUSY_REFUSAL,
   siloBusy: 'Die Raketenkrypta lagert zu viele Raketen.',
   cost: 'Der Zehnte reicht nicht aus.',
 };

@@ -1,7 +1,7 @@
 // The shared connections and the admin's view of the account watch (#540):
 // asked, agreed, confirmed, ended; the cases with names; the audit entries of
 // the admin's actions.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AuditEntry } from '../audit.ts';
 import { CONNECTION_ERROR, WARNINGS } from '../../core/account-watch-texts.ts';
 import { reportCase, raiseWarning } from './account-watch.ts';
@@ -34,6 +34,16 @@ const perform = (
 ) => runAction(context, `u_${player}`, action as never);
 
 describe('a shared connection', () => {
+  it('answers a name of 64 KB like an unknown player, without a query (#581)', () => {
+    const context = world();
+    const attempt = (name: string) => () =>
+      perform(context, 'Anna', { type: 'askSharedConnection', name });
+    expect(attempt('Nobody')).toThrow(CONNECTION_ERROR.unknown);
+    const lookup = vi.spyOn(context.players, 'byName');
+    expect(attempt('x'.repeat(65536))).toThrow(CONNECTION_ERROR.unknown);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
   it('is asked by name, agreed by the other and confirmed by the admin', () => {
     const context = world();
     expect(

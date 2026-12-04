@@ -1204,6 +1204,7 @@ describe('the state', () => {
     const expected = {
       u_Anna: {
         name: 'Anna',
+        mainPlanet: 'p1_1_5',
         points: 19,
         // metal 12 by number (#422: Anzahl by default)
         scores: { economy: 12, military: 0 },
@@ -1211,12 +1212,14 @@ describe('the state', () => {
       },
       u_Bert: {
         name: 'Bert',
+        mainPlanet: 'p1_2_6',
         points: 71,
         // metal 10; lf 10, sc 5 and probe 3 by number
         scores: { economy: 10, military: 18 },
       },
       u_Carl: {
         name: 'Carl',
+        mainPlanet: null,
         points: 0,
         scores: { economy: 0, military: 0 },
       },

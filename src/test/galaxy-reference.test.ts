@@ -31,6 +31,18 @@ import {
 } from './html-pieces-frozen.ts';
 import { normalize } from './markup.ts';
 
+// ----- changed by the owner's decision of #717 (2026-12-03): the symbol of a
+// Trümmerfeld is a button with a popover. The picture inside it is the frozen
+// `debrisMark`; only the closed button is compared here (the popover is in
+// src/client/views/galaxy.test.ts). -----
+
+/** The symbol of a Trümmerfeld as a button around the frozen picture, closed. */
+const debrisButton = (
+  field: { id: string } & Parameters<typeof debrisMark>[0],
+  open: boolean,
+): string =>
+  `<span class="debris-wrap"><button type="button" id="debris-${field.id}" class="debris-btn" data-act="gdebris" data-id="${field.id}" aria-expanded="${open}" aria-controls="debris-${field.id}-pop">${debrisMark(field)}</button></span>`;
+
 // ----- frozen: src/client/views/galaxy.ts before #118, bundle 2 -----
 
 /** frozen: cd() of src/client/views/common.ts. */
@@ -134,7 +146,7 @@ function row(v: V, p: number, rk: Record<string, number>): string {
   const open = !!moon && ui.gmoon === moon.id;
   const mark =
     (moon ? ` ${moonMark(moon, open)}` : '') +
-    (field ? ` ${debrisMark(field)}` : '');
+    (field ? ` ${debrisButton(field, ui.gdebris === field.id)}` : '');
   const harvest = field ? harvestButton(c) : '';
   if (!pl) {
     const colonize = v.P.ships.colony

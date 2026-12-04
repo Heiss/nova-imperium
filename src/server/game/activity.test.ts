@@ -133,6 +133,7 @@ describe('what the state shows', () => {
     const players = () => shown(ctx).players;
     expect(players().u_Bert).toEqual({
       name: 'Bert',
+      mainPlanet: 'p1_2_5',
       points: 0,
       scores: { economy: 0, military: 0 },
     });

@@ -2,6 +2,7 @@
 // action each sends, when the draft goes and when the question is asked. The
 // fields show the drafts of logic/drafts.svelte.ts (#118, package 8).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLocks } from '../logic/act-lock.ts';
 import { drafts } from '../logic/drafts.svelte.ts';
 import { clientFeature } from './social.ts';
 import { fakeCtx } from './test-ctx.ts';
@@ -14,6 +15,7 @@ let confirm: ReturnType<typeof vi.fn>;
 const field = (value = ''): Field => ({ value, focus: vi.fn() });
 
 beforeEach(() => {
+  resetLocks();
   fields = {};
   confirm = vi.fn(() => true);
   vi.stubGlobal('window', { confirm });
