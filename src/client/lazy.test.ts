@@ -78,6 +78,24 @@ describe('a lazy script', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it('tells the view of a failure with another cause, and not of an older build', async () => {
+    const failed = vi.fn();
+    vi.mocked(api).mockRejectedValue(
+      new ApiError('Eine neue Version ist da.', null, 409),
+    );
+    expect(await loadLazy(lost, failed)).toBeNull();
+    expect(failed).not.toHaveBeenCalled();
+    vi.mocked(api).mockResolvedValue({});
+    expect(await loadLazy(lost, failed)).toBeNull();
+    expect(failed).toHaveBeenCalledTimes(1);
+    // Also while the server is in maintenance: the view still says it did not load.
+    vi.mocked(maintenanceText).mockReturnValue('Wartung.');
+    expect(await loadLazy(lost, failed)).toBeNull();
+    expect(failed).toHaveBeenCalledTimes(2);
+    expect(await loadLazy(() => Promise.resolve(1), failed)).toBe(1);
+    expect(failed).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps no failure: the next try loads again', async () => {
     vi.mocked(api).mockResolvedValue({});
     const load = vi

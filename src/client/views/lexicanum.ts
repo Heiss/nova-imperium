@@ -6,6 +6,8 @@
 // grow.
 import { mount, unmount } from 'svelte';
 import { loadLazy } from '../lazy.ts';
+import { reloadKeeping } from '../network.ts';
+import { showLoadFailed } from './lexicanum-failed.ts';
 import { closePanel, markOpen, openArticle } from './lexicanum-nav.ts';
 import { lex } from './lexicanum-state.svelte.ts';
 import type { ClientView } from './contract.ts';
@@ -61,7 +63,12 @@ function mountLexicanum(target: HTMLElement) {
   target.innerHTML = LOADING;
   let component: ReturnType<typeof mount> | null = null;
   let gone = false;
-  void loadLazy(() => import('./LexicanumPage.svelte')).then((loaded) => {
+  void loadLazy(
+    () => import('./LexicanumPage.svelte'),
+    () => {
+      if (!gone) showLoadFailed(target, reloadKeeping);
+    },
+  ).then((loaded) => {
     if (gone || !loaded) return;
     target.replaceChildren();
     component = mount(loaded.default, { target });
