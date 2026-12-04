@@ -327,6 +327,21 @@ describe('the tabs and the invitations', () => {
     expect(panel.refreshInvitations).toHaveBeenCalled();
   });
 
+  it('shows no link when the answer has none: the answer to a repeat after a restart (#551)', async () => {
+    client.ui.lastLink = 'https://x/#invite=old';
+    fields['#inv_email'] = { value: 'a@b.de' };
+    const context = fakeCtx({
+      ['api']: vi.fn(async () => ({
+        state: { ['me']: { id: 'u_a' } },
+        msg: 'Einladung an a@b.de gesendet.',
+        mailed: true,
+      })),
+    });
+    await clientFeature.forms(context).inviteform!();
+    expect(client.ui.lastLink).toBeNull();
+    expect(context.render).toHaveBeenCalledWith(true);
+  });
+
   it('shows no link after a refusal', async () => {
     client.ui.lastLink = null;
     fields['#inv_email'] = { value: 'a@b.de' };

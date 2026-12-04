@@ -319,6 +319,9 @@ jobs:
             case "$file" in
               Dockerfile|.dockerignore|compose*.yaml|docker/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.node-version|scripts/gen-features.ts|scripts/gen-sdk.ts|scripts/gen-write.ts|scripts/static-qemu.sh|scripts/os-coverage.ts) image=true ;;
               src/server/db/*|src/server/main.ts|src/server/server.ts|src/server/config.ts|src/server/cli.ts|src/server/maintenance.ts) image=true ;;
+              # The smoke test of the image asks these for their output (#657): the
+              # operator commands, the sealing of the stored secrets and the TOTP.
+              src/server/operator.ts|src/server/operator-accounts.ts|src/server/commands.ts|src/server/web-push.ts|src/server/seal-stored.ts|src/server/data-key.ts|src/server/authenticator.ts|src/server/totp.ts) image=true ;;
               .github/workflows/ci.yml) image=true ;;
             esac
             # What the documentation website is built from (okf/ops/website.md);
@@ -461,6 +464,12 @@ jobs:
       - run: pnpm lint:core HEAD^1
         env:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+      # The migrations without declared changes (scripts/migration-changes.ts,
+      # #653): migration-changes.txt may only shrink, against the base HEAD^1;
+      # a new migration declares its `changes`.
+      - run: pnpm lint:declared HEAD^1
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
       # The older patterns (scripts/pattern-checks.ts, #546): the findings
       # of patterns 2, 3, 4, 5, 6 and 8 per file in ratchets/ may only
       # shrink, against the base HEAD^1; a raise only with "owner-review".
@@ -493,20 +502,34 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
           echo "$tests" | head -n 400
-      # Blocks below 90 % lines and 85 % branches (vitest.config.ts).
-      - run: pnpm test:coverage
+      # Blocks below 90 % lines and 85 % branches (vitest.config.ts). The
+      # first run of the unit tests also writes the time of every test as JSON
+      # (the artifact "unit-times" below, #483; owner, 2026-12-03): the log
+      # alone gives a time per file only.
+      - run: pnpm test:coverage --reporter=default --reporter=json --outputFile.json="$UNIT_TIMES"
         if: needs.changes.outputs.scope != 'selected'
+        env:
+          UNIT_TIMES: ${{ runner.temp }}/unit-times.json
       - name: Unit tests, the selected files or all of them
         if: needs.changes.outputs.scope == 'selected'
         env:
           TESTS: ${{ steps.scope.outputs.tests }}
+          UNIT_TIMES: ${{ runner.temp }}/unit-times.json
         run: |
           if [ "$TESTS" = ALL ]; then
-            pnpm test
+            pnpm test --reporter=default --reporter=json --outputFile.json="$UNIT_TIMES"
           else
             mapfile -t files <<< "$TESTS"
-            pnpm exec vitest run "${files[@]}"
+            pnpm exec vitest run --reporter=default --reporter=json --outputFile.json="$UNIT_TIMES" "${files[@]}"
           fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: unit-times
+          path: ${{ runner.temp }}/unit-times.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
       # The unit suite once more in a time zone far from UTC and at the end of
       # a year (owner, 2026-12-01, #552): src/test/fixed-clock.ts fixes the
       # date of every test to NOVA_TEST_NOW, so a test that reads the real
