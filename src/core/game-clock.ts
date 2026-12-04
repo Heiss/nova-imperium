@@ -48,7 +48,7 @@ export function parseDuration(text: string): number | null {
   const lower = text.trim().toLowerCase();
   if (!/^(\d{1,6}[smhd])+$/.test(lower)) return null;
   let total = 0;
-  for (const [, count, unit] of lower.matchAll(/(\d+)([smhd])/g))
+  for (const [, count, unit] of lower.matchAll(/(\d{1,6})([smhd])/g))
     total += Number(count) * UNITS.get(unit!)!;
   return total > 0 && total <= MAX_ADVANCE ? total : null;
 }
