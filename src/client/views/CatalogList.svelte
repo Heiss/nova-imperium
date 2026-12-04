@@ -4,6 +4,7 @@
   // kind, from catalogPage() of logic/catalog-list.ts. It shows the view
   // state of the client state module; its buttons carry data-act, which
   // main.ts sends through act(). A new entry needs no new HTML.
+  import { loadLazy } from '../lazy.ts';
   import { type CatalogKind, catalogPage } from '../logic/catalog-list.ts';
   import { fmt } from '../logic/format.ts';
   import {
@@ -184,8 +185,10 @@
             <Requirements {v} req={row.req} />
             {#if lv?.show}
               <div class="lvt" id={lv.panel}>
-                {#await import('./LevelOverview.svelte') then m}
-                  <m.default {v} key={row.key} />
+                {#await loadLazy(() => import('./LevelOverview.svelte')) then m}
+                  {#if m}
+                    <m.default {v} key={row.key} />
+                  {/if}
                 {/await}
               </div>
             {/if}

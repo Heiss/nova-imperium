@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLocks } from '../logic/act-lock.ts';
 import { DEFAULT_UNIVERSE } from '../../core/universe.ts';
 import { planet, roundDefaults } from '../../test/fixtures.ts';
 import { draft } from '../logic/market-form.svelte.ts';
@@ -37,6 +38,7 @@ const send = (id = 'marketform'): { prevented: boolean } => {
 };
 
 beforeEach(() => {
+  resetLocks();
   vi.stubGlobal('document', {
     addEventListener: (type: string, fn: Submit) => {
       if (type === 'submit') submit = fn;

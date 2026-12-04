@@ -1,7 +1,13 @@
 // The lock of a clicked `data-act` element while its handler runs (#425), and
 // of a submitted form (#428, 284a).
 import { describe, expect, it, vi } from 'vitest';
-import { lockedSubmit, runLocked, submitLocked } from './act-lock.ts';
+import {
+  lockedSubmit,
+  lockKeyOf,
+  lockPlanet,
+  runLocked,
+  submitLocked,
+} from './act-lock.ts';
 
 /** A promise and the functions that settle it. */
 function pending(): {
@@ -195,5 +201,66 @@ describe('lockedSubmit, the onsubmit of a form of a view (#428)', () => {
     lockedSubmit(handle)(none);
     expect(handle).not.toHaveBeenCalled();
     expect(none.preventDefault).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the lock belongs to the action, not to the element (#482, D3)', () => {
+  /** A button as the page has it: its `data-act` and the other `data-*`. */
+  const button = (action: string, more: Record<string, string> = {}) => ({
+    dataset: Object.fromEntries([['act', action], ...Object.entries(more)]),
+  });
+
+  it('locks a button rendered again for the same action while the call is on its way', async () => {
+    const waiting = pending();
+    const handler = vi.fn(() => waiting.promise);
+    void runLocked(button('build', { target: 'metal' }), handler);
+    // The render made a new element with the same data-*.
+    expect(
+      runLocked(button('build', { target: 'metal' }), handler),
+    ).toBeUndefined();
+    expect(handler).toHaveBeenCalledTimes(1);
+    waiting.resolve(true);
+    await settle();
+    void runLocked(button('build', { target: 'metal' }), handler);
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not lock another target or another action', () => {
+    const waiting = pending();
+    const handler = vi.fn(() => waiting.promise);
+    void runLocked(button('build', { target: 'metal' }), handler);
+    void runLocked(button('build', { target: 'crystal' }), handler);
+    void runLocked(button('cancelBuild'), handler);
+    expect(handler).toHaveBeenCalledTimes(3);
+  });
+
+  it('is one lock per planet: another planet shown is another action', () => {
+    let planet: string | undefined = 'planet-one';
+    lockPlanet(() => planet);
+    const waiting = pending();
+    const handler = vi.fn(() => waiting.promise);
+    void runLocked(button('build', { target: 'metal' }), handler);
+    planet = 'planet-two';
+    void runLocked(button('build', { target: 'metal' }), handler);
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(lockKeyOf(button('build', { target: 'metal' }))).toContain(
+      'planet-two',
+    );
+    lockPlanet(() => undefined);
+  });
+
+  it('locks a form by its id, also a form that a render made new', () => {
+    const waiting = pending();
+    const handler = vi.fn(() => waiting.promise);
+    void runLocked({ id: 'guildchatform' }, handler);
+    expect(runLocked({ id: 'guildchatform' }, handler)).toBeUndefined();
+    void runLocked({ id: 'otherform' }, handler);
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells two elements without data-act or id apart', () => {
+    expect(lockKeyOf({})).not.toBe(lockKeyOf({}));
+    const same = {};
+    expect(lockKeyOf(same)).toBe(lockKeyOf(same));
   });
 });

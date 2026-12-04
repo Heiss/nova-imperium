@@ -304,6 +304,38 @@ describe('what the table of keys never holds (#551, review of #557)', () => {
     expect(table(s)).toBe('[]');
   });
 
+  it('keeps a mailed invitation without its link, and one that was not mailed not at all', async () => {
+    const mails: string[] = [];
+    const server = await asAdmin({
+      mailer: async (mail) => {
+        mails.push(mail.to);
+      },
+    });
+    const created = await server.call(
+      'POST',
+      '/api/admin/invite',
+      { email: 'neu@example.org' },
+      { [KEY]: 'k-mailed' },
+    );
+    expect(created.json).toMatchObject({ mailed: true });
+    const token = new URL((created.json as { link: string }).link).hash.replace(
+      '#invite=',
+      '',
+    );
+    expect(table(server)).toContain('mailed');
+    expect(table(server)).not.toContain(token);
+    expect(table(server)).not.toContain('link');
+    // In memory the repeat still gets the whole first answer, with the link.
+    const again = await server.call(
+      'POST',
+      '/api/admin/invite',
+      { email: 'neu@example.org' },
+      { [KEY]: 'k-mailed' },
+    );
+    expect((again.json as { link: string }).link).toContain(token);
+    expect(mails).toEqual(['neu@example.org']);
+  });
+
   it('keeps no message of a conversation read with a key', async () => {
     const s = await anna();
     addUser(s.ctx, 'Bert');
