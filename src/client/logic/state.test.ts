@@ -25,6 +25,7 @@ describe('the client state', () => {
       sys: 1,
       ft: null,
       gmoon: null,
+      gdebris: null,
       fm: 'attack',
       openRep: {},
       openEx: {},

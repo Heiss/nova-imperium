@@ -15,11 +15,12 @@ import { expeditionLevel } from '../../core/expedition.ts';
 import { MISSION } from '../../core/missions.ts';
 import { placeName } from '../../core/moon.ts';
 import { placeId } from '../../core/place.ts';
+import type { DebrisField } from '../../core/debris.ts';
 import type { Coords, Levels, Mission } from '../../core/types.ts';
 import type { V } from '../views/common.ts';
 import { freePosition } from './abandon.ts';
 import { activityNote, inactivityNote } from './activity.ts';
-import { debrisAt, debrisTip } from './debris.ts';
+import { debrisAt, debrisMarkId, debrisTip } from './debris.ts';
 import { offeredMissions } from './fleet-target.ts';
 import { coords, dur, fmt } from './format.ts';
 import { nameOf, ranks } from './game.ts';
@@ -48,7 +49,8 @@ export type GalaxyAction =
 /**
  * The symbol beside a planet: the moon (a button that opens or closes the
  * moon's actions, with the stable id that keeps the focus over a new render)
- * or the Trümmerfeld (a picture with its tooltip).
+ * or the Trümmerfeld (a button with its picture, its tooltip and a popover
+ * with the same text that opens on a tap, #717).
  */
 export type GalaxyMark =
   | {
@@ -60,7 +62,15 @@ export type GalaxyMark =
       name: string;
       open: boolean;
     }
-  | { kind: 'debris'; tip: string };
+  | {
+      kind: 'debris';
+      /** The id of the button, `debrisMarkId()` of the field. */
+      id: string;
+      fieldId: string;
+      /** The content of the field: the tooltip and the text of the popover. */
+      tip: string;
+      open: boolean;
+    };
 
 /**
  * The actions of a position in the bottom sheet of a phone (#189, the „⋯“ of
@@ -382,6 +392,32 @@ function emptyRow(
   };
 }
 
+/** The symbols beside a planet: its moon, then a Trümmerfeld; `open` says which popover or row is open. */
+function marksOf(
+  moon: GalaxyPlanet | undefined,
+  field: DebrisField | undefined,
+  [moonOpen, openField]: [boolean, string | null | undefined],
+): GalaxyMark[] {
+  const marks: GalaxyMark[] = [];
+  if (moon)
+    marks.push({
+      kind: 'moon',
+      id: moonMarkId(moon.id),
+      moonId: moon.id,
+      name: placeName(moon),
+      open: moonOpen,
+    });
+  if (field)
+    marks.push({
+      kind: 'debris',
+      id: debrisMarkId(field.id),
+      fieldId: field.id,
+      tip: debrisTip(field),
+      open: openField === field.id,
+    });
+  return marks;
+}
+
 /** The row of position `p` of the shown system. */
 function galaxyRow(v: V, p: number, rk: Ranks): GalaxyRow {
   const { s, ui } = v;
@@ -392,16 +428,7 @@ function galaxyRow(v: V, p: number, rk: Ranks): GalaxyRow {
   // A moon for every player, its symbol opens its actions (#53).
   const moon = moonAt(s.galaxy, c);
   const open = !!moon && ui.gmoon === moon.id;
-  const marks: GalaxyMark[] = [];
-  if (moon)
-    marks.push({
-      kind: 'moon',
-      id: moonMarkId(moon.id),
-      moonId: moon.id,
-      name: placeName(moon),
-      open,
-    });
-  if (field) marks.push({ kind: 'debris', tip: debrisTip(field) });
+  const marks = marksOf(moon, field, [open, ui.gdebris]);
   const harvest: GalaxyAction[] = field ? [harvestAction(c)] : [];
   // The position after the last planet position: no planet, only expeditions
   // and the Bergung of its Trümmerfeld (#93).

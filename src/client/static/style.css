@@ -923,6 +923,33 @@ textarea:focus-visible {
 .gal .debris {
   vertical-align: middle;
 }
+/* #717 */
+.debris-btn {
+  padding: 2px;
+  line-height: 0;
+  vertical-align: middle;
+  background: transparent;
+  border-color: transparent;
+}
+.debris-btn[aria-expanded='true'] {
+  border-color: var(--gold);
+}
+.debris-wrap {
+  position: relative;
+  display: inline-block;
+}
+.debris-pop {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(18em, 70vw);
+  padding: 6px 10px;
+  background: var(--box-2);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+}
 /* Moons (#53): the symbol at the planet opens the moon's row. */
 .moon-btn {
   padding: 2px;
@@ -2835,6 +2862,13 @@ table.lx-t {
   th a.lx-a,
   .lx-toc a {
     min-width: 44px;
+  }
+  .debris-pop {
+    position: fixed;
+    left: 50%;
+    top: auto;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
   }
   /* A link inside a sentence stays in its line (WCAG 2.5.8: inline links are exempt). */
   .lx-list a.lx-a,

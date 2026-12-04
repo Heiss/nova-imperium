@@ -32,6 +32,7 @@
     "src/server/db/database.test.ts",
     "src/server/db/migration-changes.test.ts",
     "src/server/db/migration-files.test.ts",
+    "src/server/http/keyed-routes.test.ts",
     "src/server/db/migration-ids.test.ts",
     "src/server/db/migrations.property.test.ts",
     "src/server/db/repos/settings-cache.test.ts",
@@ -62,6 +63,7 @@
     "src/server/http/contracts/contracts.test.ts",
     "src/server/http/errors.test.ts",
     "src/server/http/guild-chat.test.ts",
+    "src/server/http/logout-727.routes.test.ts",
     "src/server/http/parts.test.ts",
     "src/server/http/static-cache.test.ts",
     "src/server/http/playtime.test.ts",
@@ -153,6 +155,9 @@
     "src/test/stryker-tests.test.ts",
     "src/test/trivy-gate.test.ts",
     "src/test/type-escapes.test.ts",
+    "src/test/upgrade-state/allowed.test.ts",
+    "src/test/upgrade-state/release.test.ts",
+    "src/test/upgrade-state/upgrade-state.test.ts",
     "src/test/vitest-isolation.test.ts"
   ],
   "reads": {
@@ -179,9 +184,12 @@
     "excluded": [
       "src/server/http/action-keys.answers.test.ts",
       "src/server/db/migration-changes.test.ts",
+      "src/server/http/keyed-routes.test.ts",
       "src/test/core-single-use.test.ts",
       "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts",
+      "src/test/upgrade-state/allowed.test.ts",
+      "src/test/upgrade-state/upgrade-state.test.ts",
       "src/test/vitest-isolation.test.ts"
     ],
     "robust": [

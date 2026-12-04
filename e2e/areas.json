@@ -59,6 +59,7 @@
       ],
       "specs": [
         "e2e/abandon-colony.spec.ts",
+        "e2e/debris-tap.spec.ts",
         "e2e/debris.spec.ts",
         "e2e/espionage.spec.ts",
         "e2e/expedition.spec.ts",
@@ -211,6 +212,7 @@
       "specs": [
         "e2e/accounts.spec.ts",
         "e2e/action-key.spec.ts",
+        "e2e/action-resend.spec.ts",
         "e2e/bot-brake.spec.ts",
         "e2e/build-names.spec.ts",
         "e2e/daily-reward.spec.ts",

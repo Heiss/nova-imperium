@@ -33,9 +33,11 @@
     "test:coverage": "node scripts/gen-features.ts && vitest run --coverage",
     "test:mutation": "node scripts/gen-features.ts && MIGRATION_RUNS=10 stryker run",
     "test:e2e": "playwright test",
+    "test:upgrade-views": "playwright test --config playwright.upgrade.config.ts",
     "check:migrations": "node .github/scripts/migrations-gate.mjs --local",
     "check": "node scripts/gen-features.ts && pnpm check:migrations && pnpm lint:escapes && pnpm lint:names && pnpm lint && pnpm lint:dead && pnpm lint:dupes && pnpm lint:deps && pnpm lint:core && pnpm lint:declared && pnpm lint:patterns && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build",
-    "loop:queue": "node scripts/loop-queue.ts"
+    "loop:queue": "node scripts/loop-queue.ts",
+    "metrics": "node scripts/metrics.ts"
   },
   "dependencies": {
     "@simplewebauthn/browser": "14.0.0",

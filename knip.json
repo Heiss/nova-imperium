@@ -3,6 +3,8 @@
   "entry": [
     "src/client/static/push-worker.js",
     "e2e/seed.ts",
+    "e2e-upgrade/*.check.ts",
+    "playwright.upgrade.config.ts",
     "e2e/area-planets.ts",
     "e2e/seed/*.ts",
     "src/features/index.gen.ts",
@@ -30,6 +32,7 @@
   "project": [
     "src/**/*.{ts,svelte}",
     "e2e/**/*.ts",
+    "e2e-upgrade/*.ts",
     "scripts/**/*.ts",
     ".github/scripts/*.mjs"
   ],
