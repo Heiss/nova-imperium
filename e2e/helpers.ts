@@ -69,8 +69,8 @@ export async function mail(
   return found.match!;
 }
 
-export async function inviteLink(email: string): Promise<string> {
-  const link = await inviteInProcess(email);
+export function inviteLink(email: string): string {
+  const link = inviteInProcess(email);
   return link.replace(/^https?:\/\/[^/]+/, '');
 }
 
@@ -108,7 +108,7 @@ export async function register(
   password = 'ein-sicheres-testpasswort',
 ): Promise<void> {
   const email = emailOf(name);
-  await page.goto(await inviteLink(email));
+  await page.goto(inviteLink(email));
   await expect(page.locator('#a_email')).toHaveValue(email);
   await page.fill('#a_name', name);
   await page.fill('#a_pw', password);

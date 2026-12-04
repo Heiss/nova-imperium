@@ -44,7 +44,7 @@ test.describe('accounts', () => {
   }) => {
     const w = watch(page);
     const name = uniqueName('Neu');
-    const link = await inviteLink(`${name.toLowerCase()}@example.org`);
+    const link = inviteLink(`${name.toLowerCase()}@example.org`);
     await page.goto(link);
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('#a_email')).toHaveAttribute('readonly', '');

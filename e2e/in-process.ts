@@ -13,7 +13,8 @@ import { loadConfig } from '../src/server/config.ts';
 import { openDatabase } from '../src/server/db/database.ts';
 import { Store } from '../src/server/db/store.ts';
 import { createCtx } from '../src/server/game/context.ts';
-import { runCommand } from '../src/server/commands.ts';
+import { audited } from '../src/server/audit.ts';
+import { createInvitation } from '../src/server/auth.ts';
 import { E2E_ENV } from './env.ts';
 import { type Area, inArea } from './ledger.ts';
 import { applySeed, loadParts } from './seed-frame.ts';
@@ -24,8 +25,8 @@ import type { SeedData } from './seed/lib/types.ts';
 const parts = await loadParts();
 for (const part of parts) await part.prepare?.({});
 
-const loaded = loadConfig({ ...process.env, ...E2E_ENV }, (f) =>
-  readFileSync(f, 'utf8'),
+const loaded = loadConfig({ ...process.env, ...E2E_ENV }, (file) =>
+  readFileSync(file, 'utf8'),
 );
 if ('errors' in loaded) throw new Error(loaded.errors.join('\n'));
 const { config } = loaded;
@@ -46,23 +47,21 @@ export function seedInProcess(data: SeedData): void {
 export const planetsInProcess = (area: Area): string[] =>
   store()
     .repos.planets.all()
-    .filter((p) => inArea({ n: 0, ...area }, p))
-    .map((p) => `${p.g}:${p.s}:${p.p}`);
+    .filter((planet) => inArea(area, planet))
+    .map((planet) => `${planet.g}:${planet.s}:${planet.p}`);
 
 /** The invitation link `nova invite <email>` prints, with its audit entry. */
-export async function inviteInProcess(email: string): Promise<string> {
-  const lines: string[] = [];
-  const code = await runCommand(
-    createCtx(store(), { vault: createVault(config.dataKey) }),
-    config,
-    null,
-    ['invite', email],
-    {
-      out: (l) => lines.push(l),
-      err: (l) => lines.push(l),
-    },
-  );
-  const link = lines.find((l) => l.includes('#invite='));
-  if (code !== 0 || !link) throw new Error(`no invitation link: ${lines}`);
-  return link;
+export function inviteInProcess(email: string): string {
+  const context = createCtx(store(), { vault: createVault(config.dataKey) });
+  // The entry of `invite` in src/server/commands.ts.
+  const entry = {
+    category: 'admin.write',
+    action: 'invite',
+    detail: { source: 'operator' },
+  } as const;
+  return audited(context, entry, () => {
+    const created = createInvitation(context, config, null, email);
+    Object.assign(entry.detail, { invitation: created.invitation.id });
+    return created;
+  }).link;
 }
