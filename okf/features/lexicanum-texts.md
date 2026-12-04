@@ -269,6 +269,11 @@ code and here in the same pull request.
 * Prose: none; the article has no effect of a level (the limit depends on the settings of the round, #237). Its short and its long text are [V] of the entry, not drafts of this list.
 * **[V]** Keywords: Planetengrenze, Kolonie, Planeten, Limit
 
+### Auspex-Sondierung (`sonar`)
+
+* **[V]** Prose (#747): „Die Stufe bestimmt, wie lange ein Auspex-Sondenschiff auf seiner Position wacht: Stufe 1 50 Stunden, Stufe 5 schon 150. Spähschädel und Promethium an Bord reichen dabei genau so lange, dann fliegt das Schiff heim. Die Reichweite wächst wie beim Mond-Scan im Quadrat: Stufe 5 erfasst 24 Systeme in jede Richtung.“ The formula and the table column come from `runHours`. Its short and its long text are [V] of the entry, not drafts of this list.
+* **[V]** Keywords: Wache, scannen, abfangen, Reichweite
+
 ## Schiffe
 
 ### Frachtläufer (`sc`)
@@ -340,6 +345,11 @@ code and here in the same pull request.
 
 * Prose: none; the article has no effect of a level.
 * **[V]** Keywords: Strom, Sonne, Licht, Energiemangel
+
+### Auspex-Sondenschiff (`sonarship`)
+
+* **[V]** Prose (#747): „Das Schiff steht auf einer freien Position, einmal je Position, und zeigt dir alle Flüge im Umkreis. Es nimmt 50 Spähschädel und 100.000 Promethium mit; beides verbraucht sich gleichmäßig und ist zur gleichen Zeit leer, dann fliegt es heim. Nachladen geht nicht.“ Its short and its long text are [V] of the entry, not drafts of this list.
+* **[V]** Keywords: Wache, scannen, abfangen, Flotten
 
 ## Verteidigung
 
