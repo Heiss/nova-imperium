@@ -13,6 +13,10 @@ export default mergeConfig(
   base,
   defineConfig({
     test: {
+      // Tests of scripts start git and shell processes; under the load of the
+      // coverage run in the CI some took 9 s (#483), the default is 5 s. A hung
+      // test still fails, after 30 s.
+      testTimeout: 30_000,
       projects: [
         {
           extends: true,
