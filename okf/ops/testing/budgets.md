@@ -40,6 +40,14 @@ description: 'The ratchets of the cost of a state build and of the size of the c
     count is above its budget, and when a median is above 5 times its
     budget. The counts are the same on any machine; the time only
     gates with that wide margin. It prints the counts for `budgets.json`.
+  * `sql.texts` is the number of distinct SQL texts that the repositories
+    prepare in a fixed session (a login, looks, orders, a demolition, a claim,
+    a tick and the state of 3 players): `src/server/db/repos/sql-texts.test.ts`
+    (#699; owner, 2026-12-03: the cache of the statements by text stays on the
+    condition that a check counts the texts and bounds their growth). The count
+    is exact, so more and fewer are red, and the test also fails when a session
+    of 2 players and one of 8 prepare different texts, which a text built per
+    input would do. A ratchet like the others: only the owner raises it.
   * `node scripts/budgets.ts bundle` (in the same job, after `pnpm build`)
     fails a file more than 2 % above its budget, and a file without one.
     `node scripts/budgets.ts measure` prints the sizes for `budgets.json`.

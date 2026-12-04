@@ -20,6 +20,7 @@ import { splitLoot } from '../../core/union.ts';
 import type { Fleet, Levels, Planet, Resources } from '../../core/types.ts';
 import { record } from '../audit.ts';
 import { type Ctx, type ReportInput, addReport, coords } from './context.ts';
+import { keepPeak } from './achievements.ts';
 import { heldAt } from './holding.ts';
 import {
   type Arrival,
@@ -216,6 +217,8 @@ export function fight(
   joined: readonly Joined[] = [],
 ): Fight {
   const { t } = at;
+  // The defender keeps what it had before the battle lowers it (D3 of #480).
+  keepPeak(ctx, t);
   const { attR, defR } = researchAt(at, f.arr);
   // Missiles do not fight: they are neither in the battle nor in its report (#54).
   const defBefore = { ...t.ships, ...fighting(t.def) };

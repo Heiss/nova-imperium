@@ -168,6 +168,7 @@
       "renovate.json",
       ".github/workflows/security-automerge.yml"
     ],
+    "src/server/db/repos/sql-texts.test.ts": ["budgets.json"],
     "src/server/game/state-budget.test.ts": ["budgets.json"],
     "src/test/budgets.test.ts": ["budgets.json"],
     "src/test/ratchet.test.ts": [".github/workflows/ci.yml"],

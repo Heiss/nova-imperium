@@ -8,6 +8,8 @@
 //            src/server/game/state-budget.test.ts: the statements it prepares
 //            and runs and the planets and research it settles, without and
 //            with a shown system, and the milliseconds (checked by that test)
+//   sql      the distinct SQL texts of a played session, counted by
+//            src/server/db/repos/sql-texts.test.ts
 //   bundle   the gzip size of every script and style of the build, by its
 //            name without the hash
 //
@@ -52,6 +54,13 @@ export interface Budgets {
     /** The same in the heavier universe. */
     heavyMs: number;
   };
+  /**
+   * The distinct SQL texts the repositories prepare in the session of
+   * src/server/db/repos/sql-texts.test.ts (owner, 2026-12-03, #699: the cache
+   * of the statements by text stays on the condition that their number is
+   * counted and its growth bounded). The count is exact.
+   */
+  sql: { texts: number };
   /** Gzip bytes by the name of the file without its hash. */
   bundle: Record<string, number>;
   /** The time of the CI of a pull request (#655). */
@@ -151,6 +160,7 @@ export function raises(now: Budgets, base: Budgets): string[] {
         now.state[kind][key],
         base.state[kind]?.[key],
       );
+  rise('sql.texts', now.sql.texts, base.sql?.texts);
   rise('state.ms', now.state.ms, base.state.ms);
   rise('state.heavyMs', now.state.heavyMs, base.state.heavyMs);
   rise('ciTime.prMinutes', now.ciTime.prMinutes, base.ciTime?.prMinutes);
