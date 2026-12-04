@@ -36,7 +36,30 @@ none: manual backups accumulate, the operator removes them (owner,
 2026-12-02, #657). The limit of three applies only to the copies before a
 migration.
 **[V]** After each run, `nova backup` names how many backups lie in
-`/data/backups` and how much space they take (#657).
+`/data/backups` and how much space they take (#657): two lines after the
+one of the copy (and before `Write lock held`, #681), `backups: <n>` and
+`backup bytes: <sum>`, in the style of
+`nova stats`, counted over the files `nova-<date>T<time>.sqlite`; it prints
+them when it refuses a second backup of the same second too. The wording is a
+proposal.
+**[V]** `nova push key` prints the public VAPID key of web push (#657, the
+coordinator, 2026-12-03): by the code of the server (`vapidKeys`), which makes
+the key when there is none, sealed with the key of `NOVA_DATA_KEY_FILE`; never
+the private key, in no message and no log, and no text of a failure is passed
+on. The image smoke test compares it over a restart: the demo stack cannot ask
+the server, which needs an HTTPS address for web push.
+**[V]** The image smoke test checks the backups in the scratch image (#657):
+`docker/smoke.sh` runs `nova backup` (mode 0600, the copy opens read-only on
+the runner with `integrity_check` ok and the `user_version` of the database,
+the count and size lines, a refused second backup of the same second with exit
+code 1 and nothing written) and puts the backup in place of `nova.sqlite` of
+the stopped stack: the data of the time of the backup are back and a player
+made since is gone; `docker/upgrade.sh` checks, when the image migrates, that
+the backup of the old version opens read-only with `integrity_check` ok and the
+old `user_version`, and that of five automatic backups (four older ones put
+in the volume before) exactly the newest three stay. When the image brings no
+migration there is no automatic backup and the retention check says so
+(„skip“), it does not pass silently.
 **[E]** `nova backup` holds the write lock while it copies, so that its
 row comparison is exact; game actions wait meanwhile (owner, 2026-12-03,
 #681). Measured: 17 ms at 1.4 MB, 266 ms at 67 MB, 1,144 ms at 398 MB
