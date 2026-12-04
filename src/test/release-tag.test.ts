@@ -195,38 +195,38 @@ describe('the tag of a version not newer than every release (owner, 2026-11-25, 
 });
 
 describe('the merge-back of a released hotfix, squashed into main (owner, 2026-11-25, 116a)', () => {
-  /** Brings the hotfix <branch> into main the way <how> says. */
+  /** Brings the hotfix <branch> into main the way <manner> says. */
   function takeIn(
-    git: (...args: string[]) => string,
-    dir: string,
+    runGit: (...args: string[]) => string,
+    folder: string,
     branch: string,
-    how: string,
+    manner: string,
   ) {
     const file = (name: string, text: string) =>
-      writeFileSync(join(dir, name), text);
+      writeFileSync(join(folder, name), text);
     const back = 'Sicherheits-Hotfix 26.11.1 zurück nach main (#10)';
-    if (how === 'merge') return git('merge', '-q', '--no-edit', branch);
-    if (how === 'own') {
+    if (manner === 'merge') return runGit('merge', '-q', '--no-edit', branch);
+    if (manner === 'own') {
       // main's own release commit took the version: its own changes, no fix.
       file('feature.txt', 'own\n');
       file('VERSION', '26.11.1\n');
-      git('add', '-A');
-      return git('commit', '-q', '-m', 'Release 26.11.1 (#9)');
+      runGit('add', '-A');
+      return runGit('commit', '-q', '-m', 'Release 26.11.1 (#9)');
     }
-    if (how !== 'squash') {
+    if (manner !== 'squash') {
       // Merged by hand: the conflict in game.txt is resolved, the rest is the
       // merge of both.
       try {
-        git('merge', '--squash', branch);
+        runGit('merge', '--squash', branch);
       } catch {
         // The conflict is expected.
       }
       file('game.txt', 'main rebuilt it, hotfix pin\n');
       file('VERSION', '26.11.1\n');
-      if (how === 'resolved-extra') file('feature.txt', 'own\n');
-    } else git('merge', '-q', '--squash', branch);
-    git('add', '-A');
-    return git('commit', '-q', '-m', back);
+      if (manner === 'resolved-extra') file('feature.txt', 'own\n');
+    } else runGit('merge', '-q', '--squash', branch);
+    runGit('add', '-A');
+    return runGit('commit', '-q', '-m', back);
   }
 
   /** main with 26.11.0; a branch <branch> released 26.11.1 with a fix; main takes it in by <how>. */
@@ -339,28 +339,32 @@ describe('the merge-back of a released hotfix, squashed into main (owner, 2026-1
   });
 
   it('is green when a hotfix that conflicts with main was merged back by hand (#741)', () => {
-    const { code, out } = mergedBack('resolved', 'hotfix/sec-x', 'resolved');
-    expect(code).toBe(0);
-    expect(out).toContain('is the release of a merged-back hotfix');
+    const { code: status, out: stdout } = mergedBack(
+      'resolved',
+      'hotfix/sec-x',
+      'resolved',
+    );
+    expect(status).toBe(0);
+    expect(stdout).toContain('is the release of a merged-back hotfix');
   });
 
   it('refuses a hand-made merge-back that changes a file which did not conflict (#741)', () => {
-    const { code, err } = mergedBack(
+    const { code: status, err: stderr } = mergedBack(
       'resolved-extra',
       'hotfix/sec-x',
       'resolved-extra',
     );
-    expect(code).toBe(1);
-    expect(err).toContain('26.11.1 is already the tag of another release');
+    expect(status).toBe(1);
+    expect(stderr).toContain('26.11.1 is already the tag of another release');
   });
 
   it('refuses a hand-made merge-back where VERSION conflicted: that is a release of main (#741)', () => {
-    const { code, err } = mergedBack(
+    const { code: status, err: stderr } = mergedBack(
       'resolved-version',
       'hotfix/sec-x',
       'resolved-version',
     );
-    expect(code).toBe(1);
-    expect(err).toContain('26.11.1 is already the tag of another release');
+    expect(status).toBe(1);
+    expect(stderr).toContain('26.11.1 is already the tag of another release');
   });
 });
