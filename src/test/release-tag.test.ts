@@ -44,7 +44,7 @@ writeFileSync(
   join(bin, 'git'),
   [
     '#!/bin/sh',
-    'if [ "$1 $2" = "remote get-url" ]; then echo https://github.com/Heiss/nova-imperium.git; exit 0; fi',
+    'if [ "$1 $2" = "remote get-url" ]; then echo https://github.com/nova-imperium-game/nova-imperium.git; exit 0; fi',
     `exec ${REAL_GIT} "$@"`,
     '',
   ].join('\n'),
