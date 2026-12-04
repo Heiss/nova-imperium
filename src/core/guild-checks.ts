@@ -5,6 +5,7 @@
 // same functions where it hides what the own rank may not do. The rank rules
 // themselves stay in guild-ranks.ts (#163) and are the parts used here.
 // Finding the acting member and its guild stays on the server (`actor`).
+import { clean } from './clean-text.ts';
 import {
   assignError,
   belowLeitung,
@@ -47,14 +48,25 @@ export interface GuildProfile {
 }
 
 /** A refused profile: the tag, the name, the text, or tag or name taken. */
-export type ProfileError = 'tag' | 'name' | 'text' | 'taken';
+export type ProfileError = 'abbreviation' | 'name' | 'text' | 'taken';
+
+/** The profile of a guild as typed: the tag in upper case, the tag and the name cleaned as on the server, all trimmed. */
+export const typedProfile = (typed: {
+  tag: unknown;
+  name: unknown;
+  description: unknown;
+}): GuildProfile => ({
+  tag: clean(typed.tag).toUpperCase(),
+  name: clean(typed.name),
+  description: String(typed.description ?? '').trim(),
+});
 
 /** The profile of a guild; `taken` whether another guild has its tag or name. */
 export function profileError(
   p: GuildProfile,
   taken: boolean,
 ): ProfileError | null {
-  if (!TAG.test(p.tag)) return 'tag';
+  if (!TAG.test(p.tag)) return 'abbreviation';
   if (p.name.length < MIN_GUILD_NAME || p.name.length > MAX_GUILD_NAME)
     return 'name';
   if (p.description.length > MAX_GUILD_TEXT) return 'text';
@@ -112,7 +124,7 @@ export function leaveError(
 export const findRank = <R extends { id: string }>(
   ranks: readonly R[],
   id: unknown,
-): R | undefined => ranks.find((r) => r.id === id);
+): R | undefined => ranks.find((rank) => rank.id === id);
 
 /** Another member of the actor's guild: its place, and whether it is the actor. */
 export interface MemberTarget {
@@ -209,8 +221,8 @@ export function moveRankError(
 ): 'right' | 'rank' | 'lower' | 'end' | null {
   const managed = managedError(actor, ranks, id);
   if (managed) return managed;
-  const at = ranks.findIndex((r) => r.id === id);
-  const other = ranks[up ? at - 1 : at + 1];
+  const index = ranks.findIndex((rank) => rank.id === id);
+  const other = ranks[up ? index - 1 : index + 1];
   if (!other) return 'end';
   return isBelow(actor.position, other.position) ? null : 'lower';
 }

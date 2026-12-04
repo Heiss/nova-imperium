@@ -6,7 +6,7 @@
 // each owner's research, the loot split by free space, the reports and the
 // debris, and the interactions: holding, vacation, noob protection, fleet
 // slots, the defender's overview.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { battleOf } from '../../core/battle.ts';
 import { debrisOf } from '../../core/debris.ts';
 import {
@@ -316,6 +316,18 @@ describe('inviting', () => {
     ctx.friends.accept('u_Anna', 'u_Cora');
     expect(invite('Cora')).toBe('not refused');
     expect(ctx.fleets.invited(ctx.fleets.all()[0]!.id)).toEqual(['u_Cora']);
+  });
+  it('answers a name of 64 KB like an unknown player, without a query (#581)', () => {
+    const context = setup();
+    const id = opened(context);
+    const invite = (name: string) =>
+      refused(() =>
+        runAction(context, 'u_Anna', { type: 'inviteUnion', id, name }),
+      );
+    const unknown = invite('Nobody');
+    const lookup = vi.spyOn(context.players, 'byName');
+    expect(invite('x'.repeat(65536))).toBe(unknown);
+    expect(lookup).not.toHaveBeenCalled();
   });
   it('refuses the others in the union, yourself, the defender, an unknown player and a union that is gone', () => {
     const ctx = setup();

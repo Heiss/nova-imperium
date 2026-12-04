@@ -20,10 +20,14 @@ generated: { by: claude-code/web, at: 2026-11-10T21:00:00Z }
   value of `--orange`, owner decision D5) with a border, the others in the error colour with the
   reason („braucht …“, „zu wenig …“). The line below a startable one shows
   the cost of the next level.
-* **[E]** „Jetzt bauen“ / „Jetzt forschen“ start only the next level (D3);
+* **[E]** „Jetzt bauen“ / „Jetzt forschen“ start only the next level (D3, owner, #64);
   the view stays. While the queue is used the button is disabled and the
-  reason is shown („Bauschleife belegt“, „Werft arbeitet gerade“, „Das Labor
-  forscht gerade“, „Es wird bereits geforscht“, „Labor wird ausgebaut“).
+  reason is shown („Bauschleife belegt“, „Schiffsschmiede arbeitet gerade“,
+  „Scholarium forscht gerade“, „Es wird bereits geforscht“, „Scholarium wird
+  ausgebaut“: the notes of `src/core/queue-texts.ts`).
+* **[E]** The list of requirements says „Scholarium forscht gerade“ without
+  „Das“, as the list of buildings (owner, 2026-12-01, #581; it said „Das
+  Scholarium forscht gerade“ since #64).
 * **[E]** Research is checked and paid on the shown planet, and the
   buildings it needs (Forschungslabor) are built there (issue #49, owner,
   2026-11-12: research starts on any own planet with a lab). This replaces

@@ -14,10 +14,10 @@ interface PositionLock extends Coords {
   until: number;
 }
 
-/** A planet or moon as the map shows it: no buildings, units, queues or stock. */
-type Place = Pick<
+/** A planet or moon as the map and the ranking show it: no buildings, units, queues or stock. */
+export type Place = Pick<
   Planet,
-  'id' | 'kind' | 'name' | 'g' | 's' | 'p' | 'temp' | 'owner'
+  'id' | 'kind' | 'name' | 'g' | 's' | 'p' | 'temp' | 'owner' | 'created'
 >;
 
 /** The rows of the child tables of one planet (#117). */
@@ -63,7 +63,7 @@ export interface Planets {
   ofOwner(uid: string): Planet[];
   /** All planets by their coordinates, each with its children (one query per child table). */
   all(): Planet[];
-  /** Every planet and moon by its coordinates, without its children: what a map needs. */
+  /** Every planet and moon by its coordinates, without its children: what a map and the ranking need. */
   places(): Place[];
   save(p: Planet): void;
   /**
@@ -209,7 +209,7 @@ class SqlitePlanets implements Planets {
   places(): Place[] {
     return this.db
       .prepare(
-        'SELECT id, kind, name, g, s, p, temp, owner FROM planets ORDER BY g, s, p',
+        'SELECT id, kind, name, g, s, p, temp, owner, created FROM planets ORDER BY g, s, p',
       )
       .all() as Place[];
   }

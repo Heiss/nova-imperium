@@ -25,6 +25,13 @@ const players: Players = {
 const order = (cat: HighscoreCategory): string[] =>
   highscoreRanking(players, cat).map(([id]) => id);
 
+/** A place of the galaxy; without a position it is a system only. */
+const placeAt = (galaxy: number, system: number, position?: number) => ({
+  g: galaxy,
+  s: system,
+  ...(position === undefined ? {} : { p: position }),
+});
+
 describe('the categories of the highscore (#422)', () => {
   it('are Gesamt, Wirtschaft and Militär, in that order (160a)', () => {
     expect(HIGHSCORE_CATEGORIES).toEqual({
@@ -226,17 +233,37 @@ describe('the page of the highscore', () => {
     expect(page.rows[0]!.points).toBe('1.234.567');
   });
 
-  it('names a planet of the player, never a moon, even when the moon is listed first (#53)', () => {
-    const at = { g: 1, s: 2, p: 5, temp: 20, owner: 'u_Anna' };
+  it('names the main planet the state gives, not a moon listed first (#53, #550)', () => {
+    const place = { ...placeAt(1, 2, 5), temp: 20, owner: 'u_Anna' };
+    const rendered = view([
+      { ...place, id: 'm1_2_5', kind: 'moon', name: 'Mond' },
+      { ...place, id: 'p1_2_5', kind: 'planet', name: 'Heimat' },
+    ]);
+    rendered.s.players = {
+      ...rendered.s.players,
+      u_Anna: { ...rendered.s.players.u_Anna!, mainPlanet: 'p1_2_5' },
+    };
+    const page = highscorePage(rendered);
+    const anna = page.rows.find((playerRow) => playerRow.id === 'u_Anna')!;
+    expect(anna.home).toMatchObject({
+      name: 'Heimat',
+      ...placeAt(1, 2),
+    });
+    expect(anna.home?.at).toBe('[1:2:5]');
+    expect(JSON.stringify(page)).not.toContain('Mond');
+  });
+
+  it('names no other planet for a player whose main planet the state does not give (#550)', () => {
+    const place = { temp: 20, owner: 'u_Anna', kind: 'planet' };
     const page = highscorePage(
       view([
-        { ...at, id: 'm1_2_5', kind: 'moon', name: 'Mond' },
-        { ...at, id: 'p1_2_5', kind: 'planet', name: 'Heimat' },
+        { ...place, ...placeAt(1, 2, 1), id: 'p1_2_1', name: 'Tief' },
+        { ...place, ...placeAt(1, 2, 5), id: 'p1_2_5', name: 'Heimat' },
       ]),
     );
-    const anna = page.rows.find((r) => r.id === 'u_Anna')!;
-    expect(anna.home).toEqual({ name: 'Heimat', g: 1, s: 2, at: '[1:2:5]' });
-    expect(JSON.stringify(page)).not.toContain('Mond');
+    expect(
+      page.rows.find((playerRow) => playerRow.id === 'u_Anna')!.home,
+    ).toBeNull();
   });
 
   it('has no home for a player with a moon only', () => {

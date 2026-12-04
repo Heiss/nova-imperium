@@ -14,12 +14,13 @@ import { requireAdmin } from '../game/admin.ts';
 import { STALE_BUILD, STALE_TEXT, sentBuild, staleBuild } from './build.ts';
 import { contracts as activity } from './contracts/activity.ts';
 import { route } from './route.ts';
-import { type Ctx, GameError, str } from '../game/context.ts';
+import { type Ctx, GameError } from '../game/context.ts';
 import { answerOf } from '../game/actions.ts';
 import { ACTIONS, ADMIN_ACTIONS, runAction } from '../game/dispatch.ts';
 import { recordActivity } from '../game/activity.ts';
 import { mainPlanet } from '../game/main-planet.ts';
 import { pmOpenOf } from '../game/private-messages.ts';
+import { playerNamed } from '../game/player-named.ts';
 import { stateFor } from '../game/state.ts';
 import { type Mailer, invitationMail } from '../mail.ts';
 import { sendQueued } from '../mail-queue.ts';
@@ -368,7 +369,7 @@ function loginRoutes(
     },
     'POST /api/login': ({ req, body, requestId }) => {
       guard(req);
-      const actor = ctx.players.byName(str(body.name, 20))?.id;
+      const actor = playerNamed(ctx, body.name)?.id;
       // An account with an authenticator app is asked for its code whatever
       // the setting says, and never for a mail code (102a, #401).
       const app = actor !== undefined && hasAuthenticator(ctx, actor);

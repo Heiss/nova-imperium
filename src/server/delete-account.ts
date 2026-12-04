@@ -1,9 +1,12 @@
 import {
   ACCOUNT_ONLY_ON_SERVER,
+  MAX_CONFIRMED_NAME,
+  MAX_DELETION_REASON,
   NAME_NOT_THE_PLAYER,
   PLAYER_NOT_FOUND,
 } from '../core/account-deletion-texts.ts';
 import { turnHomeAt } from '../core/holding.ts';
+import { MAX_USER_ID } from '../core/ids.ts';
 import { ACCOUNT_DELETIONS } from './account-deletion.gen.ts';
 import { forgetNameInAnnouncements } from './announcements.ts';
 import { passwordMatches } from './auth.ts';
@@ -81,11 +84,13 @@ export function adminDeleteAccount(
   body: Record<string, unknown>,
 ): { user: User; reason: string } {
   const user =
-    context.players.get(str(body.player, 40)) ?? fail(PLAYER_NOT_FOUND);
+    context.players.get(str(body.player, MAX_USER_ID)) ??
+    fail(PLAYER_NOT_FOUND);
   if (user.id === admin.id || user.admin) fail(ACCOUNT_ONLY_ON_SERVER);
-  const reason = str(body.reason, 200);
+  const reason = str(body.reason, MAX_DELETION_REASON);
   if (!reason) fail('Bitte einen Grund angeben.');
-  if (str(body.name, 40) !== user.name) fail(NAME_NOT_THE_PLAYER);
+  if (str(body.name, MAX_CONFIRMED_NAME) !== user.name)
+    fail(NAME_NOT_THE_PLAYER);
   removeAccount(context, user);
   return { user, reason };
 }

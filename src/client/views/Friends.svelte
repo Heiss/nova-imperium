@@ -20,7 +20,7 @@
     <table class="friends">
       <tbody>
         <tr>
-          <th>Spieler</th><th>Gilde</th><th>Heimatplanet</th><th>Status</th><th
+          <th>Spieler</th><th>Gilde</th><th>Hauptplanet</th><th>Status</th><th
           ></th>
         </tr>
         {#each page.rows as friend (friend.id)}
@@ -98,7 +98,6 @@
     <label for="friend_name">Name</label>
     <input
       id="friend_name"
-      maxlength="20"
       required
       autocomplete="off"
       value={drafts.get('friendName')}

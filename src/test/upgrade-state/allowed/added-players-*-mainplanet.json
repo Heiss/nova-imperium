@@ -1,0 +1,10 @@
+{
+  "path": "*.players.*.mainPlanet",
+  "kind": "added",
+  "reason": "The state of a player names the main planet of every other player who shows it (friends and the ranking), so the buddy list and the highscore row can print it (#550, #555).",
+  "source": [
+    "commit aad1ed99 (#585, #550)",
+    "src/server/game/state.ts:194-222",
+    "okf/features/buddy-list.md"
+  ]
+}

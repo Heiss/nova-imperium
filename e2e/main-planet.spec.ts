@@ -10,6 +10,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   cli,
   expectShownPlace,
+  logout,
   nav,
   ownArea,
   register,
@@ -22,7 +23,9 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 async function violations(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-  return results.violations.map((v) => `${v.id}: ${v.help}`);
+  return results.violations.map(
+    (violation) => `${violation.id}: ${violation.help}`,
+  );
 }
 
 const lastToast = (page: Page): Locator => page.locator('.toast').last();
@@ -37,7 +40,7 @@ async function here(page: Page): Promise<{ g: number; s: number }> {
 /** A switch as from a device that still shows the old options. */
 const refusal = (page: Page, main: string): Promise<string | undefined> =>
   page.evaluate(async (id) => {
-    const r = await fetch('/api/action', {
+    const response = await fetch('/api/action', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -45,7 +48,7 @@ const refusal = (page: Page, main: string): Promise<string | undefined> =>
       },
       body: JSON.stringify({ type: 'mainPlanet', main: id }),
     });
-    return ((await r.json()) as { error?: string }).error;
+    return ((await response.json()) as { error?: string }).error;
   }, main);
 
 async function mainPlanetFlow(page: Page): Promise<void> {
@@ -109,6 +112,18 @@ async function mainPlanetFlow(page: Page): Promise<void> {
   // Without a selection the game shows the main planet.
   await page.goto('/');
   await expectShownPlace(page, colony);
+
+  // A different player sees the chosen colony and can open its system.
+  await logout(page);
+  await register(page, uniqueName('Beobachter'));
+  await nav(page, 'highscore');
+  const playerRow = page.locator('.scores tr').filter({
+    has: page.locator('td:nth-child(2)').filter({ hasText: player }),
+  });
+  await expect(playerRow.locator('.home')).toHaveText(colony);
+  await playerRow.getByText(`[${home.g}:${system}:9]`, { exact: true }).click();
+  await expect(page.locator('#g_g')).toHaveValue(String(home.g));
+  await expect(page.locator('#g_s')).toHaveValue(String(system));
   expect(problems).toEqual([]);
 }
 
@@ -145,10 +160,10 @@ for (const tag of ['', ' @phone']) {
     const save = async (value: string): Promise<void> => {
       await lock.fill(value);
       const saved = page.waitForResponse(
-        (r) =>
-          r.url().endsWith('/api/action') &&
-          (r.request().postDataJSON() as { type?: string } | null)?.type ===
-            'settings',
+        (response) =>
+          response.url().endsWith('/api/action') &&
+          (response.request().postDataJSON() as { type?: string } | null)
+            ?.type === 'settings',
       );
       await panel
         .getByRole('button', { name: 'Einstellungen speichern' })

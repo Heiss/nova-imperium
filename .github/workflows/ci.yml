@@ -482,6 +482,13 @@ jobs:
       - run: pnpm lint:escapes HEAD^1
       - run: pnpm format:check
       - run: pnpm typecheck
+      # The limits written as numbers (scripts/literal-bounds.ts, #581):
+      # literal-bounds.txt holds today's per file and may only shrink,
+      # against the base HEAD^1 (scripts/ratchet.ts of #546); a raise passes
+      # only with the label "owner-review".
+      - run: pnpm lint:bounds HEAD^1
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
       # A pull request runs the unit tests its changes reach by the import
       # graph, the tests that read the tree, and everything when a change
       # is in the table "everything" or the base is unknown, without

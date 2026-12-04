@@ -298,6 +298,7 @@ describe('„Highscore zeigt“ in the state (#422, 175a to 182a)', () => {
     const s = state(ctx);
     expect(s.players.u_Bert).toEqual({
       name: 'Bert',
+      mainPlanet: 'p1_2_6',
       points: pointsMap(ctx).u_Bert,
     });
     expect(s.players.u_Anna).not.toHaveProperty('scores');
@@ -312,8 +313,10 @@ describe('„Highscore zeigt“ in the state (#422, 175a to 182a)', () => {
     shows(ctx, 2);
     const s = state(ctx);
     expect(s.players.u_Bert).toEqual({ name: 'Bert' });
+    // The own main planet always (#550), for the own row.
     expect(s.players.u_Anna).toEqual({
       name: 'Anna',
+      mainPlanet: ctx.planets.home('u_Anna')!.id,
       points: pointsMap(ctx).u_Anna,
     });
     // No points of the members and no sums of them in the guild.
@@ -326,6 +329,29 @@ describe('„Highscore zeigt“ in the state (#422, 175a to 182a)', () => {
     });
     // The noob protection and the total stay computed in full.
     expect(pointsMap(ctx).u_Bert).toBeGreaterThan(0);
+  });
+
+  it('sends the main planet of a friend with „nichts“ too, for the buddy list (#550)', () => {
+    const context = world();
+    shows(context, 2);
+    context.friends.request('u_Anna', 'u_Bert');
+    expect(state(context).players.u_Bert).toEqual({ name: 'Bert' });
+    context.friends.accept('u_Anna', 'u_Bert');
+    expect(state(context).players.u_Bert).toEqual({
+      name: 'Bert',
+      mainPlanet: context.planets.home('u_Bert')!.id,
+    });
+  });
+
+  it('sends it whoever asked for the friendship (#550)', () => {
+    const context = world();
+    shows(context, 2);
+    context.friends.request('u_Bert', 'u_Anna');
+    context.friends.accept('u_Bert', 'u_Anna');
+    expect(state(context).players.u_Bert).toEqual({
+      name: 'Bert',
+      mainPlanet: context.planets.home('u_Bert')!.id,
+    });
   });
 
   it('takes effect at once, from the same pass', () => {
