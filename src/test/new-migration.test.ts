@@ -96,7 +96,7 @@ describe('the file of a new issue', () => {
     expect(readFileSync(migrationFile(), 'utf8')).toBe(skeleton('213', id));
     expect(readFileSync(testFile(id), 'utf8')).toBe(upgradeSkeleton('213', id));
     expect(await loadMigrations(path.join(root, FOLDER))).toEqual([
-      { id, sql: '\n  ' },
+      { id, sql: '\n  ', changes: [] },
     ]);
   });
 

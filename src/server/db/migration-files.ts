@@ -12,15 +12,42 @@ import path from 'node:path';
 import { orderViolation } from './migration-history.ts';
 
 /**
+ * What a migration does on purpose to the data that exist before it (#653,
+ * layer 1; owner, 2026-12-02). The upgrade test of the migration compares the
+ * data before and after on generated data and allows these differences and
+ * no other: a row that is lost, a value that changes, a column or a table
+ * that goes without a declaration is an error. What is new (a table, a column,
+ * rows) needs none.
+ *   drop       the table goes, or with `columns` only these columns of it
+ *   remove     rows of the table may go
+ *   transform  the values of these `columns` of the table may change
+ *   rename     the table goes on under the name `into`
+ * `reason` says in a few words why; `key` names the columns that identify a row
+ * when the table has no primary key.
+ */
+export type Change = {
+  readonly table: string;
+  readonly kind: 'drop' | 'remove' | 'transform' | 'rename';
+  readonly reason: string;
+  readonly columns?: readonly string[];
+  readonly into?: string;
+  readonly key?: readonly string[];
+};
+
+/**
  * One migration: its fixed ID and its SQL, which never change once on main.
  * `number` is the place of the 20 migrations from before the IDs; a
  * database at user_version N without schema_migrations has run numbers 1
- * to N (D2). Later migrations have none.
+ * to N (D2). Later migrations have none. `changes` declares what the
+ * migration does to the data that exist before it (#653); each migration
+ * after the ones in `migration-changes.txt` has it, an empty list when it
+ * changes none.
  */
 export type Migration = {
   readonly id: string;
   readonly sql: string;
   readonly number?: number;
+  readonly changes?: readonly Change[];
 };
 
 type Found = { migration: Migration; file: string };
@@ -59,13 +86,18 @@ async function issueFile(dir: string, entry: Dirent): Promise<Found[]> {
   const valid =
     Array.isArray(list) &&
     list.length > 0 &&
-    list.every((m: Partial<Migration>) => isText(m?.id) && isText(m.sql));
+    list.every(
+      (m: Partial<Migration>) =>
+        isText(m?.id) &&
+        isText(m.sql) &&
+        (m.changes === undefined || Array.isArray(m.changes)),
+    );
   if (!valid)
     throw new Error(
       `${file} must export a list of migrations: export default [{ id, sql }].`,
     );
-  return (list as Migration[]).map(({ id, sql }) => ({
-    migration: { id, sql },
+  return (list as Migration[]).map(({ id, sql, changes }) => ({
+    migration: { id, sql, ...(changes && { changes }) },
     file,
   }));
 }
