@@ -386,7 +386,7 @@
       <div class="mt10">
         <button data-act="jump" disabled={!page.jump.canJump}>
           Springen
-        </button>{#if page.jump.cooling}
+        </button>{' '}{#if page.jump.cooling}
           <span class="dim">
             Wieder bereit in <Due due={page.jump.cooling} />
           </span>{/if}
