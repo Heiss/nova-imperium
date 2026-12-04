@@ -94,14 +94,32 @@
         title={mark.name}
       >
         <MoonPicture name={mark.name} size={20} />
-      </button>{:else}<img
-        class="debris"
-        src="/icons/debris.svg"
-        alt={mark.tip}
-        title={mark.tip}
-        width="20"
-        height="20"
-      />{/if}{/each}{/snippet}
+      </button>{:else}<span class="debris-wrap">
+        <button
+          type="button"
+          id={mark.id}
+          class="debris-btn"
+          data-act="gdebris"
+          data-id={mark.fieldId}
+          aria-expanded={mark.open}
+          aria-controls="{mark.id}-pop"
+        >
+          <img
+            class="debris"
+            src="/icons/debris.svg"
+            alt={mark.tip}
+            title={mark.tip}
+            width="20"
+            height="20"
+          />
+        </button>{#if mark.open}<span
+            class="debris-pop"
+            id="{mark.id}-pop"
+            role="status"
+          >
+            {mark.tip}
+          </span>{/if}
+      </span>{/if}{/each}{/snippet}
 
 {#snippet activity(pl: GalaxyPlace)}{#if pl.activity}{' '}<span class="dim">
       ({pl.activity})

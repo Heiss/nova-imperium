@@ -1,0 +1,6 @@
+{
+  "path": "*.round.dailyWeakest",
+  "kind": "added",
+  "reason": "The same setting, roundDailyWeakest, is in round as dailyWeakest (#479).",
+  "source": ["commit 4f9d5f7a (#479, #588)", "okf/features/admin.md:558-559"]
+}
