@@ -199,8 +199,15 @@ describe('the merge-back of a released hotfix, squashed into main (owner, 2026-1
   function mergedBack(
     name: string,
     branch: string,
-    how: 'squash' | 'merge' | 'own',
+    how:
+      | 'squash'
+      | 'merge'
+      | 'own'
+      | 'resolved'
+      | 'resolved-extra'
+      | 'resolved-version',
   ) {
+    const conflicting = how.startsWith('resolved');
     const dir = join(root, name);
     const origin = join(root, `${name}.git`);
     mkdirSync(join(dir, 'scripts'), { recursive: true });
@@ -225,10 +232,14 @@ describe('the merge-back of a released hotfix, squashed into main (owner, 2026-1
     git('commit', '-q', '-m', 'Release 26.11.0');
     git('tag', '-a', '26.11.0', '-m', '26.11.0');
     writeFileSync(join(dir, 'later.txt'), 'main moved on\n');
+    // The Dockerfile of #741: main changed what the hotfix changes too.
+    if (conflicting) writeFileSync(join(dir, 'game.txt'), 'main rebuilt it\n');
+    if (how === 'resolved-version') version('26.11.0-wip');
     git('add', '-A');
     git('commit', '-q', '-m', 'Later work (#5)');
     git('switch', '-q', '-c', branch, '26.11.0');
     writeFileSync(join(dir, 'fix.txt'), 'the fix\n');
+    if (conflicting) writeFileSync(join(dir, 'game.txt'), 'hotfix pin\n');
     version('26.11.1');
     git('add', '-A');
     git('commit', '-q', '-m', 'Release 26.11.1 (#3)');
@@ -242,6 +253,25 @@ describe('the merge-back of a released hotfix, squashed into main (owner, 2026-1
         '-q',
         '-m',
         `Sicherheits-Hotfix 26.11.1 zurück nach main (#10)`,
+      );
+    } else if (conflicting) {
+      // Merged by hand: the conflict in game.txt is resolved, the rest is the
+      // merge of both.
+      try {
+        git('merge', '--squash', branch);
+      } catch {
+        // The conflict is expected.
+      }
+      writeFileSync(join(dir, 'game.txt'), 'main rebuilt it, hotfix pin\n');
+      version('26.11.1');
+      if (how === 'resolved-extra')
+        writeFileSync(join(dir, 'feature.txt'), 'own\n');
+      git('add', '-A');
+      git(
+        'commit',
+        '-q',
+        '-m',
+        'Sicherheits-Hotfix 26.11.1 zurück nach main (#10)',
       );
     } else {
       // main's own release commit took the version: its own changes, no fix.
@@ -304,6 +334,32 @@ describe('the merge-back of a released hotfix, squashed into main (owner, 2026-1
 
   it('still refuses a release commit of main that took the version of a hotfix (O25)', () => {
     const { code, err } = mergedBack('own-release', 'hotfix/sec-x', 'own');
+    expect(code).toBe(1);
+    expect(err).toContain('26.11.1 is already the tag of another release');
+  });
+
+  it('is green when a hotfix that conflicts with main was merged back by hand (#741)', () => {
+    const { code, out } = mergedBack('resolved', 'hotfix/sec-x', 'resolved');
+    expect(code).toBe(0);
+    expect(out).toContain('is the release of a merged-back hotfix');
+  });
+
+  it('refuses a hand-made merge-back that changes a file which did not conflict (#741)', () => {
+    const { code, err } = mergedBack(
+      'resolved-extra',
+      'hotfix/sec-x',
+      'resolved-extra',
+    );
+    expect(code).toBe(1);
+    expect(err).toContain('26.11.1 is already the tag of another release');
+  });
+
+  it('refuses a hand-made merge-back where VERSION conflicted: that is a release of main (#741)', () => {
+    const { code, err } = mergedBack(
+      'resolved-version',
+      'hotfix/sec-x',
+      'resolved-version',
+    );
     expect(code).toBe(1);
     expect(err).toContain('26.11.1 is already the tag of another release');
   });

@@ -30,11 +30,34 @@ newer_than() {
 # hotfix-back/<name> (always built from the current main) is. A release
 # commit of main that took the hotfix's version (O25) brings its own changes,
 # so it is no merge-back and is refused as before.
+# A hotfix that does not merge cleanly is merged back by hand (the job
+# hotfix-back stops and names the files): <2> may then differ from the clean
+# merge in the files that conflicted, and in no other file. A conflict in
+# VERSION, CHANGELOG.md or changes/ is the mark of a release of main, so such
+# a commit is never a merge-back (owner, 2026-12-04, #741).
 merged_back() {
   git fetch --quiet origin '+refs/heads/hotfix/*:refs/remotes/origin/hotfix/*' || return 1
   [ -n "$(git branch -r --contains "$1^{commit}" --list 'origin/hotfix/*')" ] || return 1
-  merged=$(git merge-tree --write-tree --no-messages "$2^" "$1^{commit}") || return 1
-  [ "$(printf '%s\n' "$merged" | head -n 1)" = "$(git rev-parse "$2^{tree}")" ]
+  status=0
+  merged=$(git merge-tree --write-tree --name-only --no-messages "$2^" "$1^{commit}") || status=$?
+  [ "$status" -le 1 ] || return 1
+  tree=$(printf '%s\n' "$merged" | head -n 1)
+  [ -n "$tree" ] || return 1
+  if [ "$status" -eq 0 ]; then
+    [ "$tree" = "$(git rev-parse "$2^{tree}")" ]
+    return
+  fi
+  conflicts=$(printf '%s\n' "$merged" | tail -n +2 | sed '/^$/d')
+  [ -n "$conflicts" ] || return 1
+  printf '%s\n' "$conflicts" | grep -Eq '^(VERSION|CHANGELOG\.md|changes/)' && return 1
+  commit=$2
+  set -- .
+  old_ifs=$IFS
+  IFS='
+'
+  for path in $conflicts; do set -- "$@" ":(exclude,literal)$path"; done
+  IFS=$old_ifs
+  git diff --quiet "$tree" "$commit^{tree}" -- "$@"
 }
 
 dry_run=false
