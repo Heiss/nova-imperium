@@ -10,7 +10,25 @@
   import type { BoxProps } from './contract.ts';
 
   let { page, section }: BoxProps<TotpPart> = $props();
-  const modules = $derived(totpSetup.uri ? qrModules(totpSetup.uri) : null);
+  // The QR library comes in a chunk of its own: the key and the form show at
+  // once, the code when the chunk is there (#482, D6); without it the key for
+  // manual entry stays.
+  let modules: boolean[][] | null = $state(null);
+  $effect(() => {
+    const uri = totpSetup.uri;
+    modules = null;
+    if (!uri) return;
+    let current = true;
+    qrModules(uri).then(
+      (found) => {
+        if (current) modules = found;
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  });
 </script>
 
 <Box title="Authenticator-App" {section}>
@@ -39,29 +57,31 @@
       />
       <button type="submit">Entfernen</button>
     </form>
-  {:else if modules && totpSetup.secret}
-    {@const size = modules.length + 8}
-    <svg
-      class="totp-qr"
-      viewBox={`0 0 ${size} ${size}`}
-      width="200"
-      height="200"
-      role="img"
-      aria-label="QR-Code"
-      shape-rendering="crispEdges"
-    >
-      <rect
-        width={size}
-        height={size}
-        fill="#fff"
-      />{#each modules as row, r (r)}{#each row as dark, c (c)}{#if dark}<rect
-              x={c + 4}
-              y={r + 4}
-              width="1"
-              height="1"
-              fill="#000"
-            />{/if}{/each}{/each}
-    </svg>
+  {:else if totpSetup.uri && totpSetup.secret}
+    {#if modules}
+      {@const size = modules.length + 8}
+      <svg
+        class="totp-qr"
+        viewBox={`0 0 ${size} ${size}`}
+        width="200"
+        height="200"
+        role="img"
+        aria-label="QR-Code"
+        shape-rendering="crispEdges"
+      >
+        <rect
+          width={size}
+          height={size}
+          fill="#fff"
+        />{#each modules as row, r (r)}{#each row as dark, c (c)}{#if dark}<rect
+                x={c + 4}
+                y={r + 4}
+                width="1"
+                height="1"
+                fill="#000"
+              />{/if}{/each}{/each}
+      </svg>
+    {/if}
     <p>
       Schlüssel zur manuellen Eingabe: <code data-totp="secret">
         {totpSetup.secret}
