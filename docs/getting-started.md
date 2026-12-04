@@ -7,7 +7,7 @@ domain the game also runs on `http://localhost:8080` for a try.
 ## 1. Get the files
 
 ```bash
-git clone https://github.com/Heiss/nova-imperium.git
+git clone https://github.com/nova-imperium-game/nova-imperium.git
 cd nova-imperium
 ```
 
