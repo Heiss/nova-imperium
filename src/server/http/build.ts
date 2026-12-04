@@ -39,3 +39,11 @@ export const staleBuild = (
   const sent = req.headers[BUILD_HEADER];
   return build !== null && sent !== undefined && sent !== build;
 };
+
+/** The build id a call names, for a line of the log: only the shape of an id, whatever a client sends. */
+export const sentBuild = (request: IncomingMessage): string => {
+  const sent = request.headers[BUILD_HEADER];
+  return typeof sent === 'string' && /^nova-build-[0-9a-f]{16}$/.test(sent)
+    ? sent
+    : 'unknown';
+};

@@ -84,7 +84,8 @@ const adminForms = (ctx: ClientCtx): Record<string, () => unknown> => ({
       email: val('#inv_email').trim(),
     });
     if (!j) return;
-    client.ui.lastLink = String(j.link);
+    // The answer to a repeat after a restart of the server has no link (#551).
+    client.ui.lastLink = typeof j.link === 'string' ? j.link : null;
     ctx.render(true);
     await refreshInvitations();
   },

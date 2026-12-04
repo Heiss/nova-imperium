@@ -5,6 +5,7 @@
 // when first opened (#242), so src/client/main.ts and the start bundle do not
 // grow.
 import { mount, unmount } from 'svelte';
+import { loadLazy } from '../lazy.ts';
 import { closePanel, markOpen, openArticle } from './lexicanum-nav.ts';
 import { lex } from './lexicanum-state.svelte.ts';
 import type { ClientView } from './contract.ts';
@@ -23,8 +24,13 @@ let panel: Promise<unknown> | null = null;
 
 /** Mounts the side panel once, on the first „?“ (#242). */
 function loadPanel(): void {
-  panel ??= import('./LexicanumPanel.svelte').then(({ default: Panel }) => {
-    mount(Panel, { target: document.body });
+  panel ??= loadLazy(() => import('./LexicanumPanel.svelte')).then((loaded) => {
+    // A script that did not load is not kept: the next „?“ loads it again.
+    if (!loaded) {
+      panel = null;
+      return closePanel(false);
+    }
+    mount(loaded.default, { target: document.body });
     // The panel closes when its list is gone (another view).
     new MutationObserver(() => {
       if (lex.opener && !document.getElementById(`exq_${lex.opener}`))
@@ -55,10 +61,10 @@ function mountLexicanum(target: HTMLElement) {
   target.innerHTML = LOADING;
   let component: ReturnType<typeof mount> | null = null;
   let gone = false;
-  void import('./LexicanumPage.svelte').then(({ default: Page }) => {
-    if (gone) return;
+  void loadLazy(() => import('./LexicanumPage.svelte')).then((loaded) => {
+    if (gone || !loaded) return;
     target.replaceChildren();
-    component = mount(Page, { target });
+    component = mount(loaded.default, { target });
   });
   return {
     update: () => {
