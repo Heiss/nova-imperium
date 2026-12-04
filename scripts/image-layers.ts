@@ -226,7 +226,10 @@ const inspect = (reference: string): Manifest =>
 
 /** The layers of the linux/amd64 image of a reference in a registry. */
 function layersOfRegistry(image: string): Layer[] {
-  const name = image.replace(/[:@][^/]*$/, '');
+  // The name ends at the first ':' or '@' after the last '/' (a tag or a digest).
+  const tail = image.lastIndexOf('/') + 1;
+  const mark = image.slice(tail).search(/[:@]/);
+  const name = mark === -1 ? image : image.slice(0, tail + mark);
   return layersOf(
     amd64Manifest(
       inspect(image),
