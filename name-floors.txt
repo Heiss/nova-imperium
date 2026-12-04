@@ -935,6 +935,11 @@ src/features/smetal/entry.ts 2
 src/features/smetal/texts.de.ts 4
 src/features/solar/entry.ts 2
 src/features/solar/texts.de.ts 4
+src/features/sonar/entry.ts 6
+src/features/sonar/lexicon.de.ts 2
+src/features/sonar/texts.de.ts 4
+src/features/sonarship/entry.ts 6
+src/features/sonarship/texts.de.ts 4
 src/features/spy/ 1
 src/features/spy/entry.ts 4
 src/features/spy/lexicon.de.ts 25
@@ -1360,7 +1365,7 @@ src/test/mutation-shards.property.test.ts 110
 src/test/mutation-shards.test.ts 90
 src/test/name-ratchet.test.ts 1
 src/test/naming.test.ts 29
-src/test/naming.ts 89
+src/test/naming.ts 91
 src/test/needs-reference.test.ts 39
 src/test/new-migration.test.ts 5
 src/test/news-reference.test.ts 7

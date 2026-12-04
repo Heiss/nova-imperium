@@ -78,7 +78,9 @@ function refNeedState(n: Need, pl: Places): NeedState {
 }
 
 const BUILDINGS = Object.keys(BUILD);
-const RESEARCH = Object.keys(RES);
+// Without the research of #747 (a later entry), so that the generated
+// places stay the seeded sample of #214 (as in the other references).
+const RESEARCH = Object.keys(RES).filter((k) => k !== 'sonar');
 const level = fc.integer({ min: 0, max: 14 });
 const levels = (keys: string[]) =>
   fc.dictionary(fc.constantFrom(...keys), level, { maxKeys: 8 });
