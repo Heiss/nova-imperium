@@ -173,7 +173,7 @@ export function partsOf(
   const weights = weigh(files, report, lines);
   const count = report
     ? partCountByWeight(
-        Object.values(weights).reduce((t, w) => t + w, 0),
+        Object.values(weights).reduce((total, weight) => total + weight, 0),
         files.length,
         target,
       )

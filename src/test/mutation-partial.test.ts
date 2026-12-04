@@ -688,9 +688,9 @@ describe('partial mutation run: the parts (#370, 190a)', () => {
   it('is one part for each target weight begun, at most one for each file and each shard', () => {
     const count = (total: number, files = 100) =>
       partCountByWeight(total, files, 100);
-    expect([0, 1, 100].map((t) => count(t))).toEqual([1, 1, 1]);
+    expect([0, 1, 100].map((total) => count(total))).toEqual([1, 1, 1]);
     expect(
-      [101, 200, 201, 1100, 1200, 1201, 99999].map((t) => count(t)),
+      [101, 200, 201, 1100, 1200, 1201, 99999].map((total) => count(total)),
     ).toEqual([2, 2, 3, 11, 12, 12, 12]);
     expect(count(1000, 3)).toBe(3);
     expect(count(1000, 1)).toBe(1);
@@ -715,16 +715,20 @@ describe('partial mutation run: the parts (#370, 190a)', () => {
 
   it('follows the weights, not the number of files: 200 light files are one part', () => {
     const files = names(200);
-    const report = reportOf(Object.fromEntries(files.map((f) => [f, [1, 1]])));
+    const report = reportOf(
+      Object.fromEntries(files.map((file) => [file, [1, 1]])),
+    );
     expect(partsOf(files, report, lines)).toEqual([files]);
   });
 
   it('splits a set of few heavy files into one part for each target weight', () => {
     const files = names(6);
-    const report = reportOf(Object.fromEntries(files.map((f) => [f, [100]])));
+    const report = reportOf(
+      Object.fromEntries(files.map((file) => [file, [100]])),
+    );
     const parts = partsOf(files, report, lines, 200);
     expect(parts).toHaveLength(3);
-    expect(parts.every((p) => p.length === 2)).toBe(true);
+    expect(parts.every((part) => part.length === 2)).toBe(true);
     expect(parts.flat().sort()).toEqual(files);
   });
 
