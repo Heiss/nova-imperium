@@ -98,7 +98,7 @@ const ISSUE = /(?<![\w&/])#\d+\b/;
 const DATE = /\b20\d\d-\d\d-\d\d\b/;
 
 /** The repository of the check when GITHUB_REPOSITORY does not name one. */
-export const DEFAULT_REPO = 'Heiss/nova-imperium';
+export const DEFAULT_REPO = 'nova-imperium-game/nova-imperium';
 
 /** A text as the literal part of a regular expression. */
 export const escapeRegExp = (text: string): string =>
