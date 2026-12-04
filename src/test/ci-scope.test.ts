@@ -332,7 +332,43 @@ describe('the workflow uses the selection (#655)', () => {
     );
     // The coverage of the whole suite stays where the whole suite runs.
     expect(workflowText).toMatch(
-      /- run: pnpm test:coverage\n\s+if: needs\.changes\.outputs\.scope != 'selected'/,
+      /- run: pnpm test:coverage[^\n]*\n\s+if: needs\.changes\.outputs\.scope != 'selected'/,
+    );
+  });
+
+  it('writes the time of every test of the first unit run as an artifact, whichever way it runs (#483)', () => {
+    // The whole suite with coverage, and the selected tests or all of them.
+    const reporters = workflowText.match(
+      /--reporter=default --reporter=json --outputFile\.json="\$UNIT_TIMES"/g,
+    );
+    expect(reporters).toHaveLength(3);
+    // The run in the other time zone is a second run of the same tests: no report.
+    expect(workflowText).toMatch(/TZ: Pacific\/Kiritimati[\s\S]*?pnpm test\n/);
+    expect(workflowText).toMatch(
+      /upload-artifact@[0-9a-f]{40} # v[\d.]+\n\s+if: always\(\)\n\s+with:\n\s+name: unit-times\n\s+path: \$\{\{ runner\.temp \}\}\/unit-times\.json/,
+    );
+  });
+
+  it('caches the browsers of Playwright by its version and installs the system libraries every time, in both E2E jobs (#483)', () => {
+    // The system libraries and the download only without a cache.
+    expect(
+      workflowText.match(
+        /playwright install-deps chromium\n\s+if: steps\.browsers\.outputs\.cache-hit == 'true'/g,
+      ),
+    ).toHaveLength(2);
+    expect(
+      workflowText.match(
+        /playwright install --with-deps chromium\n\s+if: steps\.browsers\.outputs\.cache-hit != 'true'/g,
+      ),
+    ).toHaveLength(2);
+    expect(
+      workflowText.match(
+        /key: playwright-\$\{\{ runner\.os \}\}-\$\{\{ steps\.playwright\.outputs\.version \}\}/g,
+      ),
+    ).toHaveLength(2);
+    // No install without a condition is left.
+    expect(workflowText).not.toMatch(
+      /- run: pnpm exec playwright install --with-deps chromium\n(?!\s+if:)/,
     );
   });
 });
