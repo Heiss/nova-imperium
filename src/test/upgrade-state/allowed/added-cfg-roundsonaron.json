@@ -1,0 +1,10 @@
+{
+  "kind": "added",
+  "path": "*.cfg.roundSonarOn",
+  "reason": "The switch of the Auspex-Sondenschiff is a new setting of the round, off by default (#747, owner, 2026-12-04).",
+  "source": [
+    "okf/features/auspex-probe-ship.md, section Switch of the round",
+    "src/core/sonar.ts: sonarSwitch",
+    "owner, 2026-12-04, thread of #747: default ist aus"
+  ]
+}
