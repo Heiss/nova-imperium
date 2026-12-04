@@ -34,6 +34,7 @@ export const USAGE = `Usage: nova <command>
                     the ZIP of the error log in /data/exports
   audit export [--days N]
                     the audit log as JSON Lines in /data/exports
+  push key          the public key of web push, made as the server would (never the private one)
   stats             players, planets, fleets, schema and size of the database`;
 
 export interface Output {
