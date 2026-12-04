@@ -14,7 +14,7 @@ import {
 } from '../../core/highscore-categories.ts';
 import type { V } from '../views/common.ts';
 import { fmt } from './format.ts';
-import { type HomeLink, homeLink, homePlanetOf } from './friends.ts';
+import { type HomeLink, homeLink, mainPlanetOf } from './friends.ts';
 import type { Players } from './types.ts';
 
 export { highscoreCategory, type HighscoreCategory };
@@ -52,7 +52,7 @@ interface HighscoreRow {
   /** The player's own line. */
   me: boolean;
   name: string;
-  /** A planet, never a moon (#53); none until the player has one. */
+  /** The main planet; none until the player has one. */
   home: HomeLink | null;
   points: string;
 }
@@ -85,7 +85,7 @@ export function highscorePage(v: V): HighscorePage {
       pressed: key === cat,
     })),
     rows: highscoreRanking(v.s.players, cat).map(([id, x], i) => {
-      const home = homePlanetOf(v.s.galaxy, id);
+      const home = mainPlanetOf(v.s, id);
       return {
         id,
         rank: i + 1,

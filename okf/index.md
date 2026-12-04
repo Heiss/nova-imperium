@@ -13,6 +13,7 @@ okf_version: "0.2"
 * [System architecture](/architecture/system.md) - components, request flow, the game clock
 * [Design patterns](/architecture/patterns.md) - catalog components, economy events, missions, repositories, Svelte components, feature folders, migration order
 * [Checks of the server actions](/architecture/action-checks.md) - audit of #214, where each action checks, what the browser repeats, where they disagree, the follow-up pull requests
+* [Limits and shared checks](/architecture/limits.md) - every limit one constant in src/core, the same check and words on server and client, the ratchet of the bounds written as numbers (#581)
 * [Determinism of the rules](/architecture/determinism.md) - #556: units in the order of the game, affordability with whole stocks, a frozen table of powers, lists with ORDER BY
 * [Typed access to the backend](/architecture/typed-routes.md) - every route defined once with zod schemas, checked on the server, called through the generated SDK; the build check (409) and the one network module of the client; the ratchet of the type escapes (#560)
 * [Data exchange and realtime](/architecture/realtime.md) - polling of the full state today, Server-Sent Events decided, requirements on the proxies, Cobalt27 rejected
@@ -43,6 +44,7 @@ okf_version: "0.2"
 * [Planet fields and the Weltenschmiede](/features/fields.md) - limited fields per planet and the building that adds them (#51)
 * [Bergungsbarke, Trümmerfelder and „Bergung“](/features/debris.md) - debris of destroyed ships and the harvest mission (#45)
 * [Moons](/features/moons.md) - moons from debris, Mondzitadelle, Auspex-Phalanx and Warp-Tor (#53), the mission Mondbruch (#95)
+* [Auspex-Sondenschiff](/features/auspex-probe-ship.md) - proposed stationary scan ship that consumes Spähschädel, alternative to the moon Phalanx (proposal, open points O35)
 * [Endzeit](/features/endzeit.md) - the admin's gift fleet with everything unlocked for a mass battle at the end of a round (#161)
 * [Error log and problem reports](/features/error-log.md) - server and browser errors, problem reports, admin tab „Fehler“ and download (#126)
 * [Changelog in the game](/features/changelog.md) - „Neuigkeiten“, update message and hint from CHANGELOG.md

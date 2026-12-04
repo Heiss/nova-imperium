@@ -1,0 +1,37 @@
+name: Unit tests of the shared project (nightly, random order)
+
+# The unit tests that share a worker and its modules (project "shared" of
+# vitest.config.ts, #483 D5; owner, 2026-12-03) in a random order of the files.
+# A file that only passes after another one fails here, the seed is printed
+# and the file belongs on the list of the files that run alone
+# (vitest-isolated.txt). Reproduce a failure locally with
+#   pnpm test --project shared --sequence.shuffle.files --sequence.seed=<seed>
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shuffled:
+    name: Shared unit tests (random order of the files)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # pnpm test writes the feature index first (scripts/gen-features.ts).
+      - name: The shared project, files in a random order
+        run: |
+          seed="$(date +%s)"
+          echo "seed: $seed"
+          echo "seed: $seed" >> "$GITHUB_STEP_SUMMARY"
+          pnpm test --project shared --sequence.shuffle.files --sequence.seed="$seed"

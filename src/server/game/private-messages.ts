@@ -26,7 +26,8 @@ import type {
 } from '../db/repos/private-messages.ts';
 import { queuePush } from '../push-store.ts';
 import type { Answer, Handler } from './actions.ts';
-import { cleanLines, type Ctx, fail, str } from './context.ts';
+import { clean, cleanLines, type Ctx, fail } from './context.ts';
+import { playerNamed } from './player-named.ts';
 import type { ServerFeature, StatePart } from './feature.ts';
 
 /** The text of the push: never the message or the sender (owner, 2026-11-21). */
@@ -72,9 +73,9 @@ const friends = (ctx: Ctx, a: string, b: string): boolean =>
  * name no player has is refused.
  */
 function partner(ctx: Ctx, name: unknown): string | null {
-  const text = str(name, 20);
+  const text = clean(name);
   if (text === '') return null;
-  return ctx.players.byName(text)?.id ?? refuse('unknown');
+  return playerNamed(ctx, text)?.id ?? refuse('unknown');
 }
 
 /** The message `id` if `uid` may see it in its own view, else refused: another player's message is „not there“. */
@@ -89,20 +90,20 @@ function ownMessage(ctx: Ctx, uid: string, id: unknown): PrivateMessage {
 
 const sendPrivateMessage: Handler<'sendPrivateMessage'> = (ctx, u, d) => {
   const text = pmText(d.text);
-  const to = ctx.players.byName(str(d.name, 20));
+  const target = playerNamed(ctx, d.name);
   const store = ctx.privateMessages;
   const error = sendError({
     sender: u.id,
-    recipient: to?.id ?? null,
-    blocked: !!to && store.isBlocked(to.id, u.id),
-    friendsOnly: !!to && store.friendsOnly(to.id),
-    friends: !!to && friends(ctx, u.id, to.id),
+    recipient: target?.id ?? null,
+    blocked: !!target && store.isBlocked(target.id, u.id),
+    friendsOnly: !!target && store.friendsOnly(target.id),
+    friends: !!target && friends(ctx, u.id, target.id),
   });
   if (error) refuse(error);
   const now = ctx.now();
   if (pmTooSoon(now, store.lastSent(u.id))) refuse('rate');
-  const id = store.add(u.id, to!.id, Math.floor(now), text);
-  queuePush(ctx, to!.id, {
+  const id = store.add(u.id, target!.id, Math.floor(now), text);
+  queuePush(ctx, target!.id, {
     kind: 'messages',
     topic: 'private-messages',
     key: `pm${id}`,
@@ -228,7 +229,7 @@ const sentPrivateMessages: Handler<'sentPrivateMessages'> = (
 
 /** Blocks a player: it can no longer send to the blocker (the refusal does not say why). */
 const blockPlayer: Handler<'blockPlayer'> = (ctx, u, d) => {
-  const other = ctx.players.byName(str(d.name, 20)) ?? refuse('unknown');
+  const other = playerNamed(ctx, d.name) ?? refuse('unknown');
   if (other.id === u.id) refuse('self');
   ctx.privateMessages.block(u.id, other.id);
   return PM_TEXT.blocked;
@@ -262,7 +263,7 @@ export function pmOpenOf(source: {
   if (typeof pm !== 'string') return undefined;
   if (typeof after !== 'number' || !Number.isSafeInteger(after) || after < 0)
     return undefined;
-  return { name: str(pm, 20), after };
+  return { name: clean(pm), after };
 }
 
 /**
@@ -286,8 +287,8 @@ export function privateMessageState(
   }));
   // The other side of the open conversation: a name no player has is no
   // conversation, and nothing says so.
-  const other =
-    open && (open.name === '' ? null : ctx.players.byName(open.name)?.id);
+  const found = open && open.name !== '' ? playerNamed(ctx, open.name) : null;
+  const other = open && (open.name === '' ? null : found?.id);
   return {
     friendsOnly: ctx.privateMessages.friendsOnly(uid),
     blocked: ctx.privateMessages
@@ -298,7 +299,7 @@ export function privateMessageState(
     ...(open && other !== undefined
       ? {
           open: {
-            with: open.name === '' ? null : open.name,
+            with: found?.name ?? null,
             messages: ctx.privateMessages
               .newer(uid, other, open.after)
               .map((m) => lineOf(m, uid)),

@@ -32,7 +32,7 @@ function issue(ctx: Ctx, challenge: string, token?: string): string {
       hashToken(id),
       challenge,
       token ? hashToken(token) : null,
-      ctx.now() + TTL,
+      ctx.wall() + TTL,
     );
   return id;
 }
@@ -46,7 +46,7 @@ function consume(ctx: Ctx, id: unknown, token?: string): string {
       AND expires > ? RETURNING challenge
   `,
     )
-    .get(hashToken(id), token ? hashToken(token) : null, ctx.now()) as
+    .get(hashToken(id), token ? hashToken(token) : null, ctx.wall()) as
     { challenge: string } | undefined;
   return row?.challenge ?? fail(INVALID);
 }
@@ -54,7 +54,7 @@ function consume(ctx: Ctx, id: unknown, token?: string): string {
 export function purgePasskeyChallenges(ctx: Ctx): void {
   ctx.db
     .prepare('DELETE FROM passkey_challenges WHERE expires <= ?')
-    .run(ctx.now());
+    .run(ctx.wall());
 }
 
 export function passkeysOf(ctx: Ctx, user: User) {
@@ -107,7 +107,7 @@ export async function registerPasskey(
   }).catch(() => fail(INVALID));
   const credential = result.registrationInfo?.credential;
   if (!result.verified || !credential) return fail(INVALID);
-  if (ctx.players.sessionUser(hashToken(token), ctx.now()) !== user.id)
+  if (ctx.players.sessionUser(hashToken(token), ctx.wall()) !== user.id)
     return fail(INVALID);
   const saved = ctx.db
     .prepare('INSERT OR IGNORE INTO passkeys VALUES (?, ?, ?, ?, ?)')
@@ -116,7 +116,7 @@ export async function registerPasskey(
       user.id,
       Buffer.from(credential.publicKey),
       credential.counter,
-      ctx.now(),
+      ctx.wall(),
     );
   if (!saved.changes) fail('Dieser Passkey ist bereits hinterlegt.');
 }

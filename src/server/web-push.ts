@@ -106,7 +106,7 @@ export function savePushSubscription(
 }
 
 function scheduleCurrentOrders(ctx: Ctx, uid: string): void {
-  const now = ctx.now();
+  const now = ctx.wall();
   const research = ctx.players.get(uid)?.rq;
   if (research && research.end > now)
     queuePush(
@@ -221,7 +221,7 @@ function retry(ctx: Ctx, job: Job, error: unknown): void {
     `,
       )
       .run(
-        ctx.now() + 30_000 * 2 ** job.attempts,
+        ctx.wall() + 30_000 * 2 ** job.attempts,
         job.endpoint,
         job.kind,
         job.event_key,
@@ -245,7 +245,7 @@ function pushSender(ctx: Ctx, subject: string): SendPush {
 }
 
 export async function deliverPush(ctx: Ctx, send: SendPush): Promise<void> {
-  for (const job of pending(ctx, ctx.now())) {
+  for (const job of pending(ctx, ctx.wall())) {
     const tag = createHash('sha256')
       .update(`${job.kind}:${job.event_key}`)
       .digest('hex');

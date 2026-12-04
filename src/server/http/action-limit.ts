@@ -80,7 +80,7 @@ function auditNote(ctx: Ctx, action: string) {
   };
   return {
     note(u: User, requestId: string, detail: Record<string, number>): void {
-      const t = ctx.now();
+      const t = ctx.wall();
       // Never noted: infinitely long ago.
       const last = lastNote(u.id) ?? -Infinity;
       if (t - last < AUDIT_EVERY_MS) return;
@@ -98,7 +98,7 @@ function auditNote(ctx: Ctx, action: string) {
       }
     },
     sweep(): void {
-      const t = ctx.now();
+      const t = ctx.wall();
       for (const [id, at] of noted)
         if (t - at >= AUDIT_EVERY_MS) noted.delete(id);
     },
@@ -139,10 +139,10 @@ export function brakeCounter(now: () => number) {
 
 export function actionLimit(
   ctx: Ctx,
-  braked = brakeCounter(ctx.now),
+  braked = brakeCounter(ctx.wall),
 ): ActionLimit {
-  const counts = new RateLimiter(ACTIONS_PER_MINUTE, WINDOW_MS, ctx.now);
-  const reads = new RateLimiter(READS_PER_MINUTE, WINDOW_MS, ctx.now);
+  const counts = new RateLimiter(ACTIONS_PER_MINUTE, WINDOW_MS, ctx.wall);
+  const reads = new RateLimiter(READS_PER_MINUTE, WINDOW_MS, ctx.wall);
   const limitNote = auditNote(ctx, LIMIT_AUDIT_ACTION);
   const brakeNote = auditNote(ctx, BRAKE_ACTION);
   return {

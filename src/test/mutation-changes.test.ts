@@ -1,5 +1,6 @@
 import { globSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import path from 'node:path';
 import vitestConfig from '../../vitest.config.ts';
 import {
   changedFiles,
@@ -141,9 +142,19 @@ describe('mutation changes: the files', () => {
   });
 
   it('counts every file Vitest runs as a test file (vitest.config.ts)', () => {
-    const include = vitestConfig.test?.include ?? [];
+    // Two projects (#483): the files of the isolated one are single paths that
+    // the pattern of the others covers.
+    const projects = (vitestConfig.test?.projects ?? []) as {
+      test?: { include?: string[] };
+    }[];
+    const include = projects.flatMap((project) => project.test?.include ?? []);
     expect(include.length).toBeGreaterThan(0);
-    for (const pattern of include) expect(TEST_FILES).toContain(pattern);
+    for (const pattern of include)
+      expect(
+        TEST_FILES.some((counted) => path.posix.matchesGlob(pattern, counted)),
+        pattern,
+      ).toBe(true);
+    expect(include).toContain('src/**/*.test.ts');
   });
 
   it('counts every mutation script as configuration', () => {

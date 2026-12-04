@@ -87,8 +87,8 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
 ### The complete run of a release (#655, owner, 2026-12-02)
 
 * **[E]** The release pull request runs everything, completely, but only when
-  `main` changed since the last complete night run: if the three night
-  workflows (`ci.yml`, `mutation.yml`, `migrations-nightly.yml`) succeeded
+  `main` changed since the last complete night run: if the night
+  workflows (`ci.yml`, `mutation.yml`, `migrations-nightly.yml`, `unit-nightly.yml`) succeeded
   on exactly the commit of `main` it is built on, their result counts and
   nothing runs twice. This replaces „a release pull request runs no
   expensive job“ of #387 for the case without a night run.

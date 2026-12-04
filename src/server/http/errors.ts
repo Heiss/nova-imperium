@@ -38,11 +38,11 @@ export function errorRoutes(
   sessionUser: (call: Call) => User,
 ): { routes: Record<string, Handler>; sweep: () => void } {
   const { ctx } = d;
-  const minute = new RateLimiter(CLIENT_ERRORS_PER_MINUTE, 60000, ctx.now);
-  const day = new RateLimiter(CLIENT_ERRORS_PER_DAY, DAY, ctx.now);
-  const hour = new RateLimiter(REPORTS_PER_HOUR, 3600000, ctx.now);
-  const cspMinute = new RateLimiter(CSP_REPORTS_PER_MINUTE, 60000, ctx.now);
-  const cspDay = new RateLimiter(CSP_REPORTS_PER_DAY, DAY, ctx.now);
+  const minute = new RateLimiter(CLIENT_ERRORS_PER_MINUTE, 60000, ctx.wall);
+  const day = new RateLimiter(CLIENT_ERRORS_PER_DAY, DAY, ctx.wall);
+  const hour = new RateLimiter(REPORTS_PER_HOUR, 3600000, ctx.wall);
+  const cspMinute = new RateLimiter(CSP_REPORTS_PER_MINUTE, 60000, ctx.wall);
+  const cspDay = new RateLimiter(CSP_REPORTS_PER_DAY, DAY, ctx.wall);
   const version = d.news?.version ?? '';
   const routes: Record<string, Handler> = {
     ...Object.fromEntries([

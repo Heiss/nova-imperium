@@ -35,7 +35,7 @@ const complete = (answer: unknown[]) =>
   Object.fromEntries(NIGHT_WORKFLOWS.map((name) => [name, answer]));
 
 describe('the proof of a night run (#655)', () => {
-  it('names the three runs when each night workflow succeeded on the commit', () => {
+  it('names the runs when each night workflow succeeded on the commit', () => {
     const proof = nightProof(
       apiCall(complete([workflowRun()])),
       COMMIT_HASH,

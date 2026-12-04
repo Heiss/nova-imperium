@@ -14,6 +14,7 @@ import {
   achievementState,
   claimDailyReward,
   dailyBeat,
+  keepAchievements,
   recordAchievementAction,
 } from './achievements.ts';
 import { universe, type Ctx } from './context.ts';
@@ -73,6 +74,8 @@ describe('achievements', () => {
     const u = addUser(ctx, 'Anna');
     const p = addPlanet(ctx, u.id, { ships: { sc: 5 } });
     expect(achievementState(ctx, u).progress['ships:sc']).toBe(5);
+    // A read stores nothing (D3 of #480); an action of the player does, at its start and its end.
+    keepAchievements(ctx, u.id);
     ctx.planets.save({ ...p, ships: {} });
     recordAchievementAction(ctx, u.id, 'send');
     recordAchievementAction(ctx, u.id, 'order');

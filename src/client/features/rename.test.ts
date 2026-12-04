@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAX_PLANET_NAME } from '../../core/planet-name.ts';
+import { PLANET_NAME_ERROR } from '../../core/planet-name-texts.ts';
 import { client } from '../logic/state.svelte.ts';
 import type { V } from '../views/common.ts';
 import { clientFeature } from './rename.ts';
@@ -50,5 +52,35 @@ describe('renaming a planet or a moon', () => {
     clientFeature.acts(ctx).doRename();
     expect(ctx.modal).toHaveBeenCalledWith('');
     expect(ctx.act).not.toHaveBeenCalled();
+  });
+
+  it('cleans the name as the server does: only invisible characters is empty (review of #663)', () => {
+    const context = fakeCtx();
+    field.value = '\u200b\u00ad';
+    clientFeature.acts(context).doRename();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenCalledWith(PLANET_NAME_ERROR.empty);
+  });
+
+  it('counts grapheme clusters as the server does (#581)', () => {
+    const context = fakeCtx();
+    field.value = '\u{1F600}'.repeat(21);
+    clientFeature.acts(context).doRename();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenCalledWith(PLANET_NAME_ERROR.long);
+    field.value = '\u{1F600}'.repeat(20);
+    clientFeature.acts(context).doRename();
+    expect(context.act).toHaveBeenCalled();
+  });
+
+  it('names the refusal of the server before sending: empty or too long (#581)', () => {
+    const context = fakeCtx();
+    field.value = '   ';
+    clientFeature.acts(context).doRename();
+    field.value = 'x'.repeat(MAX_PLANET_NAME + 1);
+    clientFeature.acts(context).doRename();
+    expect(context.act).not.toHaveBeenCalled();
+    expect(context.toast).toHaveBeenNthCalledWith(1, PLANET_NAME_ERROR.empty);
+    expect(context.toast).toHaveBeenNthCalledWith(2, PLANET_NAME_ERROR.long);
   });
 });

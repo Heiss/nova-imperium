@@ -46,7 +46,7 @@ function playerOf(ctx: Ctx, name: string | undefined, o: Output): User | null {
 
 function show(ctx: Ctx, user: User, o: Output): number {
   audited(ctx, entry('userShow', user.id, false), () => {
-    const suspended = ctx.admin.suspension(user.id, ctx.now());
+    const suspended = ctx.admin.suspension(user.id, ctx.wall());
     const sessions = ctx.db
       .prepare('SELECT count(*) FROM sessions WHERE user_id = ?')
       .pluck()
@@ -92,7 +92,7 @@ function suspend(
     );
     return 1;
   }
-  const until = hours ? ctx.now() + (hours * DAY) / 24 : null;
+  const until = hours ? ctx.wall() + (hours * DAY) / 24 : null;
   const log = entry('ban', user.id);
   const sessions = audited(ctx, log, () => {
     ctx.admin.suspend(user.id, reason, until);
@@ -165,14 +165,14 @@ function passwordLink(
 
 /** `--days N`: the range of an export, 1 to 365 days back from now (7 by default). */
 function range(ctx: Ctx, rest: readonly string[], o: Output) {
-  if (rest.length === 0) return exportRange({}, ctx.now());
+  if (rest.length === 0) return exportRange({}, ctx.wall());
   const days =
     rest[0] === '--days' && /^\d+$/.test(rest[1] ?? '') ? Number(rest[1]) : NaN;
   if (!(days >= 1 && days <= 365)) {
     o.err('Use --days with a whole number from 1 to 365.');
     return null;
   }
-  return exportRange({ since: ctx.now() - days * DAY }, ctx.now());
+  return exportRange({ since: ctx.wall() - days * DAY }, ctx.wall());
 }
 
 /** Writes an export into /data/exports, private, never over an earlier one. */

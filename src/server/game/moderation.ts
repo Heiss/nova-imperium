@@ -3,7 +3,7 @@ import type { User } from '../db/repos/players.ts';
 import { type Ctx, fail, str } from './context.ts';
 
 export function suspension(ctx: Ctx, uid: string) {
-  return ctx.admin.suspension(uid, ctx.now());
+  return ctx.admin.suspension(uid, ctx.wall());
 }
 
 export function ensureActive(ctx: Ctx, uid: string): void {
@@ -60,7 +60,7 @@ function updateAccess(
     const hours = Number(duration ?? 0);
     if (!Number.isInteger(hours) || hours < 0 || hours > 720)
       fail('Sperrdauer: 0 bis 720 Stunden.');
-    const until = hours ? ctx.now() + (hours * DAY) / 24 : null;
+    const until = hours ? ctx.wall() + (hours * DAY) / 24 : null;
     ctx.admin.suspend(player, reason, until);
   }
   ctx.players.deleteLoginTokens(player);

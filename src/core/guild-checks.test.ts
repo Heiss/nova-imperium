@@ -82,7 +82,7 @@ describe('profileError', () => {
       'xAB',
       'ABx',
     ])
-      expect(profileError({ ...good, tag }, false)).toBe('tag');
+      expect(profileError({ ...good, tag }, false)).toBe('abbreviation');
   });
 
   it('takes a name of 3 to 32 characters', () => {
@@ -101,7 +101,7 @@ describe('profileError', () => {
 
   it('refuses a taken tag or name last', () => {
     expect(profileError(good, true)).toBe('taken');
-    expect(profileError({ ...good, tag: 'a' }, true)).toBe('tag');
+    expect(profileError({ ...good, tag: 'a' }, true)).toBe('abbreviation');
     expect(profileError({ ...good, name: 'a' }, true)).toBe('name');
     expect(profileError({ ...good, description: 'x'.repeat(6001) }, true)).toBe(
       'text',
@@ -110,7 +110,7 @@ describe('profileError', () => {
 
   it('checks the tag before the name and the name before the text', () => {
     const bad = { tag: 'a', name: 'a', description: 'x'.repeat(6001) };
-    expect(profileError(bad, false)).toBe('tag');
+    expect(profileError(bad, false)).toBe('abbreviation');
     expect(profileError({ ...bad, tag: 'AB' }, false)).toBe('name');
   });
 });
@@ -119,7 +119,9 @@ describe('createGuildError and updateGuildError', () => {
   it('refuses a member or applicant before the profile', () => {
     expect(createGuildError(true, { ...good, tag: '' }, true)).toBe('member');
     expect(createGuildError(false, good, false)).toBeNull();
-    expect(createGuildError(false, { ...good, tag: '' }, false)).toBe('tag');
+    expect(createGuildError(false, { ...good, tag: '' }, false)).toBe(
+      'abbreviation',
+    );
     expect(createGuildError(false, good, true)).toBe('taken');
   });
 

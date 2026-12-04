@@ -2,6 +2,7 @@ import {
   deletedNote,
   type MailState,
 } from '../../core/account-deletion-texts.ts';
+import { MAX_USER_ID } from '../../core/ids.ts';
 import { audited, auditPage, type AuditEntry } from '../audit.ts';
 import { resetAuthenticator } from '../authenticator.ts';
 import { adminDeleteAccount } from '../delete-account.ts';
@@ -107,7 +108,7 @@ function diagnosticRoutes(ctx: Ctx, read: Read): Record<string, Handler> {
   return {
     'POST /api/admin/invitations': read('invitations', () => ({
       invitations: ctx.invitations
-        .open(ctx.now())
+        .open(ctx.wall())
         .map(({ id, email, created, expires }) => ({
           id,
           email,
@@ -119,12 +120,12 @@ function diagnosticRoutes(ctx: Ctx, read: Read): Record<string, Handler> {
       players: playerStats(ctx),
     })),
     'POST /api/admin/orders': read('orders', (entry, { body }) => {
-      entry.target = str(body.player, 40) || null;
+      entry.target = str(body.player, MAX_USER_ID) || null;
       const reference = str(body.reference, 40);
       entry.detail = { reference };
       return {
         orders: orders(ctx, entry.target ?? '', reference),
-        now: ctx.now(),
+        now: ctx.wall(),
       };
     }),
     'POST /api/admin/events': read('events', (entry, { body }) => {
@@ -134,7 +135,7 @@ function diagnosticRoutes(ctx: Ctx, read: Read): Record<string, Handler> {
       return result;
     }),
     'POST /api/admin/player': read('player', (entry, { body }) => {
-      entry.target = str(body.player, 40);
+      entry.target = str(body.player, MAX_USER_ID);
       if (!ctx.players.get(entry.target)) fail('Spieler nicht gefunden.');
       return playerDetail(ctx, entry.target);
     }),
@@ -168,7 +169,7 @@ function errorLogRoutes(
       return result;
     }),
     'POST /api/admin/errors/download': admin((call, u) => {
-      const range = exportRange(call.body, ctx.now());
+      const range = exportRange(call.body, ctx.wall());
       const entry: AuditEntry = {
         category: 'admin.read',
         action: 'errorDownload',
@@ -203,7 +204,7 @@ function moderationRoutes(
         category: 'admin.write',
         action,
         actor: u.id,
-        target: str(call.body.player, 40),
+        target: str(call.body.player, MAX_USER_ID),
         requestId: call.requestId,
       };
       return audited(ctx, entry, () => {
@@ -230,7 +231,7 @@ function revocation(ctx: Ctx, admin: Admin): Handler {
       detail: { invitation: id },
     } as const;
     return audited(ctx, entry, () => {
-      if (!id || !ctx.invitations.revoke({ id }, ctx.now()))
+      if (!id || !ctx.invitations.revoke({ id }, ctx.wall()))
         fail('Einladung nicht gefunden oder bereits widerrufen.');
       return sealed(seal, {
         json: {
@@ -257,7 +258,7 @@ function accountDeletion(data: AppDeps, admin: Admin): Handler {
       category: 'admin.write',
       action: 'deleteAccount',
       actor: viewer.id,
-      target: str(call.body.player, 40),
+      target: str(call.body.player, MAX_USER_ID),
       requestId: call.requestId,
     };
     const { user, reason } = audited(data.ctx, entry, () => {
@@ -299,7 +300,7 @@ async function deletionMail(data: AppDeps, mail: Mail): Promise<MailState> {
  */
 function totpReset(ctx: Ctx, admin: Admin): Handler {
   return admin((call, u, seal) => {
-    const target = str(call.body.player, 40);
+    const target = str(call.body.player, MAX_USER_ID);
     const entry: AuditEntry = {
       category: 'admin.write',
       action: 'totpReset',

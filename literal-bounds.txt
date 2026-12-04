@@ -1,0 +1,26 @@
+# The bounds written as numbers per file: in str()/int() and in maxlength, minlength, min, max of Svelte (#581).
+# Use a constant of src/core instead. The list may only shrink; lower it with: node scripts/literal-bounds.ts --write
+src/client/views/Admin.svelte 1
+src/client/views/AdminDiagnostics.svelte 5
+src/client/views/CatalogList.svelte 2
+src/client/views/Fleet.svelte 6
+src/client/views/Galaxy.svelte 2
+src/client/views/Market.svelte 1
+src/client/views/options/ChoicesBox.svelte 1
+src/server/audit.ts 9
+src/server/auth.ts 2
+src/server/error-export.ts 2
+src/server/error-log.ts 1
+src/server/game/actions.ts 6
+src/server/game/admin.ts 1
+src/server/game/bot-check.ts 1
+src/server/game/fleet-actions.ts 14
+src/server/game/guild-chat.ts 2
+src/server/game/guild-ranks.ts 2
+src/server/game/guilds.ts 2
+src/server/game/missiles.ts 2
+src/server/game/moderation.ts 2
+src/server/game/moons.ts 1
+src/server/game/round-admin.ts 1
+src/server/game/round-report.ts 4
+src/server/http/admin.ts 3

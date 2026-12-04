@@ -47,6 +47,7 @@
     "src/server/game/journal-facts.test.ts",
     "src/server/game/journal.test.ts",
     "src/server/game/market-audit.test.ts",
+    "src/server/game/player-named.test.ts",
     "src/server/game/presets.test.ts",
     "src/server/http/account-watch.routes.test.ts",
     "src/server/http/action-keys.answers.test.ts",
@@ -111,10 +112,12 @@
     "src/test/hidden-characters.test.ts",
     "src/test/hotfix-back.test.ts",
     "src/test/html-sinks.test.ts",
+    "src/test/image-layers.test.ts",
     "src/test/image-no-tests.test.ts",
     "src/test/image-pins.test.ts",
     "src/test/jsdoc-blocks.test.ts",
     "src/test/lint-options.test.ts",
+    "src/test/literal-bounds.test.ts",
     "src/test/loop-context.test.ts",
     "src/test/loop-github.test.ts",
     "src/test/loop-packages.test.ts",
@@ -157,7 +160,9 @@
     "src/test/type-escapes.test.ts",
     "src/test/upgrade-state/allowed.test.ts",
     "src/test/upgrade-state/release.test.ts",
-    "src/test/upgrade-state/upgrade-state.test.ts"
+    "src/test/upgrade-state/upgrade-state.test.ts",
+    "src/test/vitest-isolation.test.ts",
+    "src/test/wall-clock.test.ts"
   ],
   "reads": {
     "src/test/security-automerge.test.ts": [
@@ -166,6 +171,7 @@
       "renovate.json",
       ".github/workflows/security-automerge.yml"
     ],
+    "src/server/db/repos/sql-texts.test.ts": ["budgets.json"],
     "src/server/game/state-budget.test.ts": ["budgets.json"],
     "src/test/budgets.test.ts": ["budgets.json"],
     "src/test/ratchet.test.ts": [".github/workflows/ci.yml"],
@@ -181,14 +187,17 @@
   ],
   "stryker": {
     "excluded": [
+      "src/test/wall-clock.test.ts",
       "src/server/http/action-keys.answers.test.ts",
       "src/server/db/migration-changes.test.ts",
       "src/server/http/keyed-routes.test.ts",
       "src/test/core-single-use.test.ts",
+      "src/test/literal-bounds.test.ts",
       "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts",
       "src/test/upgrade-state/allowed.test.ts",
-      "src/test/upgrade-state/upgrade-state.test.ts"
+      "src/test/upgrade-state/upgrade-state.test.ts",
+      "src/test/vitest-isolation.test.ts"
     ],
     "robust": [
       "src/client/logic/icons.test.ts",
