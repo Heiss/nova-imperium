@@ -7,9 +7,11 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(import.meta.dirname, '../..');
 const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
 
-const targets = [...readme.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1] ?? '');
+const targets = [...readme.matchAll(/\]\(([^)\s]+)\)/g)].map(
+  (match) => match[1] ?? '',
+);
 const relative = targets.filter(
-  (t) => !/^[a-z]+:/i.test(t) && !t.startsWith('#'),
+  (target) => !/^[a-z]+:/i.test(target) && !target.startsWith('#'),
 );
 
 describe('README.md', () => {
@@ -18,7 +20,7 @@ describe('README.md', () => {
   });
 
   it('links at least the guides and the decisions', () => {
-    for (const t of [
+    for (const name of [
       'docs/getting-started.md',
       'docs/configuration.md',
       'docs/operations.md',
@@ -26,7 +28,7 @@ describe('README.md', () => {
       'okf/index.md',
       'LICENSE',
     ]) {
-      expect(relative).toContain(t);
+      expect(relative).toContain(name);
     }
   });
 
