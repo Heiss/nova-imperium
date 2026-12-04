@@ -13,7 +13,13 @@ export interface SmtpConfig {
   from: string;
 }
 
+/** What the instance is for (#654): fast-forward of the game clock only outside production. */
+const INSTANCES = ['production', 'demo', 'test'] as const;
+type Instance = (typeof INSTANCES)[number];
+
 export interface Config {
+  /** `NOVA_INSTANCE`, production unless set. */
+  instance: Instance;
   host: string;
   port: number;
   dataDir: string;
@@ -76,6 +82,7 @@ export const SETTINGS = [
   'NOVA_TRUST_PROXY',
   'NOVA_EMAIL_LOGIN_CODES',
   'NOVA_WEB_PUSH',
+  'NOVA_INSTANCE',
   ...Object.values(NUMBERS).map((n) => n.name),
   'SMTP_HOST',
   'SMTP_PORT',
@@ -147,6 +154,13 @@ class Collector {
     this.errors.push(`${name}: 0 or 1, got "${raw}".`);
     return false;
   }
+}
+
+function instance(c: Collector): Instance {
+  const raw = c.text('NOVA_INSTANCE') || 'production';
+  if ((INSTANCES as readonly string[]).includes(raw)) return raw as Instance;
+  c.errors.push(`NOVA_INSTANCE: ${INSTANCES.join(', ')}, got "${raw}".`);
+  return 'production';
 }
 
 function publicUrl(c: Collector): string {
@@ -233,6 +247,7 @@ export function loadConfig(
   const c = new Collector(env, readFile);
   const url = publicUrl(c);
   const config: Config = {
+    instance: instance(c),
     host: c.text('NOVA_HOST') || '127.0.0.1',
     port: c.number(NUMBERS.port),
     dataDir: c.text('NOVA_DATA_DIR') || './data',

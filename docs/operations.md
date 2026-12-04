@@ -79,7 +79,24 @@ docker compose exec app nova admins                       # list admins
 docker compose exec app nova maintenance on               # keep players out („Wartung“)
 docker compose exec app nova maintenance off              # let them back in
 docker compose exec app nova maintenance status
+docker compose exec app nova clock pause                  # stop the game time (players can still act)
+docker compose exec app nova clock resume                 # let it run on from the moment of the pause
+docker compose exec app nova clock status
+docker compose exec app nova clock advance 3h             # demo and test instances only
 ```
+
+### The game clock
+
+`nova clock` works on the game clock only (#654): production, flights, queues,
+rounds and rewards. Sessions, login codes, rate limits, the audit and error
+log, mails and push always run in real time. While the clock is paused,
+players can still act; their actions are taken at the frozen game time and
+run on after `resume`, which continues from the moment of the pause, so
+nobody loses time. `advance <duration>` (`90s`, `15m`, `3h`, `2d`, `1h30m`,
+at most one year; no rewind) is refused unless the instance was started with
+`NOVA_INSTANCE=demo` or `test` (`compose.demo.yaml` sets `demo`; `compose.yaml` passes `NOVA_INSTANCE` from `.env`, production unless set). The state is stored in the database; the
+running server notices it at its next request or beat. Every change is
+written to the audit log as `source: operator`.
 
 Commands that need no shell in the container (and none starts a migration, so
 they also work while the server is stopped after a refused migration; each is
