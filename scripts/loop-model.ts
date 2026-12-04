@@ -182,7 +182,7 @@ export interface Queue {
   next: Entry | null;
   /** All buildable entries in order, for the tests; the output names only the packages. */
   buildable: Entry[];
-  /** At most PACKAGE_LIMIT packages: own pull requests first, then by stage. */
+  /** At most PACKAGE_LIMIT packages: stage 1 first, then own pull requests, then by stage. */
   packages: Package[];
   /** The text of each context pack by its name. */
   contexts: Record<string, string>;
