@@ -1,7 +1,7 @@
 ---
 type: log-entry
 date: 2026-12-04T18:15
-kind: Design
+kind: Decision
 issues: []
 ---
 
