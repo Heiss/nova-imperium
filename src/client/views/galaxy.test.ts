@@ -32,7 +32,11 @@ const home = {
   def: {},
 } as unknown as Planet;
 
-function view(debris: DebrisField[], ships: Planet['ships'] = {}): V {
+function view(
+  debris: DebrisField[],
+  ships: Planet['ships'] = {},
+  open: string | null = null,
+): V {
   const s = {
     cfg: { galaxies: 2, systems: 50, positions: 15 },
     me: { id: 'u_Anna', probes: 1 },
@@ -69,7 +73,7 @@ function view(debris: DebrisField[], ships: Planet['ships'] = {}): V {
     P: { ...home, ships },
     R: { research: {}, rq: null },
     now: 0,
-    ui: { gal: 1, sys: 2 },
+    ui: { gal: 1, sys: 2, gdebris: open },
   } as unknown as V;
 }
 
@@ -84,6 +88,42 @@ const field = (p: number, m: number, c: number): DebrisField => ({
   p,
   m,
   c,
+});
+
+describe('the symbol of a Trümmerfeld is a button with a popover (#717)', () => {
+  it('is a button with the picture inside, closed: no popover and aria-expanded false', () => {
+    const html = row(galaxy(view([field(6, 1800, 600)])), 6);
+    expect(html).toContain('class="debris-btn"');
+    expect(html).toContain('data-act="gdebris"');
+    expect(html).toContain('data-id="d1_2_6"');
+    expect(html).toContain('id="debris-d1_2_6"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('class="debris"');
+    expect(html).not.toContain('debris-pop');
+  });
+
+  it('shows the content of the field in a popover when it is open, and only for that field', () => {
+    const fields = [field(6, 1800, 600), field(9, 40, 30)];
+    const html = galaxy(view(fields, {}, 'd1_2_6'));
+    expect(row(html, 6)).toContain('aria-expanded="true"');
+    expect(row(html, 6)).toContain('id="debris-d1_2_6-pop"');
+    expect(row(html, 6)).toContain('aria-controls="debris-d1_2_6-pop"');
+    expect(
+      normalize(row(html, 6))
+        .match(/class="debris-pop"[^>]*>([^<]*)</)?.[1]
+        ?.trim(),
+    ).toBe('Trümmerfeld: 1.800 Adamant, 600 Psikristall');
+    expect(row(html, 9)).toContain('aria-expanded="false"');
+    expect(row(html, 9)).not.toContain('debris-pop');
+  });
+
+  it('leaves the button „Bergung“ as it was, open or closed', () => {
+    for (const open of [null, 'd1_2_6']) {
+      const html = row(galaxy(view([field(6, 1800, 600)], {}, open)), 6);
+      expect(html).toContain('data-m="harvest"');
+      expect(html).toContain('>Bergung</button>');
+    }
+  });
 });
 
 describe('Trümmerfelder on the Sternenkarte (#45)', () => {
