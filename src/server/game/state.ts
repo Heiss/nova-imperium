@@ -18,8 +18,9 @@ import {
 } from '../../core/galaxy-shown.ts';
 import type { PmOpen } from '../../core/private-messages.ts';
 import { mainOf } from '../../core/main-planet.ts';
-import type { Fleet, Planet } from '../../core/types.ts';
+import type { Fleet } from '../../core/types.ts';
 import { SERVER_FEATURES } from '../features.gen.ts';
+import type { Place } from '../db/repos/planets.ts';
 import type { User } from '../db/repos/players.ts';
 import { pushOff } from '../push-options.ts';
 import { ownLabs, researchOf } from './actions.ts';
@@ -163,8 +164,8 @@ const shownScores = (
   };
 
 /** The original planet per player, ordered as in planets.home(). */
-function oldestPlanets(places: readonly Planet[]): Map<string, Planet> {
-  const oldest = new Map<string, Planet>();
+function oldestPlanets(places: readonly Place[]): Map<string, Place> {
+  const oldest = new Map<string, Place>();
   for (const place of places) {
     if (place.kind !== 'planet') continue;
     const first = oldest.get(place.owner);
@@ -186,7 +187,7 @@ const playersOf: Build<'players'> = (context, account, view) => {
   const modes = categoryModes(round);
   const shows = highscoreShows(round);
   const showHighscore = shows !== SHOWS.none;
-  const byId = new Map<string | null, Planet>(
+  const byId = new Map<string | null, Place>(
     places.map((place) => [place.id, place]),
   );
   const oldest = oldestPlanets(places);
@@ -349,7 +350,7 @@ export function stateFor(
     round,
     main,
     planet: requested?.owner === u.id ? requested : main.planet,
-    places: ctx.planets.all(),
+    places: ctx.planets.places(),
     friendLinks: ctx.friends.links(u.id),
     // The stored pass, N times a day (#405), read once for the whole state.
     pts: scores.total,
