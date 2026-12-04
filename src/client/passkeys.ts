@@ -1,14 +1,22 @@
-import {
-  startAuthentication,
-  startRegistration,
-  type PublicKeyCredentialCreationOptionsJSON,
-  type PublicKeyCredentialRequestOptionsJSON,
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
+
+/**
+ * The library of the browser side of WebAuthn is loaded when a passkey is
+ * used, in a chunk of its own, not with the page (#482, D6): most visits
+ * never use one.
+ */
+const library = () => import('./webauthn-library.ts');
 
 type Api = (url: string, body?: object) => Promise<Record<string, unknown>>;
 
 export async function addPasskey(api: Api, password: string): Promise<void> {
-  const reply = await api('/api/passkeys/register/options', { password });
+  const [reply, { startRegistration }] = await Promise.all([
+    api('/api/passkeys/register/options', { password }),
+    library(),
+  ]);
   const response = await startRegistration({
     optionsJSON: reply.options as PublicKeyCredentialCreationOptionsJSON,
   });
@@ -16,7 +24,10 @@ export async function addPasskey(api: Api, password: string): Promise<void> {
 }
 
 export async function signInWithPasskey(api: Api, remember: boolean) {
-  const reply = await api('/api/passkeys/login/options', {});
+  const [reply, { startAuthentication }] = await Promise.all([
+    api('/api/passkeys/login/options', {}),
+    library(),
+  ]);
   const response = await startAuthentication({
     optionsJSON: reply.options as PublicKeyCredentialRequestOptionsJSON,
   });
