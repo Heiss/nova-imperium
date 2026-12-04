@@ -20,8 +20,8 @@
 // A test file with no such source adds nothing, and neither does a test
 // helper (src/test/** and src/server/test-helpers.ts that are no *.test.ts):
 // the nightly complete run (mutation.yml) tests them. The set is split into
-// parts of about PART_WEIGHT of mutant time each, by the measured weights as
-// the shards are (#370, 190a; #483, D1); each part is a job, and their reports are merged and
+// parts of about PART_FILES files, by the measured weights as the shards
+// are (#370, 190a); each part is a job, and their reports are merged and
 // checked as one. A change of the mutation configuration (as
 // scripts/mutation-changes.ts, #146, but mutation-floors.txt counts only as
 // above) or of the versions of Stryker, Vitest or TypeScript in the lockfile
@@ -34,10 +34,9 @@
 //   node scripts/mutation-partial.ts parts
 //        prints the plan of the parts for the files of the JSON list in
 //        MUTATION_FILES, a JSON list of lists of files: one part for each
-//        PART_WEIGHT of the weights of reports/mutation-state.json (the last
-//        complete run, restored read only) begun, at most SHARDS; without
-//        that state one for each PART_FILES files, weighed by their lines;
-//        whole files, no part empty
+//        PART_FILES files begun, at most SHARDS, split by the weights of
+//        reports/mutation-state.json (the last complete run, restored read
+//        only), else by their lines; whole files, no part empty
 //   node scripts/mutation-partial.ts config <n>
 //        writes reports/stryker-partial.config.json for part n (1-based) of
 //        the plan in MUTATION_PLAN: the configuration of stryker.config.json
@@ -125,60 +124,32 @@ export function partialSet(
 }
 
 /**
- * The size of the parts of the partial run (#370, 190a; #483, D1). Measured
- * on 2026-11-19 (#309): one job of 11 files took 9 minutes, one of 33 files
- * more than 60. Without the weights of a complete run a part holds about
- * PART_FILES files, at most SHARDS parts.
+ * The files of one part of the partial run (#370, 190a, [V]): a set of more
+ * files is split into more parts, one for each PART_FILES files begun, at
+ * most SHARDS. Measured on 2026-11-19 (#309): one job of 11 files took 9
+ * minutes, one of 33 files more than 60. The weights decide which files go
+ * together, so a heavy file such as `catalog.ts` gets a part of its own.
  */
 export const PART_FILES = 12;
 
-/**
- * The target weight of a part (owner, 2026-11-28, #483, D1; [V]: a part aims
- * at about 10 minutes): the test time of its mutants in milliseconds, as the
- * weights of a complete run count it (mutation-shards.ts, costs). Stryker
- * runs 2 tests at a time (concurrency 2, D2), so 10 minutes of a part are
- * about 20 minutes of mutant time. [U] The factor is not yet measured
- * against a real part: the first partial runs after this change show it.
- */
-export const PART_WEIGHT = 20 * 60 * 1000;
-
-/** The number of parts for a set of <count> files, without weights. */
+/** The number of parts for a set of <count> files. */
 export const partCount = (count: number): number =>
   Math.min(SHARDS, Math.max(1, Math.ceil(count / PART_FILES)));
 
 /**
- * The number of parts for weights that add up to <total>: one for each
- * <target> begun, at most one for each of the <files> and at most SHARDS.
- */
-export const partCountByWeight = (
-  total: number,
-  files: number,
-  target = PART_WEIGHT,
-): number => Math.min(SHARDS, files, Math.max(1, Math.ceil(total / target)));
-
-/**
  * The plan of the parts of <files>: weighed as the shards are (the test time
- * of their mutants in <report>, a file it does not know as the mean file),
- * split greedily onto one part for each <target> of weight (a heavy file
- * gets a part of its own), empty parts left out. Without a report the files
- * are weighed by their lines and there is one part for each PART_FILES
- * files. The same input gives the same plan.
+ * of their mutants in <report>, a file it does not know as the mean file,
+ * without a report by its lines), split greedily onto partCount parts, empty
+ * parts left out. The same input gives the same plan.
  */
 export function partsOf(
   files: readonly string[],
   report: Report | undefined,
   lines: (file: string) => number,
-  target = PART_WEIGHT,
 ): string[][] {
-  const weights = weigh(files, report, lines);
-  const count = report
-    ? partCountByWeight(
-        Object.values(weights).reduce((t, w) => t + w, 0),
-        files.length,
-        target,
-      )
-    : partCount(files.length);
-  return split(weights, count).filter((part) => part.length > 0);
+  return split(weigh(files, report, lines), partCount(files.length)).filter(
+    (part) => part.length > 0,
+  );
 }
 
 /**

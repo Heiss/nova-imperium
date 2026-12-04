@@ -70,7 +70,7 @@ description: 'A pull request mutates only what it changes: when the jobs start, 
   `mutate` globs that it changes and for the source of each test file it
   changes, without shards: until #370 in one job „Mutation tests (changed
   files)“, since then in a matrix of part jobs „Mutation tests (changed
-  files, part N of M)“ of about 10 minutes each, whose reports the merge and
+  files, part N of M)“ of about 12 files each, whose reports the merge and
   gate job „Mutation tests (changed files)“ checks as one run (below). The
   complete run in 12 shards (6 until 2026-11-20) stays for pushes to `hotfix/**` (to `main` until #370),
   the pull requests into a hotfix branch and the
@@ -242,16 +242,13 @@ description: 'A pull request mutates only what it changes: when the jobs start, 
 * **[E]** More than 12 changed files: the partial run is split over several
   jobs, so it stays fast (owner, 2026-11-26, #370, 190a). **[V]** The
   parts (`scripts/mutation-partial.ts parts`, tests in
-  `src/test/mutation-partial.test.ts`): one part for each `PART_WEIGHT`
-  (20 minutes of mutant time, about 10 minutes of a job at concurrency 2;
-  #483, D1 [V]; the factor is [U] until measured) of the weights begun, at
-  most one for each file and `SHARDS` (12); without the weights of a complete
-  run one for each 12 files begun (`PART_FILES`); split by the measured weights as
+  `src/test/mutation-partial.test.ts`): one part for each 12 files begun
+  (`PART_FILES`), at most `SHARDS` (12), split by the measured weights as
   the shards are (`weigh` and `split` of `scripts/mutation-shards.ts`): the
   test time of the mutants in the weights of the last complete run, a file
   they do not know as the mean file, without weights by the lines; whole
-  files, no line ranges, no part empty. A set that weighs up to `PART_WEIGHT` is one
-  part, however many files. „Detect changes“ restores the weights read only from the cache
+  files, no line ranges, no part empty. A set of up to 12 files is one
+  part. „Detect changes“ restores the weights read only from the cache
   `stryker-state-refs/heads/main-…` of the complete runs on `main` (the
   nightly run writes it) and saves nothing, so a partial result still never
   reaches a plan or a weight; it writes the plan as the output
