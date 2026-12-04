@@ -149,7 +149,7 @@ function guardParticipants(store: Store): void {
       words &&
       !NEW_REPORT_KINDS.some((token) => report.title.startsWith(token))
     )
-      backfilled(store.db, userId, report, keep, append);
+      backfilled(store.db, userId, report);
     append(userId, report, keep);
   };
 }
@@ -163,37 +163,79 @@ function guardParticipants(store: Store): void {
  */
 export const NEW_REPORT_KINDS: string[] = [];
 
+/** The tables the migration of #578 reads, as small as it needs them (#684). */
+const SMALL_SCHEMA = `
+  CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+  CREATE TABLE planets (g INTEGER, s INTEGER, p INTEGER, kind TEXT, owner TEXT);
+  CREATE TABLE reports (id TEXT, user_id TEXT, time INTEGER, type TEXT, title TEXT, body TEXT);
+`;
+
+let small: Db | undefined;
+
 /**
- * The report as it would have been stored before #578 (without
- * `participants`) goes through the backfill of the migration of #578 inside
- * a savepoint that is rolled back; every player it names must be among the
- * participants the backfill gives it.
+ * The participants the migration of #578 gives a report that was stored
+ * without them (#684; owner, 2026-12-03). The migration runs on a small
+ * database of its own that holds only the report, the recipient, the players
+ * whose name stands in the report and the places whose coordinates stand in
+ * its title: its UPDATE over the whole table of reports, once for every report
+ * a test writes, was a cost that grew with the square of the reports. An
+ * equivalence test per kind of report compares it with the real migration
+ * (report-backfill-small.test.ts).
  */
-function backfilled(
+export function backfilledParticipants(
   database: Db,
   userId: string,
   report: Report,
-  keep: number,
-  append: (uid: string, report: Report, keep: number) => void,
-): void {
+): string[] {
+  const { id, time, type, title, ...rest } = report;
+  const stored: Record<string, unknown> = { ...rest };
+  delete stored.participants;
+  const text = `${title}${JSON.stringify(stored)}`;
+  small ??= new Database(':memory:').exec(SMALL_SCHEMA);
+  small.exec('DELETE FROM users; DELETE FROM planets; DELETE FROM reports');
+  const insert = small.prepare('INSERT INTO users VALUES (?, ?)');
+  const named = database.prepare('SELECT id, name FROM users').all() as {
+    id: string;
+    name: string;
+  }[];
+  for (const player of named)
+    if (player.id === userId || text.includes(player.name))
+      insert.run(player.id, player.name);
+  const places = database
+    .prepare(
+      "SELECT g, s, p, kind, owner FROM planets WHERE instr(?, '[' || g || ':' || s || ':' || p || ']') > 0",
+    )
+    .all(title) as {
+    g: number;
+    s: number;
+    p: number;
+    kind: string;
+    owner: string;
+  }[];
+  const place = small.prepare('INSERT INTO planets VALUES (?, ?, ?, ?, ?)');
+  for (const found of places)
+    place.run(found.g, found.s, found.p, found.kind, found.owner);
+  small
+    .prepare('INSERT INTO reports VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, userId, time, type, title, JSON.stringify(stored));
+  for (const migration of backfills) small.exec(migration.sql);
+  const record = small
+    .prepare(
+      "SELECT json_extract(body, '$.participants') AS found FROM reports",
+    )
+    .get() as { found: string | null };
+  return record.found ? (JSON.parse(record.found) as string[]) : [];
+}
+
+/**
+ * The report as it would have been stored before #578 (without
+ * `participants`) goes through the backfill of the migration of #578; every
+ * player it names must be among the participants the backfill gives it.
+ */
+function backfilled(database: Db, userId: string, report: Report): void {
+  const given = backfilledParticipants(database, userId, report);
   const previous = { ...report } as Report & { participants?: unknown };
   delete previous.participants;
-  database.exec('SAVEPOINT report_backfill');
-  let given: string[];
-  try {
-    append(userId, previous, keep);
-    for (const migration of backfills) database.exec(migration.sql);
-    const record = database
-      .prepare(
-        "SELECT json_extract(body, '$.participants') AS participants FROM reports WHERE user_id = ? AND id = ?",
-      )
-      .get(userId, report.id) as { participants: string | null } | undefined;
-    given = record?.participants
-      ? (JSON.parse(record.participants) as string[])
-      : [];
-  } finally {
-    database.exec('ROLLBACK TO report_backfill; RELEASE report_backfill');
-  }
   const words = JSON.stringify(previous);
   for (const player of database.prepare('SELECT id, name FROM users').all() as {
     id: string;

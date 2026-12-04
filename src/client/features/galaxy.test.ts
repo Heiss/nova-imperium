@@ -15,21 +15,27 @@ type Field = {
 };
 let fields: Record<string, Field>;
 let keydown: (e: { key: string; target: { id: string } }) => void;
+let clicked: (e: {
+  target: { closest: (selector: string) => unknown };
+}) => void;
 
 beforeEach(() => {
   forgetForms();
   fields = {};
   vi.stubGlobal('CSS', { escape: (s: string) => s });
+  vi.stubGlobal('Element', class {});
   vi.stubGlobal('document', {
     querySelector: (sel: string) => fields[sel] ?? null,
-    addEventListener: (type: string, fn: typeof keydown) => {
-      if (type === 'keydown') keydown = fn;
+    addEventListener: (type: string, fn: typeof keydown | typeof clicked) => {
+      if (type === 'keydown') keydown = fn as typeof keydown;
+      if (type === 'click') clicked = fn as typeof clicked;
     },
   });
   Object.assign(client.ui, {
     gal: 2,
     sys: 5,
     gmoon: null,
+    gdebris: null,
     scan: null,
     ft: null,
   });
@@ -114,6 +120,54 @@ describe('stepping through the map', () => {
     keydown({ key: 'Enter', target: { id: 'other' } });
     keydown({ key: 'a', target: { id: 'g_s' } });
     expect(ctx.render).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the popover of a Trümmerfeld (#717)', () => {
+  /** A click on something inside the symbol with its popover (or not). */
+  const click = (inside: boolean) =>
+    clicked({
+      target: Object.assign(new Element(), {
+        closest: (selector: string) =>
+          inside && selector === '.debris-wrap' ? {} : null,
+      }),
+    });
+
+  it('opens on a tap and closes on a second tap of the same symbol', () => {
+    const context = fakeCtx();
+    acts(context).gdebris!({ id: 'd1' });
+    expect(client.ui.gdebris).toBe('d1');
+    acts(context).gdebris!({ id: 'd1' });
+    expect(client.ui.gdebris).toBeNull();
+    acts(context).gdebris!({});
+    expect(client.ui.gdebris).toBeNull();
+    expect(context.render).toHaveBeenCalledTimes(3);
+  });
+
+  it('shows the popover of another symbol instead when that one is tapped', () => {
+    const context = fakeCtx();
+    acts(context).gdebris!({ id: 'd1' });
+    acts(context).gdebris!({ id: 'd2' });
+    expect(client.ui.gdebris).toBe('d2');
+  });
+
+  it('closes on a tap outside the symbol and its popover, and stays open on a tap inside', () => {
+    const context = fakeCtx();
+    acts(context);
+    client.ui.gdebris = 'd1';
+    click(true);
+    expect(client.ui.gdebris).toBe('d1');
+    expect(context.render).not.toHaveBeenCalled();
+    click(false);
+    expect(client.ui.gdebris).toBeNull();
+    expect(context.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing on a tap when no popover is open', () => {
+    const context = fakeCtx();
+    acts(context);
+    click(false);
+    expect(context.render).not.toHaveBeenCalled();
   });
 });
 

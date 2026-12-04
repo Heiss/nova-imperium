@@ -1,0 +1,10 @@
+{
+  "path": "*.sharedConnections",
+  "kind": "added",
+  "reason": "The state of every player carries the key sharedConnections, the list of the shared connections the player named (#540); an empty list for a player with none.",
+  "source": [
+    "commit dfa5311b (#540, #574)",
+    "src/server/game/shared-connections.ts:203-205",
+    "okf/features/account-watch.md:34-36"
+  ]
+}

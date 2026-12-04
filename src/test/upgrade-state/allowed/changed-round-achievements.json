@@ -1,0 +1,12 @@
+{
+  "path": "*.round.achievements",
+  "kind": "changed",
+  "reason": "round.achievements was the boolean true at 26.11.32 (observed by the compare at 3b921017) and is the stored switch value 1 now: the round rules type it as a number and the client reads it by truthiness. The switches of guilds, achievements and the daily reward became entries of the switch registry in #579.",
+  "source": [
+    "commit 2af243a2 (#579, #597)",
+    "src/core/achievements.ts:203-204",
+    "src/client/logic/achievements.ts:129",
+    "src/client/views/achievements.ts:28",
+    "okf/features/guild-switch.md:90-91,106"
+  ]
+}

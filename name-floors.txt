@@ -431,7 +431,7 @@ src/client/logic/survey.ts 16
 src/client/logic/totp-setup.svelte.test.ts 7
 src/client/logic/totp-setup.svelte.ts 8
 src/client/logic/transport.test.ts 35
-src/client/logic/transport.ts 10
+src/client/logic/transport.ts 8
 src/client/logic/union.test.ts 62
 src/client/logic/union.ts 49
 src/client/logic/vacation.test.ts 1
@@ -1270,7 +1270,7 @@ src/server/push-store.ts 12
 src/server/seal-stored.ts 14
 src/server/sealed-secrets.test.ts 34
 src/server/security-619.test.ts 24
-src/server/server.test.ts 53
+src/server/server.test.ts 49
 src/server/server.ts 39
 src/server/start.test.ts 16
 src/server/test-helpers.test.ts 12

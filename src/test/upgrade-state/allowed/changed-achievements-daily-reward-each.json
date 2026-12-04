@@ -1,0 +1,10 @@
+{
+  "path": "*.achievements.daily.reward[*]",
+  "kind": "changed",
+  "reason": "The amounts of the daily reward come from the median hourly production fixed once a day at 00:05 UTC without the weakest 10 % of the players (#479); 26.11.32 took the median of all players. The new amounts depend on the production of the seeded players; they were not recomputed by hand.",
+  "source": [
+    "commit 4f9d5f7a (#479, #588)",
+    "okf/features/admin.md:542-545 (the median of all players, decision of #220)",
+    "okf/features/admin.md:551-559"
+  ]
+}

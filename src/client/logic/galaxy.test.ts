@@ -10,7 +10,7 @@ import { MISSION } from '../../core/missions.ts';
 import type { Planet } from '../../core/types.ts';
 import { planet, U } from '../../test/fixtures.ts';
 import type { Ui, V } from '../views/common.ts';
-import { debrisTip } from './debris.ts';
+import { debrisMarkId, debrisTip } from './debris.ts';
 import { distance, fleetSpeed, flightMs } from '../../core/flight.ts';
 import { dur } from './format.ts';
 import {
@@ -45,6 +45,8 @@ interface Setup {
   debris?: DebrisField[];
   P?: Partial<Planet>;
   ui?: Partial<Ui>;
+  /** The Trümmerfeld whose popover is open (#717). */
+  gdebris?: string;
   probes?: number;
   now?: number;
   research?: Record<string, number>;
@@ -83,7 +85,12 @@ function view(o: Setup = {}): V {
     P: planet({ id: 'p1_2_5', g: 1, s: 2, p: 5, ...o.P }),
     R: { research: o.research ?? {}, rq: null },
     now: o.now ?? 0,
-    ui: { gal: 1, sys: 2, ...o.ui } as Ui,
+    ui: {
+      gal: 1,
+      sys: 2,
+      ...(o.gdebris === undefined ? {} : { gdebris: o.gdebris }),
+      ...o.ui,
+    } as Ui,
   };
 }
 
@@ -112,10 +119,13 @@ const harvest = (p: number): GalaxyAction => ({
   attrs: { 'data-act': 'gfleet', 'data-m': 'harvest', ...at(p) },
 });
 
-/** The symbol of a Trümmerfeld: its tooltip. */
-const debrisSymbol = (d: DebrisField): GalaxyMark => ({
+/** The symbol of a Trümmerfeld: its button with the id, the tooltip and whether its popover is open (#717). */
+const debrisSymbol = (d: DebrisField, open = false): GalaxyMark => ({
   kind: 'debris',
+  id: debrisMarkId(d.id),
+  fieldId: d.id,
   tip: debrisTip(d),
+  open,
 });
 
 /** The symbol of a moon: its button with the id, the name and whether its row is open. */
@@ -242,6 +252,18 @@ describe('the expedition position (#93)', () => {
       rowAt(view({ research: level1, P: { ships: { sat: 4, lc: 0 } } }), last)
         .actions,
     ).toEqual([]);
+  });
+
+  it('opens the popover of the Trümmerfeld that the state names, and only that one (#717)', () => {
+    const fields = [field(6, 500, 200), field(9, 40, 30)];
+    const opened = view({ debris: fields, gdebris: fields[1]!.id });
+    expect(rowAt(opened, 9).marks).toEqual([debrisSymbol(fields[1]!, true)]);
+    expect(rowAt(opened, 6).marks).toEqual([debrisSymbol(fields[0]!)]);
+    // Nothing named: closed everywhere; the id of the button is stable and the field's own.
+    expect(rowAt(view({ debris: fields }), 9).marks).toEqual([
+      debrisSymbol(fields[1]!),
+    ]);
+    expect(debrisMarkId('d1_2_9')).toBe('debris-d1_2_9');
   });
 
   it('shows the Trümmerfeld there with its Bergung, after the expedition', () => {
