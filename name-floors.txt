@@ -12,7 +12,6 @@ e2e/admin-groups.spec.ts 10
 e2e/admin-presets.spec.ts 6
 e2e/admin-settings-draft.spec.ts 3
 e2e/admin.spec.ts 7
-e2e/area-planets.ts 4
 e2e/battle.spec.ts 4
 e2e/battlecruiser-destroyer.spec.ts 15
 e2e/bomber.spec.ts 12
