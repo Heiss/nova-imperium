@@ -63,6 +63,7 @@
     "src/server/http/contracts/contracts.test.ts",
     "src/server/http/errors.test.ts",
     "src/server/http/guild-chat.test.ts",
+    "src/server/http/logout-727.routes.test.ts",
     "src/server/http/parts.test.ts",
     "src/server/http/static-cache.test.ts",
     "src/server/http/playtime.test.ts",
