@@ -104,6 +104,7 @@ export const NAMES: Readonly<
   bb: { classic: 'Bomber', name: 'Belagerungsbomber', ab: 'BB' },
   dstar: { classic: 'Todesstern', name: 'Weltenbrecher', ab: 'WB' },
   probe: { classic: 'Spionagesonde', name: 'Spähschädel', ab: 'SP' },
+  sonarship: { classic: null, name: 'Auspex-Sondenschiff', ab: 'AX' },
   sat: { classic: 'Solarsatellit', name: 'Sonnenreliquiar', ab: 'SR' },
   rl: { classic: 'Raketenwerfer', name: 'Raketenbatterie', ab: 'RB' },
   ll: { classic: 'Leichtes Lasergeschütz', name: 'Lichtlanze', ab: 'LI' },
@@ -130,6 +131,8 @@ export const NAMES: Readonly<
   // #237: the name of the issue (owner, 2026-11-17, D2); the abbreviation [V];
   // an own extension without a classic name.
   colonial: { classic: null, name: 'Kolonialverwaltung', ab: 'KV' },
+  // #747: the names are [V] of the builder.
+  sonar: { classic: null, name: 'Auspex-Sondierung', ab: 'AS' },
   // #54: the Abfangrakete keeps its classic name (naming table, [V]).
   abm: { classic: 'Abfangrakete', name: 'Abfangrakete', ab: 'AR' },
   ipm: { classic: 'Interplanetarrakete', name: 'Orbitalrakete', ab: 'OR' },
