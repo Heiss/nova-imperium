@@ -1057,6 +1057,45 @@ jobs:
         run: docker compose up --detach --no-build --wait
       - name: Data of the last release survive the upgrade
         run: docker/upgrade.sh after
+      # Every view on the upgraded volume (owner, 2026-12-03, #653 layer 3):
+      # the player of the last release signs in and opens each view of the
+      # menu; a console error, an exception of the page, an answer 5xx or an
+      # error toast fails (e2e-upgrade/views.check.ts).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      # The browser cache of the E2E jobs (#483): a hit needs only the system
+      # libraries, a miss the download too.
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | sed 's/^Version //')" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - run: pnpm exec playwright install-deps chromium
+        if: steps.browsers.outputs.cache-hit == 'true'
+      - run: pnpm exec playwright install --with-deps chromium
+        if: steps.browsers.outputs.cache-hit != 'true'
+      # The screenshots of every view are kept in the night run only.
+      - name: Every view opens on the upgraded volume
+        env:
+          UPGRADE_URL: http://localhost:8080
+          UPGRADE_MAIL: http://localhost:8025
+          UPGRADE_SCREENSHOTS: ${{ github.event_name == 'schedule' && 'upgrade-screenshots' || '' }}
+        run: pnpm test:upgrade-views
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-upgrade-views
+          path: playwright-report
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'schedule'
+        with:
+          name: upgrade-screenshots
+          path: upgrade-screenshots
+          if-no-files-found: ignore
+          retention-days: 14
       # Trivy gate (owner, 2026-11-12), holes with a fix only. What goes out
       # as a release from a hotfix branch (a pull request into or a push to
       # hotfix/**) blocks on every High and Critical hole; a release pull
