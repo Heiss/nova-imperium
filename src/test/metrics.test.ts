@@ -162,6 +162,27 @@ describe('the DORA metrics', () => {
     ]);
   });
 
+  it('counts a bug issue that names several releases for the first of them only', () => {
+    const releases = [
+      { version: '26.11.1', when: '2026-11-01T00:00:00Z' },
+      { version: '26.11.2', when: '2026-11-05T00:00:00Z' },
+    ];
+    expect(
+      failedReleases(
+        releases,
+        [
+          {
+            kind: 'bug',
+            label: '9',
+            when: '2026-11-06T00:00:00Z',
+            text: 'crash in 26.11.1 and 26.11.2',
+          },
+        ],
+        [],
+      ),
+    ).toEqual([{ version: '26.11.1', signs: ['bug #9'] }]);
+  });
+
   it('measures the time a red main stays red and whether it is red now', () => {
     const ciRun = (runId: number, hour: number, conclusion: string) => ({
       runId,

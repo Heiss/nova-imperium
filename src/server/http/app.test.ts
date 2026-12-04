@@ -61,6 +61,10 @@ describe('http', () => {
       expect(busy.json?.code).toBe('ACTION_DB_BUSY');
       const activity = await call('POST', '/api/activity', {});
       expect(activity.status).toBe(503);
+      expect(activity.json).toEqual({
+        error:
+          'Die Datenbank ist gerade beschäftigt. Bitte versuche es gleich noch einmal.',
+      });
       expect(activity.json?.code).toBeUndefined();
       expect(ctx.planets.get(planet.id)?.bq).toBeNull();
       writer.exec('COMMIT');

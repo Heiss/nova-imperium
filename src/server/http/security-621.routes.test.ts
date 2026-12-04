@@ -66,6 +66,10 @@ describe('#621 2: an oversized body is cut off', () => {
     expect(res.status).toBe(413);
     expect(res.json).toEqual({ error: 'Anfrage zu groß.' });
     expect(res.headers.get('connection')).toBe('close');
+    expect(res.headers.get('content-type')).toBe(
+      'application/json; charset=utf-8',
+    );
+    expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
   it('keeps 400 for a body that is broken but small', async () => {
