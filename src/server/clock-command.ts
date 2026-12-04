@@ -108,7 +108,7 @@ export function clockCommand(
   if ((verb === 'pause' || verb === 'resume') && args.length === 1)
     return setPaused(context, verb, output);
   if (verb === 'advance' && args.length === 2)
-    return moveForward(context, config, text!, output);
+    return moveForward(context, config, text ?? '', output);
   output.err('Usage: nova clock pause|resume|status|advance <duration>');
   return 2;
 }

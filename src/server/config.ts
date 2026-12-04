@@ -158,7 +158,8 @@ class Collector {
 
 function instance(collector: Collector): Instance {
   const raw = collector.text('NOVA_INSTANCE') || 'production';
-  if ((INSTANCES as readonly string[]).includes(raw)) return raw as Instance;
+  const found = INSTANCES.find((name) => name === raw);
+  if (found) return found;
   collector.errors.push(
     `NOVA_INSTANCE: ${INSTANCES.join(', ')}, got "${raw}".`,
   );

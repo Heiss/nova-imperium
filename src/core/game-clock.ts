@@ -30,12 +30,15 @@ export const advance = (state: ClockState, millis: number): ClockState =>
     ? { frozen: null, skew: state.skew + millis }
     : { frozen: state.frozen + millis, skew: 0 };
 
-const UNITS: ReadonlyMap<string, number> = new Map([
-  ['s', 1000],
-  ['m', 60_000],
-  ['h', 3_600_000],
-  ['d', 86_400_000],
-]);
+/** Milliseconds of a unit letter of `parseDuration`. */
+const unitMillis = (unit: string): number =>
+  unit === 's'
+    ? 1000
+    : unit === 'm'
+      ? 60_000
+      : unit === 'h'
+        ? 3_600_000
+        : 86_400_000;
 
 /** The longest step: one year. Beyond it a typo is more likely than a wish. */
 export const MAX_ADVANCE = 365 * 86_400_000;
@@ -48,8 +51,8 @@ export function parseDuration(text: string): number | null {
   const lower = text.trim().toLowerCase();
   if (!/^(\d{1,6}[smhd])+$/.test(lower)) return null;
   let total = 0;
-  for (const [, count, unit] of lower.matchAll(/(\d{1,6})([smhd])/g))
-    total += Number(count) * UNITS.get(unit!)!;
+  for (const match of lower.matchAll(/(\d{1,6})([smhd])/g))
+    total += Number(match[1]) * unitMillis(match[2] ?? 's');
   return total > 0 && total <= MAX_ADVANCE ? total : null;
 }
 
