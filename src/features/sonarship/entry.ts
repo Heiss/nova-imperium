@@ -17,7 +17,6 @@ export const unit: Unit = {
 export const combat: Combat = {
   atk: 0.01,
   sh: 0.01,
-  easy: false,
 };
 export const mobile: Mobile = {
   cargo: 0,
