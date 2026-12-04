@@ -16,11 +16,12 @@
 import { gh } from './already-tested.ts';
 import { runCli } from './cli.ts';
 
-/** The workflows that make the complete night: the unit and E2E suite and the image, the mutation run, the migration tests. */
+/** The workflows that make the complete night: the unit and E2E suite and the image, the mutation run, the migration tests, the shuffled unit run. */
 export const NIGHT_WORKFLOWS = [
   'ci.yml',
   'mutation.yml',
   'migrations-nightly.yml',
+  'unit-nightly.yml',
 ] as const;
 
 export type Api = (path: string) => unknown;

@@ -103,21 +103,23 @@ describe('the tests that read the source tree, under Stryker', () => {
     expect([...(stryker.test?.exclude ?? [])].sort()).toEqual(
       expect.arrayContaining([...table.excluded].sort()),
     );
-    // The normal configuration includes every listed test and excludes none.
-    const include = normal.test?.include ?? [];
-    expect(include.length).toBeGreaterThan(0);
-    for (const test of listed) {
+    // The normal configuration runs every listed test, in one of its two
+    // projects (#483): included there and not excluded there.
+    const projects = (normal.test?.projects ?? []) as {
+      test?: { include?: string[]; exclude?: string[] };
+    }[];
+    expect(projects.length).toBeGreaterThan(0);
+    const matches = (patterns: string[] | undefined, test: string): boolean =>
+      (patterns ?? []).some((pattern) => path.posix.matchesGlob(test, pattern));
+    for (const test of listed)
       expect(
-        include.some((pattern) => path.posix.matchesGlob(test, pattern)),
-        test,
-      ).toBe(true);
-      expect(
-        (normal.test?.exclude ?? []).some((pattern) =>
-          path.posix.matchesGlob(test, pattern),
+        projects.some(
+          (project) =>
+            matches(project.test?.include, test) &&
+            !matches(project.test?.exclude, test),
         ),
         test,
-      ).toBe(false);
-    }
+      ).toBe(true);
     const config = JSON.parse(readFileSync('stryker.config.json', 'utf8')) as {
       vitest: { configFile: string };
     };
