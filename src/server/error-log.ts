@@ -88,7 +88,7 @@ function insert(ctx: Ctx, row: Row): void {
       @requestId, @action, @page, @version, @browser, @message, @detail, @report)
   `,
     )
-    .run({ ...row, now: ctx.now() });
+    .run({ ...row, now: ctx.wall() });
 }
 
 export interface ServerError {
@@ -180,7 +180,7 @@ export function recordClientError(
 
 /** The same error of the same player on the same page and version, in one day, is one entry with a count. */
 function mergeOrInsert(ctx: Ctx, row: Row): void {
-  const now = ctx.now();
+  const now = ctx.wall();
   const merged = ctx.db
     .prepare(
       `

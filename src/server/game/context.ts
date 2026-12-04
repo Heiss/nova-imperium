@@ -18,7 +18,18 @@ export interface Ctx extends Repositories {
   tx: <T>(fn: () => T) => T;
   /** For the SQL that has no repository yet (#117). */
   db: Db;
+  /**
+   * The game clock (#654, #556): production, flights, queues, rounds and
+   * rewards read it. It is the wall clock until the operator pauses or moves
+   * it.
+   */
   now: () => number;
+  /**
+   * The wall clock (#654): sessions, login codes, rate limits, the audit and
+   * error log, mails and push always run in real time, whatever the game
+   * clock does. A test that passes only `now` gets the same clock for both.
+   */
+  wall: () => number;
   rng: Rng;
   id: () => string;
   /** Seals the secrets of the database (#620). */
@@ -29,13 +40,14 @@ const randomId = (): string => randomBytes(9).toString('base64url');
 
 export function createCtx(
   store: Store,
-  over: Partial<Pick<Ctx, 'now' | 'rng' | 'id' | 'vault'>> = {},
+  over: Partial<Pick<Ctx, 'now' | 'wall' | 'rng' | 'id' | 'vault'>> = {},
 ): Ctx {
   const ctx: Ctx = {
     ...store.repos,
     db: store.db,
     tx: (fn) => store.tx(fn),
     now: Date.now,
+    wall: over.wall ?? over.now ?? Date.now,
     rng: Math.random,
     id: randomId,
     vault: noVault,

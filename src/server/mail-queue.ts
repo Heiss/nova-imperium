@@ -16,7 +16,7 @@ export const GIVE_UP_MS = 7 * DAY;
 
 /** Puts a mail into the queue, to be tried at the next sweep. */
 export function queueMail(context: Ctx, mail: Mail, purpose: string): void {
-  context.mailQueue.append(mail, purpose, context.now());
+  context.mailQueue.append(mail, purpose, context.wall());
 }
 
 /** What one sweep of the queue did. */
@@ -36,7 +36,7 @@ export async function sendQueued(
   context: Ctx,
   mailer: Mailer | null,
 ): Promise<QueueResult> {
-  const current = context.now();
+  const current = context.wall();
   const rows = context.mailQueue.claim(current, current + RETRY_MS);
   const result: QueueResult = { sent: 0, waiting: 0, given: 0 };
   for (const queued of rows) {

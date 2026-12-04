@@ -150,7 +150,7 @@ export function announceUpdate(ctx: Ctx, news: News): number {
     );
     if (!text) return 0;
     const players = ctx.players.all();
-    const time = ctx.now();
+    const time = ctx.wall();
     for (const player of players)
       addReport(
         ctx,
