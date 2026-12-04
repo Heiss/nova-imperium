@@ -31,10 +31,11 @@ async function isStale(): Promise<boolean> {
  * Loads a lazy script. The module, or null when it did not load: then the
  * page was told of its old build (and nothing is reported), or the failure
  * went to the error log, except while the server is in maintenance (its
- * banner says why).
+ * banner says why), and `failed` runs, for a view that says so.
  */
 export async function loadLazy<Module>(
   load: () => Promise<Module>,
+  failed?: () => void,
 ): Promise<Module | null> {
   try {
     return await load();
@@ -42,6 +43,8 @@ export async function loadLazy<Module>(
     if (await isStale()) return null;
     if (maintenanceText() === null)
       reportError({ kind: 'rejection', ...describeError(failure) });
+    // Another cause: the view may say so (a stale build is told by the page itself).
+    failed?.();
     return null;
   }
 }
