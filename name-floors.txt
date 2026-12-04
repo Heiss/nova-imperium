@@ -1271,7 +1271,7 @@ src/server/push-store.ts 12
 src/server/seal-stored.ts 14
 src/server/sealed-secrets.test.ts 34
 src/server/security-619.test.ts 24
-src/server/server.test.ts 54
+src/server/server.test.ts 50
 src/server/server.ts 39
 src/server/start.test.ts 16
 src/server/test-helpers.test.ts 12

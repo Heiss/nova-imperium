@@ -114,6 +114,11 @@ describe('the build check (#560)', () => {
       const logs: string[] = [];
       const { call } = await start({ build: served, logs });
       await call('GET', '/healthz');
+      // /healthz is no call of the game: another build is no reason to refuse it.
+      const health = await call('GET', '/healthz', undefined, {
+        [BUILD_HEADER]: previous,
+      });
+      expect(health.status).toBe(200);
       await call('GET', '/api/account/policy');
       await call('GET', '/api/account/policy', undefined, {
         [BUILD_HEADER]: served,
