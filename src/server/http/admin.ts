@@ -108,7 +108,7 @@ function diagnosticRoutes(ctx: Ctx, read: Read): Record<string, Handler> {
   return {
     'POST /api/admin/invitations': read('invitations', () => ({
       invitations: ctx.invitations
-        .open(ctx.now())
+        .open(ctx.wall())
         .map(({ id, email, created, expires }) => ({
           id,
           email,
@@ -125,7 +125,7 @@ function diagnosticRoutes(ctx: Ctx, read: Read): Record<string, Handler> {
       entry.detail = { reference };
       return {
         orders: orders(ctx, entry.target ?? '', reference),
-        now: ctx.now(),
+        now: ctx.wall(),
       };
     }),
     'POST /api/admin/events': read('events', (entry, { body }) => {
@@ -169,7 +169,7 @@ function errorLogRoutes(
       return result;
     }),
     'POST /api/admin/errors/download': admin((call, u) => {
-      const range = exportRange(call.body, ctx.now());
+      const range = exportRange(call.body, ctx.wall());
       const entry: AuditEntry = {
         category: 'admin.read',
         action: 'errorDownload',
@@ -231,7 +231,7 @@ function revocation(ctx: Ctx, admin: Admin): Handler {
       detail: { invitation: id },
     } as const;
     return audited(ctx, entry, () => {
-      if (!id || !ctx.invitations.revoke({ id }, ctx.now()))
+      if (!id || !ctx.invitations.revoke({ id }, ctx.wall()))
         fail('Einladung nicht gefunden oder bereits widerrufen.');
       return sealed(seal, {
         json: {

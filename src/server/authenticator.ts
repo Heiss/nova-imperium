@@ -51,7 +51,7 @@ export const hasAuthenticator = (ctx: Ctx, uid: string): boolean =>
 export function takeAppCode(ctx: Ctx, uid: string, code: unknown): boolean {
   const row = rowOf(ctx, uid);
   if (row?.confirmed !== 1) return false;
-  const step = verifyTotp(row.secret, code, ctx.now(), row.last_step);
+  const step = verifyTotp(row.secret, code, ctx.wall(), row.last_step);
   if (step === null) return false;
   ctx.db
     .prepare('UPDATE totp SET last_step = ? WHERE user_id = ?')
@@ -72,7 +72,7 @@ export function beginSetup(
        ON CONFLICT (user_id) DO UPDATE SET secret = excluded.secret,
          created = excluded.created, last_step = NULL, attempts = 0`,
     )
-    .run(user.id, ctx.vault.seal(secret, placeOf(user.id)), ctx.now());
+    .run(user.id, ctx.vault.seal(secret, placeOf(user.id)), ctx.wall());
   return { uri: otpauthUri(secret, user.name), secret };
 }
 
@@ -83,9 +83,9 @@ export function beginSetup(
  */
 export function confirmSetup(ctx: Ctx, user: User, code: unknown): void {
   const row = rowOf(ctx, user.id);
-  if (!row || row.confirmed === 1 || row.created + SETUP_LIFE <= ctx.now())
+  if (!row || row.confirmed === 1 || row.created + SETUP_LIFE <= ctx.wall())
     return fail(WRONG_APP_CODE);
-  const step = verifyTotp(row.secret, code, ctx.now(), null);
+  const step = verifyTotp(row.secret, code, ctx.wall(), null);
   if (step === null) {
     if (row.attempts + 1 >= ATTEMPTS)
       ctx.db.prepare('DELETE FROM totp WHERE user_id = ?').run(user.id);

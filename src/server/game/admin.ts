@@ -121,7 +121,7 @@ export function announce(ctx: Ctx, input: unknown): number {
   const message = str(input, 500);
   if (!message) return fail('Bitte eine Nachricht eingeben.');
   const players = ctx.players.all();
-  const time = ctx.now();
+  const time = ctx.wall();
   for (const player of players) {
     addReport(
       ctx,

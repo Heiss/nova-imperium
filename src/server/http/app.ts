@@ -855,12 +855,12 @@ export function createApp(d: AppDeps): {
   const limiter = new RateLimiter(
     d.cfg.rateLimitAttempts,
     d.cfg.rateLimitMinutes * 60000,
-    d.ctx.now,
+    d.ctx.wall,
   );
   const guard = limitGuard(limiter, d.cfg);
   const actions = actionLimit(d.ctx);
   // The keys are stored, so a restart keeps them (#551).
-  const keys = actionKeys(d.ctx.now, d.ctx.actionKeys, d.log);
+  const keys = actionKeys(d.ctx.wall, d.ctx.actionKeys, d.log);
   const errors = errorRoutes(d, (call) => sessionUserOf(d.ctx, call));
   const watch = requestWatch({
     context: d.ctx,

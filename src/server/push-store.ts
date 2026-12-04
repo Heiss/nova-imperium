@@ -53,7 +53,7 @@ export function cancelScheduledPush(
     AND endpoint IN (SELECT endpoint FROM push_subscriptions WHERE user_id = ?)
   `,
     )
-    .run(kind, ctx.now(), keyPattern, keyPattern, uid);
+    .run(kind, ctx.wall(), keyPattern, keyPattern, uid);
 }
 
 export function scheduleShipyard(ctx: Ctx, p: Planet): void {

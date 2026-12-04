@@ -81,7 +81,7 @@ export function createInvitation(
   if (!EMAIL.test(email)) fail('Bitte eine gültige E-Mail-Adresse eingeben.');
   if (ctx.players.byEmail(email))
     fail('Mit dieser Adresse spielt schon jemand.');
-  const t = ctx.now();
+  const t = ctx.wall();
   ctx.invitations.revoke({ email }, t);
   const token = newToken();
   const invitation: Invitation = {
@@ -105,7 +105,7 @@ export function openInvitation(ctx: Ctx, token: unknown): Invitation {
     inv &&
     inv.usedAt === null &&
     inv.revokedAt === null &&
-    inv.expires > ctx.now();
+    inv.expires > ctx.wall();
   if (!ok) fail('Diese Einladung ist ungültig, abgelaufen oder schon benutzt.');
   return inv!;
 }
@@ -164,8 +164,8 @@ export function register(
     probes: 1,
     explain: DEFAULT_EXPLAIN,
     levelTable: DEFAULT_LEVEL_MODE,
-    readAt: ctx.now(),
-    created: ctx.now(),
+    readAt: ctx.wall(),
+    created: ctx.wall(),
     research: {},
     rq: null,
     mainPlanet: null,
@@ -174,7 +174,7 @@ export function register(
     vacation: null,
   };
   ctx.players.save(u);
-  ctx.invitations.use(inv.id, ctx.now());
+  ctx.invitations.use(inv.id, ctx.wall());
   const galaxies = ctx.admin.universe().galaxies;
   placePlanet(ctx, u.id, planet, int(d.gal, 1, galaxies));
   return u;
@@ -221,14 +221,14 @@ export function startSession(
   ctx.players.addSession(
     hashToken(token),
     uid,
-    ctx.now() + (remember ? cfg.sessionDays * DAY : SHORT_SESSION),
+    ctx.wall() + (remember ? cfg.sessionDays * DAY : SHORT_SESSION),
   );
   return token;
 }
 
 export function sessionUser(ctx: Ctx, token: string | undefined): User | null {
   if (!token) return null;
-  const uid = ctx.players.sessionUser(hashToken(token), ctx.now());
+  const uid = ctx.players.sessionUser(hashToken(token), ctx.wall());
   if (!uid || suspension(ctx, uid)) return null;
   // The first authenticated request of a day counts it for the streak (D3 of #480).
   recordVisitDay(ctx, uid);
