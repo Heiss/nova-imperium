@@ -32,6 +32,7 @@ const budgets = (over: Partial<Budgets> = {}): Budgets => ({
     ms: 40,
     heavyMs: 80,
   },
+  image: { fullBytes: 5000, updateBytes: 500 },
   sql: { texts: 70 },
   bundle: { 'app.js': 1000, 'assets/A.js': 100 },
   ciTime: { prMinutes: 6 },
@@ -197,6 +198,28 @@ describe('the ratchet of the budgets (#555)', () => {
     expect(real.bundle['app.js']).toBeGreaterThan(0);
     expect(real.sql.texts).toBeGreaterThan(0);
     expect(real.ciTime.prMinutes).toBe(6);
+  });
+
+  it('lets the budgets of the image only fall (#484)', () => {
+    expect(
+      raises(
+        budgets({ image: { fullBytes: 5001, updateBytes: 501 } }),
+        budgets(),
+      ),
+    ).toEqual([
+      'image.fullBytes rises from 5000 to 5001.',
+      'image.updateBytes rises from 500 to 501.',
+    ]);
+    expect(
+      raises(
+        budgets({ image: { fullBytes: 4000, updateBytes: 400 } }),
+        budgets(),
+      ),
+    ).toEqual([]);
+    // A base without the budget (before #484) is no base to compare with.
+    const before = budgets() as Partial<Budgets>;
+    delete before.image;
+    expect(raises(budgets(), before as Budgets)).toEqual([]);
   });
 
   it('lets the number of distinct SQL texts only fall (#699)', () => {

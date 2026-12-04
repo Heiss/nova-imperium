@@ -2,9 +2,14 @@
 
 # The image that runs is built from scratch (#594, #484, owner, 2026-12-01):
 # no shell, no package manager, no other program than node. Everything is
-# built in the stages below; three layers reach the image: 1) Node with the
-# libraries it needs and the loader, 2) the production node_modules, 3) the
-# application. A release that changes only code pulls layer 3.
+# built in the stages below; four layers reach the image, from the one that
+# changes least: 1) the Node binary alone (144 MB, changes with a Node
+# release), 2) the libraries it needs and the loader (change with Debian's
+# updates), 3) the production node_modules (change with a dependency), 4) the
+# application. A release that changes only code pulls layer 4: the build is
+# reproducible (SOURCE_DATE_EPOCH, `rewrite-timestamp`, #484, owner,
+# 2026-12-03), so a layer whose files did not change has the same digest as
+# in the last release and is not pulled again.
 
 # Base: Node 26 (see .node-version); pnpm in the version of package.json.
 FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS base
@@ -28,7 +33,11 @@ RUN --mount=type=secret,id=ca,required=false \
 # and its loader, without the other seven prebuilds and the SQLite sources
 # (#484 D3). The tests that a package ships with its sources (zod keeps its own
 # under src/) are no part of the image either: `*.test.*` and `*.spec.*` of the
-# dependencies are deleted, with the folders they leave empty [V].
+# dependencies are deleted, with the folders they leave empty [V]. pnpm's own
+# notes of the install (`.modules.yaml`, `.pnpm-workspace-state-v1.json`)
+# carry the time of the install and nothing at run time reads them: they go,
+# so the layer is the same bytes in every build of the same lock file (#484,
+# reproducible build; found by building twice and comparing the layers).
 FROM base AS prod-deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=secret,id=ca,required=false \
@@ -39,7 +48,8 @@ RUN --mount=type=secret,id=ca,required=false \
  && rm -rf "$sqlite/deps" "$sqlite/src" "$sqlite/binding.gyp" \
  && test -f "$sqlite/prebuilds/linux-x64.node" \
  && find node_modules/.pnpm -type f \( -name '*.test.*' -o -name '*.spec.*' \) -delete \
- && find node_modules/.pnpm -type d -empty -delete
+ && find node_modules/.pnpm -type d -empty -delete \
+ && rm -f node_modules/.modules.yaml node_modules/.pnpm-workspace-state-v1.json
 
 # The client bundle. pnpm build first writes the feature indexes
 # src/features/index.gen.ts and index.server.gen.ts (not checked in,
@@ -67,8 +77,9 @@ RUN set -e; \
     chmod 0755 /out/usr/local/bin/nova; \
     chown 1000:1000 /out/data
 
-# The files of layer 1: Node, and the libraries and the loader that Node and
-# better-sqlite3 name (`ldd` decides, nothing is written out by hand). Debian's
+# The files of layers 1 and 2: Node, and apart from it the libraries and the
+# loader that Node and better-sqlite3 name (`ldd` decides, nothing is written
+# out by hand). Debian's
 # security updates on top of the base image (owner, 2026-11-12): a fix in
 # Debian reaches the image before the official Node image is rebuilt. Every
 # release build sets OS_UPDATES (release.yml), so the layer cache never keeps
@@ -89,15 +100,15 @@ RUN --mount=type=bind,source=docker/os-owners.sh,target=/os-owners.sh \
     for file in /usr/local/bin/node "$addon"; do \
       if ldd "$file" | grep -q 'not found'; then ldd "$file" >&2; echo "A library of $file is missing." >&2; exit 1; fi; \
     done; \
-    mkdir -p /out/usr/local/bin; \
-    cp /usr/local/bin/node /out/usr/local/bin/node; \
+    mkdir -p /out/node/usr/local/bin /out/libs; \
+    cp /usr/local/bin/node /out/node/usr/local/bin/node; \
     for file in /usr/local/bin/node "$addon"; do ldd "$file"; done \
       | awk '$3 ~ /^\// {print $3} $1 ~ /ld-linux/ {print $1}' | sort -u > /tmp/libs.txt; \
-    while read -r lib; do cp --parents -L "$lib" /out; done < /tmp/libs.txt; \
-    test -f /out/lib64/ld-linux-x86-64.so.2; \
+    while read -r lib; do cp --parents -L "$lib" /out/libs; done < /tmp/libs.txt; \
+    test -f /out/libs/lib64/ld-linux-x86-64.so.2; \
     sh /os-owners.sh /tmp/libs.txt /sbom
 
-# The packages of layer 1 for Trivy (#594 part 4b2): the image is `scratch`,
+# The packages of layers 1 and 2 for Trivy (#594 part 4b2): the image is `scratch`,
 # so it has no package database and Trivy would see none of the libraries
 # above. This stage is no part of the image; it holds the dpkg entries of
 # exactly the packages that own the copied libraries, /etc/os-release and
@@ -108,11 +119,13 @@ FROM scratch AS sbom
 COPY --from=node-files /sbom/ /
 
 FROM scratch AS app
-# Layer 1: Node, its libraries and the loader.
-COPY --from=node-files /out/ /
-# Layer 2: the production dependencies.
+# Layer 1: the Node binary alone: only a new Node changes it.
+COPY --from=node-files /out/node/ /
+# Layer 2: the libraries of Node and of the addon, and the loader.
+COPY --from=node-files /out/libs/ /
+# Layer 3: the production dependencies.
 COPY --from=prod-deps /app/node_modules /app/node_modules
-# Layer 3: the application, `nova` and the data folder.
+# Layer 4: the application, `nova` and the data folder.
 COPY --from=app-files /out/ /
 WORKDIR /app
 ENV NODE_ENV=production \

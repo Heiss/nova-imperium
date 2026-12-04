@@ -40,6 +40,15 @@ description: 'The ratchets of the cost of a state build and of the size of the c
     count is above its budget, and when a median is above 5 times its
     budget. The counts are the same on any machine; the time only
     gates with that wide margin. It prints the counts for `budgets.json`.
+  * `image` (#484; owner, 2026-12-03): `fullBytes` is the compressed size of the
+    four layers of the runtime image, `updateBytes` the compressed bytes that a
+    release changes against the last one when only the application and
+    Debian's libraries change. `scripts/image-layers.ts` checks them with 10 %
+    above the value (and an update of at most 15 MB); see
+    [Docker](/architecture/docker.md). Values of 2026-12-03, measured on a
+    build in the sandbox: 58,944,095 bytes in 5 layers (16 layers and
+    104,148,826 bytes before), an update of the code 1,071,915 bytes,
+    with the libraries 3,629,256.
   * `sql.texts` is the number of distinct SQL texts that the repositories
     prepare in a fixed session (a login, looks, orders, a demolition, a claim,
     a tick and the state of 3 players): `src/server/db/repos/sql-texts.test.ts`

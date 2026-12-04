@@ -8,6 +8,8 @@
 //            src/server/game/state-budget.test.ts: the statements it prepares
 //            and runs and the planets and research it settles, without and
 //            with a shown system, and the milliseconds (checked by that test)
+//   image    the compressed bytes of the layers of the runtime image and of an
+//            update (scripts/image-layers.ts, checked in the Docker job)
 //   sql      the distinct SQL texts of a played session, counted by
 //            src/server/db/repos/sql-texts.test.ts
 //   bundle   the gzip size of every script and style of the build, by its
@@ -53,6 +55,17 @@ export interface Budgets {
     ms: number;
     /** The same in the heavier universe. */
     heavyMs: number;
+  };
+  /**
+   * The runtime image (#484, owner, 2026-12-03; the ratchet of #587), in
+   * compressed bytes of layers, measured on the four layers of the Dockerfile.
+   * The check (scripts/image-layers.ts) allows 10 % above the value.
+   */
+  image: {
+    /** All layers of the image. */
+    fullBytes: number;
+    /** The layers a release that changes the application and Debian's libraries pulls against the last one. */
+    updateBytes: number;
   };
   /**
    * The distinct SQL texts the repositories prepare in the session of
@@ -160,6 +173,8 @@ export function raises(now: Budgets, base: Budgets): string[] {
         now.state[kind][key],
         base.state[kind]?.[key],
       );
+  rise('image.fullBytes', now.image.fullBytes, base.image?.fullBytes);
+  rise('image.updateBytes', now.image.updateBytes, base.image?.updateBytes);
   rise('sql.texts', now.sql.texts, base.sql?.texts);
   rise('state.ms', now.state.ms, base.state.ms);
   rise('state.heavyMs', now.state.heavyMs, base.state.heavyMs);
