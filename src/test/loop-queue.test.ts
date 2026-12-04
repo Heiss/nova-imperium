@@ -437,6 +437,24 @@ describe('the pull request queue', () => {
     ]);
   });
 
+  it('proposes the blocks-ci package with four own pull requests open: stage 1 may exceed the limit (#710)', () => {
+    const four = snapshot({
+      issues: [issue(90, ['blocks-ci']), ready(91, '10', ['domain:ui'])],
+      pulls: [1, 2, 3, 4].map((number) => pull(number, { draft: true })),
+    });
+    const queue = buildQueue(four);
+    expect(queue.pulls.room).toBe(false);
+    expect(queue.packages.map((item) => item.name)).toEqual([
+      'issue-90',
+      'pr-1',
+      'pr-2',
+    ]);
+    expect(queue.packages[0]).toMatchObject({
+      stage: 1,
+      reason: 'blocks-ci',
+    });
+  });
+
   it('has room under the limit of four own pull requests', () => {
     expect(OWN_PULL_LIMIT).toBe(4);
     const three = snapshot({ pulls: [pull(1), pull(2), pull(3)] });
