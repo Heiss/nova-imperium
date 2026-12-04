@@ -85,21 +85,12 @@ function journalActions(
   uid: string,
   from: number,
 ): Map<number, number> {
-  const rows = ctx.db
-    .prepare(
-      `SELECT e.recorded - e.recorded % ? AS day,
-         json_extract(e.payload, '$.cause') AS cause, COUNT(*) AS actions
-       FROM round_events e
-       JOIN round_participants p ON p.round = e.round AND p.seat = e.seat
-       WHERE p.player = ? AND e.kind = ? AND e.recorded >= ?
-         AND json_extract(e.payload, '$.ok') = 1
-       GROUP BY day, cause`,
-    )
-    .all(DAY_MS, uid, EVENT_KIND.action, from) as {
-    day: number;
-    cause: string;
-    actions: number;
-  }[];
+  const rows = ctx.playtime.journalActions(
+    uid,
+    from,
+    DAY_MS,
+    EVENT_KIND.action,
+  );
   const days = new Map<number, number>();
   for (const r of rows)
     if (!ADMIN_ACTIONS.has(r.cause) && countsAsPlayAction(r.cause))
@@ -119,18 +110,7 @@ function auditActions(
   uid: string,
   from: number,
 ): Map<number, number> {
-  const rows = ctx.db
-    .prepare(
-      `SELECT time - time % ? AS day, action, COUNT(*) AS actions
-       FROM audit_events
-       WHERE actor = ? AND category = 'game' AND outcome = 'ok' AND time >= ?
-       GROUP BY day, action`,
-    )
-    .all(DAY_MS, uid, from) as {
-    day: number;
-    action: string;
-    actions: number;
-  }[];
+  const rows = ctx.playtime.auditActions(uid, from, DAY_MS);
   const days = new Map<number, number>();
   for (const r of rows)
     if (countsAsPlayAction(r.action))
@@ -140,11 +120,7 @@ function auditActions(
 
 /** The first moment the journal recorded an action, null before the first one. */
 const journalStart = (ctx: Ctx): number | null =>
-  (
-    ctx.db
-      .prepare('SELECT MIN(recorded) AS t FROM round_events WHERE kind = ?')
-      .get(EVENT_KIND.action) as { t: number | null }
-  ).t;
+  ctx.playtime.firstJournalAction(EVENT_KIND.action);
 
 /**
  * The last seven UTC days of a player, today first: the active time out of

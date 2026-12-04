@@ -8,6 +8,7 @@
 import type { AccountDeletion } from './db/account-deletion.ts';
 import { passwordMatches } from './auth.ts';
 import type { User } from './db/repos/players.ts';
+import type { TotpRow } from './db/repos/totp.ts';
 import type { RoundReset } from './db/round-reset.ts';
 import { fail, type Ctx } from './game/context.ts';
 import { newSecret, otpauthUri, verifyTotp } from './totp.ts';
@@ -21,22 +22,14 @@ export const WRONG_APP_CODE = 'Der Code der Authenticator-App ist ungültig.';
 /** A request the page does not send: a setup while one is set up. */
 const REFUSED = 'Anfrage abgelehnt.';
 
-interface Row {
-  secret: string;
-  confirmed: number;
-  created: number;
-  last_step: number | null;
-  attempts: number;
-}
+type Row = TotpRow;
 
 /** Where the secret of an account is sealed (#620). */
 const placeOf = (uid: string): string => `totp:${uid}`;
 
 /** The row of the account, its secret opened (#620). */
 function rowOf(ctx: Ctx, uid: string): Row | undefined {
-  const row = ctx.db
-    .prepare('SELECT * FROM totp WHERE user_id = ?')
-    .get(uid) as Row | undefined;
+  const row = ctx.totp.get(uid);
   return row && { ...row, secret: ctx.vault.open(row.secret, placeOf(uid)) };
 }
 
@@ -53,9 +46,7 @@ export function takeAppCode(ctx: Ctx, uid: string, code: unknown): boolean {
   if (row?.confirmed !== 1) return false;
   const step = verifyTotp(row.secret, code, ctx.wall(), row.last_step);
   if (step === null) return false;
-  ctx.db
-    .prepare('UPDATE totp SET last_step = ? WHERE user_id = ?')
-    .run(step, uid);
+  ctx.totp.takeStep(uid, step);
   return true;
 }
 
@@ -66,13 +57,7 @@ export function beginSetup(
 ): { uri: string; secret: string } {
   if (hasAuthenticator(ctx, user.id)) return fail(REFUSED);
   const secret = newSecret();
-  ctx.db
-    .prepare(
-      `INSERT INTO totp (user_id, secret, confirmed, created) VALUES (?, ?, 0, ?)
-       ON CONFLICT (user_id) DO UPDATE SET secret = excluded.secret,
-         created = excluded.created, last_step = NULL, attempts = 0`,
-    )
-    .run(user.id, ctx.vault.seal(secret, placeOf(user.id)), ctx.wall());
+  ctx.totp.begin(user.id, ctx.vault.seal(secret, placeOf(user.id)), ctx.wall());
   return { uri: otpauthUri(secret, user.name), secret };
 }
 
@@ -87,21 +72,13 @@ export function confirmSetup(ctx: Ctx, user: User, code: unknown): void {
     return fail(WRONG_APP_CODE);
   const step = verifyTotp(row.secret, code, ctx.wall(), null);
   if (step === null) {
-    if (row.attempts + 1 >= ATTEMPTS)
-      ctx.db.prepare('DELETE FROM totp WHERE user_id = ?').run(user.id);
-    else
-      ctx.db
-        .prepare('UPDATE totp SET attempts = attempts + 1 WHERE user_id = ?')
-        .run(user.id);
+    if (row.attempts + 1 >= ATTEMPTS) ctx.totp.remove(user.id);
+    else ctx.totp.countAttempt(user.id);
     return fail(WRONG_APP_CODE);
   }
   // A sign-in by mail code under way in another browser ends with it (102a).
   ctx.tx(() => {
-    ctx.db
-      .prepare(
-        'UPDATE totp SET confirmed = 1, last_step = ?, attempts = 0 WHERE user_id = ?',
-      )
-      .run(step, user.id);
+    ctx.totp.confirm(user.id, step);
     ctx.db
       .prepare(
         "DELETE FROM account_tokens WHERE user_id = ? AND purpose = 'login'",
@@ -120,12 +97,12 @@ export function removeAuthenticator(
   if (!passwordMatches(user, String(password ?? '')))
     return fail('Das bisherige Passwort ist falsch.');
   if (!takeAppCode(ctx, user.id, code)) return fail(WRONG_APP_CODE);
-  ctx.db.prepare('DELETE FROM totp WHERE user_id = ?').run(user.id);
+  ctx.totp.remove(user.id);
 }
 
 /** The admin resets a lost app (103c); the account signs in by mail again. */
 export function resetAuthenticator(ctx: Ctx, uid: string): void {
-  ctx.db.prepare('DELETE FROM totp WHERE user_id = ?').run(uid);
+  ctx.totp.remove(uid);
 }
 
 /** The app of an account stays across rounds, as the account does. */

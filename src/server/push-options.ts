@@ -10,10 +10,7 @@ import type { RoundReset } from './db/round-reset.ts';
 
 /** The kinds the player switched off, in the order of the options. */
 export function pushOff(ctx: Ctx, uid: string): PushTopic[] {
-  const rows = ctx.db
-    .prepare('SELECT topic FROM push_off WHERE user_id = ?')
-    .all(uid) as { topic: string }[];
-  const off = new Set(rows.map((r) => r.topic));
+  const off = new Set(ctx.pushOff.topics(uid));
   return PUSH_TOPICS.filter((t) => off.has(t));
 }
 
@@ -24,11 +21,7 @@ const topics = (x: unknown): PushTopic[] =>
 /** Stores which kinds are off; every other kind is on. */
 export const pushOptions: Handler<'pushOptions'> = (ctx, u, d) => {
   const off = new Set(topics(d.off));
-  ctx.db.prepare('DELETE FROM push_off WHERE user_id = ?').run(u.id);
-  const add = ctx.db.prepare(
-    'INSERT INTO push_off (user_id, topic) VALUES (?, ?)',
-  );
-  for (const topic of off) add.run(u.id, topic);
+  ctx.pushOff.replace(u.id, off);
   return 'Gespeichert.';
 };
 

@@ -62,6 +62,24 @@ export interface Playtime {
   lastActiveEnd(user: string): number | null;
   /** The end of the last interaction of every player. */
   lastActiveEnds(): Record<string, number>;
+  /**
+   * The successful actions of a player in the round journal (events of `kind`)
+   * since `from`, per UTC day (of `dayMs`) and cause (#335).
+   */
+  journalActions(
+    user: string,
+    from: number,
+    dayMs: number,
+    kind: string,
+  ): { day: number; cause: string; actions: number }[];
+  /** The successful game actions of a player in the audit log since `from`, per day and action. */
+  auditActions(
+    user: string,
+    from: number,
+    dayMs: number,
+  ): { day: number; action: string; actions: number }[];
+  /** The first moment the journal recorded an event of `kind`, null before the first one. */
+  firstJournalAction(kind: string): number | null;
 }
 
 type Row = {
@@ -195,6 +213,56 @@ class SqlitePlaytime implements Playtime {
       )
       .get(user) as { last: number | null };
     return row.last;
+  }
+
+  journalActions(
+    user: string,
+    from: number,
+    dayMs: number,
+    kind: string,
+  ): { day: number; cause: string; actions: number }[] {
+    return this.db
+      .prepare(
+        `SELECT e.recorded - e.recorded % ? AS day,
+           json_extract(e.payload, '$.cause') AS cause, COUNT(*) AS actions
+         FROM round_events e
+         JOIN round_participants p ON p.round = e.round AND p.seat = e.seat
+         WHERE p.player = ? AND e.kind = ? AND e.recorded >= ?
+           AND json_extract(e.payload, '$.ok') = 1
+         GROUP BY day, cause`,
+      )
+      .all(dayMs, user, kind, from) as {
+      day: number;
+      cause: string;
+      actions: number;
+    }[];
+  }
+
+  auditActions(
+    user: string,
+    from: number,
+    dayMs: number,
+  ): { day: number; action: string; actions: number }[] {
+    return this.db
+      .prepare(
+        `SELECT time - time % ? AS day, action, COUNT(*) AS actions
+         FROM audit_events
+         WHERE actor = ? AND category = 'game' AND outcome = 'ok' AND time >= ?
+         GROUP BY day, action`,
+      )
+      .all(dayMs, user, from) as {
+      day: number;
+      action: string;
+      actions: number;
+    }[];
+  }
+
+  firstJournalAction(kind: string): number | null {
+    return (
+      this.db
+        .prepare('SELECT MIN(recorded) AS t FROM round_events WHERE kind = ?')
+        .get(kind) as { t: number | null }
+    ).t;
   }
 
   lastActiveEnds(): Record<string, number> {
