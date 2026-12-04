@@ -55,7 +55,11 @@ value below marked [U] waits for the owner's answer (O35); nothing is invented.
 * **[E]** One per position (g). It shows what happens in the whole scan area (all flights in range), not one chosen planet.
 * **[U]** The cost over the duration is still to be settled (below).
 
-## Proposals [V] to confirm (O35)
+## Confirmed by the owner [E] (2026-12-04)
+
+The proposals below, with 50 probe slots and the run time T = 25 + 25 · L hours, are confirmed by the owner: „fair, teuer, aber ein großer Vorteil bei Flottenüberwachung“. Research name, requirements, prices and speed are accepted with them [V→E].
+
+## Proposals (now confirmed)
 
 1. **Research „Auspex-Sondierung“** (key `sonar`): Forschungslabor 5, Auspex-Lehre 6, Auspex-Kartographie 2, Impulsantrieb 5; cost 4,000 / 8,000 / 4,000, factor 2 per level. Level = range level (N = level² − 1) and slows the probe use.
 2. **Ship „Auspex-Sondenschiff“**: 10,000 Adamant, 20,000 Psikristall, 10,000 Promethium; needs Schiffswerft 8 and the research level 1; drive Impulsantrieb, speed 250 (a Spähschädel-like cargo of 0; very slow, about a tenth of a Kolonieschiff [to be measured]); fuel as the classic flight; hold: Promethium tank 100,000 and 50 Spähschädel slots, loaded at the start, no refill.
