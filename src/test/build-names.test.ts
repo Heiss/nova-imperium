@@ -4,6 +4,7 @@
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -170,9 +171,50 @@ describe('the built folder', () => {
     );
   });
 
-  it('does nothing to a folder without a page or a style', () => {
+  it('does nothing to a folder without a page or a style, or to one that is not there', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'nova-built-'));
     made.push(folder);
     expect(() => nameBuilt(folder, BUILD_ID, 'app.js')).not.toThrow();
+    expect(() =>
+      nameBuilt(path.join(folder, 'gone'), BUILD_ID, 'app.js'),
+    ).not.toThrow();
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  // The files are read and the failure "not there" taken, not asked for first
+  // (CodeQL js/file-system-race, #482 D1).
+  it('names the style and the fonts of a folder without a page, and makes no page', () => {
+    const folder = built();
+    rmSync(path.join(folder, 'index.html'));
+    expect(() =>
+      nameBuilt(folder, BUILD_ID, 'app.0123456789abcdef.js'),
+    ).not.toThrow();
+    const id = '0123456789abcdef';
+    expect(existsSync(path.join(folder, 'index.html'))).toBe(false);
+    expect(existsSync(path.join(folder, `style.${id}.css`))).toBe(true);
+    expect(existsSync(path.join(folder, 'fonts', `c.${id}.woff2`))).toBe(true);
+  });
+
+  it('names the entry in the page of a folder without a style or fonts, and makes neither', () => {
+    const folder = built();
+    rmSync(path.join(folder, 'style.css'));
+    rmSync(path.join(folder, 'fonts'), { recursive: true });
+    nameBuilt(folder, BUILD_ID, 'app.0123456789abcdef.js');
+    expect(readFileSync(path.join(folder, 'index.html'), 'utf8')).toBe(
+      '<link rel="stylesheet" href="/style.css" /><script type="module" src="/app.0123456789abcdef.js"></script>',
+    );
+    expect(readdirSync(folder).sort()).toEqual([
+      'index.html',
+      'push-worker.js',
+    ]);
+  });
+
+  it('keeps a failure that is not "not there": a page that cannot be read is thrown', () => {
+    const folder = built();
+    rmSync(path.join(folder, 'index.html'));
+    mkdirSync(path.join(folder, 'index.html'));
+    expect(() =>
+      nameBuilt(folder, BUILD_ID, 'app.0123456789abcdef.js'),
+    ).toThrow(/EISDIR/);
   });
 });

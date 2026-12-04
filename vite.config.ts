@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import {
-  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -87,16 +86,42 @@ const BUILT = 'dist/public';
 /** The static files of the source that carry the id: the style and the fonts. */
 const STATIC = 'src/client/static';
 
+/** Whether a failure is the file or folder not being there. */
+const isMissing = (error: unknown): boolean =>
+  error instanceof Error && 'code' in error && error.code === 'ENOENT';
+
+/**
+ * The text of a file, or null when it is not there. It reads and takes the
+ * failure, instead of asking whether the file exists and reading it after,
+ * which another process could change in between (CodeQL js/file-system-race,
+ * #482 D1); any other failure is thrown.
+ */
+function readIfThere(file: string): string | null {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+}
+
+/** The names in a folder, none when it is not there (the same way: no check before). */
+function listing(folder: string): string[] {
+  try {
+    return readdirSync(folder);
+  } catch (error) {
+    if (isMissing(error)) return [];
+    throw error;
+  }
+}
+
 /** The style and the fonts of the folder of the static files, relative to it. */
 function namedStatic(folder = STATIC): string[] {
-  const fonts = existsSync(`${folder}/fonts`)
-    ? readdirSync(`${folder}/fonts`)
-        .filter((name) => name.endsWith('.woff2'))
-        .map((name) => `fonts/${name}`)
-    : [];
   return [
-    ...(existsSync(`${folder}/style.css`) ? ['style.css'] : []),
-    ...fonts,
+    ...(listing(folder).includes('style.css') ? ['style.css'] : []),
+    ...listing(`${folder}/fonts`)
+      .filter((name) => name.endsWith('.woff2'))
+      .map((name) => `fonts/${name}`),
   ];
 }
 
@@ -128,8 +153,9 @@ export function nameBuilt(folder: string, id: string, entry: string): void {
   );
   nameStyleAndFonts(folder, rename);
   const page = `${folder}/index.html`;
-  if (!existsSync(page)) return;
-  const html = readFileSync(page, 'utf8').replaceAll('/app.js', `/${entry}`);
+  const text = readIfThere(page);
+  if (text === null) return;
+  const html = text.replaceAll('/app.js', `/${entry}`);
   const style = rename.get('style.css');
   writeFileSync(
     page,
@@ -158,10 +184,7 @@ const buildId = (): Plugin => {
       // The style and the fonts are no part of the bundle but of the build.
       for (const name of namedStatic())
         files.push([`static/${name}`, readFileSync(`${STATIC}/${name}`)]);
-      const id = buildIdOf(
-        files,
-        existsSync(SDK) ? readFileSync(SDK, 'utf8') : '',
-      );
+      const id = buildIdOf(files, readIfThere(SDK) ?? '');
       current = id;
       names = new Map(
         Object.values(bundle)
