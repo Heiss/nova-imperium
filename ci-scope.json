@@ -12,6 +12,7 @@
     "src/client/logic/reload-keep.test.ts",
     "src/client/maintenance.test.ts",
     "src/client/mark-colours.test.ts",
+    "src/client/passkeys.test.ts",
     "src/client/sync.test.ts",
     "src/client/views/keyed-lists.test.ts",
     "src/client/views/list-fields.test.ts",
@@ -29,6 +30,7 @@
     "src/server/address-salt.test.ts",
     "src/server/auth.limits.test.ts",
     "src/server/db/database.test.ts",
+    "src/server/db/migration-changes.test.ts",
     "src/server/db/migration-files.test.ts",
     "src/server/db/migration-ids.test.ts",
     "src/server/db/migrations.property.test.ts",
@@ -61,6 +63,7 @@
     "src/server/http/errors.test.ts",
     "src/server/http/guild-chat.test.ts",
     "src/server/http/parts.test.ts",
+    "src/server/http/static-cache.test.ts",
     "src/server/http/playtime.test.ts",
     "src/server/http/private-messages.test.ts",
     "src/server/http/round-archive-644.routes.test.ts",
@@ -77,6 +80,7 @@
     "src/server/start.test.ts",
     "src/test/already-tested.test.ts",
     "src/test/boundaries.test.ts",
+    "src/test/build-names.test.ts",
     "src/test/catalog-keys.test.ts",
     "src/test/change-width.test.ts",
     "src/test/changelog.test.ts",
@@ -145,6 +149,7 @@
     "src/test/security-622.test.ts",
     "src/test/security-hotfix.test.ts",
     "src/test/size-ratchet.test.ts",
+    "src/test/smoke-timeout.test.ts",
     "src/test/stryker-tests.test.ts",
     "src/test/trivy-gate.test.ts",
     "src/test/type-escapes.test.ts"
@@ -173,6 +178,7 @@
   "stryker": {
     "excluded": [
       "src/server/http/action-keys.answers.test.ts",
+      "src/server/db/migration-changes.test.ts",
       "src/test/core-single-use.test.ts",
       "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts"
