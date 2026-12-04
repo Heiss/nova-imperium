@@ -46,8 +46,23 @@ value below marked [U] waits for the owner's answer (O35); nothing is invented.
   as `scanFlights` for the same target; a planet position, a moon or an own
   planet is refused.
 
+## Answered by the owner [E] (2026-12-04, thread)
+
+* **[E]** „Leerer Planet“ = a free position **without a planet** (a).
+* **[E]** Range as the Phalanx: ±N systems, N = level² − 1 (b).
+* **[E]** Cost by **operating time** (c): the ship works as long as Spähschädel are aboard; they are used up by the scanning (sent back and forth, they slowly break). While probes are aboard it can scan. The research level **slows the use**. It flies home when the Promethium no longer suffices, so it needs a lot of it. It is **no permanent solution** (that is the moon's job); **no resupply** at the position, for balance.
+* **[E]** Visible and attackable for players with **Auspex-Kartographie** (`carto`) (d).
+* **[E]** One per position (g). It shows what happens in the whole scan area (all flights in range), not one chosen planet.
+* **[U]** The cost over the duration is still to be settled (below).
+
+## Proposals [V] to confirm (O35)
+
+1. **Research „Auspex-Sondierung“** (key `sonar`): Forschungslabor 5, Auspex-Lehre 6, Auspex-Kartographie 2, Impulsantrieb 5; cost 4,000 / 8,000 / 4,000, factor 2 per level. Level = range level (N = level² − 1) and slows the probe use.
+2. **Ship „Auspex-Sondenschiff“**: 10,000 Adamant, 20,000 Psikristall, 10,000 Promethium; needs Schiffswerft 8 and the research level 1; drive Impulsantrieb, speed 250 (a Spähschädel-like cargo of 0; very slow, about a tenth of a Kolonieschiff [to be measured]); fuel as the classic flight; hold: Promethium tank 100,000 and 20 Spähschädel slots, loaded at the start, no refill.
+3. **Operation**: from arrival, once per hour it uses 1 Spähschädel per 4 hours at level 1, 1 per (3 + level) hours in general (level 1: 4 h, 5: 8 h, 10: 13 h), and 2,000 Promethium per hour. A scan itself is free while probes are aboard. When probes or Promethium run out it returns home at once (flight home needs fuel from the tank, reserved). Result: about 20 probes ≈ 80 h at level 1, ≈ 160 h at level 5; Promethium for 80 h = 160,000 (tank 100,000 gives about 50 h, so the tank is the limit at level 1, a deliberate bound).
+4. **Scan view**: all flights to, from and within range ±N systems (ships, origin, target, arrival, no cargo), as `scanFlights` for every planet in range; the scanned players are not told.
+5. **Display**: the ship appears in the Sternenkarte to players with Auspex-Kartographie; it can be attacked there (0 defense), its loss destroys probes and Promethium.
+
 ## Open questions
 
-See O35 in [Open points](/open-points.md): a empty position, b range, c probe
-consumption, d destructibility, e research and cost, f speed, g one per
-position and per player.
+See O35 in [Open points](/open-points.md): the proposals above (research, speed and fuel, tank, operating cost) wait for confirmation.
