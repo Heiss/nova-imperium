@@ -12,7 +12,7 @@
 # in the last release and is not pulled again.
 
 # Base: Node 26 (see .node-version); pnpm in the version of package.json.
-FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS base
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS base
 WORKDIR /app
 ENV CI=true
 COPY package.json ./
@@ -85,8 +85,8 @@ RUN set -e; \
 # release build sets OS_UPDATES (release.yml), so the layer cache never keeps
 # old packages; a security hotfix of the base image changes its default
 # (scripts/security-hotfix.ts).
-FROM node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS node-files
-ARG OS_UPDATES=sec-6e57d81287
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS node-files
+ARG OS_UPDATES=sec-f61cce6eee
 RUN apt-get update --error-on=any \
  && apt-get full-upgrade -y --no-install-recommends \
  && out="$(apt-get -s full-upgrade)" \
