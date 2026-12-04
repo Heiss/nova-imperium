@@ -12,6 +12,7 @@
     "src/client/logic/reload-keep.test.ts",
     "src/client/maintenance.test.ts",
     "src/client/mark-colours.test.ts",
+    "src/client/passkeys.test.ts",
     "src/client/sync.test.ts",
     "src/client/views/keyed-lists.test.ts",
     "src/client/views/list-fields.test.ts",
@@ -146,6 +147,7 @@
     "src/test/security-622.test.ts",
     "src/test/security-hotfix.test.ts",
     "src/test/size-ratchet.test.ts",
+    "src/test/smoke-timeout.test.ts",
     "src/test/stryker-tests.test.ts",
     "src/test/trivy-gate.test.ts",
     "src/test/type-escapes.test.ts"

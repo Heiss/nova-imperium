@@ -51,16 +51,26 @@ tasks).
     `prio:hoch` wins over it), then the ordinary Renovate updates in one
     package; within a stage by the date, and the issue number is the last
     tie-break;
-  * **existing own pull requests first** (owner, second round): the own
+  * **existing own pull requests** (owner, second round): the own
     pull requests that need work (draft, conflict, red CI, behind main, no
-    CI) are packages and come before every new one, the oldest first; one
-    that only waits for CI or for the merge needs no work and is no package
-    [V]. At most four own pull requests are open (Renovate not counted,
-    design studies ignored; a design study is a pull request whose files all
-    lie under `docs/design/` or whose title says so, it is no package and
-    takes no issue): with four open no new package is proposed,
-    only the finishing of the existing ones. Existing ones come before
-    stage 1 too; that follows the owner's words literally [V];
+    CI) are packages and come before every new one of stage 2 and later, the
+    oldest first; one that only waits for CI or for the merge needs no work
+    and is no package [V]. At most four own pull requests are open (Renovate
+    not counted, design studies ignored; a design study is a pull request
+    whose files all lie under `docs/design/` or whose title says so, it is no
+    package and takes no issue): with four open no new package of stage 2 or
+    later is proposed, only the finishing of the existing ones;
+  * **stage 1 comes first, also at the limit** (owner, 2026-12-03, #710): the
+    packages of stage 1 (`blocks-ci`, a security bug, a red nightly run, a
+    security update of Renovate) come before the existing own pull requests,
+    and a new one of them is proposed with four own pull requests open: the
+    limit may be exceeded by exactly that one package (at most one package
+    over the limit, never two: with four open one is proposed, not a second;
+    with room, packages of stage 1 fill it and one more may go over [V]).
+    Once the limit is reached or exceeded, no package of stage 2 or later is
+    proposed. The limit of three packages
+    stays. This replaces „existing ones come before stage 1 too“ of the
+    second round;
   * **Renovate as packages** [V]: every security update that needs work
     (red, to rebase, green) is a package of its own on stage 1 (an existing
     pull request, not counted toward the four; for a red one the pack holds
