@@ -35,5 +35,8 @@
     "e2e-upgrade/*.ts",
     "scripts/**/*.ts",
     ".github/scripts/*.mjs"
-  ]
+  ],
+  "vitest": {
+    "entry": ["src/**/*.test.ts"]
+  }
 }

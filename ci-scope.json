@@ -161,6 +161,7 @@
     "src/test/upgrade-state/allowed.test.ts",
     "src/test/upgrade-state/release.test.ts",
     "src/test/upgrade-state/upgrade-state.test.ts",
+    "src/test/vitest-isolation.test.ts",
     "src/test/wall-clock.test.ts"
   ],
   "reads": {
@@ -195,7 +196,8 @@
       "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts",
       "src/test/upgrade-state/allowed.test.ts",
-      "src/test/upgrade-state/upgrade-state.test.ts"
+      "src/test/upgrade-state/upgrade-state.test.ts",
+      "src/test/vitest-isolation.test.ts"
     ],
     "robust": [
       "src/client/logic/icons.test.ts",
