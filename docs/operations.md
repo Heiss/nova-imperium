@@ -381,6 +381,21 @@ recorded in the audit log. The entries are kept for 30 days like the audit
 log. A failing write of the error log shows up in the console as
 `Error log write failed`.
 
+### Sending the error log with a problem report
+
+If you run a server and want the developers to look at an error, export the
+log yourself and attach it to an issue of this repository
+(<https://github.com/nova-imperium-game/nova-imperium/issues>, form
+„Error report“). Nothing is sent automatically.
+
+1. Download the ZIP in the admin tab „Fehler“, or run
+   `docker compose exec app nova errors export --days 30`.
+2. Open the ZIP and read it. **You are responsible for what you upload.** The
+   files can contain player names, ids, coordinates and addresses. Remove or
+   replace what must not become public before you attach the file; an issue on
+   GitHub may be public.
+3. Attach the file to the issue and name the version you run.
+
 The login screen's “Login auf diesem Gerät speichern” option makes the session
 cookie persistent for the configured session lifetime after authentication.
 Without it, the browser receives a session cookie. Signing out or starting a
