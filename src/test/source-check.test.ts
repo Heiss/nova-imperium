@@ -106,7 +106,7 @@ describe('the source of an [E] (#554)', () => {
     expect(hasSource('**[E]** D1 (2026-11-16, Owner)')).toBe(true);
     expect(hasSource('**[E]** as #221 decided')).toBe(true);
     expect(
-      hasSource('see https://github.com/Heiss/nova-imperium/issues/521#c'),
+      hasSource('see https://github.com/nova-imperium-game/nova-imperium/issues/521#c'),
     ).toBe(true);
     expect(hasSource('**[E]** the owner said so')).toBe(false);
     expect(hasSource('**[E]** on 2026-11-16')).toBe(false);
@@ -115,7 +115,7 @@ describe('the source of an [E] (#554)', () => {
   });
 
   it('takes the address of an issue of this repository only (CodeQL)', () => {
-    const own = 'https://github.com/heiss/NOVA-imperium/pull/7';
+    const own = 'https://github.com/nova-imperium-game/NOVA-imperium/pull/7';
     for (const text of [
       own,
       `(${own})`,
@@ -126,11 +126,11 @@ describe('the source of an [E] (#554)', () => {
       expect(hasSource(text)).toBe(true);
     for (const text of [
       'https://github.com/Other/repo/issues/7',
-      'https://evil.com/github.com/Heiss/nova-imperium/issues/7',
-      'evil.com/https://github.com/Heiss/nova-imperium/issues/7',
-      'https://github.com/Heiss/nova-imperium-fork/issues/7',
-      'https://github.com/Heiss/nova-imperium/issues/x7',
-      'github.com/Heiss/nova-imperium/issues/7',
+      'https://evil.com/github.com/nova-imperium-game/nova-imperium/issues/7',
+      'evil.com/https://github.com/nova-imperium-game/nova-imperium/issues/7',
+      'https://github.com/nova-imperium-game/nova-imperium-fork/issues/7',
+      'https://github.com/nova-imperium-game/nova-imperium/issues/x7',
+      'github.com/nova-imperium-game/nova-imperium/issues/7',
     ])
       expect(hasSource(text)).toBe(false);
     // The repository of the check, from GITHUB_REPOSITORY.
@@ -212,18 +212,18 @@ describe('the lines a diff changed (#554)', () => {
 describe('the clarified issue of a pull request (#554)', () => {
   const pr: PullRequest = {
     number: 600,
-    body: 'Fixes #549, see #600 and https://github.com/Heiss/nova-imperium/issues/521 and &#160; x#5',
+    body: 'Fixes #549, see #600 and https://github.com/nova-imperium-game/nova-imperium/issues/521 and &#160; x#5',
     author: 'someone',
     head: 'claude/x',
     labels: [],
-    repo: 'Heiss/nova-imperium',
+    repo: 'nova-imperium-game/nova-imperium',
   };
 
   it('names the issues of the body, each once, without itself', () => {
     expect(issueRefs(pr.body, pr.repo, 600)).toEqual([549, 521]);
     expect(
       issueRefs(
-        '#5 #5 https://github.com/Heiss/nova-imperium/pull/5',
+        '#5 #5 https://github.com/nova-imperium-game/nova-imperium/pull/5',
         pr.repo,
         1,
       ),
@@ -331,7 +331,7 @@ describe('the clarified issue of a pull request (#554)', () => {
     expect(
       asked.map((u) =>
         u.replace(
-          'https://api.github.com/repos/Heiss/nova-imperium/issues/',
+          'https://api.github.com/repos/nova-imperium-game/nova-imperium/issues/',
           '',
         ),
       ),
@@ -474,7 +474,7 @@ describe('the command line (#554; owner, 2026-12-01: mutated, with tests)', () =
       PR_AUTHOR: 'someone',
       PR_HEAD: 'claude/x',
       PR_LABELS: 'a,,b',
-      GITHUB_REPOSITORY: 'Heiss/nova-imperium',
+      GITHUB_REPOSITORY: 'nova-imperium-game/nova-imperium',
       GITHUB_TOKEN: 'tok',
     };
     const answer = (body: string) =>
@@ -490,7 +490,7 @@ describe('the command line (#554; owner, 2026-12-01: mutated, with tests)', () =
     expect(await main(ok.cli, ['pr'])).toBe(0);
     expect(ok.lines).toEqual([]);
     expect(asked).toEqual([
-      'https://api.github.com/repos/Heiss/nova-imperium/issues/5/comments?per_page=100&page=1',
+      'https://api.github.com/repos/nova-imperium-game/nova-imperium/issues/5/comments?per_page=100&page=1',
     ]);
     const no = answer('noch offen');
     expect(await main(no.cli, ['pr'])).toBe(1);
