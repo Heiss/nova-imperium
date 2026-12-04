@@ -20,7 +20,7 @@
   },
   "bundle": {
     "app.js": 179952,
-    "assets/LevelOverview.js": 688,
+    "assets/LevelOverview.js": 703,
     "assets/LevelTable.js": 54098,
     "assets/LexicanumArticle.js": 2070,
     "assets/LexicanumPage.js": 2518,
