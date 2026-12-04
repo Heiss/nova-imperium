@@ -1,6 +1,7 @@
 import { scryptSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as auth from './auth.ts';
+import { clean } from './game/context.ts';
 import { addUser, testConfig, testCtx } from './test-helpers.ts';
 import { fast, HOSTILE, sameOn } from '../test/redos.ts';
 import { PLANET_NAME_ERROR } from '../core/planet-name-texts.ts';
@@ -200,25 +201,33 @@ describe('registration', () => {
     ).toBe('Ab');
   });
 
-  it('registers a name without bidi controls or marks, separators, a soft hyphen, invisible characters or C1 controls (#618)', () => {
-    for (const [i, char] of [
-      '\u202e',
-      '\u2066',
-      '\u200b',
-      '\u2060',
-      '\ufeff',
-      '\u0085',
-      '\u200e',
-      '\u200f',
-      '\u2028',
-      '\u2029',
-      '\u00ad',
-    ].entries()) {
-      const { ctx, token } = invited(testCtx(), `n${i}@example.org`);
-      expect(
-        auth.register(ctx, reg(token, { name: `Ad${char}min` })).name,
-      ).toBe('Admin');
-    }
+  // The 11 characters of #618; one scrypt for all of them (#483), the single
+  // characters go straight to the normalizer the registration calls.
+  const HIDDEN = [
+    '\u202e',
+    '\u2066',
+    '\u200b',
+    '\u2060',
+    '\ufeff',
+    '\u0085',
+    '\u200e',
+    '\u200f',
+    '\u2028',
+    '\u2029',
+    '\u00ad',
+  ];
+
+  it('cleans each bidi control or mark, separator, soft hyphen, invisible character and C1 control out of a name (#618)', () => {
+    expect(HIDDEN).toHaveLength(11);
+    for (const char of HIDDEN) expect(clean(`Ad${char}min`)).toBe('Admin');
+    expect(clean(`Ad${HIDDEN.join('')}min`)).toBe('Admin');
+  });
+
+  it('registers a name with all 11 hidden characters in it as the name without them (#618)', () => {
+    const { ctx, token } = invited();
+    expect(
+      auth.register(ctx, reg(token, { name: `Ad${HIDDEN.join('')}min` })).name,
+    ).toBe('Admin');
   });
 
   it('refuses a name that is nothing but hidden characters (#618)', () => {
