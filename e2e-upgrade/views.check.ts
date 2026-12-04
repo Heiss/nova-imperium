@@ -35,13 +35,15 @@ async function signIn(page: Page): Promise<void> {
   await page.fill('#a_pw', PASSWORD);
   await page.click('button[type=submit]');
   const code = page.locator('#login_code');
-  const menu = page.locator('#menu');
-  await expect(code.or(menu)).toBeVisible();
+  // The menu (#menu) is on the page before the sign-in too, empty: its
+  // entries come with the sign-in.
+  const signedIn = page.locator('#menu [data-v]').first();
+  await expect(code.or(signedIn)).toBeVisible();
   if (await code.isVisible()) {
     await code.fill(await mailCode());
     await page.click('button[type=submit]');
   }
-  await expect(menu).toBeVisible();
+  await expect(signedIn).toBeVisible();
 }
 
 interface Planet {
