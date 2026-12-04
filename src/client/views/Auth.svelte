@@ -147,12 +147,7 @@
             <tr>
               <td><label for="a_name">Name</label></td>
               <td>
-                <input
-                  id="a_name"
-                  maxlength="20"
-                  autocomplete="username"
-                  required
-                />
+                <input id="a_name" autocomplete="username" required />
               </td>
             </tr>
             <tr>
@@ -184,7 +179,7 @@
               <tr>
                 <td><label for="a_planet">Planetenname</label></td>
                 <td>
-                  <input id="a_planet" maxlength="20" value="Heimatplanet" />
+                  <input id="a_planet" value="Heimatplanet" />
                 </td>
               </tr>
               <tr>

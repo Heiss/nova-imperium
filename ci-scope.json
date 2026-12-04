@@ -12,6 +12,7 @@
     "src/client/logic/reload-keep.test.ts",
     "src/client/maintenance.test.ts",
     "src/client/mark-colours.test.ts",
+    "src/client/passkeys.test.ts",
     "src/client/sync.test.ts",
     "src/client/views/keyed-lists.test.ts",
     "src/client/views/list-fields.test.ts",
@@ -29,7 +30,9 @@
     "src/server/address-salt.test.ts",
     "src/server/auth.limits.test.ts",
     "src/server/db/database.test.ts",
+    "src/server/db/migration-changes.test.ts",
     "src/server/db/migration-files.test.ts",
+    "src/server/http/keyed-routes.test.ts",
     "src/server/db/migration-ids.test.ts",
     "src/server/db/migrations.property.test.ts",
     "src/server/db/repos/settings-cache.test.ts",
@@ -44,6 +47,7 @@
     "src/server/game/journal-facts.test.ts",
     "src/server/game/journal.test.ts",
     "src/server/game/market-audit.test.ts",
+    "src/server/game/player-named.test.ts",
     "src/server/game/presets.test.ts",
     "src/server/http/account-watch.routes.test.ts",
     "src/server/http/action-keys.answers.test.ts",
@@ -60,7 +64,9 @@
     "src/server/http/contracts/contracts.test.ts",
     "src/server/http/errors.test.ts",
     "src/server/http/guild-chat.test.ts",
+    "src/server/http/logout-727.routes.test.ts",
     "src/server/http/parts.test.ts",
+    "src/server/http/static-cache.test.ts",
     "src/server/http/playtime.test.ts",
     "src/server/http/private-messages.test.ts",
     "src/server/http/round-archive-644.routes.test.ts",
@@ -77,6 +83,7 @@
     "src/server/start.test.ts",
     "src/test/already-tested.test.ts",
     "src/test/boundaries.test.ts",
+    "src/test/build-names.test.ts",
     "src/test/catalog-keys.test.ts",
     "src/test/change-width.test.ts",
     "src/test/changelog.test.ts",
@@ -110,6 +117,7 @@
     "src/test/image-pins.test.ts",
     "src/test/jsdoc-blocks.test.ts",
     "src/test/lint-options.test.ts",
+    "src/test/literal-bounds.test.ts",
     "src/test/loop-context.test.ts",
     "src/test/loop-github.test.ts",
     "src/test/loop-packages.test.ts",
@@ -146,9 +154,13 @@
     "src/test/security-622.test.ts",
     "src/test/security-hotfix.test.ts",
     "src/test/size-ratchet.test.ts",
+    "src/test/smoke-timeout.test.ts",
     "src/test/stryker-tests.test.ts",
     "src/test/trivy-gate.test.ts",
-    "src/test/type-escapes.test.ts"
+    "src/test/type-escapes.test.ts",
+    "src/test/upgrade-state/allowed.test.ts",
+    "src/test/upgrade-state/release.test.ts",
+    "src/test/upgrade-state/upgrade-state.test.ts"
   ],
   "reads": {
     "src/test/security-automerge.test.ts": [
@@ -157,6 +169,7 @@
       "renovate.json",
       ".github/workflows/security-automerge.yml"
     ],
+    "src/server/db/repos/sql-texts.test.ts": ["budgets.json"],
     "src/server/game/state-budget.test.ts": ["budgets.json"],
     "src/test/budgets.test.ts": ["budgets.json"],
     "src/test/ratchet.test.ts": [".github/workflows/ci.yml"],
@@ -173,9 +186,14 @@
   "stryker": {
     "excluded": [
       "src/server/http/action-keys.answers.test.ts",
+      "src/server/db/migration-changes.test.ts",
+      "src/server/http/keyed-routes.test.ts",
       "src/test/core-single-use.test.ts",
+      "src/test/literal-bounds.test.ts",
       "src/test/fleet-due-writes.test.ts",
-      "src/test/pattern-ratchets.test.ts"
+      "src/test/pattern-ratchets.test.ts",
+      "src/test/upgrade-state/allowed.test.ts",
+      "src/test/upgrade-state/upgrade-state.test.ts"
     ],
     "robust": [
       "src/client/logic/icons.test.ts",

@@ -11,7 +11,9 @@ needs.
   `okf/overview.md`
 - Open points: `okf/open-points.md`
 - Rules of development (tests, gates, language): `okf/ops/`
-- Release loop for `/loop`: `.claude/loop.md` (`okf/ops/loop.md`)
+- Development loop: the project coordinator in Claude Projects follows
+  `.claude/loop.md` (`okf/ops/loop.md`), at most two issue threads at a time;
+  every thread reads `.claude/memory.md` first
 - Update log: one new file per entry, `okf/log/<date>-<short-name>.md`
   (`okf/ops/website.md`)
 

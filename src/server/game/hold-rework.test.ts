@@ -264,6 +264,17 @@ describe('the re-check of every hold (#440, 229a)', () => {
       ]);
   });
 
+  it('runs when the Leitung leaves alone and so dissolves its guild', () => {
+    const context = world();
+    const held = guard(context);
+    context.guilds.create('g2', 'ANA', 'Annas Gilde', '', 'u_Anna');
+    // The bond went without a re-check; the next dissolution makes one.
+    context.friends.remove('u_Cora', 'u_Bert');
+    act(context, 'u_Anna', { type: 'leaveGuild' });
+    expect(context.guilds.get('g2')).toBeUndefined();
+    expectHome(context, held);
+  });
+
   it('runs at the beat of every score pass, never in a read of the state', () => {
     const ctx = world();
     const held = guard(ctx);

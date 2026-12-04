@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { DAY_MS } from '../../core/main-planet.ts';
 import type { Planet } from '../../core/types.ts';
 import type { AuditEntry } from '../audit.ts';
-import { addPlanet, addUser, type TestCtx, testCtx } from '../test-helpers.ts';
+import {
+  addPlanet,
+  addUser,
+  setClock,
+  type TestCtx,
+  testCtx,
+} from '../test-helpers.ts';
 import { tick } from './arrival.ts';
 import { runAction } from './dispatch.ts';
 import {
@@ -35,6 +41,18 @@ function world(): TestCtx {
   addPlanet(ctx, 'u_Bert', { g: 1, s: 2, p: 5, name: 'Bertheim' });
   return ctx;
 }
+
+/** A planet of a player at [galaxy, system, position]. */
+const planetAt = (
+  game: TestCtx,
+  owner: string,
+  [galaxy, system, position]: readonly [number, number, number],
+) =>
+  addPlanet(game, owner, {
+    g: galaxy,
+    s: system,
+    p: position,
+  });
 
 const choose = (ctx: TestCtx, main: unknown, uid = 'u_Anna') =>
   runAction(ctx, uid, { type: 'mainPlanet', main });
@@ -126,6 +144,38 @@ describe('choosing the main planet', () => {
     });
     // Bert's choice is his own.
     expect(mainPlanet(ctx, ctx.players.get('u_Bert')!)?.id).toBe('p1_2_5');
+  });
+
+  it('publishes the effective main planet for every player in the highscore', () => {
+    const game = world();
+    // These colonies are listed before the older planets on the galaxy map.
+    setClock(game, game.now() + 1);
+    planetAt(game, 'u_Anna', [1, 1, 1]);
+    // A later colony with an ID that sorts before the original planet's.
+    planetAt(game, 'u_Anna', [1, 10, 2]);
+    planetAt(game, 'u_Bert', [1, 1, 3]);
+    const cleo = addUser(game, 'Cleo');
+    const dora = addUser(game, 'Dora');
+    // Match the repository's ID ordering when creation times are equal.
+    planetAt(game, dora.id, [1, 4, 5]);
+    planetAt(game, dora.id, [1, 10, 5]);
+    planetAt(game, dora.id, [1, 11, 5]);
+    const bert = game.players.get('u_Bert')!;
+    const expected = {
+      u_Anna: { mainPlanet: 'p1_1_5' },
+      u_Bert: { mainPlanet: 'p1_2_5' },
+      [cleo.id]: { mainPlanet: null },
+      [dora.id]: { mainPlanet: 'p1_10_5' },
+    };
+    expect(stateFor(game, bert, 'p1_1_3').players).toMatchObject(expected);
+    choose(game, 'p2_3_7');
+    expect(stateFor(game, bert, 'p1_1_3').players).toMatchObject({
+      ...expected,
+      u_Anna: { mainPlanet: 'p2_3_7' },
+    });
+    // An invalid saved choice uses the same fallback as the options.
+    game.players.save({ ...anna(game), mainPlanet: 'm1_1_5' });
+    expect(stateFor(game, bert).players).toMatchObject(expected);
   });
 
   it('refuses another switch while locked with the time it is possible again, back to the first planet too (D4)', () => {

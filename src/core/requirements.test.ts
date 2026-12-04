@@ -378,7 +378,7 @@ describe('need state', () => {
         need('lab', 'b'),
         places(lab, R({}, { ...q, key: 'energy' } as never)),
       ).busy,
-    ).toBe('Das Scholarium forscht gerade');
+    ).toBe('Scholarium forscht gerade');
     const labHome = home({ res: rich, b: { lab: 1 } });
     expect(
       needState(

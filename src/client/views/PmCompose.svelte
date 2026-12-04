@@ -139,7 +139,6 @@
       <input
         id="pm-to"
         list="pm-names"
-        maxlength="20"
         required
         autocomplete="off"
         bind:this={toField}

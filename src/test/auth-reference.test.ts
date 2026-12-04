@@ -28,7 +28,7 @@ function registerRows(ui: Ui): string {
     (_, i) => `<option value="${i + 1}">${i + 1}</option>`,
   ).join('');
   return `<tr><td>E-Mail</td><td><input id="a_email" value="${esc(ui.invite?.email)}" readonly aria-label="E-Mail"></td></tr>
- <tr><td><label for="a_planet">Planetenname</label></td><td><input id="a_planet" maxlength="20" value="Heimatplanet"></td></tr>
+ <tr><td><label for="a_planet">Planetenname</label></td><td><input id="a_planet" value="Heimatplanet"></td></tr>
  <tr><td><label for="a_gal">Galaxie</label></td><td><select id="a_gal">${options}</select> <span class="dim">gleiche wie deine Freunde = kürzere Flüge</span></td></tr>`;
 }
 
@@ -91,7 +91,7 @@ export function auth(ui: Ui): string {
     ? '<span class="lnk ml" data-act="authswitch">Ich habe schon ein Konto</span>'
     : '<button class="small" type="button" data-act="forgot">Passwort vergessen?</button>';
   return `<div class="box auth"><div class="hd">${reg ? 'Neues Imperium gründen' : 'Login'}</div><div class="bd"><form id="authform"><table class="kv">
- <tr><td><label for="a_name">Name</label></td><td><input id="a_name" maxlength="20" autocomplete="username" required></td></tr>
+ <tr><td><label for="a_name">Name</label></td><td><input id="a_name" autocomplete="username" required></td></tr>
  <tr><td><label for="a_pw">Passwort</label></td><td><input id="a_pw" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" ${reg ? passwordMinimum(ui) : ''} required></td></tr>
  ${reg ? registerRows(ui) : '<tr><td colspan="2"><label><input id="remember-login" type="checkbox"> Login auf diesem Gerät speichern</label></td></tr>'}
  </table><p><button type="submit">${reg ? 'Imperium gründen' : 'Einloggen'}</button> ${back}</p>${note}</form></div></div>`;

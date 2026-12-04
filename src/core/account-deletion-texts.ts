@@ -40,3 +40,9 @@ export const ACCOUNT_DELETED_SUBJECT =
 /** The text of that mail: the reason ends with a full stop [V]. */
 export const accountDeletedText = (reason: string): string =>
   `Dein Konto bei Nova Imperium wurde von der Spielleitung gelöscht. Grund: ${reason}${/[.!?]$/.test(reason) ? '' : '.'}`;
+
+/** The longest reason an admin gives for deleting an account (#541, #581). */
+export const MAX_DELETION_REASON = 200;
+
+/** The longest name an admin types to confirm a deletion: the name of the player, with room for older, longer names (#541, #581). */
+export const MAX_CONFIRMED_NAME = 40;

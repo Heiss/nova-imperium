@@ -2,6 +2,7 @@ import {
   deletedNote,
   type MailState,
 } from '../../core/account-deletion-texts.ts';
+import { MAX_USER_ID } from '../../core/ids.ts';
 import { audited, auditPage, type AuditEntry } from '../audit.ts';
 import { resetAuthenticator } from '../authenticator.ts';
 import { adminDeleteAccount } from '../delete-account.ts';
@@ -119,7 +120,7 @@ function diagnosticRoutes(ctx: Ctx, read: Read): Record<string, Handler> {
       players: playerStats(ctx),
     })),
     'POST /api/admin/orders': read('orders', (entry, { body }) => {
-      entry.target = str(body.player, 40) || null;
+      entry.target = str(body.player, MAX_USER_ID) || null;
       const reference = str(body.reference, 40);
       entry.detail = { reference };
       return {
@@ -134,7 +135,7 @@ function diagnosticRoutes(ctx: Ctx, read: Read): Record<string, Handler> {
       return result;
     }),
     'POST /api/admin/player': read('player', (entry, { body }) => {
-      entry.target = str(body.player, 40);
+      entry.target = str(body.player, MAX_USER_ID);
       if (!ctx.players.get(entry.target)) fail('Spieler nicht gefunden.');
       return playerDetail(ctx, entry.target);
     }),
@@ -203,7 +204,7 @@ function moderationRoutes(
         category: 'admin.write',
         action,
         actor: u.id,
-        target: str(call.body.player, 40),
+        target: str(call.body.player, MAX_USER_ID),
         requestId: call.requestId,
       };
       return audited(ctx, entry, () => {
@@ -257,7 +258,7 @@ function accountDeletion(data: AppDeps, admin: Admin): Handler {
       category: 'admin.write',
       action: 'deleteAccount',
       actor: viewer.id,
-      target: str(call.body.player, 40),
+      target: str(call.body.player, MAX_USER_ID),
       requestId: call.requestId,
     };
     const { user, reason } = audited(data.ctx, entry, () => {
@@ -299,7 +300,7 @@ async function deletionMail(data: AppDeps, mail: Mail): Promise<MailState> {
  */
 function totpReset(ctx: Ctx, admin: Admin): Handler {
   return admin((call, u, seal) => {
-    const target = str(call.body.player, 40);
+    const target = str(call.body.player, MAX_USER_ID);
     const entry: AuditEntry = {
       category: 'admin.write',
       action: 'totpReset',

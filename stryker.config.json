@@ -9,6 +9,7 @@
     "src/server/**/*.ts",
     "src/client/logic/**/*.ts",
     "scripts/size-ratchet.ts",
+    "scripts/literal-bounds.ts",
     "scripts/source-check.ts",
     "scripts/type-escapes.ts",
     "scripts/gen-sdk.ts",

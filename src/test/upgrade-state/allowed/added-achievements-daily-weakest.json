@@ -1,0 +1,6 @@
+{
+  "path": "*.achievements.daily.weakest",
+  "kind": "added",
+  "reason": "achievements.daily carries weakest, the share of the weakest players left out of the median of the daily reward (#479); 10 by default.",
+  "source": ["commit 4f9d5f7a (#479, #588)", "okf/features/admin.md:555-559"]
+}

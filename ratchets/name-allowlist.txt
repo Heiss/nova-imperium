@@ -18,3 +18,5 @@ dep the key of the departure time in the game's own type Fleet
 arr the key of the arrival time in the game's own type Fleet
 ret the key of the return time in the game's own type Fleet
 url the property of the Fetch API Request (owner #546, 2026-12-03)
+tag the guild tag: the column guilds.tag and the wire key of GuildProfile (owner #546, Geklärt 2026-12-03, group A)
+toC the key of the target of a fleet in the game's own type Fleet, like dep, arr and ret (owner #546, Geklärt 2026-12-03, group A)

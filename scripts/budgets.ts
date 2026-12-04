@@ -10,6 +10,8 @@
 //            with a shown system, and the milliseconds (checked by that test)
 //   image    the compressed bytes of the layers of the runtime image and of an
 //            update (scripts/image-layers.ts, checked in the Docker job)
+//   sql      the distinct SQL texts of a played session, counted by
+//            src/server/db/repos/sql-texts.test.ts
 //   bundle   the gzip size of every script and style of the build, by its
 //            name without the hash
 //
@@ -65,6 +67,13 @@ export interface Budgets {
     /** The layers a release that changes the application and Debian's libraries pulls against the last one. */
     updateBytes: number;
   };
+  /**
+   * The distinct SQL texts the repositories prepare in the session of
+   * src/server/db/repos/sql-texts.test.ts (owner, 2026-12-03, #699: the cache
+   * of the statements by text stays on the condition that their number is
+   * counted and its growth bounded). The count is exact.
+   */
+  sql: { texts: number };
   /** Gzip bytes by the name of the file without its hash. */
   bundle: Record<string, number>;
   /** The time of the CI of a pull request (#655). */
@@ -76,7 +85,7 @@ export interface Budgets {
 
 /** The name of a file of the build without the hash of a chunk. */
 export const chunkName = (file: string): string =>
-  file.replace(/-[\w-]{8}(?=\.(?:js|css)$)/, '');
+  file.replace(/(?:-[\w-]{8}|\.[0-9a-f]{16})(?=\.(?:js|css)$)/, '');
 
 function filesOf(dir: string, under = ''): string[] {
   return readdirSync(path.join(dir, under), { withFileTypes: true }).flatMap(
@@ -166,6 +175,7 @@ export function raises(now: Budgets, base: Budgets): string[] {
       );
   rise('image.fullBytes', now.image.fullBytes, base.image?.fullBytes);
   rise('image.updateBytes', now.image.updateBytes, base.image?.updateBytes);
+  rise('sql.texts', now.sql.texts, base.sql?.texts);
   rise('state.ms', now.state.ms, base.state.ms);
   rise('state.heavyMs', now.state.heavyMs, base.state.heavyMs);
   rise('ciTime.prMinutes', now.ciTime.prMinutes, base.ciTime?.prMinutes);

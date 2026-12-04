@@ -3,7 +3,7 @@ import { placeId } from '../../../core/place.ts';
 import { addPlanet, addUser, testCtx } from '../../test-helpers.ts';
 
 /** What a place of the map carries: the coordinates, the owner, nothing of the parts. */
-const SHOWN = ['id', 'kind', 'name', 'g', 's', 'p', 'temp', 'owner'];
+const SHOWN = ['id', 'kind', 'name', 'g', 's', 'p', 'temp', 'owner', 'created'];
 
 describe('planets repository', () => {
   it('saves a planet with its buildings, units, shares and queues', () => {
@@ -42,7 +42,7 @@ describe('planets repository', () => {
     expect(JSON.stringify(ctx.planets.all())).toBe(
       JSON.stringify([ctx.planets.get(p.id)]),
     );
-    // The places carry the coordinates and the owner, nothing of the parts.
+    // The places carry the coordinates, the owner and the creation time, nothing of the parts.
     expect(ctx.planets.places()).toEqual([
       Object.fromEntries(
         Object.entries(p).filter(([name]) => SHOWN.includes(name)),

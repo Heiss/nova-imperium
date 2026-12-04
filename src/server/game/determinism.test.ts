@@ -203,8 +203,10 @@ describe('the daily state (#556, 7)', () => {
     ctx.now = () => (reads++ ? boundary : boundary - 1);
     const daily = achievementState(ctx, u, rules).daily!;
     expect(daily.day).toBe(1);
+    // A read counts the day in what it shows and stores nothing (D3 of #480).
+    expect(daily.streak).toBe(1);
     expect(
-      ctx.db.prepare('SELECT last_day FROM daily_rewards').pluck().get(),
+      ctx.db.prepare('SELECT count(*) FROM daily_rewards').pluck().get(),
     ).toBe(0);
   });
 });

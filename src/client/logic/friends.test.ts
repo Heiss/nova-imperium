@@ -9,7 +9,7 @@ import {
   friendsHint,
   friendsPage,
   homeLink,
-  homePlanetOf,
+  mainPlanetOf,
 } from './friends.ts';
 import type { GalaxyPlanet, GameState } from './types.ts';
 import type { V } from '../views/common.ts';
@@ -26,7 +26,11 @@ const at = (owner: string, kind: 'planet' | 'moon', p: number) =>
     owner,
   }) as GalaxyPlanet;
 
-const galaxy = [at('u_Bert', 'moon', 4), at('u_Bert', 'planet', 4)];
+// Bert's main planet is not his planet with the lowest coordinates, which
+// stands first in the list of the Sternenkarte (#550).
+const lowest = at('u_Bert', 'planet', 1);
+const main = at('u_Bert', 'planet', 4);
+const galaxy = [lowest, at('u_Bert', 'moon', 4), main];
 
 function state(over: Partial<GameState> = {}): GameState {
   return {
@@ -34,7 +38,7 @@ function state(over: Partial<GameState> = {}): GameState {
     round: { guilds: 1 },
     players: {
       u_Anna: { name: 'Anna', points: 1 },
-      u_Bert: { name: 'Bert', points: 2 },
+      u_Bert: { name: 'Bert', points: 2, mainPlanet: main.id },
       u_Cora: { name: 'Cora', points: 3 },
       u_Dora: { name: '<b>Dora</b>', points: 4 },
     },
@@ -65,7 +69,7 @@ describe('the buddy list', () => {
           id: 'u_Bert',
           name: 'Bert',
           tag: 'ABC',
-          home: galaxy[1],
+          home: main,
           online: true,
         },
         { id: 'u_Cora', name: 'Cora', tag: null, home: null, online: false },
@@ -96,9 +100,16 @@ describe('the buddy list', () => {
     expect(buddyList(s).incoming).toEqual([{ id: 'u_Gone', name: '' }]);
   });
 
-  it('names a planet of a player, never a moon, as the Highscore does', () => {
-    expect(homePlanetOf(galaxy, 'u_Bert')).toBe(galaxy[1]);
-    expect(homePlanetOf(galaxy, 'u_Anna')).toBeNull();
+  it('names the main planet the state gives, as the Highscore does, and no other (#550)', () => {
+    const snapshot = state();
+    expect(mainPlanetOf(snapshot, 'u_Bert')).toBe(main);
+    // No id in the state, an id the list does not hold, a player not there.
+    expect(mainPlanetOf(snapshot, 'u_Cora')).toBeNull();
+    snapshot.players.u_Cora!.mainPlanet = 'p9_9_9';
+    expect(mainPlanetOf(snapshot, 'u_Cora')).toBeNull();
+    snapshot.players.u_Cora!.mainPlanet = null;
+    expect(mainPlanetOf(snapshot, 'u_Cora')).toBeNull();
+    expect(mainPlanetOf(snapshot, 'u_Gone')).toBeNull();
   });
 });
 
@@ -134,7 +145,7 @@ describe('the page „Freunde“', () => {
 
   it('has no link for a player without a planet', () => {
     expect(homeLink(null)).toBeNull();
-    expect(homeLink(galaxy[1]!)).toEqual({
+    expect(homeLink(main!)).toEqual({
       name: 'u_Bert planet',
       g: 1,
       s: 2,

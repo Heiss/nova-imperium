@@ -47,7 +47,7 @@ function busyReason(n: Need, p: Planet, r: ResearchState): string | undefined {
   }
   if (p.bq) return 'Bauschleife belegt';
   if (waitsForYard(p, n.key)) return 'Schiffsschmiede arbeitet gerade';
-  if (waitsForLab(r, n.key)) return 'Das Scholarium forscht gerade';
+  if (waitsForLab(r, n.key)) return 'Scholarium forscht gerade';
   return undefined;
 }
 
@@ -177,7 +177,7 @@ describe('the list of requirements against the code before (F18)', () => {
       'Scholarium wird ausgebaut',
       'Bauschleife belegt',
       'Schiffsschmiede arbeitet gerade',
-      'Das Scholarium forscht gerade',
+      'Scholarium forscht gerade',
       'ready',
     ])
       expect(found).toContain(r);

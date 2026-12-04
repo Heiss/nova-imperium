@@ -42,7 +42,7 @@ const friendRow = (f: Contact): string =>
 
 function friendTable(list: Contact[]): string {
   if (!list.length) return '<p>Du hast noch keine Freunde.</p>';
-  return `<table class="friends"><tr><th>Spieler</th><th>Gilde</th><th>Heimatplanet</th><th>Status</th><th></th></tr>${list.map(friendRow).join('')}</table>`;
+  return `<table class="friends"><tr><th>Spieler</th><th>Gilde</th><th>Hauptplanet</th><th>Status</th><th></th></tr>${list.map(friendRow).join('')}</table>`;
 }
 
 function friends(v: V): string {
@@ -64,7 +64,7 @@ function friends(v: V): string {
   ${own ? box('Deine Anfragen', own) : ''}
   ${box(
     'Freundschaft anfragen',
-    `<form id="friendform" class="flex"><label for="friend_name">Name</label> <input id="friend_name" maxlength="20" required autocomplete="off" data-nokeep> <button type="submit">Freundschaft anfragen</button></form>`,
+    `<form id="friendform" class="flex"><label for="friend_name">Name</label> <input id="friend_name" required autocomplete="off" data-nokeep> <button type="submit">Freundschaft anfragen</button></form>`,
   )}`;
 }
 
@@ -162,11 +162,13 @@ function viewOf(x: Shape): V {
 }
 
 const at = { g: 1, s: 2, p: 5 };
+// The main planet of a friend is the id the state gives (#550): Dora's is
+// the first place of her case, Cora's the planet after her moon.
 const PLAYERS: Shape['players'] = [
   ['u_a', { name: 'Anna' }],
   ['u_b', { name: 'Bert <b>' }],
-  ['u_c', { name: 'NamevonzwanzigZeiche' }],
-  ['u_d', { name: 'Dora', vacation: true }],
+  ['u_c', { name: 'NamevonzwanzigZeiche', mainPlanet: 'x1' }],
+  ['u_d', { name: 'Dora', vacation: true, mainPlanet: 'x0' }],
 ];
 
 /** The cases the sample reaches rarely. */

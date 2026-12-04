@@ -32,9 +32,9 @@ export const ghApi: RestApi = async (path) => {
 };
 
 /** The results of `work` over the items, at most `limit` at a time, in the order of the items. */
-async function inParallel<Item, Result>(
+export async function inParallel<Item, Result>(
   items: readonly Item[],
-  work: (item: Item) => Promise<Result>,
+  work: (item: Item, index: number) => Promise<Result>,
   limit = 8,
 ): Promise<Result[]> {
   const results: Result[] = new Array(items.length);
@@ -42,7 +42,7 @@ async function inParallel<Item, Result>(
   const worker = async (): Promise<void> => {
     while (next < items.length) {
       const index = next++;
-      results[index] = await work(items[index]!);
+      results[index] = await work(items[index]!, index);
     }
   };
   await Promise.all(
