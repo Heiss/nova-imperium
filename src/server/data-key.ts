@@ -45,17 +45,23 @@ export function createVault(key: Buffer): Vault {
       const bytes = Buffer.from(stored.slice(SEALED.length), 'base64url');
       if (bytes.length < NONCE + TAG)
         throw new Error('A sealed value is cut off.');
-      const decipher = createDecipheriv(
-        'aes-256-gcm',
-        key,
-        bytes.subarray(0, NONCE),
-      );
-      decipher.setAAD(Buffer.from(place));
-      decipher.setAuthTag(bytes.subarray(bytes.length - TAG));
-      return Buffer.concat([
-        decipher.update(bytes.subarray(NONCE, bytes.length - TAG)),
-        decipher.final(),
-      ]).toString('utf8');
+      try {
+        const decipher = createDecipheriv(
+          'aes-256-gcm',
+          key,
+          bytes.subarray(0, NONCE),
+        );
+        decipher.setAAD(Buffer.from(place));
+        decipher.setAuthTag(bytes.subarray(bytes.length - TAG));
+        return Buffer.concat([
+          decipher.update(bytes.subarray(NONCE, bytes.length - TAG)),
+          decipher.final(),
+        ]).toString('utf8');
+      } catch {
+        // Whatever the cause (the key, the place, a changed value), the text
+        // of the failure of the cipher is not passed on.
+        throw new SealedValueRefused('A sealed value does not open.');
+      }
     },
   };
 }
@@ -74,6 +80,9 @@ export const noVault: Vault = {
     throw new Error('The data key is not loaded.');
   },
 };
+
+/** A sealed value that does not open with this key and place (a wrong or new key file, or a value that was changed). */
+export class SealedValueRefused extends Error {}
 
 /** The data key opens nothing of what the database holds: a wrong or a new key file (#620). */
 export class WrongDataKey extends Error {}

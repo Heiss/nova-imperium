@@ -1,9 +1,12 @@
 // The work packages of the release loop (#697, Geklärt rounds 2 and 3; owner,
-// 2026-12-03): at most three, each one pull request. Existing own pull
-// requests come first so that they get finished; a new package is proposed
-// only while fewer than four own pull requests are open; Renovate updates are
-// packages too (a red security update on stage 1, the ordinary updates in one
-// package on the last stage). A pure function of the ordered entries and the
+// 2026-12-03): at most three, each one pull request. The packages of stage 1
+// (blocks-ci, a security bug, a red nightly run, a red security update) come
+// first, even at the limit of four own pull requests, which they may exceed
+// (#710, owner, 2026-12-03); then the existing own pull requests, so that they
+// get finished; any other new package is proposed only while fewer than four
+// own pull requests are open; Renovate updates are packages too (a red
+// security update on stage 1, the ordinary updates in one package on the last
+// stage). A pure function of the ordered entries and the
 // pull requests, so every rule has a fixture in src/test/loop-packages.test.ts.
 import {
   BUNDLE_LIMIT,
@@ -185,8 +188,11 @@ function renovatePackage(group: readonly Entry[]): Package {
   });
 }
 
+/** The stage of blocks-ci, security bugs and red runs: it comes first and may exceed the limit of own pull requests by one package (#710). */
+const FIRST_STAGE = 1;
+
 interface Cutting {
-  /** How many more own pull requests may be opened. */
+  /** How many more own pull requests may be opened; a package of stage 1 may take it to -1, one over the limit. */
   room: number;
   used: Set<Entry>;
 }
@@ -213,7 +219,8 @@ function packageOf(
     for (const item of group) cutting.used.add(item);
     return renovatePackage(group);
   }
-  if (cutting.room <= 0) return null;
+  // Stage 1 may take one place beyond the limit, not two (#710).
+  if (cutting.room < (entry.stage === FIRST_STAGE ? 0 : 1)) return null;
   const rest = entries.filter(
     (item) => item !== entry && !cutting.used.has(item),
   );
@@ -224,24 +231,32 @@ function packageOf(
 }
 
 /**
- * At most PACKAGE_LIMIT packages: the own pull requests that need work, then
- * the entries in their order. A new package needs room under the limit of
- * own pull requests; with four open none is proposed.
+ * At most PACKAGE_LIMIT packages: the entries of stages 0 and 1 first, then
+ * the own pull requests that need work, then the other entries in their
+ * order. A new package needs room under the limit of own pull requests, but
+ * for stage 1 (#710): with the room used up it is still proposed, once: one
+ * package may exceed the limit, not two. After that no package of a later
+ * stage is proposed.
  */
 export function packagesOf(
   entries: readonly Entry[],
   pulls: readonly Pull[],
 ): Package[] {
-  const packages = ownPackages(pulls).slice(0, PACKAGE_LIMIT);
+  const packages: Package[] = [];
   const cutting: Cutting = {
     room: OWN_PULL_LIMIT - pulls.filter(isCounted).length,
     used: new Set(),
   };
-  for (const entry of entries) {
-    if (packages.length >= PACKAGE_LIMIT) break;
-    if (cutting.used.has(entry)) continue;
+  const take = (entry: Entry): void => {
+    if (packages.length >= PACKAGE_LIMIT || cutting.used.has(entry)) return;
     const found = packageOf(entry, entries, pulls, cutting);
     if (found) packages.push(found);
-  }
+  };
+  // Stage 0 (release housekeeping) stays before stage 1, as in the order of the entries.
+  for (const entry of entries) if (entry.stage <= FIRST_STAGE) take(entry);
+  packages.push(
+    ...ownPackages(pulls).slice(0, PACKAGE_LIMIT - packages.length),
+  );
+  for (const entry of entries) if (entry.stage > FIRST_STAGE) take(entry);
   return packages;
 }

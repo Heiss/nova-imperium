@@ -16,8 +16,10 @@ import path from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCommand } from './commands.ts';
+import { createVault } from './data-key.ts';
 import { moderate } from './game/moderation.ts';
 import { addUser, testConfig, testCtx } from './test-helpers.ts';
+import { VAPID_PLACE, vapidKeys } from './web-push.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -401,5 +403,91 @@ describe('`nova errors export` and `nova audit export`', () => {
     const s = setup();
     expect(await s.exec('errors')).toBe(2);
     expect(await s.exec('audit')).toBe(2);
+  });
+});
+
+// #657 (owner's answer through the coordinator, 2026-12-03): the image smoke
+// test compares the VAPID key over a restart, which the demo stack cannot ask
+// the server for (web push needs an HTTPS address). `nova push key` prints the
+// PUBLIC key by the code of the server (vapidKeys), never the private one.
+describe('`nova push key`', () => {
+  const stored = (session: ReturnType<typeof setup>) =>
+    session.ctx.db
+      .prepare(
+        'SELECT public_key AS publicKey, private_key AS privateKey FROM push_keys WHERE id = 1',
+      )
+      .get() as { publicKey: string; privateKey: string } | undefined;
+
+  it('prints the public key, makes it as the server would when there is none, and prints the same one again', async () => {
+    const session = setup();
+    expect(stored(session)).toBeUndefined();
+    expect(await session.exec('push', 'key')).toBe(0);
+    const publicKey = vapidKeys(session.ctx).publicKey;
+    expect(session.out).toEqual([publicKey]);
+    expect(stored(session)?.publicKey).toBe(publicKey);
+    session.out.length = 0;
+    expect(await session.exec('push', 'key')).toBe(0);
+    expect(session.out).toEqual([publicKey]);
+    expect(session.err).toEqual([]);
+  });
+
+  it('never prints, stores in plain text or audits the private key', async () => {
+    const session = setup();
+    await session.exec('push', 'key');
+    const privateKey = vapidKeys(session.ctx).privateKey;
+    expect(privateKey.length).toBeGreaterThan(20);
+    expect(stored(session)?.privateKey).not.toContain(privateKey);
+    expect(session.ctx.vault.isSealed(stored(session)!.privateKey)).toBe(true);
+    const everything = JSON.stringify([
+      session.out,
+      session.err,
+      session.audit(),
+      stored(session),
+    ]);
+    expect(everything).not.toContain(privateKey);
+  });
+
+  it('audits itself as an action of the operator', async () => {
+    const session = setup();
+    await session.exec('push', 'key');
+    expect(
+      session
+        .audit()
+        .map((item) => [item.category, item.action, item.outcome, item.detail]),
+    ).toEqual([['admin.write', 'pushKey', 'ok', { source: 'operator' }]]);
+  });
+
+  it('refuses a key it cannot open with a message about the key file, and prints no key material', async () => {
+    const session = setup();
+    await session.exec('push', 'key');
+    const privateKey = vapidKeys(session.ctx).privateKey;
+    // The private key was sealed with another key: the file of the key is wrong or new.
+    const other = createVault(Buffer.alloc(32, 9));
+    session.ctx.db
+      .prepare('UPDATE push_keys SET private_key = ? WHERE id = 1')
+      .run(other.seal(privateKey, VAPID_PLACE));
+    session.out.length = 0;
+    expect(await session.exec('push', 'key')).toBe(1);
+    expect(session.out).toEqual([]);
+    expect(session.err).toHaveLength(1);
+    expect(session.err[0]).toContain('NOVA_DATA_KEY_FILE');
+    expect(
+      JSON.stringify([session.out, session.err, session.audit()]),
+    ).not.toContain(privateKey);
+  });
+
+  it('names the key file only when the key does not open: another failure has its own message, without its text', async () => {
+    const session = setup();
+    await session.exec('push', 'key');
+    // The table is gone: no key file is the cause, and no text of the database is passed on.
+    session.ctx.db.exec('DROP TABLE push_keys');
+    session.out.length = 0;
+    expect(await session.exec('push', 'key')).toBe(1);
+    expect(session.out).toEqual([]);
+    expect(session.err).toHaveLength(1);
+    expect(session.err[0]).toContain('could not be read or made');
+    expect(session.err[0]).toContain('the key file is not the cause');
+    expect(session.err[0]).not.toContain('NOVA_DATA_KEY_FILE');
+    expect(session.err[0]).not.toContain('push_keys');
   });
 });

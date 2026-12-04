@@ -22,6 +22,7 @@
     "ci:scope": "node scripts/ci-scope.ts",
     "lint:names": "node scripts/name-ratchet.ts",
     "lint:core": "node scripts/core-single-use.ts",
+    "lint:declared": "node scripts/migration-changes.ts",
     "lint:patterns": "node scripts/pattern-checks.ts",
     "lint:escapes": "node scripts/type-escapes.ts",
     "format": "prettier --write .",
@@ -33,7 +34,7 @@
     "test:mutation": "node scripts/gen-features.ts && MIGRATION_RUNS=10 stryker run",
     "test:e2e": "playwright test",
     "check:migrations": "node .github/scripts/migrations-gate.mjs --local",
-    "check": "node scripts/gen-features.ts && pnpm check:migrations && pnpm lint:escapes && pnpm lint:names && pnpm lint && pnpm lint:dead && pnpm lint:dupes && pnpm lint:deps && pnpm lint:core && pnpm lint:patterns && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build",
+    "check": "node scripts/gen-features.ts && pnpm check:migrations && pnpm lint:escapes && pnpm lint:names && pnpm lint && pnpm lint:dead && pnpm lint:dupes && pnpm lint:deps && pnpm lint:core && pnpm lint:declared && pnpm lint:patterns && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build",
     "loop:queue": "node scripts/loop-queue.ts"
   },
   "dependencies": {

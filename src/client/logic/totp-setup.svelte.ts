@@ -2,8 +2,6 @@
 // once at „Einrichten“, the address of the QR code and the secret, kept in
 // this page only until the first code confirms it, the account signs out
 // (session.ts, render.ts) or the page goes.
-import qrcode from 'qrcode-generator';
-
 export const totpSetup: { uri: string | null; secret: string | null } = $state({
   uri: null,
   secret: null,
@@ -17,9 +15,11 @@ export function endTotpSetup(): void {
 
 /**
  * The dark modules of the QR code of `text`, row by row, drawn as an SVG by
- * the box, without HTML from the library.
+ * the box, without HTML from the library. The library is loaded when the
+ * setup shows its code, in a chunk of its own, not with the page (#482, D6).
  */
-export function qrModules(text: string): boolean[][] {
+export async function qrModules(text: string): Promise<boolean[][]> {
+  const { default: qrcode } = await import('qrcode-generator');
   const qr = qrcode(0, 'M');
   qr.addData(text);
   qr.make();
