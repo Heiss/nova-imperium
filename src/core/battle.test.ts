@@ -223,8 +223,9 @@ describe('battle', () => {
     expect(rapid('dstar', 'dr')).toBe(5);
     expect(rapid('dstar', 'gauss')).toBe(50);
     expect(rapid('dstar', 'ionc')).toBe(100);
-    // None against itself, the Plasmawerfer and the shield domes (#50, #60).
-    const noTarget = ['dstar', 'pt', 'ssd', 'lsd'];
+    // None against itself, the Plasmawerfer, the shield domes (#50, #60) and
+    // the Auspex-Sondenschiff (#747, [V]: it has no rapid fire against it yet).
+    const noTarget = ['dstar', 'pt', 'ssd', 'lsd', 'sonarship'];
     for (const t of noTarget) expect(rapid('dstar', t), t).toBe(1);
     // Every other unit is a target with its own value (#60 D4): a unit added
     // later fails here until it has one or joins `noTarget`. Missiles do not

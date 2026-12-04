@@ -40,6 +40,8 @@ const FILES: Record<string, string> = {
   expo: 'research/expedition_technology',
   // #237: the picture of the Kreuzzugs-Kartografie with its own name until one is drawn [V].
   colonial: 'research/colonial_administration',
+  // #747: the pictures of the Auspex-Kartographie and the Spähschädel with their own names until some are drawn [V].
+  sonar: 'research/auspex_sonar',
   sc: 'ships/small_cargo',
   lc: 'ships/large_cargo',
   colony: 'ships/colony_ship',
@@ -53,6 +55,7 @@ const FILES: Record<string, string> = {
   bb: 'ships/bomber',
   dstar: 'ships/deathstar',
   probe: 'ships/espionage_probe',
+  sonarship: 'ships/auspex_probe_ship',
   sat: 'ships/solar_satellite',
   rl: 'defense/rocket_launcher',
   ll: 'defense/light_laser',

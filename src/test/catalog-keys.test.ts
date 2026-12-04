@@ -527,7 +527,7 @@ for (const f of sources()) {
 
 describe('no comparison with a catalog key outside src/features (#114)', () => {
   it('reads the keys from the feature folders', () => {
-    expect(KEYS.size).toBe(60);
+    expect(KEYS.size).toBe(62);
     expect(KEYS).toContain('recycler');
     expect(KEYS).toContain('moonbase');
     expect(KEYS).toContain('phalanx');

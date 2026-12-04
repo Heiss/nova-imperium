@@ -511,8 +511,12 @@ const HAND_BUILT: [string, V][] = [
       fm: 'harvest',
     }),
   ],
-  [
-    'a Sturmangriff on a foreign planet, which can plan a union (#466)',
+  // The same foreign planet, once for the Sturmangriff (it can plan a union,
+  // #466) and once for the Halten, which shows the hold time row (#55).
+  ...(['attack', 'hold'] as const).map((mode): [string, V] => [
+    mode === 'attack'
+      ? 'a Sturmangriff on a foreign planet, which can plan a union (#466)'
+      : 'a Halten on a foreign planet, which shows the hold time row (#55)',
     handBuilt({
       galaxy: [
         {
@@ -527,9 +531,9 @@ const HAND_BUILT: [string, V][] = [
         },
       ] as unknown as GameState['galaxy'],
       ft: { g: 1, s: 1, p: 3 },
-      fm: 'attack',
+      fm: mode,
     }),
-  ],
+  ]),
   [
     'a mission that does not hold',
     handBuilt({ ft: { g: 1, s: 1, p: 6 }, fm: 'colonize' }),
