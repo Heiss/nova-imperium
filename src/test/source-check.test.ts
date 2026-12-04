@@ -106,7 +106,9 @@ describe('the source of an [E] (#554)', () => {
     expect(hasSource('**[E]** D1 (2026-11-16, Owner)')).toBe(true);
     expect(hasSource('**[E]** as #221 decided')).toBe(true);
     expect(
-      hasSource('see https://github.com/nova-imperium-game/nova-imperium/issues/521#c'),
+      hasSource(
+        'see https://github.com/nova-imperium-game/nova-imperium/issues/521#c',
+      ),
     ).toBe(true);
     expect(hasSource('**[E]** the owner said so')).toBe(false);
     expect(hasSource('**[E]** on 2026-11-16')).toBe(false);
