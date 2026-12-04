@@ -1,5 +1,11 @@
 # Neuigkeiten
 
+## Version 26.12.0 – 04.12.2026
+
+### Behoben
+
+- Sicherheitsupdate: eine bekannte Lücke in einer verwendeten Komponente ist geschlossen.
+
 ## Version 26.11.32 – 29.11.2026
 
 ### Neu
