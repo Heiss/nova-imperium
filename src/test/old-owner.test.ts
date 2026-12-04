@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(import.meta.dirname, '../..');
 const DIRS = ['scripts', '.github/workflows'];
 const ALLOWED = [
-  /ghcr\.io\/heiss\b/i, // image path, moves after the first release (hotfix thread)
-  /\(nova-imperium-game\|heiss\)/, // release.sh: old origin URLs still accepted
+  'ghcr.io/heiss', // image path, moves after the first release (hotfix thread)
+  '(nova-imperium-game|heiss)', // release.sh: old origin URLs still accepted
 ];
 
 describe('no hardcoded old owner in scripts and workflows (#755)', () => {
@@ -22,7 +22,10 @@ describe('no hardcoded old owner in scripts and workflows (#755)', () => {
         readFileSync(join(ROOT, dir, name), 'utf8')
           .split('\n')
           .forEach((line, i) => {
-            if (/\bheiss\b/i.test(line) && !ALLOWED.some((a) => a.test(line)))
+            if (
+              /\bheiss\b/i.test(line) &&
+              !ALLOWED.some((a) => line.toLowerCase().includes(a))
+            )
               found.push(`${dir}/${name}:${i + 1}: ${line.trim()}`);
           });
       }
