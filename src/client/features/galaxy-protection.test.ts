@@ -1,6 +1,6 @@
 // The (n) of the Sternenkarte comes with the state of the shown system
 // (151a): a system without its list loads the state once.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { client } from '../logic/state.svelte.ts';
 import { askProtection, clientFeature } from './galaxy.ts';
 import { fakeCtx } from './test-ctx.ts';
@@ -19,6 +19,9 @@ const show = (gal: number, sys: number, list?: object): void => {
   client.ui.gal = gal;
   client.ui.sys = sys;
 };
+
+// The stub is of this file only: the next file of a shared worker sees the real document.
+afterAll(() => vi.unstubAllGlobals());
 
 afterEach(() => {
   client.game = null;

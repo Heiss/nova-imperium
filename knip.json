@@ -32,5 +32,8 @@
     "e2e/**/*.ts",
     "scripts/**/*.ts",
     ".github/scripts/*.mjs"
-  ]
+  ],
+  "vitest": {
+    "entry": ["src/**/*.test.ts"]
+  }
 }

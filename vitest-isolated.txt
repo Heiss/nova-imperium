@@ -22,6 +22,8 @@ src/client/features/login.test.ts
 src/client/features/passkeys.test.ts
 src/client/features/push.test.ts
 src/client/features/queue.test.ts
+src/client/lazy.test.ts
+src/client/passkeys.test.ts
 src/client/sync.test.ts
 src/core/lexicon/pages.rewards.test.ts
 src/core/lexicon/pages.universe.test.ts
