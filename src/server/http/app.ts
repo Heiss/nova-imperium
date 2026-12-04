@@ -11,7 +11,7 @@ import { noteServerError } from '../error-log.ts';
 import { isDatabaseBusy } from '../db/database.ts';
 import type { User } from '../db/repos/players.ts';
 import { requireAdmin } from '../game/admin.ts';
-import { STALE_BUILD, STALE_TEXT, staleBuild } from './build.ts';
+import { STALE_BUILD, STALE_TEXT, sentBuild, staleBuild } from './build.ts';
 import { contracts as activity } from './contracts/activity.ts';
 import { route } from './route.ts';
 import { type Ctx, GameError, str } from '../game/context.ts';
@@ -44,7 +44,7 @@ import { SECURITY_HEADERS } from './security.ts';
 import { adminRoutes } from './admin.ts';
 import { CSP_REPORT_ROUTE, errorRoutes } from './errors.ts';
 import { playtimeRoutes } from './playtime.ts';
-import { loadStatic } from './static.ts';
+import { cachedStatic, loadStatic } from './static.ts';
 import { hasAuthenticator } from '../authenticator.ts';
 import { authenticatorRoutes } from './authenticator.ts';
 import { beginAppLogin, beginLogin, loginCodeRoutes } from './login-code.ts';
@@ -83,6 +83,12 @@ export type Reply = {
   file?: { type: string; name: string; body: Uint8Array };
   /** The action changed the game and its `data` is part of its outcome: the table of action keys keeps it too (#551, KEEPS_DATA). */
   keepData?: boolean;
+  /**
+   * Fields of the `json` that the table of action keys leaves out when it keeps
+   * the outcome: a secret the answer carries (the link of an invitation), which a
+   * repeat after a restart does not get again but does not need to run for.
+   */
+  unkept?: readonly string[];
 };
 /** Refuses a request that exceeds the rate limit. */
 export type Guard = (req: IncomingMessage) => void;
@@ -642,7 +648,48 @@ async function invite(
     }
   }
   const msg = mailed ? `Einladung an ${invitation.email} gesendet.` : mailError;
-  return { json: { ok: true, msg, link, mailed, state: stateFor(d.ctx, u) } };
+  return {
+    json: { ok: true, msg, link, mailed, state: stateFor(d.ctx, u) },
+    // A mailed invitation is kept without its link, so a repeat after a restart
+    // sends no second mail and makes no second invitation (#551, Q32 [V]); one
+    // that was not mailed is the only place of its link and stays in memory.
+    ...(mailed && { unkept: ['link'] }),
+  };
+}
+
+/** How many pairs of build ids one server logs (a forged id of the right shape is a new pair). */
+const STALE_PAIRS = 50;
+
+/** The pairs of build ids whose first stale call is logged already, per app: they start again with the server. */
+const staleLogged = new WeakMap<AppDeps, Set<string>>();
+
+/**
+ * Counted for the operator (#482 D1, Q39; owner, 2026-12-03, relay decision
+ * (a)): the first call of an older build, per pair of the page's build id and
+ * the served one, is a line of the log that `docker logs` shows, the next
+ * calls of that pair are not (a tab of the old build asks every 4 s until it
+ * has loaded the page again): the lines count the builds still open after a
+ * deploy, not the polls. The pairs are kept in memory until the server
+ * restarts; an id that has not the shape of one is `unknown`, and at most
+ * STALE_PAIRS pairs are kept, so a client that forges ids of the right shape
+ * can neither grow the set nor the log: the line after the last pair says so.
+ */
+function logStaleOnce(
+  deps: AppDeps,
+  request: IncomingMessage,
+  path: string,
+): void {
+  if (!deps.log) return;
+  let seen = staleLogged.get(deps);
+  if (!seen) staleLogged.set(deps, (seen = new Set()));
+  const pair = `${sentBuild(request)} ${deps.build}`;
+  if (seen.has(pair) || seen.size > STALE_PAIRS) return;
+  seen.add(pair);
+  deps.log(
+    seen.size > STALE_PAIRS
+      ? `Stale build: more than ${STALE_PAIRS} pairs of builds seen, no more lines until the server restarts`
+      : `Stale build: ${request.method} ${path.slice(0, 80)} (page ${sentBuild(request)}, served ${deps.build})`,
+  );
 }
 
 /** The refusal of a request before its handler runs: from another site, or from a build gone stale (#560). */
@@ -654,8 +701,10 @@ function refusedBeforeHandler(
 ): { status: number; json: object } | null {
   if (route !== CSP_REPORT_ROUTE && crossSite(req, d.cfg))
     return { status: 403, json: { error: 'Anfrage abgelehnt.' } };
-  if (path.startsWith('/api/') && staleBuild(d.build ?? null, req))
+  if (path.startsWith('/api/') && staleBuild(d.build ?? null, req)) {
+    logStaleOnce(d, req, path);
     return { status: 409, json: { error: STALE_TEXT, code: STALE_BUILD } };
+  }
   return null;
 }
 
@@ -768,10 +817,12 @@ function requestHandler(
       }
       if (req.method !== 'GET' && req.method !== 'HEAD')
         return json(res, 405, { error: 'Nicht erlaubt.' });
-      const file = await loadStatic(d.publicDir, path);
-      send(res, file.status, file.type, file.body, {
-        'cache-control': 'no-cache',
-      });
+      const file = cachedStatic(
+        await loadStatic(d.publicDir, path),
+        path,
+        req.headers['if-none-match'],
+      );
+      send(res, file.status, file.type, file.body, file.headers);
     } catch (e) {
       fault(d, req, res, e, { requestId, path });
     }

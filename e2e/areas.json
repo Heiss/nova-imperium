@@ -204,6 +204,7 @@
         "src/**/*round*",
         "src/**/*security*",
         "src/**/*session*",
+        "src/**/*static-cache*",
         "src/**/*survey*",
         "src/**/*totp*",
         "src/**/*vacation*"
@@ -211,7 +212,9 @@
       "specs": [
         "e2e/accounts.spec.ts",
         "e2e/action-key.spec.ts",
+        "e2e/action-resend.spec.ts",
         "e2e/bot-brake.spec.ts",
+        "e2e/build-names.spec.ts",
         "e2e/daily-reward.spec.ts",
         "e2e/endzeit.spec.ts",
         "e2e/mail-accounts.spec.ts",
@@ -278,6 +281,7 @@
         "src/**/*routing*",
         "src/**/*sticky*",
         "src/**/*style*",
+        "src/**/*lazy*",
         "src/**/*sw*",
         "src/**/*toast*",
         "src/**/*view*",
@@ -296,6 +300,7 @@
         "e2e/pwa.spec.ts",
         "e2e/quick-duplicates.spec.ts",
         "e2e/redraw-drafts.spec.ts",
+        "e2e/stale-chunk.spec.ts",
         "e2e/sticky-header.spec.ts",
         "e2e/touch-targets.spec.ts",
         "e2e/views-fresh.spec.ts",
