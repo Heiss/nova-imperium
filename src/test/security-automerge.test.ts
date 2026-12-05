@@ -1,18 +1,20 @@
 // Auto-merge of Renovate security pull requests by severity (#572): the
 // packages of the description, the alerts they fix, the decision, the calls
 // to GitHub, and renovate.json and the workflow in step with the script.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   type Alert,
   atLeast,
   decide,
+  eligible,
   type Fetch,
   fixedBy,
   verified,
   MARKER,
   OWNER_LABEL,
   run,
+  sweep,
   SECURITY_LABEL,
   updatesOf,
 } from '../../scripts/security-automerge.ts';
@@ -455,21 +457,112 @@ describe('renovate.json and the workflow (#572; owner, 2026-12-01)', () => {
     expect(alerts.packageRules).toBeUndefined();
   });
 
-  it('labels the security pull requests as the workflow and the script expect', () => {
+  it('labels the security pull requests as the sweep and the script expect', () => {
     const alerts = config.vulnerabilityAlerts as { labels: string[] };
     expect(alerts.labels).toEqual([SECURITY_LABEL]);
-    expect(workflow).toContain(
-      `contains(github.event.pull_request.labels.*.name, '${SECURITY_LABEL}')`,
-    );
-    expect(workflow).toContain(
-      "github.event.pull_request.user.login == 'renovate[bot]'",
-    );
     expect(workflow).toContain('permission-vulnerability-alerts: read');
     expect(workflow).toContain('node scripts/security-automerge.ts');
-    // The code of the pull request is never checked out.
+    // The code of a pull request is never checked out.
     expect(workflow).toContain(
       'ref: ${{ github.event.repository.default_branch }}',
     );
-    expect(workflow).not.toMatch(/head\.sha|head\.ref/);
+    expect(workflow).not.toMatch(
+      /head\.sha|head\.ref|github\.event\.pull_request/,
+    );
+  });
+
+  it('runs on a schedule and by hand, in the environment that holds the App key', () => {
+    expect(workflow).toMatch(/^on:\n {2}schedule:\n {4}- cron: /m);
+    expect(workflow).toContain('workflow_dispatch:');
+    expect(workflow).toContain('environment: release');
+  });
+
+  // 2026-12-05: GitHub restricts pull_request_target on public repositories,
+  // every run of this workflow ended in startup_failure. No workflow may
+  // use it again, so a restricted trigger cannot switch a check off unseen.
+  it('lets no workflow use the restricted trigger pull_request_target', () => {
+    const dir = '.github/workflows';
+    const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files)
+      expect(
+        readFileSync(`${dir}/${f}`, 'utf8').replace(/^\s*#.*$/gm, ''),
+        f,
+      ).not.toContain('pull_request_target');
+  });
+});
+
+describe('the sweep of the open pull requests', () => {
+  const repo = 'o/r';
+  const pr = (over: Record<string, unknown> = {}) => ({
+    number: 9,
+    node_id: 'PR_9',
+    body: BODY,
+    user: { login: 'renovate[bot]' },
+    head: { repo: { full_name: repo } },
+    labels: [{ name: SECURITY_LABEL }],
+    auto_merge: null,
+    ...over,
+  });
+  type Listed = Parameters<typeof eligible>[0];
+
+  it('handles only Renovate pull requests of this repository with the label that are not on auto-merge yet', () => {
+    expect(eligible(pr() as Listed, repo)).toBe(true);
+    for (const over of [
+      { user: { login: 'someone' } },
+      { user: null },
+      { head: { repo: { full_name: 'fork/r' } } },
+      { head: { repo: null } },
+      { labels: [{ name: 'other' }] },
+      { labels: [] },
+      { auto_merge: { merge_method: 'squash' } },
+    ])
+      expect(eligible(pr(over) as Listed, repo), JSON.stringify(over)).toBe(
+        false,
+      );
+  });
+
+  it('runs each eligible pull request, reports failures and goes on', async () => {
+    const list = [
+      pr(),
+      pr({ number: 10, user: { login: 'x' } }),
+      pr({ number: 11 }),
+    ];
+    const calls: string[] = [];
+    const fetcher: Fetch = async (url) => {
+      calls.push(url);
+      if (url.includes('/pulls?'))
+        return new Response(JSON.stringify(list), { status: 200 });
+      if (url.includes('/pulls/11/files'))
+        return new Response('{}', { status: 403 });
+      if (url.includes('/files'))
+        return new Response(JSON.stringify(FILES), { status: 200 });
+      if (url.endsWith('/graphql')) return new Response('{}', { status: 200 });
+      return new Response(JSON.stringify([row(5, 'high', '8.3.8')]), {
+        status: 200,
+      });
+    };
+    const out = await sweep(fetcher, repo, 't');
+    expect(out.done).toEqual(['#9: Auto-merge on: fixes #5.']);
+    expect(out.failed).toEqual(['#11: GitHub: files of #11: 403']);
+    expect(calls.some((u) => u.includes('/pulls/10/'))).toBe(false);
+  });
+
+  it('reads every page of the list and stops at an error', async () => {
+    const urls: string[] = [];
+    const paged: Fetch = async (url) => {
+      urls.push(url);
+      const full = Array.from({ length: 100 }, (_, i) =>
+        pr({ number: i + 1, labels: [] }),
+      );
+      return new Response(JSON.stringify(url.includes('page=1') ? full : []), {
+        status: 200,
+      });
+    };
+    expect(await sweep(paged, repo, 't')).toEqual({ done: [], failed: [] });
+    expect(urls).toHaveLength(2);
+    await expect(
+      sweep(async () => new Response('{}', { status: 500 }), repo, 't'),
+    ).rejects.toThrow('GitHub: open pull requests: 500');
   });
 });

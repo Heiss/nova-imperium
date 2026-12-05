@@ -1,15 +1,17 @@
 // Auto-merge of Renovate security pull requests by severity (#572; owner,
 // 2026-12-01): Renovate merges nothing by itself; this script, run by
-// `.github/workflows/security-automerge.yml` for a Renovate pull request with
-// the label `security`, reads the open Dependabot alerts of the packages
+// `.github/workflows/security-automerge.yml` for every open Renovate pull
+// request with the label `security`, reads the open Dependabot alerts of the packages
 // the pull request updates and turns on auto-merge (squash) only when an
 // alert it fixes is of severity high or critical. Every other pull request
 // gets a comment with the reason and stays for the release loop.
 //
 //   node scripts/security-automerge.ts
-//        from the environment: PR_NUMBER, PR_NODE_ID, PR_BODY,
-//        GITHUB_REPOSITORY, GH_TOKEN (the release App: Dependabot alerts
-//        read, pull requests and contents write)
+//        from the environment: GITHUB_REPOSITORY, GH_TOKEN (the release
+//        App: Dependabot alerts read, pull requests and contents write).
+//        It sweeps the open pull requests; the workflow runs on a schedule
+//        from main, not on pull_request_target, which GitHub restricts on
+//        public repositories (2026-12-05).
 
 /** The label Renovate gives its security pull requests (renovate.json) [V]. */
 export const SECURITY_LABEL = 'security';
@@ -339,20 +341,82 @@ export async function run(r: Run, fetcher: Fetch): Promise<string> {
   return decision.comment.replace(`${MARKER}\n`, '');
 }
 
+/** A pull request of the list of open ones, as far as the sweep reads it. */
+interface Listed {
+  number: number;
+  node_id: string;
+  body: string | null;
+  user: { login: string } | null;
+  head: { repo: { full_name: string } | null };
+  labels: { name: string }[];
+  auto_merge: unknown;
+}
+
+/** Whether the sweep handles the pull request: Renovate's own, from this repository, labelled, not yet on auto-merge. */
+export const eligible = (pr: Listed, repo: string): boolean =>
+  pr.user?.login === 'renovate[bot]' &&
+  pr.head.repo?.full_name === repo &&
+  pr.labels.some((l) => l.name === SECURITY_LABEL) &&
+  !pr.auto_merge;
+
+/** The open pull requests the sweep handles, every page. */
+export async function openSecurity(
+  fetcher: Fetch,
+  repo: string,
+  token: string,
+): Promise<Listed[]> {
+  const out: Listed[] = [];
+  for (let page = 1; ; page++) {
+    const url = `${API}/repos/${repo}/pulls?state=open&per_page=100&page=${page}`;
+    const res = await fetcher(url, { headers: headers(token) });
+    if (!res.ok) throw new Error(`GitHub: open pull requests: ${res.status}`);
+    const rows = (await res.json()) as Listed[];
+    out.push(...rows.filter((pr) => eligible(pr, repo)));
+    if (rows.length < 100) return out;
+  }
+}
+
+/** Runs every eligible pull request; one failure does not stop the others. */
+export async function sweep(
+  fetcher: Fetch,
+  repo: string,
+  token: string,
+): Promise<{ done: string[]; failed: string[] }> {
+  const done: string[] = [];
+  const failed: string[] = [];
+  for (const pr of await openSecurity(fetcher, repo, token)) {
+    try {
+      const what = await run(
+        {
+          repo,
+          pr: pr.number,
+          nodeId: pr.node_id,
+          body: pr.body ?? '',
+          token,
+        },
+        fetcher,
+      );
+      done.push(`#${pr.number}: ${what}`);
+    } catch (error) {
+      failed.push(
+        `#${pr.number}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  return { done, failed };
+}
+
 async function main(): Promise<number> {
   const env = process.env;
-  const done = await run(
-    {
-      repo: env.GITHUB_REPOSITORY ?? '',
-      pr: Number(env.PR_NUMBER),
-      nodeId: env.PR_NODE_ID ?? '',
-      body: env.PR_BODY ?? '',
-      token: env.GH_TOKEN ?? '',
-    },
+  const { done, failed } = await sweep(
     fetch,
+    env.GITHUB_REPOSITORY ?? '',
+    env.GH_TOKEN ?? '',
   );
-  console.log(done);
-  return 0;
+  for (const line of done) console.log(line);
+  for (const line of failed) console.error(line);
+  if (!done.length && !failed.length) console.log('No pull request to handle.');
+  return failed.length ? 1 : 0;
 }
 
 if (import.meta.main)

@@ -486,6 +486,11 @@ and one CI run (26.11.24; #347 for 26.11.25).
   request stays for the loop; when the package has open high or critical
   alerts that the versions do not match, the comment says that this goes
   to the owner and the pull request gets the label `frage-owner`.
+* **[V, replaces the trigger above; owner, 2026-12-05]** GitHub restricts
+  `pull_request_target` on public repositories, so the workflow runs on a
+  `schedule` and `workflow_dispatch` from `main` and sweeps the open
+  pull requests that match; a test forbids `pull_request_target` in every
+  workflow. See `okf/log/2026-12-05-security-automerge-schedule.md`.
 * **[E]** The answers on PR #573 (#572, owner, 2026-12-01): Renovate's
   security pull requests carry the label `security` (not „sicherheit“);
   an unmatched security pull request with open high or critical alerts
