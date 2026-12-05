@@ -745,7 +745,7 @@ Everything below is [V] unless it names an owner's decision.
   * **Abort.** „Abbrechen“ of the planned start in the fleet movements
     (action `cancelPlan`, the leader only) dissolves the union; the members
     get the report of the recall.
-  * **Switch „Timing für Verbandsangriffe aktiviert“** (live per round,
+  * **Switch „Timing für Verbandsangriffe“** (live per round,
     defaults to „Ja“, proposed mark „neu“): „Nein“ hides the arrival field.
     A new union starts immediately at the leader’s selected speed, and the
     server derives the shared arrival from that flight. Both switches must
@@ -768,10 +768,18 @@ Everything below is [V] unless it names an owner's decision.
 
 * **[E]** The game admin can enable or disable „Nachtruhe“ live per round
   and configure its start and end. It starts off in running and new rounds.
-* **[V]** The default window is 00:00 to 07:00 in Europe/Berlin. Both times
-  are configurable in whole hours and must differ when enabled. The start
+* **[E]** (owner, 2026-11-30, #519) The hours hold in the time zone of the
+  server, not in a fixed Europe/Berlin: the server reads `TZ` (for example
+  `TZ=Europe/Berlin` in `.env`), UTC without it, also across a change of
+  daylight saving time. The state carries it as `timeZone` (the browser does
+  not know the server's zone), and the explanation of each setting in the
+  admin panel names it („Zeitzone des Servers: …“) [V]. The refusal names the
+  zone, „(Europe/Berlin)“ or „(UTC)“ [V].
+* **[V]** The default window is 00:00 to 07:00 in the zone of the server. Both
+  times are configurable in whole hours and must differ when enabled. The start
   is included and the end is excluded. An end before the start wraps over
-  midnight; Berlin switches between standard and summer time.
+  midnight; a zone with daylight saving time switches between standard and
+  summer time.
 * **[V]** The guard uses the intended arrival of a new order. It covers
   Sturmangriff, creating or joining an attack union, Mondbruch, orbital
   missiles and Auspex-Erkundung, which can trigger combat when detected.

@@ -6,6 +6,7 @@
 // too little Promethium, a lost planet or a refused target dissolve the
 // union; the leader can abort it. The slot and the vacation count it.
 import Database from 'better-sqlite3';
+import { inZone } from '../../test/time-zone.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { distance, fleetSpeed, flightMs, fuelFor } from '../../core/flight.ts';
 import type { Fleet } from '../../core/types.ts';
@@ -261,6 +262,7 @@ describe('planning a union whose arrival the leader’s fleet cannot reach at on
 });
 
 describe('night protection for attack unions', () => {
+  inZone('Europe/Berlin');
   it.each(['immediate', 'delayed'])(
     'refuses an %s union order whose chosen arrival is in the protection window',
     (launch) => {

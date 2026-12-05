@@ -4,12 +4,24 @@ import type { RoundSetting } from './round.ts';
 
 export const roundHeading = 'Nachtruhe';
 
-const TIME_ZONE = 'Europe/Berlin';
-const hourOf = new Intl.DateTimeFormat('en-GB', {
-  timeZone: TIME_ZONE,
-  hour: '2-digit',
-  hourCycle: 'h23',
-});
+/** The zone that holds without a `TZ` of the server (#519, owner, 2026-11-30). */
+export const DEFAULT_ZONE = 'UTC';
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+/** The hour (0 to 23) of `date` on the wall clock of `zone`, also across a change of daylight saving time. */
+export function hourIn(zone: string, date: Date): number {
+  let format = formats.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    });
+    formats.set(zone, format);
+  }
+  return Number(format.format(date));
+}
 const timeLabel = (hour: number): string =>
   `${String(hour).padStart(2, '0')}:00`;
 const hours = Array.from({ length: 24 }, (_, value) => ({
@@ -49,7 +61,7 @@ export const roundSettings = [
     choices: hours,
     live: true,
     explain: {
-      text: 'Ab dieser Uhrzeit sind Ankünfte gesperrt. Es gilt die Zeit in Berlin, auch bei Sommerzeit.',
+      text: 'Ab dieser Uhrzeit sind Ankünfte gesperrt. Es gilt die Zeitzone des Servers (`TZ`, ohne Angabe UTC), auch bei Sommerzeit; sie steht unter der Erklärung.',
     },
   },
   {
@@ -79,22 +91,23 @@ interface NightProtection {
   nightProtectionEnd: number;
 }
 
-/** Guard new hostile orders by the intended impact time in Berlin. */
+/** Guard new hostile orders by the intended impact time in the time zone of the server (#519). */
 export function nightAttackRefusal(
   round: NightProtection,
   mission: string,
   arrival: number,
+  zone: string,
 ): string | null {
   if (!nightSwitch.isOn(round)) return null;
   const target = missionRules(mission)?.target;
   if (target !== 'foreign' && target !== 'foreignMoon') return null;
   const date = new Date(arrival);
   if (Number.isNaN(date.getTime())) return 'Ungültige Ankunftszeit.';
-  const hour = Number(hourOf.format(date));
+  const hour = hourIn(zone, date);
   const { nightProtectionStart: start, nightProtectionEnd: end } = round;
   const blocked =
     start <= end ? hour >= start && hour < end : hour >= start || hour < end;
   return blocked
-    ? `Nachtruhe von ${timeLabel(start)} bis ${timeLabel(end)} Uhr (Europe/Berlin). In dieser Zeit darf der Angriff nicht ankommen.`
+    ? `Nachtruhe von ${timeLabel(start)} bis ${timeLabel(end)} Uhr (${zone}). In dieser Zeit darf der Angriff nicht ankommen.`
     : null;
 }

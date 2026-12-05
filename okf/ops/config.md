@@ -34,5 +34,6 @@ See `docs/configuration.md`. Numeric values with their defaults: session days
 version 1), port 8080.
 
 `NOVA_PASSWORD_MIN_LENGTH` defaults to 15 characters and accepts 8 to 200.
+`TZ` is no `NOVA_` setting: it is the time zone of the server process (Node reads it), UTC without it; `compose.yaml` passes `TZ: ${TZ:-UTC}`. The hours of the night protection hold in it (#519).
 It applies at registration, password change and password reset. The server
 reads it at startup. Existing passwords remain usable.

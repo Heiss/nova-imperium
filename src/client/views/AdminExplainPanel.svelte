@@ -75,6 +75,7 @@
     <div class="lx">
       <h3 class="lx-title" id="axp-title">{page.label}</h3>
       <p>{page.text}</p>
+      {#if page.zone}<p class="dim" id="axp-zone">{page.zone}</p>{/if}
       {#if page.table}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div

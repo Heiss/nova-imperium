@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { nightAttackRefusal, roundSettings } from './night-protection.ts';
+import {
+  hourIn,
+  nightAttackRefusal as refusalIn,
+  roundSettings,
+} from './night-protection.ts';
 import { roundRefused, storedValues } from './round.ts';
 import { DEFAULT_UNIVERSE, universeErrors } from './universe.ts';
+
+const BERLIN = 'Europe/Berlin';
+const nightAttackRefusal = (
+  round: Parameters<typeof refusalIn>[0],
+  mission: string,
+  arrival: number,
+  zone = BERLIN,
+) => refusalIn(round, mission, arrival, zone);
 
 const on = {
   nightProtectionOn: 1,
@@ -85,5 +97,51 @@ describe('night protection', () => {
     expect(nightAttackRefusal(on, 'attack', Number.NaN)).toBe(
       'Ungültige Ankunftszeit.',
     );
+  });
+});
+
+describe('the time zone of the server (#519)', () => {
+  it('holds the hours 0 to 7 in UTC without a zone, in Berlin with Europe/Berlin', () => {
+    const half = (month: number) => Date.UTC(2026, month, 11, 22, 30);
+    // 00:30 in Berlin is 23:30 UTC in winter and 22:30 UTC in summer.
+    expect(nightAttackRefusal(on, 'attack', half(6), 'UTC')).toBeNull();
+    expect(
+      nightAttackRefusal(on, 'attack', half(6) + 2 * 3_600_000, 'UTC'),
+    ).toContain('(UTC)');
+    expect(nightAttackRefusal(on, 'attack', half(6), BERLIN)).toContain(
+      '(Europe/Berlin)',
+    );
+    expect(
+      nightAttackRefusal(on, 'attack', Date.UTC(2026, 0, 11, 23, 30), BERLIN),
+    ).toContain('Nachtruhe');
+  });
+
+  it('refuses an arrival at 00:30 local time in winter and in summer', () => {
+    for (const zone of [BERLIN, 'America/New_York', 'Asia/Kolkata']) {
+      for (const [month, day] of [
+        [0, 15],
+        [6, 15],
+      ] as const) {
+        // The instant whose wall clock reads 00:30 in the zone on that day.
+        let instant = Date.UTC(2026, month, day, 0, 30) - 14 * 3_600_000;
+        while (hourIn(zone, new Date(instant)) !== 0) instant += 3_600_000;
+        instant += 30 * 60_000 - (instant % 3_600_000 || 0);
+        expect(hourIn(zone, new Date(instant))).toBe(0);
+        expect(nightAttackRefusal(on, 'attack', instant, zone)).toContain(
+          'Nachtruhe',
+        );
+      }
+    }
+  });
+
+  it('keeps the wall clock exact at both changes of daylight saving time', () => {
+    // Berlin, 2026: forward on 29 March at 01:00 UTC, back on 25 October at 01:00 UTC.
+    const hour = (t: number) => hourIn(BERLIN, new Date(t));
+    expect(hour(Date.UTC(2026, 2, 29, 0, 59))).toBe(1);
+    expect(hour(Date.UTC(2026, 2, 29, 1, 0))).toBe(3);
+    expect(hour(Date.UTC(2026, 9, 25, 0, 59))).toBe(2);
+    expect(hour(Date.UTC(2026, 9, 25, 1, 0))).toBe(2);
+    expect(hour(Date.UTC(2026, 9, 25, 2, 0))).toBe(3);
+    expect(hourIn('UTC', new Date(Date.UTC(2026, 2, 29, 1, 0)))).toBe(1);
   });
 });

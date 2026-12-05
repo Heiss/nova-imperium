@@ -32,6 +32,8 @@ services:
       NOVA_EMAIL_LOGIN_CODES: ${NOVA_EMAIL_LOGIN_CODES:-1}
       NOVA_WEB_PUSH: ${NOVA_WEB_PUSH:-0}
       NOVA_INSTANCE: ${NOVA_INSTANCE:-production}
+      # The time zone of the night protection and of the server's clock (#519).
+      TZ: ${TZ:-UTC}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_TLS: ${SMTP_TLS:-}

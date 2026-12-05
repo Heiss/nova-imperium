@@ -7,7 +7,10 @@
 // logic/fleet-form.svelte.ts (#332), which the form binds; the handlers read
 // and write it, and logic/fleet-choice.ts works out what the form shows.
 import { settle } from '../../core/settle.ts';
-import { nightAttackRefusal } from '../../core/night-protection.ts';
+import {
+  DEFAULT_ZONE,
+  nightAttackRefusal,
+} from '../../core/night-protection.ts';
 import { stayError, stayRefusal } from '../../core/fleet-checks.ts';
 import type { Planet, Resources } from '../../core/types.ts';
 import { $, setField } from '../dom.ts';
@@ -210,7 +213,12 @@ function flightArrival(
 ): string {
   if (join && 'refusal' in join) return unionArrivalLine(join);
   const arrival = join?.arr ?? now + preview.ms + preview.stay;
-  const refused = nightAttackRefusal(client.game!.round, mission, arrival);
+  const refused = nightAttackRefusal(
+    client.game!.round,
+    mission,
+    arrival,
+    client.game!.timeZone ?? DEFAULT_ZONE,
+  );
   if (refused) return unionArrivalLine({ refusal: refused });
   return join ? unionArrivalLine(join) : arrivalLine(mission, now, preview);
 }
