@@ -35,6 +35,9 @@ description: How Claude works through a release with /loop - plan with the owner
   followed. The rule is in `.claude/loop.md` and a test keeps it there
   (`src/test/untrusted-text.test.ts`). [U] The checklist of the weekly
   security audit (#596) takes it over when that audit is built.
+* **[E]** Abuse review (owner, 2026-12-05): clarifying and building a
+  feature includes its abuse potential, alone and in combination with other
+  features; see [Abuse review](/ops/abuse-review.md).
 * **[E]** `.claude/memory.md` is the standing brief that every issue thread
   reads first (owner, 2026-12-04): role, language, order of reading, labels,
   checks, report, never. The coordinator maintains it and adds what a result

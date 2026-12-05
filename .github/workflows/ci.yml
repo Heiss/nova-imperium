@@ -476,6 +476,12 @@ jobs:
       - run: pnpm lint:patterns HEAD^1
         env:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+      # The feature pages without an abuse review (scripts/abuse-review.ts,
+      # owner, 2026-12-05): ratchets/abuse-review.txt may only shrink, against
+      # the base HEAD^1; a new page has its section "Abuse potential".
+      - run: pnpm lint:abuse HEAD^1
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
       # No changed file of src/client, src/server or src/core may hold more
       # type escapes (`as`, `!`, `any`, switched-off checks) than on its base
       # (scripts/type-escapes.ts, #560), the same base as above.
