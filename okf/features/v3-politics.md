@@ -113,5 +113,19 @@ The owner's direction of 2026-12-05.
   leaves a ruler who executes; a greedy one takes money from outside; kin
   remember what was done to their own. The spymaster can examine a person,
   but her report is only as true as her own stance.
+* **[V]** Built in the study, same day: worlds, peoples and heirs follow
+  the same system. A world has traits (for example „freiheitsliebend“,
+  „neidisch“, „kaufmännisch“, „trotzig“) and memories; its mood is a base
+  value plus the memories as the traits weigh them. Worlds watch one
+  another: a week after one world may vote or is put down, every other
+  world stores a memory whose weight depends on its traits. A demand
+  (unrest, a call to free a tyrannised world, a free world that wants to
+  leave) arises when the state fulfils the rule, not from a written chain.
+  A people keeps memories of its own treatment and of how other peoples
+  were treated; a coerced people breaks away when the realm is weak, a
+  content one offers an alliance. The heirs are persons like the advisors:
+  the one passed over remembers it according to his traits, plots, is
+  reported by an honest advisor, and raises a claim on the world with the
+  worst mood when the realm is weak.
 * **[U]** Which traits exist, how the memory fades, how much of it other
   players can see or use.
