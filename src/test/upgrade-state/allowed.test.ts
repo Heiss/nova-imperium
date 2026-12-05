@@ -27,8 +27,7 @@ describe('the declared differences of the upgrade (#653, layer 2)', () => {
     ).toBe('changed-achievements-daily-reward-each');
   });
 
-  it('are read from the folder, each with a reason and a source', () => {
-    expect(ALLOWED.length).toBeGreaterThan(0);
+  it('are read from the folder (empty after a release), each with a reason and a source', () => {
     for (const entry of ALLOWED) {
       expect(entry.reason.trim()).not.toBe('');
       expect(entry.source.length).toBeGreaterThan(0);
