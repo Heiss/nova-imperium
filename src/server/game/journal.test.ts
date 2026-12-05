@@ -303,6 +303,7 @@ describe('the guard: every action and every input field is classified', () => {
       'day',
       'ms',
       'scan',
+      'watch',
       // Deliberately never stored: the password of the abandon action.
       'password',
     ]);

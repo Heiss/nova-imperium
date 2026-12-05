@@ -6,10 +6,16 @@
 // alert it fixes is of severity high or critical. Every other pull request
 // gets a comment with the reason and stays for the release loop.
 //
-//   node scripts/security-automerge.ts
-//        from the environment: PR_NUMBER, PR_NODE_ID, PR_BODY,
+//   node scripts/security-automerge.ts sweep
+//        every open Renovate security pull request that has no auto-merge
+//        yet, one after the other; run every 30 minutes from main by the
+//        workflow (owner, 2026-12-05: `pull_request_target` no longer
+//        starts in the organization, #787); from the environment:
 //        GITHUB_REPOSITORY, GH_TOKEN (the release App: Dependabot alerts
 //        read, pull requests and contents write)
+//   node scripts/security-automerge.ts
+//        one pull request, from the environment: PR_NUMBER, PR_NODE_ID,
+//        PR_BODY, GITHUB_REPOSITORY, GH_TOKEN
 
 /** The label Renovate gives its security pull requests (renovate.json) [V]. */
 export const SECURITY_LABEL = 'security';
@@ -314,7 +320,7 @@ export async function label(
 
 export interface Run {
   repo: string;
-  pr: number;
+  pull: number;
   nodeId: string;
   body: string;
   token: string;
@@ -324,7 +330,7 @@ export interface Run {
 export async function run(r: Run, fetcher: Fetch): Promise<string> {
   const updates = verified(
     updatesOf(r.body),
-    await filesOf(fetcher, r.repo, r.pr, r.token),
+    await filesOf(fetcher, r.repo, r.pull, r.token),
   );
   const alerts: Alert[] = [];
   for (const u of updates)
@@ -334,17 +340,95 @@ export async function run(r: Run, fetcher: Fetch): Promise<string> {
     await enableAutoMerge(fetcher, r.nodeId, r.token);
     return `Auto-merge on: fixes ${decision.alerts.map((n) => `#${n}`).join(', ')}.`;
   }
-  await comment(fetcher, r.repo, r.pr, decision.comment, r.token);
-  if (decision.owner) await label(fetcher, r.repo, r.pr, OWNER_LABEL, r.token);
+  await comment(fetcher, r.repo, r.pull, decision.comment, r.token);
+  if (decision.owner)
+    await label(fetcher, r.repo, r.pull, OWNER_LABEL, r.token);
   return decision.comment.replace(`${MARKER}\n`, '');
+}
+
+/** What the sweep reads of a pull request of the REST list. */
+export interface PullRow {
+  number: number;
+  node_id: string;
+  body: string | null;
+  user: { login: string } | null;
+  head: { repo: { full_name: string } | null };
+  labels: { name: string }[];
+  auto_merge: unknown;
+}
+
+/**
+ * Whether the sweep looks at the pull request: Renovate's own, from this
+ * repository, with the security label, and no auto-merge yet. The code of
+ * the pull request is never read; only its description and file list.
+ */
+export function isSecurityPull(entry: PullRow, repo: string): boolean {
+  return (
+    entry.user?.login === 'renovate[bot]' &&
+    entry.head.repo?.full_name === repo &&
+    entry.labels.some((label) => label.name === SECURITY_LABEL) &&
+    !entry.auto_merge
+  );
+}
+
+/** The open pull requests, every page. */
+export async function openPulls(
+  fetcher: Fetch,
+  repo: string,
+  token: string,
+): Promise<PullRow[]> {
+  const found: PullRow[] = [];
+  for (let page = 1; ; page++) {
+    const address = `${API}/repos/${repo}/pulls?state=open&per_page=100&page=${page}`;
+    const reply = await fetcher(address, { headers: headers(token) });
+    if (!reply.ok)
+      throw new Error(`GitHub: open pull requests: ${reply.status}`);
+    const rows = (await reply.json()) as PullRow[];
+    found.push(...rows);
+    if (rows.length < 100) return found;
+  }
+}
+
+/** The run for every security pull request without auto-merge; one line each. */
+export async function sweep(
+  repo: string,
+  token: string,
+  fetcher: Fetch,
+): Promise<string[]> {
+  const lines: string[] = [];
+  for (const entry of (await openPulls(fetcher, repo, token)).filter((pull) =>
+    isSecurityPull(pull, repo),
+  ))
+    lines.push(
+      `#${entry.number}: ${await run(
+        {
+          repo,
+          pull: entry.number,
+          nodeId: entry.node_id,
+          body: entry.body ?? '',
+          token,
+        },
+        fetcher,
+      )}`,
+    );
+  return lines.length ? lines : ['No security pull request waits.'];
 }
 
 async function main(): Promise<number> {
   const env = process.env;
+  if (process.argv[2] === 'sweep') {
+    for (const line of await sweep(
+      env.GITHUB_REPOSITORY ?? '',
+      env.GH_TOKEN ?? '',
+      fetch,
+    ))
+      console.log(line);
+    return 0;
+  }
   const done = await run(
     {
       repo: env.GITHUB_REPOSITORY ?? '',
-      pr: Number(env.PR_NUMBER),
+      pull: Number(env.PR_NUMBER),
       nodeId: env.PR_NODE_ID ?? '',
       body: env.PR_BODY ?? '',
       token: env.GH_TOKEN ?? '',

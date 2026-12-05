@@ -19,7 +19,7 @@
   } from '../logic/galaxy.ts';
   import { galaxyPosition, shown } from '../logic/galaxy-position.svelte.ts';
   import { client } from '../logic/state.svelte.ts';
-  import Due from './Due.svelte';
+  import ScanTable from './ScanTable.svelte';
   import MoonPicture from './MoonPicture.svelte';
   import PlanetPicture from './PlanetPicture.svelte';
 
@@ -200,21 +200,7 @@
     >
       <h3 id="scan-h" tabindex="-1">{page.scan.title}</h3>
       {#if page.scan.flights.length}
-        <table class="scan">
-          <tbody>
-            <tr>
-              <th>Schiffe</th><th>Herkunft</th><th>Ziel</th><th>Ankunft</th>
-            </tr>
-            {#each page.scan.flights as flight, i (i)}
-              <tr>
-                <td>{flight.ships}</td>
-                <td>{flight.from}</td>
-                <td>{flight.to}</td>
-                <td><Due due={flight.due} /></td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+        <ScanTable flights={page.scan.flights} />
       {:else}
         <p class="dim">Keine Flüge erfasst.</p>
       {/if}<button class="small" data-act="gscanClose">Schließen</button>

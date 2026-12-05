@@ -15,6 +15,7 @@ import { fleetEnd, nameOf, ranks, sortFleets } from './game.ts';
 import { planetLook } from './planet.ts';
 import { unionPart, unionsOf } from './union.ts';
 import type { ClientFleet } from './types.ts';
+import { canWatch } from '../../core/sonar-station.ts';
 
 /** A countdown to `end`; `left` is null when it is due. The clock counts it down. */
 export interface Countdown {
@@ -46,6 +47,8 @@ export interface FleetRow {
    * gift (#161) and missiles (#54) not.
    */
   recall: boolean;
+  /** An own Auspex-Sondenschiff that stands (#747): „Scan“ shows what it sees. */
+  watch?: boolean;
   /** A planned start of the player's attack union (#478): its union, which „Abbrechen“ dissolves. */
   cancel?: string;
 }
@@ -163,6 +166,7 @@ function fleetRow(v: V, f: ClientFleet): FleetRow {
     cls: back ? 'fl-back' : `fl-${f.mission}`,
     parts: fleetParts(v, f),
     recall: f.owner === v.s.me.id && !back && isFleet(f),
+    ...(canWatch(f, v.s.me.id) && { watch: true }),
   };
 }
 

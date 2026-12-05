@@ -249,8 +249,10 @@ Gate and for the run of „Release pull request“ of the current `main` commit.
 is a draft only while another release branch holds its version or its body says
 that a released hotfix is not merged back [V]: then the owner cannot merge it;
 say why. Then tell the owner in German: version, what is in it, and that
-merging the release pull request releases it. **Stay on it** until
-the owner has merged it (#149). Every merge into `main` (Renovate's security
+merging the release pull request releases it. Switch on auto-merge for it:
+with a green CI Gate it goes through the merge queue by itself (owner,
+2026-12-05); if it is not queued although the gate is green, switch
+auto-merge off and on once (#787). **Stay on it** until it is merged (#149). Every merge into `main` (Renovate's security
 pull requests too) rebuilds it in minutes: check its texts and its CI again and
 tell the owner again, saying that `main` moved. That message is the only
 notice: no comment on the release pull request, no issue. While it stays green,
@@ -284,7 +286,8 @@ request is open. Ask the owner what the release should bring:
 
 ## Never
 
-- Merge a release pull request: the owner decides every release.
+- Merge a release pull request by hand or before its CI Gate is green: with a
+  green gate it merges by auto-merge (owner, 2026-12-05).
 - Merge a design study (`docs/design/`): it stays on its branch and pull
   request. Its issue carries `idea` and no status label, and its pull
   request does not count toward the limit of open pull requests.

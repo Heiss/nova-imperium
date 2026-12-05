@@ -19,6 +19,8 @@ import {
   HOLD_REPORT_TITLE,
 } from '../../core/hold-texts.ts';
 import { missionRules } from '../../core/missions.ts';
+import { afterStation } from '../../core/sonar-station.ts';
+import { recheckSonar } from './sonar.ts';
 import { placeName } from '../../core/moon.ts';
 import type { Fleet, Levels, Planet } from '../../core/types.ts';
 import type { StateShape } from '../../core/state/holding.ts';
@@ -92,7 +94,12 @@ export const holdersAt = (ctx: Ctx, place: string): string[] =>
 
 /** The holding time is over: the fleet flies home with what it has left. */
 export function endHold(ctx: Ctx, f: Fleet): void {
-  turnBack(ctx, f);
+  // A Sondenschiff comes home with the probes and the Promethium it has not used (#747).
+  turnBack(
+    ctx,
+    f,
+    missionRules(f.mission)?.station ? afterStation(f, holdEnd(f)) : {},
+  );
 }
 
 /** The place of a hold as its reports name it: the planet or moon and its coordinates. */
@@ -212,6 +219,12 @@ export function recheckHolds(ctx: Ctx): void {
     const reason = holdError(ctx, f);
     if (reason) endNotAllowed(ctx, f, reason);
   }
+}
+
+/** Every running hold and every Auspex-Sondenschiff is checked against the rules of now (#440, #747). */
+export function recheckRunning(game: Ctx): void {
+  recheckHolds(game);
+  recheckSonar(game);
 }
 
 /** The host learns of a hold at its launch (#440, 242c). */

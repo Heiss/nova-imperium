@@ -139,6 +139,7 @@
     "src/test/new-migration.test.ts",
     "src/test/night-culprit.test.ts",
     "src/test/no-script-regex.test.ts",
+    "src/test/node-lts.test.ts",
     "src/test/okf-log.test.ts",
     "src/test/old-owner.test.ts",
     "src/test/os-coverage.test.ts",
@@ -165,7 +166,8 @@
     "src/test/upgrade-state/release.test.ts",
     "src/test/upgrade-state/upgrade-state.test.ts",
     "src/test/vitest-isolation.test.ts",
-    "src/test/wall-clock.test.ts"
+    "src/test/wall-clock.test.ts",
+    "src/test/workflow-triggers.test.ts"
   ],
   "reads": {
     "src/test/security-automerge.test.ts": [
@@ -200,7 +202,8 @@
       "src/test/pattern-ratchets.test.ts",
       "src/test/upgrade-state/allowed.test.ts",
       "src/test/upgrade-state/upgrade-state.test.ts",
-      "src/test/vitest-isolation.test.ts"
+      "src/test/vitest-isolation.test.ts",
+      "src/test/workflow-triggers.test.ts"
     ],
     "robust": [
       "src/client/logic/icons.test.ts",

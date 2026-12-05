@@ -35,9 +35,10 @@
 //        (reports/stryker-incremental.json) keeps only the shard's files
 //        and lines; a cut file whose source changed starts without it
 //   node scripts/mutation-shards.ts drop-static
-//        removes the results of the static mutants from the incremental
-//        file before an incremental run, so they always run again; without
-//        the file it does nothing (owner, 2026-11-14, #201)
+//        removes the results of the static mutants that are not killed and
+//        of the mutants without coverage from the incremental file before
+//        an incremental run, so they run again; without the file it does
+//        nothing (owner, 2026-11-14, #201; 2026-11-30, #371; #777)
 //   node scripts/mutation-shards.ts merge <out> <report>...
 //        merges the shard reports into one (union of the files, the mutants
 //        of a cut file joined) and fails unless each shard of the plan in
@@ -608,14 +609,18 @@ export function prune(
 }
 
 /**
- * The incremental result without the results of static mutants (owner,
- * 2026-11-14, #201). A static mutant changes code that runs when its module
- * loads, so it has no coverage per test and every test runs against it.
- * StrykerJS 10.1.1 takes over the old result of a mutant unless a test that
- * covers it was added (or, for a killed one, its killing test is gone); a
- * static mutant never gets one, so a test that kills it now would not
- * count. A mutant missing from the incremental file is new to Stryker and
- * runs. Every other result stays.
+ * The incremental result without the results that must run again: a
+ * static mutant that is not killed (owner, 2026-11-14, #201; narrowed
+ * 2026-11-30, #371 option 1) and every mutant that no test covered (#777).
+ * A static mutant changes code that runs when its module loads, so it has
+ * no coverage per test and every test runs against it. StrykerJS 10.1.1
+ * takes over the old result of a mutant unless a test that covers it was
+ * added; a static mutant never gets one, so a test that kills it now would
+ * not count when the old result is „Survived“, a timeout or an error. A
+ * killed result stays: Stryker drops it itself once its killing test is
+ * gone. A „NoCoverage“ result is stale when a test file moved into the
+ * mutation run since (#772, literal-bounds.ts). A mutant missing from the
+ * incremental file is new to Stryker and runs. Every other result stays.
  */
 export function withoutStatic(report: Report): {
   report: Report;
@@ -624,7 +629,11 @@ export function withoutStatic(report: Report): {
   let dropped = 0;
   const files: Report['files'] = {};
   for (const [file, f] of Object.entries(report.files)) {
-    const mutants = f.mutants.filter((m) => m.static !== true);
+    const mutants = f.mutants.filter(
+      (m) =>
+        m.status !== 'NoCoverage' &&
+        (m.static !== true || m.status === 'Killed'),
+    );
     dropped += f.mutants.length - mutants.length;
     files[file] = { ...f, mutants };
   }
@@ -971,8 +980,8 @@ function config(n: string | undefined): number {
 }
 
 /**
- * Removes the results of the static mutants from an incremental file
- * (#201) and says what it did. Without the file it does nothing: Stryker
+ * Removes the results that must run again from an incremental file
+ * (#201, #371, #777) and says what it did. Without the file it does nothing: Stryker
  * then runs every mutant anyway. A file that is no report fails, as the
  * configuration of the shard does, so a broken cache is seen.
  */
@@ -988,7 +997,7 @@ export function dropStatic(file = INCREMENTAL): string {
   if (!report) throw new Error(`${file} is no Stryker report.`);
   const result = withoutStatic(report);
   writeJson(file, result.report);
-  return `${result.dropped} static mutants of ${file} run again.`;
+  return `${result.dropped} mutants of ${file} run again.`;
 }
 
 function mergeReports(out: string | undefined, inputs: string[]): number {

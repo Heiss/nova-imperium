@@ -19,8 +19,11 @@ import { ALLIES, HOLD_LIMITS, HOUR_MS } from '../../core/holding.ts';
 import {
   cargoError,
   type CargoError,
+  type LoadError,
   holdTimeError,
+  loadError,
   recallError,
+  withLoad,
   type RecallError,
   startError,
   type StartError,
@@ -30,6 +33,7 @@ import {
 import {
   type MissionRules,
   type SendError,
+  type SendTarget,
   missionRules,
   SILO_MISSIONS,
   sendError,
@@ -72,6 +76,9 @@ import {
   type UnionPlan,
 } from './union.ts';
 import { isProtected } from './points.ts';
+import { sonarAt } from './sonar.ts';
+import { afterStation } from '../../core/sonar-station.ts';
+import { SONAR_LOAD_ERROR, SONAR_SEND_ERROR } from '../../core/sonar-texts.ts';
 import { exactPoints } from './scores.ts';
 import { nightOrderRefusal, roundRules } from './round.ts';
 import { inVacation } from './vacation.ts';
@@ -158,6 +165,7 @@ const SEND_ERROR: Readonly<Record<WordedError, string>> = {
   notAlly: 'Wache stellen nur bei Gildenmitgliedern und Freunden.',
   // #440: the texts the owner has not decided yet are marked placeholders.
   holdsRefused: HOLDS_REFUSED_REFUSAL,
+  ...SONAR_SEND_ERROR,
   holdFleets: `An diesem Planeten halten bereits ${HOLD_LIMITS.fleets} Flotten.`,
   holdPlayers: `An diesem Planeten halten bereits Flotten von ${HOLD_LIMITS.players} Spielern.`,
 };
@@ -170,7 +178,7 @@ const NOT_ALLY: Readonly<Record<number, string>> = {
 
 /** The messages of the codes of src/core/fleet-checks.ts (#214); a stay names its hours. */
 const FLEET_ERROR: Readonly<
-  Record<StartError | CargoError | RecallError | 'holdTime', string>
+  Record<StartError | CargoError | LoadError | RecallError | 'holdTime', string>
 > = {
   mission: 'Unbekannter Auftrag.',
   stationary: 'Sonnenreliquiare können nicht fliegen.',
@@ -180,6 +188,7 @@ const FLEET_ERROR: Readonly<
   slots: 'Alle Flottenslots belegt.',
   holdTime: 'Bitte eine Haltezeit auswählen.',
   hold: 'Nicht genug Laderaum.',
+  ...SONAR_LOAD_ERROR,
   fuel: 'Nicht genug Promethium für Treibstoff und Ladung.',
   gone: 'Rückruf nicht mehr möglich.',
   gift: 'Die Gabe des Gottkaisers kann nicht zurückgerufen werden.',
@@ -232,6 +241,8 @@ interface Plan {
   hours: number;
   /** How long an expedition stays at the target in milliseconds (#93); 0 for a mission that does not stay. */
   stay: number;
+  /** The run time of a Sondenschiff at its position in milliseconds (#747); 0 for every other mission. */
+  station: number;
 }
 
 /**
@@ -239,17 +250,63 @@ interface Plan {
  * there, the moon or the planet, the lock of a given-up position and the
  * expedition position. The send and the planned start (#478) ask the same.
  */
+export interface PlaceFacts {
+  debris: boolean;
+  moon: boolean;
+  lockEnd: number | null;
+  expedition: boolean;
+  sonar?: boolean;
+}
+
 export const placeFacts = (
   ctx: Ctx,
   dest: Coords,
   moon: boolean,
   t: number,
-) => ({
+): PlaceFacts => ({
   debris: !!ctx.debris.get(placeId({ ...dest, kind: 'debris' })),
   moon,
   lockEnd: lockedUntil(ctx, dest, t),
   expedition: isExpeditionPlace(dest, universe(ctx)),
+  // One Sondenschiff per position (#747).
+  sonar: !!sonarAt(ctx, placeId({ ...dest, kind: 'planet' })),
 });
+
+/** What the checks of a target read of the position and the players: the facts of `at`, the points, the vacation, the alliance and the round. */
+function sendTarget(
+  game: Ctx,
+  user: User,
+  rules: MissionRules,
+  occupied: Planet | null,
+  facts: PlaceFacts,
+): SendTarget {
+  return {
+    planet: occupied,
+    debris: facts.debris,
+    moon: facts.moon,
+    locked: facts.lockEnd !== null,
+    expedition: facts.expedition,
+    sonarTaken: facts.sonar,
+    // The exact points of the two players, never the stored pass (#405).
+    // The protection lapses at a place where a fleet of a third player
+    // holds (#440, 238c, 296a), for a Sturmangriff and an
+    // Auspex-Erkundung only (281b): the Mondbruch keeps it. The host can
+    // send the fleet away to get it back; the sender's own hold there
+    // lifts nothing.
+    protects: (owner) =>
+      !(
+        rules.lapsesAtHold === true &&
+        heldByOthers(game, occupied!.id, owner, user.id)
+      ) && isProtected(user.id, owner, exactPoints(game, [user.id, owner])),
+    vacation: inVacation(game),
+    ally: (owner) => isAllyOf(game, user.id, owner),
+    // „Wache stellen“ is a switch of the round (#440).
+    round: roundRules(game),
+    refusesHolds: (owner) => game.holdRefusals.refuses(owner),
+    // Asked only for a Halten, whose target kind has a planet (#55).
+    holding: () => holdersAt(game, occupied!.id),
+  };
+}
 
 export function checkDestination(
   ctx: Ctx,
@@ -258,12 +315,7 @@ export function checkDestination(
   rules: MissionRules,
   occupied: Planet | null,
   ships: Levels,
-  at: {
-    debris: boolean;
-    moon: boolean;
-    lockEnd: number | null;
-    expedition: boolean;
-  },
+  at: PlaceFacts,
   mission: Mission,
 ): void {
   const research = researchOf(ctx, u).research;
@@ -279,31 +331,7 @@ export function checkDestination(
       // Asked only by a Landnahme (#237).
       colonies: () => colonyRoom(ctx, u.id, research),
     },
-    {
-      planet: occupied,
-      debris: at.debris,
-      moon: at.moon,
-      locked: at.lockEnd !== null,
-      expedition: at.expedition,
-      // The exact points of the two players, never the stored pass (#405).
-      // The protection lapses at a place where a fleet of a third player
-      // holds (#440, 238c, 296a), for a Sturmangriff and an
-      // Auspex-Erkundung only (281b): the Mondbruch keeps it. The host can
-      // send the fleet away to get it back; the sender's own hold there
-      // lifts nothing.
-      protects: (owner) =>
-        !(
-          rules.lapsesAtHold === true &&
-          heldByOthers(ctx, occupied!.id, owner, u.id)
-        ) && isProtected(u.id, owner, exactPoints(ctx, [u.id, owner])),
-      vacation: inVacation(ctx),
-      ally: (owner) => isAllyOf(ctx, u.id, owner),
-      // „Wache stellen“ is a switch of the round (#440).
-      round: roundRules(ctx),
-      refusesHolds: (owner) => ctx.holdRefusals.refuses(owner),
-      // Asked only for a Halten, whose target kind has a planet (#55).
-      holding: () => holdersAt(ctx, occupied!.id),
-    },
+    sendTarget(ctx, u, rules, occupied, at),
   );
   // A given-up position names the end of its lock (#224, D2).
   if (error === 'locked') return fail(positionLockedText(at.lockEnd!));
@@ -353,8 +381,13 @@ function plan(ctx: Ctx, u: User, p: Planet, d: Wire<'send'>): Plan {
     pct: int(d.pct, 1, 10),
     hours: holdHours(rules, d.hold),
     stay: chosenStay(ctx, u, rules, d.stay),
+    station: stationMs(ctx, u, rules),
   };
 }
+
+/** How long a Sondenschiff stands at its position, from its research (#747, owner, 2026-12-04): real time, 0 for every other mission. */
+const stationMs = (game: Ctx, user: User, rules: MissionRules): number =>
+  rules.station ? rules.station(researchOf(game, user).research) * HOUR_MS : 0;
 
 /** The holding time a Halten asks for, in hours (#55); none for the others. */
 function holdHours(rules: MissionRules, raw: unknown): number {
@@ -481,6 +514,19 @@ function flightAt(
   return { joining, pct, ms };
 }
 
+/** The ships and the cargo with what the server loads besides: the probes and the tank of a Sondenschiff (#747). */
+function loadOf(
+  planet: Planet,
+  mission: Mission,
+  ships: Levels,
+  cargo: Resources,
+  fuel: number,
+) {
+  const load = missionRules(mission)?.load;
+  if (load) refuse(loadError(load, planet, fuel));
+  return withLoad(ships, cargo, load);
+}
+
 export const send: Handler<'send'> = (ctx, u, d, event) => {
   const t = ctx.now();
   const p = mine(ctx, u, d.planet);
@@ -495,7 +541,7 @@ export const send: Handler<'send'> = (ctx, u, d, event) => {
     speed,
     t,
   });
-  const hold = x.hours * HOUR_MS;
+  const hold = x.hours * HOUR_MS + x.station;
   const times = timesOf(joining, t, ms, hold, stay);
   const refused = nightOrderRefusal(ctx, mission, times.arr);
   if (refused) return fail(refused);
@@ -505,19 +551,20 @@ export const send: Handler<'send'> = (ctx, u, d, event) => {
   // now, after the fuel (#407); a field typed by hand stays its number.
   const cargo = withIntent(p, x, fuel, d.cargoAll);
   refuse(cargoError(ships, cargo, p.res.d, fuel));
-  takeOff(p, ships, cargo, fuel);
+  const loaded = loadOf(p, mission, ships, cargo, fuel);
+  takeOff(p, loaded.ships, loaded.cargo, fuel);
   ctx.planets.save(p);
   const fleet: Fleet = {
     ...route(ctx, u, p, to, dest),
     mission,
-    ships,
-    cargo,
+    ships: loaded.ships,
+    cargo: loaded.cargo,
     dep: t,
     ...times,
     state: 'out',
     recalled: false,
     fuel,
-    ...(holds && { hold }),
+    ...(hold > 0 && { hold }),
   };
   if (planned) foundUnion(ctx, planned, fleet);
   else joinUnion(joining as JoinPlan | null, fleet);
@@ -631,6 +678,9 @@ export const recall: Handler<'recall'> = (ctx, u, d, event) => {
   // The leader's recall of the fleet that opened an attack union turns back
   // every fleet of it; a participant's recall only his own (#225).
   for (const m of recalledWith(ctx, fleet)) {
+    // A Sondenschiff that stands comes home with what it has not used (#747).
+    if (m.state === 'hold' && missionRules(m.mission)?.station)
+      Object.assign(m, afterStation(m, t));
     m.ret = recalledAt(m, t);
     m.state = 'back';
     m.recalled = true;

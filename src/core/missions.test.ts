@@ -73,6 +73,9 @@ const CODES: SendError[] = [
   'expeditionSlots',
   'notExpedition',
   'expeditionSpace',
+  'sonarShip',
+  'sonarLocked',
+  'sonarTaken',
 ];
 const FIELDS = [
   'alertsGuild',
@@ -103,6 +106,7 @@ describe('mission names', () => {
       'survey',
       'missile',
       'expedition',
+      'sonar',
     ]);
   });
 
@@ -166,6 +170,7 @@ describe('the rules of every mission (contract)', () => {
       'hold',
       'missile',
       'moonbreak',
+      'sonar',
       'spy',
       'survey',
       'transport',
@@ -223,6 +228,8 @@ describe('the rules of every mission (contract)', () => {
       ...(rules.withoutShips === undefined ? [] : ['withoutShips']),
       // `switch` is set by the Wache stellen only (#440, #579).
       ...(rules.switch === undefined ? [] : ['switch']),
+      // `load` and `station` are set by the Sondenschiff only (#747).
+      ...['load', 'station'].filter((field) => field in rules),
       // `hostile` and `lapsesAtHold` are facts of a few missions (#582).
       ...(rules.hostile === undefined ? [] : ['hostile']),
       ...(rules.lapsesAtHold === undefined ? [] : ['lapsesAtHold']),

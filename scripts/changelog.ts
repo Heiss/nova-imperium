@@ -105,8 +105,9 @@ export function sectionOf(changelog: string, version: string): string | null {
 }
 
 /**
- * CalVer YY.M.MICRO in Europe/Berlin: the first release of a month is .0,
- * every further one counts up.
+ * CalVer YY.M.MICRO in Europe/Berlin: the first release of a month is .1
+ * (owner, 2026-12-05; releases up to 26.12.0 started at .0), every further one
+ * counts up.
  */
 export function nextVersion(tags: readonly string[], now: Date): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -123,7 +124,7 @@ export function nextVersion(tags: readonly string[], now: Date): string {
     .map((t) => t.slice(prefix.length))
     .filter((m) => /^(0|[1-9]\d*)$/.test(m))
     .map(Number);
-  return `${prefix}${micros.length ? Math.max(...micros) + 1 : 0}`;
+  return `${prefix}${micros.length ? Math.max(...micros) + 1 : 1}`;
 }
 
 /**
