@@ -8,11 +8,17 @@
 // Build and research have one order on both sides (owner, 2026-11-15,
 // O18 (c): F8, F9): the place, the requirements and the fields first, then
 // the waits of the queues, the energy and the cost.
-import { BUILD, buildable, PRODUCERS, RES, UNIT } from './catalog.ts';
+import {
+  BUILD,
+  buildable,
+  entryOffered,
+  PRODUCERS,
+  RES,
+  UNIT,
+} from './catalog.ts';
 import { colonyRules, researchRefused } from './colony-limit.ts';
 import { afford, lvlCost, maxAfford, reqMissing } from './economy.ts';
 import { fieldsFull } from './fields.ts';
-import { TRADING_POST, tradingPostOfferedIn } from './market.ts';
 import { hasLab, labUpgrading, waitsForLab } from './lab.ts';
 import { energyShort } from './research.ts';
 import type { Planet, ResearchState, Universe } from './types.ts';
@@ -64,7 +70,7 @@ export function buildErrors(
   const level = have + 1;
   return holding<BuildError>({
     place: !buildable(key, p.kind),
-    off: key === TRADING_POST && !tradingPostOfferedIn(u),
+    off: !entryOffered(key, u),
     locked: reqMissing(def, p, r).length > 0,
     full: fieldsFull(p, u),
     busy: !!p.bq,
@@ -107,7 +113,7 @@ export function researchErrors(
   const level = have + 1;
   const refused = researchRefused(key, colonyRules(u), have);
   return holding<ResearchError>({
-    off: refused === 'off',
+    off: !entryOffered(key, u),
     maxLevel: refused === 'maxLevel',
     noLab: !hasLab(p),
     locked: reqMissing(def, p, r).length > 0,
@@ -122,13 +128,15 @@ export function researchErrors(
 export const MAX_SHIPYARD_ORDERS = 20;
 
 /**
- * Why an order of `n` units cannot start: the place has no shipyard, an
+ * Why an order of `n` units cannot start: the round does not offer the unit
+ * (#375), the place has no shipyard, an
  * upgrade locks it (#48), the requirements are missing, no count is given
  * (F10), more than the limit of the unit (#50), more missiles than the
  * silos hold (#54), not even one unit can be paid, or the list of the
  * shipyard is full.
  */
 export type OrderError =
+  | 'notOffered'
   | 'noYard'
   | 'yardLocked'
   | 'locked'
@@ -144,9 +152,12 @@ export function orderErrors(
   r: ResearchState,
   key: string,
   n: number,
+  universe?: Universe,
 ): OrderError[] {
   const def = UNIT[key]!;
   return holding<OrderError>({
+    // Without a universe every unit is offered (#375).
+    notOffered: universe !== undefined && !entryOffered(key, universe),
     noYard: !hasYard(p),
     yardLocked: yardLockedBy(p) !== null,
     locked: reqMissing(def, p, r).length > 0,

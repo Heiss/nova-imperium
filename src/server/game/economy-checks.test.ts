@@ -64,6 +64,7 @@ const RESEARCH_MESSAGES: Record<Exclude<ResearchError, 'noEnergy'>, string> = {
 };
 
 const ORDER_MESSAGES: Record<Exclude<OrderError, 'yardLocked'>, string> = {
+  notOffered: 'Diese Einheit gibt es in dieser Runde nicht.',
   noYard: 'Du brauchst eine Orbitale Schiffsschmiede.',
   locked: LOCKED,
   count: 'Bitte eine Anzahl eingeben.',

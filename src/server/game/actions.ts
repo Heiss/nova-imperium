@@ -34,6 +34,7 @@ import {
 } from '../../core/research.ts';
 import { feelsResearch, settle, settleR } from '../../core/settle.ts';
 import { CLOSED } from '../../core/market-text.ts';
+import { UNIT_NOT_OFFERED } from '../../core/offered-texts.ts';
 import { text } from '../../core/text.ts';
 import { YARD_LOCK, yardLockedBy } from '../../core/yard.ts';
 import type { Cost, Planet, Queue, ResearchState } from '../../core/types.ts';
@@ -294,6 +295,8 @@ export const cancelResearch: Handler<'cancelResearch'> = (ctx, u) => {
 /** The messages of the codes of `orderErrors` but the lock of the shipyard. */
 const ORDER_ERROR: Readonly<Record<Exclude<OrderError, 'yardLocked'>, string>> =
   {
+    // The round does not offer the unit (#375) [V]: the words of the research.
+    notOffered: UNIT_NOT_OFFERED,
     noYard: 'Du brauchst eine Orbitale Schiffsschmiede.',
     locked: LOCKED,
     // F10, as the browser says it (owner, 2026-11-15, O18 (c)).
@@ -306,8 +309,14 @@ const ORDER_ERROR: Readonly<Record<Exclude<OrderError, 'yardLocked'>, string>> =
     queueFull: 'Die Bauliste der Schiffsschmiede ist voll.',
   };
 
-function checkOrder(p: Planet, r: ResearchState, k: string, n: number): void {
-  const error = orderErrors(p, r, k, n)[0];
+function checkOrder(
+  context: Ctx,
+  p: Planet,
+  r: ResearchState,
+  k: string,
+  n: number,
+): void {
+  const error = orderErrors(p, r, k, n, universe(context))[0];
   if (error === 'yardLocked')
     return fail(`Die ${YARD_LOCK[yardLockedBy(p)!]} wird ausgebaut.`);
   if (error) fail(ORDER_ERROR[error]);
@@ -318,7 +327,7 @@ export const order: Handler<'order'> = (ctx, u, d, event) => {
   const def = UNIT[k] ?? fail('Unbekannte Einheit.');
   const p = mine(ctx, u, d.planet);
   const want = int(d.n, 0, 1e9);
-  checkOrder(p, researchOf(ctx, u), k, want);
+  checkOrder(ctx, p, researchOf(ctx, u), k, want);
   const n = Math.min(want, maxAfford(p, def.cost));
   pay(p, def.cost, n);
   if (!p.sq.length) p.sqT = ctx.now();

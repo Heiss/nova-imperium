@@ -5,7 +5,14 @@
 // tables are computed from the rules: the level table of #187, the values
 // of a unit as in the lists, the requirements in both directions.
 import { anySwitchOn } from '../../core/round.ts';
-import { BUILD, DEF, RES, SHIPS, STORAGE } from '../../core/catalog.ts';
+import {
+  BUILD,
+  DEF,
+  entryOffered,
+  RES,
+  SHIPS,
+  STORAGE,
+} from '../../core/catalog.ts';
 import { SPY_MIN_TECH } from '../../core/espionage.ts';
 import {
   ARTICLES,
@@ -36,7 +43,6 @@ import type {
   Formula,
   LexState,
 } from '../../core/lexicon/types.ts';
-import { TRADING_POST, tradingPostOffered } from '../../core/market.ts';
 import { MISSION, missionRules } from '../../core/missions.ts';
 import type { Cost } from '../../core/types.ts';
 import type { V } from '../views/common.ts';
@@ -164,9 +170,9 @@ const ALL: Open = () => true;
 export const opens =
   (v: V): Open =>
   (id) =>
-    // The Handelsposten follows the page „Marktplatz“ [V] (#442, 226b).
-    (id !== TRADING_POST || tradingPostOffered(v.s.round)) &&
-    articleOffered(article(id), v.s.round);
+    // An entry the round does not offer has no article, for the admin too
+    // (the Handelsposten, #442; the Kolonialverwaltung; owner, 2026-11-30, #375).
+    entryOffered(id, v.s.cfg) && articleOffered(article(id), v.s.round);
 
 /** Whether the round offers an article: one of its switches on, or its rule (#404, #579). */
 const articleOffered = (

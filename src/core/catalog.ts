@@ -24,6 +24,7 @@ import type { EnergyThreshold } from './components/energy-threshold.ts';
 import type { Leveled } from './components/leveled.ts';
 import type { Limit } from './components/limit.ts';
 import type { Locks } from './components/locks.ts';
+import type { Offered } from './components/offered.ts';
 import {
   DRIVE_BONUS,
   type DriveKey,
@@ -35,7 +36,7 @@ import type { Produces } from './components/produces.ts';
 import type { Missile, Silo } from './components/silo.ts';
 import type { Storage } from './components/storage.ts';
 import type { Unit } from './components/unit.ts';
-import type { Cost, Planet, Requirements } from './types.ts';
+import type { Cost, Planet, Requirements, Universe } from './types.ts';
 
 export interface BuildingDef extends Leveled {
   f: number;
@@ -110,6 +111,8 @@ type Entry =
       locks?: Locks;
       /** A building that stores missiles (#54). */
       silo?: Silo;
+      /** The round does not always offer it (#375). */
+      offered?: Offered;
       def?: BuildingFields;
     })
   | (Idle & {
@@ -117,6 +120,8 @@ type Entry =
       order: number;
       leveled: Leveled;
       energyThreshold?: EnergyThreshold;
+      /** The round does not always offer it (#375). */
+      offered?: Offered;
       def: ResearchFields;
     })
   | (Producing & {
@@ -126,6 +131,8 @@ type Entry =
       combat: Combat;
       /** None for a ship that stays at its planet. */
       mobile?: Mobile;
+      /** The round does not always offer it (#375). */
+      offered?: Offered;
       def: ShipFields;
     })
   | (Idle & {
@@ -136,6 +143,8 @@ type Entry =
       limit?: Limit;
       /** A missile: it waits in a silo and does not fight (#54). */
       missile?: Missile;
+      /** The round does not always offer it (#375). */
+      offered?: Offered;
       def: DefenseFields;
     });
 
@@ -289,6 +298,21 @@ export const PLACEMENT: Readonly<Record<string, Placement>> =
       e.placement ? [[key, e.placement] as const] : [],
     ),
   );
+
+/** The rule of every entry the round does not always offer, by key (#375). */
+const OFFERED: ReadonlyMap<string, Offered> = new Map(
+  ALL.flatMap(([name, entry]) =>
+    entry.offered ? [[name, entry.offered] as const] : [],
+  ),
+);
+
+/**
+ * Whether the round of the universe offers a catalog entry (#375): the one
+ * rule of the lists, the checks, the hints and the Lexicanum. An entry
+ * without a rule, and a key that is no entry, is offered.
+ */
+export const entryOffered = (name: string, universe: Universe): boolean =>
+  OFFERED.get(name)?.(universe) ?? true;
 
 /** The entries with a `storage` component. */
 export const STORAGE = ofKind('building').flatMap(([key, e]) =>

@@ -7,6 +7,8 @@
 
 import type { BuildingFields } from '../../core/catalog.ts';
 import type { Leveled } from '../../core/components/leveled.ts';
+import type { Offered } from '../../core/components/offered.ts';
+import { tradingPostOfferedIn } from '../../core/market.ts';
 
 export const kind = 'building';
 export const order = 170;
@@ -21,3 +23,5 @@ export const def: BuildingFields = {
     },
   },
 };
+/** Only while the marketplace is open, its only use (#442, 226b; #375). */
+export const offered: Offered = tradingPostOfferedIn;

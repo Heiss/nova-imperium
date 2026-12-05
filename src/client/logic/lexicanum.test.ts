@@ -7,7 +7,7 @@ import { lvlCost, prod } from '../../core/economy.ts';
 import { ARTICLES } from '../../core/lexicon/articles.ts';
 import { MISSION } from '../../core/missions.ts';
 import { text } from '../../core/text.ts';
-import type { Levels, Planet } from '../../core/types.ts';
+import type { Levels, Planet, Universe } from '../../core/types.ts';
 import { planet, roundDefaults, U } from '../../test/fixtures.ts';
 import type { Ui, V } from '../views/common.ts';
 import { unitLines } from './catalog-list.ts';
@@ -32,10 +32,15 @@ import {
 } from './lexicanum.ts';
 import type { GameState } from './types.ts';
 
-function view(P: Partial<Planet> = {}, research: Levels = {}): V {
+function view(
+  P: Partial<Planet> = {},
+  research: Levels = {},
+  // A round that offers the Kolonialverwaltung, so every article is open (#375).
+  universe: Universe = { ...U, roundColonyResearch: 1, roundColonyBase: 6 },
+): V {
   return {
     s: {
-      cfg: U,
+      cfg: universe,
       round: { number: 1, ...roundDefaults() },
       me: { id: 'u1', explain: 'icon' },
       labs: [],
@@ -838,7 +843,14 @@ describe('what an article holds and what it leaves out', () => {
 describe('the page of a feature switched off for the round (#404; owner, 2026-11-25, 113a, 114a)', () => {
   /** The view of a player, or the admin, in a round with these values. */
   const inRound = (round: Record<string, unknown>, admin = false): V => {
-    const v = view();
+    // The entries read the universe: the marketplace of the round is in both (#375).
+    const universe: Universe = {
+      ...U,
+      roundColonyResearch: 1,
+      roundColonyBase: 6,
+      ...('marketOn' in round && { roundMarketOn: Number(round.marketOn) }),
+    };
+    const v = view({}, {}, universe);
     return {
       ...v,
       s: {
