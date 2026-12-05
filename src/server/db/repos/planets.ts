@@ -259,6 +259,7 @@ class SqlitePlanets implements Planets {
       'planet_production',
       'shipyard_queue',
     ])
+      // sql-constant: `t` is one of the four table names of the list above.
       this.db.prepare(`DELETE FROM ${t} WHERE planet_id = ?`).run(p.id);
     const b = this.db.prepare('INSERT INTO planet_buildings VALUES (?, ?, ?)');
     for (const [k, l] of Object.entries(p.b)) b.run(p.id, k, l);
