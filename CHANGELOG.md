@@ -1,5 +1,41 @@
 # Neuigkeiten
 
+## Version 26.12.1 – 05.12.2026
+
+### Neu
+
+- Der Admin kann ein Konto löschen, mit denselben Folgen wie „Account löschen“ des Spielers. Er gibt einen Grund an, und der Spieler erhält eine Mail mit dem Grund.
+- Eine Aktion ohne Antwort des Servers wartet höchstens 15 Sekunden und wird dann bis zu dreimal erneut gesendet, ohne doppelt zu laufen. „Wird gesendet …“ und „Wird erneut gesendet … (Versuch n von 3)“ zeigen den Stand, der Knopf bleibt gesperrt. Am Ende steht „Keine Antwort vom Server.“
+- Gemeinsamer Internetanschluss: In den Optionen kannst du melden, dass du einen Anschluss mit einem anderen Spieler teilst. „Fair spielen“ erklärt, dass ein Konto einer Person gehört.
+- Der Betreiber kann die Spielzeit anhalten und später fortsetzen. Solange sie steht, laufen Produktion und Flüge nicht weiter, Aktionen sind weiter möglich; nach dem Fortsetzen geht es nahtlos weiter, niemand verliert Zeit.
+
+### Geändert
+
+- Anmeldung sicherer: Nach zehn falschen Codes ist die Anmeldung mit Code 15 Minuten gesperrt, du bekommst eine E-Mail. Ohne „Angemeldet bleiben“ endet die Sitzung nach 12 Stunden. Einen Passkey entfernst du nur mit deinem Passwort.
+- Ob ein Bau, eine Forschung oder ein Auftrag bezahlbar ist, zählt jetzt nur ganze Rohstoffe, so wie die Rohstoffleiste sie anzeigt.
+- Wird ein Konto gelöscht, steht in den Servernachrichten statt seines Namens „Gelöschter Spieler“.
+- Links in Gildenprofilen öffnen sich in einem neuen Tab und sind mit „↗“ gekennzeichnet. Sie geben dem Ziel keinen Hinweis auf das Spiel.
+- Treffen Flottenereignisse in derselben Sekunde zusammen, gilt eine feste Reihenfolge: zuerst Rückkehr, dann Ende des Haltens, dann Ankunft; bei Gleichstand die früher gestartete Flotte. Ein geplanter Start eines Angriffsverbands folgt danach.
+- Die Highscore und die Liste „Freunde“ zeigen bei jedem Spieler den in „Hilfe & Optionen“ gewählten Hauptplaneten und verlinken sein System auf der Sternenkarte.
+- Die geplanten Highscore-Aktualisierungen beginnen um 00:05 UTC. Bei drei Durchgängen pro Tag folgen weitere um 08:05 und 16:05 UTC.
+- Ein zu langer Spieler- oder Planetenname wird jetzt mit einem Hinweis abgelehnt, statt still gekürzt zu werden. Auch beim Umbenennen nennt das Spiel den Grund, wenn ein Name nicht passt.
+- Ist eine neue Version des Spiels da, lädt die Seite von selbst neu, auch wenn ein Teil wie die Stufenübersicht oder das Lexicanum nicht mehr lädt; Formulare und Entwürfe bleiben erhalten. Klappt das nicht, erscheint „Eine neue Version ist da.“ mit dem Knopf „Jetzt neu laden“.
+- Gilden, Erfolge und Tagesbelohnung schaltet der Admin jetzt während der Runde an und aus; abgeschaltet bleiben Gilden, Fortschritt und Serie erhalten.
+- Das Spiel startet bei jedem weiteren Besuch schneller, weil seine Dateien im Browser bleiben, bis es eine neue Version gibt.
+- Die Liste „Voraussetzungen“ zeigt ein forschendes Scholarium jetzt wie die Gebäudeliste als „Scholarium forscht gerade“.
+- Tagesbelohnung: Der Tag wechselt um 00:05 UTC. Die mittlere Stundenproduktion wird dann für den ganzen Tag festgelegt, ohne die schwächsten 10 % der Spieler nach Punkten; die Belohnung hängt nicht mehr vom Zeitpunkt des Abholens ab.
+
+### Behoben
+
+- Expedition: Neben der Haltezeit steht jetzt, wie viele Stunden höchstens möglich sind. Eine längere Haltezeit schickt das Flottenformular nicht mehr ab, sondern meldet gleich, wie lang sie höchstens sein darf.
+- Ein Gildenname, der sich von dem einer anderen Gilde nur durch Groß- und Kleinschreibung mit Umlauten, Vollbreite-Buchstaben oder Ligaturen unterscheidet, ist vergeben.
+- Lexicanum: Solange die Seitenleiste offen ist, schließt sich die Planetenauswahl nicht mehr von selbst, und die Eingabefelder der Liste behalten den Fokus. Die Seitenleiste nimmt den Fokus nur noch, wenn ein anderer Artikel geöffnet wird.
+- Lexicanum: Lädt die Seite nicht, bleibt „Lade …“ nicht mehr ewig stehen. Stattdessen erscheint „Das Lexicanum konnte nicht geladen werden.“ mit dem Knopf „Erneut versuchen“, der die Seite neu lädt; was du in Formulare geschrieben hast, bleibt erhalten.
+- Spielernamen enthalten keine unsichtbaren Zeichen und keine Zeichen mehr, die die Schreibrichtung umkehren. Ein Name, der sich von einem vergebenen nur durch Groß- und Kleinschreibung, Vollbreite-Buchstaben oder unsichtbare Zeichen unterscheidet, ist vergeben.
+- Sternenkarte: Das Trümmerfeld-Symbol lässt sich auf dem Handy antippen und zeigt dann seinen Inhalt in einem kleinen Fenster. Ein zweiter Tipp oder ein Tipp daneben schließt es.
+- Ist das Timing für Verbandsangriffe ausgeschaltet, verschwindet das Datumsfeld. Die Anführerflotte startet mit der ausgewählten Geschwindigkeit. Ihre Flugzeit bestimmt die Ankunft des Verbands.
+- Für „Wache stellen“ beträgt die kürzeste wählbare Haltezeit jetzt zwei Stunden.
+
 ## Version 26.12.0 – 04.12.2026
 
 ### Behoben
