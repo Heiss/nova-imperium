@@ -78,7 +78,7 @@ Today it gives guilds extra information on who still has what and how they
 act. In **v3** ([v3](/ops/v3.md)) this becomes important, because then wars
 can be **leaked to the Herold** through such a report.
 
-Decided [E]: a battle whose position lies in the range of a standing
+Decided [E] (owner, 2026-12-05): a battle whose position lies in the range of a standing
 Auspex-Sondenschiff (during its run time) can be read by its owner, with its
 battle report. The Herold (v3) is the later consumer; nothing of it is built now.
 
