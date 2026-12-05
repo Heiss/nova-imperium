@@ -49,6 +49,10 @@ export const typedOf = (field: {
 /** The value of an input the number field cannot read. */
 export const UNREADABLE = '?';
 
+/** The line naming the zone of a night-protection setting, else null (#519). */
+const zoneLine = (setting: string, zone?: string): string | null =>
+  zone && setting.startsWith('roundNightProtection') ? ZONE_LABEL + zone : null;
+
 /** The field „Eigener Wert“ of a setting with a formula behind it (#358, part 2). */
 interface OwnField {
   label: string;
@@ -93,10 +97,7 @@ export function explainPage(
     key,
     label: setting.label,
     text: setting.explain.text,
-    zone:
-      s.timeZone && key.startsWith('roundNightProtection')
-        ? ZONE_LABEL + s.timeZone
-        : null,
+    zone: zoneLine(key, s.timeZone),
     table: table && {
       head: table.head,
       rows: table.rows.map((r) => r.cells.map(String)),

@@ -211,7 +211,12 @@ function flightArrival(
   if (join && 'refusal' in join) return unionArrivalLine(join);
   const arrival = join?.arr ?? now + preview.ms + preview.stay;
   const { round, timeZone } = client.game!;
-  const refused = nightAttackRefusal(round, mission, arrival, timeZone);
+  const refused = nightAttackRefusal(
+    round,
+    mission,
+    arrival,
+    timeZone ?? 'UTC',
+  );
   if (refused) return unionArrivalLine({ refusal: refused });
   return join ? unionArrivalLine(join) : arrivalLine(mission, now, preview);
 }

@@ -93,7 +93,7 @@ export function nightAttackRefusal(
   round: NightProtection,
   mission: string,
   arrival: number,
-  zone: string | undefined = 'UTC',
+  zone: string,
 ): string | null {
   if (!nightSwitch.isOn(round)) return null;
   const target = missionRules(mission)?.target;
