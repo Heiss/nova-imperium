@@ -8,10 +8,9 @@ import { lvlCost } from './components/leveled.ts';
 
 describe('the research Auspex-Sondierung', () => {
   it('needs a Forschungslabor 5, Auspex-Lehre 6, Auspex-Kartographie 2 and Impulsantrieb 5', () => {
-    expect(RES.sonar!.req).toEqual({
-      b: { lab: 5 },
-      r: { spy: 6, carto: 2, impulse: 5 },
-    });
+    expect(JSON.stringify(RES.sonar!.req)).toBe(
+      '{"b":{"lab":5},"r":{"spy":6,"carto":2,"impulse":5}}',
+    );
   });
 
   it('costs 4,000 / 8,000 / 4,000 at level 1 and doubles with every level', () => {
@@ -24,7 +23,7 @@ describe('the Auspex-Sondenschiff', () => {
   const ship = SHIPS.sonarship!;
 
   it('needs a Raumschiffwerft 8 and the research Auspex-Sondierung 1', () => {
-    expect(ship.req).toEqual({ b: { yard: 8 }, r: { sonar: 1 } });
+    expect(JSON.stringify(ship.req)).toBe('{"b":{"yard":8},"r":{"sonar":1}}');
   });
 
   it('costs 10,000 / 20,000 / 10,000 and carries nothing', () => {
