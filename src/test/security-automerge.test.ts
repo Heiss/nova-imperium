@@ -480,13 +480,13 @@ describe('renovate.json and the workflow (#572; owner, 2026-12-01)', () => {
   // workflow may use it again, so a restricted trigger cannot switch a check
   // off unseen.
   it('lets no workflow use the restricted trigger pull_request_target', () => {
-    const dir = '.github/workflows';
-    const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+    const folder = '.github/workflows';
+    const files = readdirSync(folder).filter((name) => /\.ya?ml$/.test(name));
     expect(files.length).toBeGreaterThan(0);
-    for (const f of files)
+    for (const name of files)
       expect(
-        readFileSync(`${dir}/${f}`, 'utf8').replace(/^\s*#.*$/gm, ''),
-        f,
+        readFileSync(`${folder}/${name}`, 'utf8').replace(/^\s*#.*$/gm, ''),
+        name,
       ).not.toContain('pull_request_target');
   });
 });
