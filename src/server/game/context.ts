@@ -4,6 +4,7 @@
 import { noVault, type Vault } from '../data-key.ts';
 import { randomBytes } from 'node:crypto';
 import type { Rng } from '../../core/battle.ts';
+import { gameNow } from '../../core/game-clock.ts';
 import { clean, UNSEEN } from '../../core/clean-text.ts';
 import type { Coords, Resources, Universe } from '../../core/types.ts';
 import type { Db } from '../db/database.ts';
@@ -42,12 +43,15 @@ export function createCtx(
   store: Store,
   over: Partial<Pick<Ctx, 'now' | 'wall' | 'rng' | 'id' | 'vault'>> = {},
 ): Ctx {
+  const wall = over.wall ?? over.now ?? Date.now;
   const ctx: Ctx = {
     ...store.repos,
     db: store.db,
     tx: (fn) => store.tx(fn),
-    now: Date.now,
-    wall: over.wall ?? over.now ?? Date.now,
+    // The game clock lives in the database: the server and `nova` are
+    // separate processes (#654). A test that passes `now` keeps its own.
+    now: () => gameNow(store.repos.admin.clock(), wall()),
+    wall,
     rng: Math.random,
     id: randomId,
     vault: noVault,

@@ -5,6 +5,7 @@ import { createInvitation } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Ctx } from './game/context.ts';
 import { invitationMail, type Mailer } from './mail.ts';
+import { clockCommand } from './clock-command.ts';
 import { accountCommand } from './operator-accounts.ts';
 import { nameFindings } from './name-key.ts';
 
@@ -16,6 +17,10 @@ export const USAGE = `Usage: nova <command>
   invite <email>    create an invitation (prints the link, sends a mail if SMTP is set)
   maintenance on|off|status
                     keep players out with „Wartung“ (works without the database)
+  clock pause|resume|status
+                    stop the game time, let it run on, show it (players can still act)
+  clock advance <duration>
+                    move the game time forward, e.g. 3h or 1h30m (not in production)
   version           the version of the image
   whoami            the numeric user id the server runs as
   config check      the effective settings, secrets only as set or unset
@@ -150,6 +155,7 @@ export async function runCommand(
     if (cmd === 'admins') return listAdmins(ctx, o);
     if (cmd === 'names') return listNames(ctx, o);
     if (cmd === 'invite') return await invite(ctx, cfg, mailer, arg, o);
+    if (cmd === 'clock') return clockCommand(ctx, cfg, args.slice(1), o);
     const handled = accountCommand(ctx, cfg, args, o);
     if (handled !== null) return handled;
   } catch (e) {
