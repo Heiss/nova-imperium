@@ -207,32 +207,32 @@ describe('POST /api/admin/bot-check (#181)', () => {
 
 describe('what the player sees of the check (#181, D5)', () => {
   it('gets the same state and the same answers with the check on and off, apart from the report of the switch-on', async () => {
-    const s = await world();
+    const game = await world();
     const seen = () => {
       let answer: unknown;
       try {
-        answer = runAction(s.ctx, 'u_Lea', { type: 'rename', name: 'Heim' });
+        answer = runAction(game.ctx, 'u_Lea', { type: 'rename', name: 'Heim' });
       } catch (error) {
         answer = (error as Error).message;
       }
-      const lea = s.ctx.players.get('u_Lea')!;
-      const state = { ...stateFor(s.ctx, lea), reports: [] };
+      const lea = game.ctx.players.get('u_Lea')!;
+      const state = { ...stateFor(game.ctx, lea), reports: [] };
       return JSON.stringify({ answer, state });
     };
     const off = seen();
-    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
+    await game.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
     expect(seen()).toBe(off);
     expect(seen()).not.toContain('botCheck');
   });
 
   it('gets one report when the check is switched on from „Aus“, none between stages or when it ends', async () => {
-    const s = await world();
+    const game = await world();
     const told = () =>
-      s.ctx.reports
+      game.ctx.reports
         .ofPlayer('u_Lea')
-        .filter((r) => r.text === CHECK_REPORT.text);
-    const stage = (n: number) =>
-      s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: n });
+        .filter((report) => report.text === CHECK_REPORT.text);
+    const stage = (level: number) =>
+      game.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: level });
     await stage(1);
     expect(told()).toHaveLength(1);
     expect(told()[0]).toMatchObject({ type: 'info', ...CHECK_REPORT });
@@ -245,30 +245,30 @@ describe('what the player sees of the check (#181, D5)', () => {
   });
 
   it('sends no report when „Aus“ is set while it is off, and sends the report as a push of „Servernachrichten“', async () => {
-    const s = await world();
-    s.ctx.db
+    const game = await world();
+    game.ctx.db
       .prepare("INSERT INTO push_subscriptions VALUES ('e', 'u_Lea', 'k', 'a')")
       .run();
-    const stage = (n: number) =>
-      s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: n });
+    const stage = (level: number) =>
+      game.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: level });
     await stage(0);
-    expect(s.ctx.reports.ofPlayer('u_Lea')).toEqual([]);
+    expect(game.ctx.reports.ofPlayer('u_Lea')).toEqual([]);
     await stage(1);
     expect(
-      s.ctx.db.prepare('SELECT kind, body, topic FROM push_jobs').all(),
+      game.ctx.db.prepare('SELECT kind, body, topic FROM push_jobs').all(),
     ).toEqual([
       { kind: 'messages', body: CHECK_REPORT.text, topic: 'announcement' },
     ]);
   });
 
   it('goes with the account, with the audit rows the hints read', async () => {
-    const s = await world();
-    await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
-    played(s.ctx, 'u_Lea');
-    deleteAccount(s.ctx, s.ctx.players.get('u_Lea')!, 'secret1');
-    expect(s.ctx.db.prepare('SELECT * FROM bot_checks').all()).toEqual([]);
+    const game = await world();
+    await game.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
+    played(game.ctx, 'u_Lea');
+    deleteAccount(game.ctx, game.ctx.players.get('u_Lea')!, 'secret1');
+    expect(game.ctx.db.prepare('SELECT * FROM bot_checks').all()).toEqual([]);
     expect(
-      s.ctx.db
+      game.ctx.db
         .prepare(
           "SELECT COUNT(*) AS n FROM audit_events WHERE actor = 'u_Lea' OR target = 'u_Lea'",
         )

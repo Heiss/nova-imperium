@@ -1211,7 +1211,7 @@ src/server/http/app.ts 82
 src/server/http/authenticator.test.ts 40
 src/server/http/authenticator.ts 9
 src/server/http/bot-brake.test.ts 60
-src/server/http/bot-check.test.ts 28
+src/server/http/bot-check.test.ts 26
 src/server/http/build.test.ts 6
 src/server/http/build.ts 1
 src/server/http/contracts/activity.ts 1

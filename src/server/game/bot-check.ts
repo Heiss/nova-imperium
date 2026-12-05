@@ -87,11 +87,11 @@ const next = (
   stage === 0 ? null : { since: before?.since ?? ctx.now(), stage };
 
 /** The report of a check switched on from „Aus“: the player sees when it is on (owner, 2026-11-30, D5). */
-function checkReport(ctx: Ctx, uid: string): void {
+function checkReport(context: Ctx, userId: string): void {
   addReport(
-    ctx,
-    uid,
-    { time: ctx.now(), type: 'info', participants: [], ...CHECK_REPORT },
+    context,
+    userId,
+    { time: context.now(), type: 'info', participants: [], ...CHECK_REPORT },
     { topic: 'announcement', body: CHECK_REPORT.text },
   );
 }
