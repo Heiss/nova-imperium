@@ -12,7 +12,9 @@ import {
   addPlanet,
   addUser,
   loose,
+  queuedPushes,
   setClock,
+  subscribePush,
   testCtx,
 } from '../test-helpers.ts';
 import { tick } from './arrival.ts';
@@ -339,5 +341,124 @@ describe('switching the Auspex-Sondenschiff off during the round', () => {
       state: 'back',
       recalled: true,
     });
+  });
+});
+
+describe('an overheard battle (#775)', () => {
+  /** Cleo attacks Bert's planet at [1:9:3], two systems from the ship, at the given time. */
+  const raid = (
+    game: ReturnType<typeof world>['game'],
+    over: Partial<Fleet> = {},
+  ) => {
+    flight(game, {
+      id: 'raid',
+      owner: 'u_Cleo',
+      from: 'p1_30_3',
+      fromC: { g: 1, s: 30, p: 3 },
+      to: 'p1_9_3',
+      toC: { g: 1, s: 9, p: 3 },
+      ships: { sonarship: 5 },
+      cargo: { m: 0, c: 0, d: 0 },
+      arr: game.now() + 5000,
+      ...over,
+    });
+    setClock(game, game.now() + 6000);
+    tick(game);
+  };
+  const titles = (game: ReturnType<typeof world>['game'], owner: string) =>
+    game.reports
+      .ofPlayer(owner)
+      .map((report) => report.title)
+      .filter((title) => title.startsWith('Abgehört'));
+
+  it('tells the owner of a standing ship in range a shortened report, once, without the loot', () => {
+    const { game } = standing(2);
+    raid(game);
+    const heard = game.reports
+      .ofPlayer('u_Anna')
+      .filter((report) => report.title.startsWith('Abgehört'));
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toMatchObject({
+      type: 'info',
+      title: 'Abgehört: Schlacht bei [1:9:3]',
+    });
+    // No names of players (a report that names one needs the backfill of #578) and no loot.
+    expect(JSON.stringify(heard[0])).not.toMatch(/Cleo|Bert|loot/);
+    // The text names the rounds, the result of the attacker and the ships of both sides.
+    expect(heard[0]).toMatchObject({
+      text: expect.stringMatching(
+        /eine Schlacht über \d+ Runden, aus Sicht des Angreifers (gewonnen|verloren|unentschieden)\. Der Angreifer setzte 5 Schiffe ein, der Verteidiger \d+\./,
+      ),
+    });
+    expect(titles(game, 'u_Bert')).toEqual([]);
+    expect(titles(game, 'u_Cleo')).toEqual([]);
+  });
+
+  it('pushes the report to its owner like a fleet message', () => {
+    const { game } = standing(2);
+    subscribePush(game, 'u_Anna');
+    raid(game);
+    expect(queuedPushes(game)).toContainEqual({
+      user: 'u_Anna',
+      kind: 'messages',
+      topic: 'fleet',
+    });
+  });
+
+  it('is not heard by a ship on its way, by a spent one, or by any other fleet that holds in range', () => {
+    const scene = standing(2);
+    const ship = scene.game.fleets.get(scene.id)!;
+    // Still on its way when the battle happens.
+    scene.game.fleets.save({
+      ...ship,
+      state: 'out',
+      arr: ship.arr + 10 * HOUR_MS,
+    });
+    raid(scene.game);
+    expect(titles(scene.game, 'u_Anna')).toEqual([]);
+
+    const other = standing(2);
+    addUser(other.game, 'Dana');
+    // A fleet of another mission that holds in range is no Sondenschiff; the ship of Anna is not standing.
+    other.game.fleets.save({
+      ...other.game.fleets.get(other.id)!,
+      id: 'guard',
+      owner: 'u_Dana',
+      mission: 'hold',
+    });
+    other.game.fleets.save({
+      ...other.game.fleets.get(other.id)!,
+      state: 'out',
+      arr: other.game.now() + 10 * HOUR_MS,
+    });
+    raid(other.game);
+    expect(titles(other.game, 'u_Dana')).toEqual([]);
+
+    const spent = standing(1);
+    setClock(
+      spent.game,
+      spent.game.fleets.get(spent.id)!.arr + runHours(1) * HOUR_MS - 1000,
+    );
+    raid(spent.game);
+    expect(titles(spent.game, 'u_Anna')).toEqual([]);
+  });
+
+  it('tells nothing for a battle out of range, to a fighter, or while the switch is off', () => {
+    const distant = standing(2);
+    raid(distant.game, { to: 'p1_30_3', toC: { g: 1, s: 30, p: 3 } });
+    expect(titles(distant.game, 'u_Anna')).toEqual([]);
+
+    const fighter = standing(2);
+    addPlanet(fighter.game, 'u_Anna', { g: 1, s: 9, p: 7 });
+    raid(fighter.game, {
+      to: 'p1_9_7',
+      toC: { g: 1, s: 9, p: 7 },
+    });
+    expect(titles(fighter.game, 'u_Anna')).toEqual([]);
+
+    const closed = standing(2);
+    closed.game.admin.putSettings([['roundSonarOn', 0]]);
+    raid(closed.game);
+    expect(titles(closed.game, 'u_Anna')).toEqual([]);
   });
 });

@@ -19,6 +19,7 @@ import { type FleetChoice, fleetChoice, fleetTarget } from './fleet-choice.ts';
 import type { FleetDraft } from './fleet-form.svelte.ts';
 import { maxPosition, type QuickTarget, quickTargets } from './fleet-target.ts';
 import { fmt } from './format.ts';
+import { type WatchPanel, watchPanel } from './sonar-watch.ts';
 import { staysAt } from './game.ts';
 import { jumpPanel } from './jump-gate.ts';
 import {
@@ -142,6 +143,8 @@ export interface FleetPage {
   ships: FleetShip[];
   form: FleetFormPage;
   jump: JumpBox | null;
+  /** The panel of the last scan of an Auspex-Sondenschiff (#747), or null. */
+  watch: WatchPanel | null;
 }
 
 /**
@@ -255,5 +258,6 @@ export function fleetPage(v: V): FleetPage {
     ships: fleetShips(v),
     form: formPage(v, used >= slots),
     jump: jumpBox(v),
+    watch: v.ui.watch ? watchPanel(v.ui.watch, v.now) : null,
   };
 }

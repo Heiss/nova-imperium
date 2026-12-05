@@ -11,6 +11,7 @@ import { login } from './logic/login.ts';
 import { openQuery } from './logic/private-messages.ts';
 import { shownQuery } from './logic/galaxy-shown.ts';
 import { scanOf } from './logic/phalanx.ts';
+import { watchOf } from './logic/sonar-watch.ts';
 import { client } from './logic/state.svelte.ts';
 import type { GameState } from './logic/types.ts';
 import { loadNews } from './news.ts';
@@ -52,6 +53,8 @@ const sync = createAct({
   answer: (data) => {
     const scan = scanOf(data);
     if (scan) client.ui.scan = scan;
+    const watch = watchOf(data);
+    if (watch) client.ui.watch = watch;
   },
 });
 

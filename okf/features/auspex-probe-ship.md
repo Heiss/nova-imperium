@@ -82,20 +82,22 @@ Decided [E] (owner, 2026-12-05): a battle whose position lies in the range of a 
 Auspex-Sondenschiff (during its run time) can be read by its owner, with its
 battle report. The Herold (v3) is the later consumer; nothing of it is built now.
 
-Open [U], proposals [V] (to confirm by the owner):
+Built [V] (#775), the proposal of the builder, to be confirmed by the owner:
 
-* What the owner gets: the **same report** as the sides, minus the loot and
-  minus the exact fleet losses of the side that is not the owner's? Proposal
-  [V]: a shortened report „Abgehört“ with the place, the time, the names of
-  the sides and the outcome (won / lost / draw) and the ships that took part,
-  not the loot and not the research of the sides.
-* A battle on the **position of the ship itself** or on a planet inside its
-  range: both count (the range is the one of the scan, level² − 1 systems).
-* One report per battle and ship, once; two ships in range of the same battle
-  give two reports to their owners; the same owner gets one.
-* Guild members see it with the guild's share of the Sternenkarte [V], as
-  with the scan; a switch of its own is not needed, it follows the switch of
-  the Sondenschiff (off by default).
+* What the owner gets: a shortened report „Abgehört“ (type info): the place,
+  how many rounds, the result from the attacker's side and how many ships each
+  side sent in; no loot, no research and **no names of players**. A report
+  that names a player must be recorded for the backfill of #578
+  (`src/server/test-helpers.ts`, guard `report-backfill-guard`); naming the
+  sides is a follow-up that extends that migration [U].
+* A battle on a position inside the range of the scan counts (level² − 1
+  systems, same galaxy), also in the system of the ship itself.
+* Once per battle and owner. Nobody who fought hears his own battle
+  (`src/server/game/sonar-overhear.ts`).
+* Behind the switch of the Sondenschiff (off by default); a ship that is spent
+  or on its way hears nothing.
+* Only battles of the missions that report through `attackReports` (attack,
+  moonbreak) are heard; the other battle paths stay as they are [U].
 
 ## Open questions
 

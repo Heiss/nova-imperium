@@ -114,9 +114,15 @@ const fleetText = (row: FleetRow): string =>
   row.parts.map((p) => (p.bold ? `<b>${esc(p.text)}</b>` : p.text)).join('');
 
 function fleetRow(v: V, row: FleetRow): string {
-  const button = row.recall
-    ? `<button class="small" data-act="recall" data-id="${esc(row.id)}">Rückruf</button>`
+  // „Scan“ of an own Auspex-Sondenschiff that stands came with #747.
+  const scan = row.watch
+    ? `<button class="small" data-act="sonarwatch" data-id="${esc(row.id)}">Scan</button>`
     : '';
+  const button =
+    (scan && row.recall ? `${scan} ` : scan) +
+    (row.recall
+      ? `<button class="small" data-act="recall" data-id="${esc(row.id)}">Rückruf</button>`
+      : '');
   return `<tr><td class="n w110">${cd(row.due.end, v.now)}</td><td class="${row.cls}">${fleetText(row)}</td><td class="w80">${button}</td></tr>`;
 }
 

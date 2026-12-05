@@ -7,11 +7,11 @@
 import { sonarOpen, sonarRange, sonarSwitch } from '../../core/sonar.ts';
 import {
   afterStation,
+  isStation,
   levelOfRun,
   sonarFlights,
   stationOf,
 } from '../../core/sonar-station.ts';
-import { missionRules } from '../../core/missions.ts';
 import {
   SONAR_ERROR,
   SONAR_OFF_REFUSAL,
@@ -24,10 +24,6 @@ import { type Ctx, addReport, coords, fail } from './context.ts';
 import { turnBack } from './missions.ts';
 import { roundRules } from './round.ts';
 import type { ServerFeature } from './feature.ts';
-
-/** Whether a fleet is a Sondenschiff: the mission that has a run time (#747). */
-const isStation = (fleet: Fleet): boolean =>
-  missionRules(fleet.mission)?.station !== undefined;
 
 /** The ship that stands at, or flies to, the place besides `except`, or undefined. */
 export const sonarAt = (
