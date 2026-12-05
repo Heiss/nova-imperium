@@ -28,7 +28,7 @@ describe('the declared differences of the upgrade (#653, layer 2)', () => {
   });
 
   it('are read from the folder, each with a reason and a source', () => {
-    expect(ALLOWED.length).toBeGreaterThan(0);
+    // The folder is empty right after a release (the tag the state is compared with moves then), so no entry is no failure.
     for (const entry of ALLOWED) {
       expect(entry.reason.trim()).not.toBe('');
       expect(entry.source.length).toBeGreaterThan(0);
