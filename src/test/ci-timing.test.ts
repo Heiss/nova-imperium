@@ -5,7 +5,11 @@ import { readBudgets } from '../../scripts/budgets.ts';
 import {
   type JobTimes,
   median,
+  measured,
+  QUEUE_MINUTES,
+  RELEASE_BRANCH,
   runNumbers,
+  type RunNumbers,
   withinBudget,
 } from '../../scripts/ci-timing.ts';
 
@@ -58,5 +62,43 @@ describe('the budget', () => {
 
   it('is six minutes for a pull request [V]; only the owner raises it', () => {
     expect(readBudgets().ciTime.prMinutes).toBe(6);
+  });
+});
+
+describe('the sample of the budget (#788)', () => {
+  const figures = (wall: number, waiting: number): RunNumbers => ({
+    wallMinutes: wall,
+    waitingMinutes: waiting,
+    runnerMinutes: wall,
+    jobs: 3,
+    slowest: 'Lint',
+  });
+
+  it('leaves out the release pull request and a run that waited for runners', () => {
+    const result = measured([
+      { branch: 'claude/one', numbers: figures(5, 0.5) },
+      { branch: RELEASE_BRANCH, numbers: figures(217, 4.5) },
+      { branch: 'claude/two', numbers: figures(20, 89.6) },
+      { branch: 'claude/three', numbers: figures(7, 0) },
+    ]);
+    expect(result).toEqual({ walls: [5, 7], release: 1, queued: 1 });
+  });
+
+  it('keeps a run that waited exactly the limit and counts nothing for a run without jobs', () => {
+    const result = measured([
+      { branch: 'claude/one', numbers: figures(9, QUEUE_MINUTES) },
+      { branch: 'claude/two', numbers: null },
+      { branch: RELEASE_BRANCH, numbers: null },
+    ]);
+    expect(result).toEqual({ walls: [9], release: 0, queued: 0 });
+  });
+
+  it('leaves nothing to judge when every run is left out', () => {
+    const result = measured([
+      { branch: RELEASE_BRANCH, numbers: figures(217, 1) },
+      { branch: 'claude/one', numbers: figures(30, 50) },
+    ]);
+    expect(result.walls).toEqual([]);
+    expect(withinBudget(result.walls, 6).within).toBe(true);
   });
 });
