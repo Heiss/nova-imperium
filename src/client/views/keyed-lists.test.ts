@@ -270,6 +270,7 @@ const LISTS: Record<string, Record<string, Verdict>> = {
     'c.key': constant('one card per kind'),
     line: constant('distinct texts within each card'),
   },
+  'ScanTable.svelte': { i: index },
   'SpyReport.svelte': {
     'section.title': constant('six fixed section titles'),
     i: index,
@@ -309,6 +310,7 @@ const LOOPS: Record<string, string[]> = {
     'watch.cases as found (found.id)',
     'watch.connections as pair (`${pair.first.id} ${pair.other.id}`)',
   ],
+  'ScanTable.svelte': ['flights as flight, i (i)'],
   'SharedConnectionBox.svelte': ['page.connections as row (row.userId)'],
   'AdminAutomation.svelte': ['specs as s (s.key)', 's.choices as c (c.value)'],
   'AdminBotCheck.svelte': [
@@ -371,7 +373,6 @@ const LOOPS: Record<string, string[]> = {
   'Galaxy.svelte': [
     'list as a, i (i)',
     'list as mark, i (i)',
-    'page.scan.flights as flight, i (i)',
     'page.rows as row (row.position)',
     'sheet.actions as a, i (i)',
   ],

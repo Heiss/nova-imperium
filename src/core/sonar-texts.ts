@@ -68,3 +68,15 @@ export const SONAR_OVERHEARD = {
   }): string =>
     `Dein Auspex-Sondenschiff hat einen Funkverkehr aufgefangen: eine Schlacht über ${battle.rounds} Runden, aus Sicht des Angreifers ${battle.outcome}. Der Angreifer setzte ${battle.attShips} Schiffe ein, der Verteidiger ${battle.defShips}.`,
 } as const;
+
+/** The panel of the scan in the fleet view and its buttons. */
+export const SONAR_PANEL = {
+  title: (place: string, range: number): string =>
+    `Auspex-Sondenschiff bei ${place}: Flüge im Bereich von ${range} Systemen`,
+  left: (probes: string, tank: string): string =>
+    `An Bord: ${probes} Spähschädel, ${tank} Promethium.`,
+  holds: (place: string): string => `hält bei ${place}`,
+  none: 'Keine Flüge erfasst.',
+  scan: 'Scan',
+  close: 'Schließen',
+} as const;

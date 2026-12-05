@@ -3,6 +3,7 @@
   // player's own, from fleetRows() of logic/overview.ts. „Rückruf“ carries
   // data-act, which main.ts handles; the clock counts the countdowns down. A
   // planned start of an attack union has „Abbrechen“ instead (#478).
+  import { SONAR_PANEL } from '../../core/sonar-texts.ts';
   import type { FleetRow } from '../logic/overview.ts';
   import Due from './Due.svelte';
   import FleetText from './FleetText.svelte';
@@ -18,6 +19,13 @@
           <td class="n w110"><Due due={fleet.due} /></td>
           <td class={fleet.cls}><FleetText parts={fleet.parts} /></td>
           <td class="w80">
+            {#if fleet.watch}<button
+                class="small"
+                data-act="sonarwatch"
+                data-id={fleet.id}
+              >
+                {SONAR_PANEL.scan}
+              </button>{/if}
             {#if fleet.recall}<button
                 class="small"
                 data-act="recall"
