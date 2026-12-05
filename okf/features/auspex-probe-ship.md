@@ -99,6 +99,22 @@ Built [V] (#775), the proposal of the builder, to be confirmed by the owner:
 * Only battles of the missions that report through `attackReports` (attack,
   moonbreak) are heard; the other battle paths stay as they are [U].
 
+## Sternenkarte [E] (owner, 2026-12-04; built #782)
+
+A ship that stands is visible on the Sternenkarte only to players with the
+research **Auspex-Kartographie** (and to its owner): the state carries
+`sonarShips` (`src/core/state/sonar.ts`), built in `src/server/game/sonar.ts`,
+only id, owner and position, never probes or run time. The free position says
+„Auspex-Sondenschiff von <owner>“ in its note. A ship on its way, one that flew
+home and any ship while the switch is off are not listed.
+
+Attacking a standing ship [E] (the owner wants it attackable, 0 defense) is not
+built yet [U]: an attack aims at a planet today, and its battle, loot, debris and
+rebuilding all read the planet. Proposal [V]: a target kind „Position mit
+Sondenschiff“ for the attack, a battle of the fleet against the ship alone (no
+loot, no debris, the ship and its probes are destroyed or survive by the normal
+battle), a report to both sides.
+
 ## Open questions
 
 See O35 in [Open points](/open-points.md): the proposals above (research, speed and fuel, tank, operating cost) wait for confirmation.

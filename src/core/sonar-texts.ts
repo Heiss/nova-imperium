@@ -80,3 +80,8 @@ export const SONAR_PANEL = {
   scan: 'Scan',
   close: 'Schließen',
 } as const;
+
+/** The note of a free position on the Sternenkarte where an Auspex-Sondenschiff stands (#782). */
+export const SONAR_STARMAP = {
+  note: (owner: string): string => `Auspex-Sondenschiff von ${owner}`,
+} as const;

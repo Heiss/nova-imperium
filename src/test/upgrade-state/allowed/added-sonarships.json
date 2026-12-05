@@ -1,0 +1,10 @@
+{
+  "kind": "added",
+  "path": "*.sonarShips",
+  "reason": "The state of every player carries the key sonarShips, the Auspex-Sondenschiffe that stand and the player may see; an empty list when none stands (#782, #747).",
+  "source": [
+    "okf/features/auspex-probe-ship.md, section Sternenkarte",
+    "src/core/state/sonar.ts",
+    "owner, 2026-12-04, thread of #747: visible only with Auspex-Kartographie"
+  ]
+}

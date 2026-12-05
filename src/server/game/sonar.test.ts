@@ -22,6 +22,7 @@ import { answerOf } from './actions.ts';
 import { ACTIONS, runAction } from './dispatch.ts';
 import { send } from './fleet-actions.ts';
 import { recheckSonar } from './sonar.ts';
+import { stateFor } from './state.ts';
 
 /** What the scan answers as `data.watch`. */
 interface Watch {
@@ -460,5 +461,48 @@ describe('an overheard battle (#775)', () => {
     closed.game.admin.putSettings([['roundSonarOn', 0]]);
     raid(closed.game);
     expect(titles(closed.game, 'u_Anna')).toEqual([]);
+  });
+});
+
+describe('the standing ships in the state (#782)', () => {
+  const seen = (game: ReturnType<typeof world>['game'], owner: string) =>
+    (
+      stateFor(game, game.players.get(owner)!) as {
+        sonarShips: {
+          id: string;
+          owner: string;
+          g: number;
+          s: number;
+          p: number;
+        }[];
+      }
+    ).sonarShips;
+
+  it('shows a ship that stands to its owner and to a player with the Auspex-Kartographie, at its position and with nothing else', () => {
+    const { game, id } = standing(2);
+    addUser(game, 'Dana', { research: { carto: 1 } });
+    const ship = { id, owner: 'u_Anna', ...FREE };
+    expect(seen(game, 'u_Anna')).toEqual([ship]);
+    expect(seen(game, 'u_Dana')).toEqual([ship]);
+  });
+
+  it('shows it to no other player', () => {
+    const { game } = standing(2);
+    expect(seen(game, 'u_Bert')).toEqual([]);
+  });
+
+  it('shows no ship on its way and none after it flew home', () => {
+    const { game, anna } = world(2);
+    addUser(game, 'Dana', { research: { carto: 1 } });
+    launch(game, anna);
+    expect(seen(game, 'u_Dana')).toEqual([]);
+    expect(seen(game, 'u_Anna')).toEqual([]);
+    const ship = game.fleets.all().find((entry) => entry.mission === 'sonar')!;
+    setClock(game, ship.arr);
+    tick(game);
+    expect(seen(game, 'u_Dana')).toHaveLength(1);
+    game.admin.putSettings([['roundSonarOn', 0]]);
+    recheckSonar(game);
+    expect(seen(game, 'u_Dana')).toEqual([]);
   });
 });
