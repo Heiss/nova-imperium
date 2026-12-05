@@ -544,7 +544,7 @@ src/core/chat-events/membership.ts 3
 src/core/chat-events/rank.ts 1
 src/core/chat-window.ts 1
 src/core/colony-limit.test.ts 33
-src/core/colony-limit.ts 36
+src/core/colony-limit.ts 34
 src/core/components/combat.test.ts 25
 src/core/components/combat.ts 4
 src/core/components/consumes.test.ts 42
