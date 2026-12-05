@@ -960,17 +960,18 @@ code and here in the same pull request.
 ### Fair spielen (`rule-fair`)
 
 The rule of #181 (owner, 2026-11-21, D5): the game must not be played by an
-AI or a program, and the Spielleitung can check it; no player is told when
-the check is on for them. D5 adjusted by #540 (owner, 2026-12-01): the
+AI or a program, and the Spielleitung can check it. D5 adjusted by #540 (owner, 2026-12-01): the
 players are told that the Spielleitung can check shared connections and
-simultaneous sign-ins (the section on accounts of this page); still no
-player is told when a check concerns them. The section on accounts is the owner's text of
+simultaneous sign-ins (the section on accounts of this page). Since the
+owner's decision of 2026-11-30 (D5) a player is told when the check is
+switched on for them: one sentence on this page and a report
+(`CHECK_REPORT`). The section on accounts is the owner's text of
 #540 (2026-11-30): one account per person, no sharing, a shared connection
 is reported in the options.
 
 * **[V]** Line: „Wer das Spiel bedienen darf.“
 * **[V]** Heading: „Selbst spielen“
-* **[V]** Text: „Das Spiel darf nicht von einer KI oder einem Programm bedient werden: Jede Aktion kommt von dir. Die Spielleitung kann das für einzelne Spieler prüfen.“
+* **[V]** Text: „Das Spiel darf nicht von einer KI oder einem Programm bedient werden: Jede Aktion kommt von dir. Die Spielleitung kann das für einzelne Spieler prüfen. Wird die Prüfung für dich eingeschaltet, bekommst du einen Hinweis.“
 * **[V]** Heading: „Ein Konto, eine Person“
 * **[E]** Text: „Ein Konto gehört einer Person. Du darfst dein Konto nicht mit anderen teilen und nur ein Konto spielen. Teilst du einen Internetanschluss mit anderen Spielern, melde das in den Optionen. Die Spielleitung kann gemeinsame Anschlüsse und gleichzeitige Anmeldungen prüfen.“ (owner, 2026-11-30, #540)
 * **[V]** Keywords: KI, Bot, Programm, Automatisierung, Regeln, Konto, Mehrfachkonten, Internetanschluss

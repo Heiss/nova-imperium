@@ -1,0 +1,35 @@
+name: Error report
+description: An error on your server, with the exported error log attached by you.
+title: '[Error]: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English; quote texts of the game interface in German.
+        The error log can contain player names, ids, coordinates and addresses. You are responsible for what you upload: open the file and remove what must not become public before you attach it. Report security problems privately to the owner, not here.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight
+      options:
+        - label: I read the exported file and removed personal data and secrets.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release tag (CalVer, for example `26.11.0`) or commit.
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: export
+    attributes:
+      label: Error log
+      description: Drag the checked file here, or paste the relevant lines. Export it in the admin tab „Fehler“ or with `nova errors export`.

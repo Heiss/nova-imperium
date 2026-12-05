@@ -98,5 +98,7 @@ export function clearRound(
 ): void {
   for (const step of clearsOf(modules))
     if (holds(step, rules))
-      for (const table of step.clears) db.prepare(`DELETE FROM ${table}`).run();
+      for (const table of step.clears)
+        // sql-constant: `table` is a table name of the declarations of the round reset.
+        db.prepare(`DELETE FROM ${table}`).run();
 }

@@ -37,6 +37,7 @@ describe('guilds repository', () => {
     expect(ctx.guilds.taken('', 'XYZ', 'alpha')).toBe(true);
     expect(ctx.guilds.taken('', 'XYZ', 'Other')).toBe(false);
     expect(ctx.guilds.taken('g1', 'ABC', 'Alpha')).toBe(false);
+    expect(ctx.guilds.taken(null, 'ABC', 'Alpha')).toBe(true);
   });
 
   it('updates the profile and hands over the lead', () => {

@@ -151,6 +151,7 @@ export function rowCounts(db: Db): Record<string, number> {
   return Object.fromEntries(
     tables.map((t) => [
       t,
+      // sql-constant: `t` is a table name read from sqlite_master, quoted.
       db.prepare(`SELECT count(*) FROM "${t}"`).pluck().get() as number,
     ]),
   );

@@ -252,10 +252,10 @@ class SqliteRounds implements RoundArchive {
 
   eventsForSeat(round: number, seat: number): RoundEvent[] {
     const journal = Object.values(EVENT_KIND);
-    return (
-      this.db
-        .prepare(
-          `SELECT * FROM round_events WHERE round = ? AND (
+    // sql-constant: the list holds one `?` per kind, no value.
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM round_events WHERE round = ? AND (
              seat = ?
              OR json_extract(payload, '$.target') = ?
              OR kind = ?
@@ -274,21 +274,21 @@ class SqliteRounds implements RoundArchive {
                       WHERE o.round = ? AND o.version < 2
                         AND o.kind IN (${journal.map(() => '?').join(', ')}))
            ) ORDER BY at, id`,
-        )
-        .all(
-          round,
-          seat,
-          seat,
-          ENDZEIT_EVENT,
-          seat,
-          seat,
-          round,
-          seat,
-          EVENT_KIND.action,
-          round,
-          ...journal,
-        ) as Row[]
-    ).map(eventOf);
+      )
+      .all(
+        round,
+        seat,
+        seat,
+        ENDZEIT_EVENT,
+        seat,
+        seat,
+        round,
+        seat,
+        EVENT_KIND.action,
+        round,
+        ...journal,
+      ) as Row[];
+    return rows.map(eventOf);
   }
 
   countEvents(round: number): number {

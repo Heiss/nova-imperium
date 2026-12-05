@@ -1074,7 +1074,7 @@ src/server/game/admin-state.ts 5
 src/server/game/admin.test.ts 86
 src/server/game/admin.ts 24
 src/server/game/arrival.test.ts 99
-src/server/game/arrival.ts 53
+src/server/game/arrival.ts 50
 src/server/game/assemble.ts 10
 src/server/game/bot-check.ts 8
 src/server/game/bot-settings.ts 10
@@ -1211,7 +1211,7 @@ src/server/http/app.ts 82
 src/server/http/authenticator.test.ts 40
 src/server/http/authenticator.ts 9
 src/server/http/bot-brake.test.ts 60
-src/server/http/bot-check.test.ts 28
+src/server/http/bot-check.test.ts 26
 src/server/http/build.test.ts 6
 src/server/http/build.ts 1
 src/server/http/contracts/activity.ts 1
