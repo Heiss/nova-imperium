@@ -94,7 +94,7 @@ players can still act; their actions are taken at the frozen game time and
 run on after `resume`, which continues from the moment of the pause, so
 nobody loses time. `advance <duration>` (`90s`, `15m`, `3h`, `2d`, `1h30m`,
 at most one year; no rewind) is refused unless the instance was started with
-`TZ` (for example `TZ=Europe/Berlin` in `.env`, UTC without it) is the time zone of the server: the hours of the night protection hold exactly in it, also across a change of daylight saving time, and the admin panel shows it next to them (#519). `NOVA_INSTANCE=demo` or `test` (`compose.demo.yaml` sets `demo`; `compose.yaml` passes `NOVA_INSTANCE` from `.env`, production unless set). The state is stored in the database; the
+`TZ` (`compose.yaml` passes `TZ` from `.env`, `Europe/Berlin` unless set, as the night protection always held in Berlin; the server without Compose and without `TZ` runs in UTC) is the time zone of the server: the hours of the night protection hold exactly in it, also across a change of daylight saving time, and the admin panel shows it next to them (#519). `NOVA_INSTANCE=demo` or `test` (`compose.demo.yaml` sets `demo`; `compose.yaml` passes `NOVA_INSTANCE` from `.env`, production unless set). The state is stored in the database; the
 running server notices it at its next request or beat. Every change is
 written to the audit log as `source: operator`.
 
