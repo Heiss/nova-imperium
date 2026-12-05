@@ -1,5 +1,6 @@
-// The hints of #181: raw facts per UTC day since the switch-on, at most 30
+// The hints of #181: raw facts per day of the game since the switch-on, at most 30
 // days back, newest first; no score and no threshold.
+import { GAME_DAY_SHIFT, gameDayStartOf } from './game-day.ts';
 import { describe, expect, it } from 'vitest';
 import {
   botHints,
@@ -10,7 +11,7 @@ import {
 } from './bot-hints.ts';
 
 const DAY = 86400000;
-const D0 = 100 * DAY; // the start of a UTC day
+const D0 = 100 * DAY + GAME_DAY_SHIFT; // the start of a day of the game (00:05 UTC, #517)
 const act = (time: number, action = 'build') => ({ time, action });
 
 describe('the gaps between the actions of a day', () => {
@@ -136,8 +137,8 @@ describe('the days of the hints', () => {
       now,
     );
     expect(days.map((d) => d.day)).toEqual([
-      now - (now % DAY),
-      now - 30 * DAY - ((now - 30 * DAY) % DAY),
+      gameDayStartOf(now),
+      gameDayStartOf(now - 30 * DAY),
     ]);
     expect(days.reduce((n, d) => n + d.actions, 0)).toBe(2);
     expect(days.every((d) => d.outsidePlay === 0)).toBe(true);

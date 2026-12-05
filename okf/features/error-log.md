@@ -42,7 +42,7 @@ them to Claude for analysis.
 * **[E]** A failed API call is an answer of 500 or more outside maintenance,
   or a call without an answer. Refusals (400) and „Bitte einloggen“ (401) are
   expected and not recorded (owner, 2026-11-12).
-* **[E]** Equal browser errors are merged per player and UTC day: the
+* **[E]** Equal browser errors are merged per player and day of the game (it changes at 00:05 UTC, #517): the
   counter rises and the time moves to the last occurrence; the first stays.
   The list orders by the first record, newest first, so paging stays stable
   (owner, 2026-11-12).
