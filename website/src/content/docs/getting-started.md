@@ -26,7 +26,7 @@ operator command, never through the web. Every setting is listed in
 [Configuration](/docs/configuration.md); backup, updates, rollback and
 hardening are in [Operations](/docs/operations.md).
 
-Each release is an image on GHCR, `ghcr.io/heiss/nova-imperium:<version>`;
+Each release is an image on GHCR, `ghcr.io/nova-imperium-game/nova-imperium:<version>`;
 the operator picks the version with `NOVA_VERSION` and may skip releases
 ([Branching and release](/okf/ops/branching-release.md)).
 

@@ -175,7 +175,7 @@ next-version`).
   release App's token, so it starts `release.yml`.
 - **Release.** `release.yml` checks again that CI passed for the tagged
   commit, builds the image for linux/amd64 and linux/arm64 and pushes
-  `ghcr.io/heiss/nova-imperium:<version>`; the GitHub release has the
+  `ghcr.io/nova-imperium-game/nova-imperium:<version>`; the GitHub release has the
   German section of `CHANGELOG.md` as notes, followed by GitHub's list of
   pull requests. The job „Trivy of the release image“ then scans the
   image for High and Critical holes that have a fix; a finding fails the
@@ -189,7 +189,7 @@ next-version`).
 ## The image `next`
 
 After every green CI push run on `main`, `next-image.yml` builds the image
-`ghcr.io/heiss/nova-imperium:next` for linux/amd64 and linux/arm64 and moves
+`ghcr.io/nova-imperium-game/nova-imperium:next` for linux/amd64 and linux/arm64 and moves
 `next` to it only while that run is still the head of `main`. Its `VERSION`
 holds the short commit, and the image carries the OCI label
 `org.opencontainers.image.revision`; the game shows no version for it.

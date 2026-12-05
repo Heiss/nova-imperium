@@ -84,7 +84,7 @@ Tested at three levels:
   in maintenance (503 „Wartung“, health check 503, no exit) when the copy
   fails, and the database file is byte for byte the same.
 * CI job „Docker image and Compose stack“ (`docker/upgrade.sh`): the last
-  release (`ghcr.io/heiss/nova-imperium:latest`) writes a player, then the
+  release (`ghcr.io/nova-imperium-game/nova-imperium:latest`) writes a player, then the
   image under test starts on the same volume; the player and the admin right
   survive, and a migration leaves the backup of the old schema version.
 

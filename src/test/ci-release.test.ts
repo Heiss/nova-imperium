@@ -1284,7 +1284,7 @@ describe('the image „next“ (#387, owner, 2026-11-23)', () => {
       version,
       {
         SHA: sha,
-        GITHUB_REPOSITORY_OWNER: 'Heiss',
+        GITHUB_REPOSITORY_OWNER: 'Nova-Imperium-Game',
         GITHUB_OUTPUT: output,
       },
       repo,
@@ -1294,7 +1294,7 @@ describe('the image „next“ (#387, owner, 2026-11-23)', () => {
       `${git('rev-parse', '--short', sha)}\n`,
     );
     expect(readFileSync(output, 'utf8')).toBe(
-      'image=ghcr.io/heiss/nova-imperium\n',
+      'image=ghcr.io/nova-imperium-game/nova-imperium\n',
     );
   });
 
