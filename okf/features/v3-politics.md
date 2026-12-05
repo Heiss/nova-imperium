@@ -166,4 +166,24 @@ Seven questions were put to the owner; these are his answers.
   without him: not so that he suddenly stands with nothing, but so that he
   thinks he should have been there and could have taken countermeasures.
   Other players can react to it too, because the Herold reports.
+* **[V]** Built in the study after these answers: a tab „Gesetze“ with four
+  laws for the whole realm (taxes, conscription, trade, the right of the
+  peoples). Each law shows in advance how every world takes it, computed
+  from the traits of the world; while a war runs, discontent counts half.
+  Measures per world: a tax gift (other worlds envy it), a feast, a
+  stronger garrison (no uprising for three weeks, the grudge grows). A
+  demand that gets no answer for two weeks is settled by the world itself.
+  A button lets three weeks pass without the player and lists what
+  happened. The commander can die: the heir takes over with his traits,
+  the court remembers only half; without an heir a steward rules who may
+  pass no laws. A tutor from the court hands one of his traits to an heir
+  in three weeks, a hidden one too if he is ill-disposed. Marriages with
+  the houses of three players give an alliance, a claim of inheritance on
+  both sides and a child with one trait of each parent. Three intrigues
+  against players with a chance from the spymaster's traits and stance.
+  A departing advisor's knowledge is listed with the player who has it and
+  expires after four weeks.
+* **[U]** How death is triggered and how often; which laws exist; whether
+  a claim of inheritance can really move a world between players; how an
+  intrigue against a player stays fair when he is offline.
 

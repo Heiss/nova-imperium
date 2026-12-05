@@ -754,3 +754,23 @@ The owner's wishes of 2026-12-05, with pictures as a model.
   it; whether a holder of a system may close a gate; how many ring worlds
   a round has and whether they can be conquered.
 
+## 23. Modules added to the study on 2026-12-05
+
+The owner asked to go through the thread and this file and to build the
+modules that were still missing in the study.
+
+* **[V]** Inventory and equipment (section 4): items carried by a fleet
+  with a benefit and a price, taking an item apart for a recipe with a
+  chance, a recipe bound to a ship type, an item that another player
+  needs, experience of fleets, defence and buildings, overdrive.
+* **[V]** Mother ships (section 8): a window and a ship at the place on the
+  map, with salvage ships and freighters flying home.
+* **[V]** Trade (sections 16 and 20): fixed routes through the jump gates,
+  markets with prosperity and toll, trade posts, a league, the guild of
+  navigators with passage, charting and the drift of the galaxies. Closing
+  the own gate and raising the toll are remembered by merchant worlds.
+* **[V]** Reckoning of time (section 19): a star date with an age per
+  stage, and stars that go out in the last two stages.
+* **[U]** Still missing in the study: the inside of the far galaxies,
+  raids and shared missions, the smaller ideas of section 21.
+
