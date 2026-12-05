@@ -55,3 +55,4 @@ description: Before a feature goes in (and again for existing ones) its abuse po
 * **[V]** Retroactive audit: tracked in one issue (#778); each
   audited feature page gets its section and leaves the ratchet. A combination
   that gives an advantage is its own issue with a test.
+* **[V]** Pages of ideas that are collected but not yet designed (`v3-*`, status draft) that landed on `main` before this rule stand in the ratchet too; each gets its section when it is designed, before any of it is built.

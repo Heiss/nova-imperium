@@ -51,4 +51,8 @@ okf/features/shipyard-cancel.md
 okf/features/sign-in.md
 okf/features/solar-satellite.md
 okf/features/survey.md
+okf/features/v3-first-hours.md
+okf/features/v3-long-game.md
+okf/features/v3-politics.md
+okf/features/v3-study-ideas.md
 okf/features/vacation-mode.md
