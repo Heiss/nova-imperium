@@ -21,12 +21,12 @@ const OLD_PATTERN = [
   /setAttribute\(\s*['"`]data-mark['"`]/,
 ];
 
-function specs(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory()
-      ? specs(path.join(dir, e.name))
-      : e.name.endsWith('.ts')
-        ? [path.join(dir, e.name)]
+function specs(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? specs(path.join(folder, entry.name))
+      : entry.name.endsWith('.ts')
+        ? [path.join(folder, entry.name)]
         : [],
   );
 }
@@ -45,10 +45,10 @@ export function replacedWaits(source: string, file: string): string[] {
 describe('the E2E wait for a render (#368)', () => {
   it('finds a marked node and a wait for its replacement', () => {
     expect(
-      replacedWaits('await waitForReplaced(page, "#a", go);', 'a.ts'),
+      replacedWaits('await waitForReplaced(page, "#a", act);', 'a.ts'),
     ).toEqual(['a.ts:1']);
     expect(
-      replacedWaits('await waitForRedraw(page, "a", go);', 'a.ts'),
+      replacedWaits('await waitForRedraw(page, "a", act);', 'a.ts'),
     ).toEqual(['a.ts:1']);
     expect(replacedWaits('el.dataset.mark = "old";', 'a.ts')).toEqual([
       'a.ts:1',
