@@ -122,6 +122,49 @@ const quiet = (number: number): Record<string, unknown> => ({
   [`${base}/issues/${number}/sub_issues?per_page=100`]: [],
 });
 
+describe('the owner of an organization repository (#764)', () => {
+  const orgRepo = 'nova-imperium-game/nova-imperium';
+  const viewedAs = (association: string) => ({
+    user: { login: 'Heiss' },
+    author_association: association,
+  });
+  const decisions = async (association: string) => {
+    const { github } = fake(
+      {
+        ...listed(`${base}/issues/10/comments?per_page=100`, [
+          comment(
+            'Geklärt: do it.',
+            '2026-12-04T09:00:00Z',
+            viewedAs(association),
+          ),
+        ]),
+        [`${base}/issues/10/dependencies/blocked_by`]: [],
+        [`${base}/issues/10/sub_issues?per_page=100`]: [],
+      },
+      [issueRow(10, ['ready'], { comments: 1, ...viewedAs(association) })],
+      [],
+    );
+    // The routes of the fake are those of `repo`; the organization's own are mapped onto them.
+    const snapshot = await fetchSnapshot(
+      (path) => github(path.replace(`repos/${orgRepo}/`, `${base}/`)),
+      orgRepo,
+      MOMENT,
+    );
+    const [first] = snapshot.issues;
+    return first!.geklaert;
+  };
+
+  it('counts a member of the organization like the owner', async () => {
+    expect(await decisions('MEMBER')).toBe('2026-12-04T09:00:00Z');
+    expect(await decisions('OWNER')).toBe('2026-12-04T09:00:00Z');
+  });
+
+  it('still refuses collaborators, contributors and strangers', async () => {
+    for (const association of ['COLLABORATOR', 'CONTRIBUTOR', 'NONE'])
+      expect(await decisions(association), association).toBeNull();
+  });
+});
+
 describe('the decisions: only the owner, in three forms, on every page', () => {
   const { github, calls } = fake(
     {
