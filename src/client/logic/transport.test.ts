@@ -973,3 +973,98 @@ describe('a lost action is sent again (#482, D3)', () => {
     expect(events.at(-1)).toBe('gone');
   });
 });
+
+describe('what the retry and the reload leave alone (#772)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('reloads only for the code of an older build on a 409', async () => {
+    const harness = setup(
+      answer(400, { code: STALE_BUILD, error: 'x' }),
+      answer(500, { code: STALE_BUILD, error: 'x' }),
+    );
+    await expect(harness.api('/api/a', { count: 1 })).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    await expect(harness.api('/api/a', { count: 1 })).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    expect(harness.deps.reload).not.toHaveBeenCalled();
+  });
+
+  it('sends a busy action again only after a 503', async () => {
+    const harness = setup(
+      answer(500, { code: 'ACTION_DB_BUSY', error: 'busy' }),
+    );
+    await expect(
+      harness.api('/api/action', { type: 'build' }),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(harness.fetch).toHaveBeenCalledTimes(1);
+    expect(harness.deps.wait).not.toHaveBeenCalled();
+  });
+
+  it('sends a lost call to a route that is not keyed once, and says nothing', async () => {
+    const harness = setup(new TypeError('network'));
+    await expect(
+      harness.api('/api/login', { name: 'anna' }),
+    ).rejects.toBeInstanceOf(TypeError);
+    expect(harness.fetch).toHaveBeenCalledTimes(1);
+    expect(harness.deps.wait).not.toHaveBeenCalled();
+  });
+
+  it('sends a lost action again without a notice to show when the caller gave none', async () => {
+    const harness = setup(new TypeError('network'), answer(200, { ok: true }));
+    expect(await harness.api('/api/action', { type: 'build' })).toEqual({
+      ok: true,
+    });
+    expect(harness.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops reading an answer whose time ran out before it came', async () => {
+    vi.useFakeTimers();
+    let arrive: (response: Response) => void = () => undefined;
+    const fetch = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          arrive = resolve;
+        }),
+    );
+    const { deps } = setup();
+    const call = createApi({
+      ...deps,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+    });
+    const outcome = call('/api/state').catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(8000);
+    arrive(answer(200, { ok: true }));
+    const error = await outcome;
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).message).toBe(NO_ANSWER);
+  });
+
+  it('listens once for the stop of the call while it reads the answer', async () => {
+    const listened: unknown[][] = [];
+    const fetch = vi.fn(async (_address: string, init?: RequestInit) => {
+      const signal = init!.signal!;
+      const original = signal.addEventListener.bind(signal);
+      signal.addEventListener = ((...args: unknown[]) => {
+        listened.push(args);
+        return (original as (...rest: unknown[]) => void)(...args);
+      }) as typeof signal.addEventListener;
+      return answer(200, { ok: true });
+    });
+    const { deps } = setup();
+    const call = createApi({
+      ...deps,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+    });
+    await call('/api/state');
+    expect(listened).toEqual([['abort', expect.any(Function), { once: true }]]);
+  });
+
+  it('takes a JSON value that is no object for an empty answer', async () => {
+    const { deps } = setup(answer(200, '"abc"'), answer(200, '5'));
+    const quiet = createQuiet(deps);
+    expect(await quiet('/api/a')).toEqual({});
+    expect(await quiet('/api/a')).toEqual({});
+  });
+});

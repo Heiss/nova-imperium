@@ -194,7 +194,6 @@
       "src/server/db/migration-changes.test.ts",
       "src/server/http/keyed-routes.test.ts",
       "src/test/core-single-use.test.ts",
-      "src/test/literal-bounds.test.ts",
       "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts",
       "src/test/upgrade-state/allowed.test.ts",
@@ -203,6 +202,7 @@
     ],
     "robust": [
       "src/client/logic/icons.test.ts",
+      "src/test/literal-bounds.test.ts",
       "src/client/views/keyed-lists.test.ts",
       "src/client/views/options/boxes.test.ts",
       "src/client/views/registry.test.ts",
