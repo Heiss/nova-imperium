@@ -303,6 +303,31 @@ The owner's wish of 2026-12-05 after seeing the battle of the study.
   further for a moment. Both have a switch; the hand camera is off when
   the device asks for reduced motion.
 
+* **[E]** (2026-12-05, after the first version) The hand camera should
+  film from the view of a ship, from the hull, so that the shots can be
+  followed. The director should look where the most damage happens. For
+  the cutting beam: a zoom when it starts to charge, again shortly before
+  it fires, and the shot itself from the view of the ship.
+* **[V]** In the study: a shot over the own hull towards the target and a
+  shot from the hull of the ship under fire; the director sums the damage
+  of the coming events and chooses attacker and victim from it.
+
+### The battle is a place on the map, not a separate screen
+
+The owner's wish of 2026-12-05.
+
+* **[E]** A short click into the void hides the interface of the battle,
+  the next click shows it again, as on the star map.
+* **[E]** The battle is zoomed into freely from the star map and is no
+  separate thing: it can be clicked like a planet, then „Anzeigen“; and
+  one can zoom in and out freely as with the planets and the building.
+  Close enough, it is shown in 3D.
+* **[V]** In the study: the marker on the map opens a card with
+  „Anzeigen“; at a middle zoom the map shows both fleets as signs with
+  fire between them; zooming in further changes to the 3D view with a free
+  camera far out, zooming out of it leads back to the map at the same
+  place. The change is a blend between two renderers, not yet one scene.
+
 ## 10. Shipyards in orbit, music and sound
 
 The owner's ideas of 2026-12-05 (same thread, with a reference picture of
