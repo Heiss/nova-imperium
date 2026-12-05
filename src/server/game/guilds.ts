@@ -53,7 +53,11 @@ function profile(d: Wire<'createGuild' | 'updateGuild'>): GuildProfile {
 }
 
 /** Whether a guild other than `except` has the tag, or a name that is the same name by `nameKey` (#626). */
-const taken = (ctx: Ctx, p: GuildProfile, except = ''): boolean =>
+const taken = (
+  ctx: Ctx,
+  p: GuildProfile,
+  except: string | null = null,
+): boolean =>
   ctx.guilds.taken(except, p.tag, p.name) ||
   nameTaken(
     ctx.guilds.all().filter((g) => g.id !== except),
