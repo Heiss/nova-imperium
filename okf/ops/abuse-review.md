@@ -12,7 +12,7 @@ description: Before a feature goes in (and again for existing ones) its abuse po
   players keep finding gaps in the logic and use them to gain an unfair
   advantage. The check comes **before** a feature is introduced, not after the
   first exploit.
-* **[E]** The check covers the feature alone **and its combinations with other
+* **[E]** (owner, 2026-12-05) The check covers the feature alone **and its combinations with other
   features**: is there a mix that gives an advantage which fair play does not
   intend? Example from the early game: fleets and resources were „hidden" by
   sending them to far-away targets (out of reach of attacks and espionage).
