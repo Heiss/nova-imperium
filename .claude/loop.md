@@ -185,7 +185,9 @@ it as [V] without asking where it is consistent with earlier decisions. Ask
 the owner with 3 to 5 options when unsure: no recommendation is clearly best,
 it conflicts with an earlier decision, it changes a rule of the project, or it
 concerns security, data loss or game values that no source gives (owner,
-2026-11-15, `okf/ops/loop.md`). Record the decisions in the OKF bundle (E, V,
+2026-11-15, `okf/ops/loop.md`). Check the abuse potential of the feature, alone and in combination with
+other features (`okf/ops/abuse-review.md`) and put the result into the
+„Abuse potential“ section of the feature's OKF page. Record the decisions in the OKF bundle (E, V,
 U), then write one comment on the issue that starts with `Geklärt` and lists
 the decisions with a link to the OKF concept; list the recommendations taken as
 [V] apart, marked „taken as recommended“. Write the same decisions into the
@@ -199,7 +201,8 @@ saves CI runs, since one run tests all of it; split it when it grows hard to
 review or a red run cannot be traced to one part. The pull request names every
 issue it closes (`Closes #a`, `Closes #b`); an issue that is only partly done
 stays open with what remains. Every new issue gets at least one domain label.
-A `pilot-fog` issue is cut into parts by verifiable
+A feature page in `okf/features/` has its „Abuse potential“ section
+(`pnpm lint:abuse`; owner, 2026-12-05). A `pilot-fog` issue is cut into parts by verifiable
 behaviour, and before its pull request is marked ready a read-only subagent
 audits the decisions made while building (`okf/ops/fog-pilot.md` parts B and
 C); a tipped assumption that changes game behaviour, stored data or acceptance

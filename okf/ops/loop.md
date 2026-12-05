@@ -28,6 +28,9 @@ description: How Claude works through a release with /loop - plan with the owner
   pull request is merged into `main`; when a problem appears, an issue with
   the explanation and the description of the problem is opened and a matching
   deterministic test is built into the CI gate. This confirms O4.
+* **[E]** Abuse review (owner, 2026-12-05): clarifying and building a
+  feature includes its abuse potential, alone and in combination with other
+  features; see [Abuse review](/ops/abuse-review.md).
 * **[E]** `.claude/memory.md` is the standing brief that every issue thread
   reads first (owner, 2026-12-04): role, language, order of reading, labels,
   checks, report, never. The coordinator maintains it and adds what a result

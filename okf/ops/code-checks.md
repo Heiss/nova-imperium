@@ -149,3 +149,5 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
   the pages of patterns 2, 3, 4, 5, 6 and 8 name their ratchet. Page 7
   names the guard of #544 as not built yet.
 
+
+* **[V]** The feature pages without the section „Abuse potential“ are a ratchet too (`scripts/abuse-review.ts`, `ratchets/abuse-review.txt`; owner, 2026-12-05, [Abuse review](/ops/abuse-review.md)).

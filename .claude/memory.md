@@ -36,6 +36,12 @@ English; the game interface is German; the changelog fragment is German.
   a German changelog fragment in `changes/` or `kein-changelog`, OKF and docs,
   Lexicanum where a rule changes. Details in `.claude/loop.md`, „Build a
   package“.
+- Abuse potential (owner, 2026-12-05): before a feature goes in, check how
+  players could abuse it, alone and in combination with other features
+  (unfair advantages, e.g. hiding fleets or resources far away). Answer the
+  required section „Abuse potential“ of the `okf/features/` page (and in the
+  „Geklärt“ comment); a gap found gets a rule and a deterministic test
+  (`okf/ops/abuse-review.md`, `pnpm lint:abuse`).
 - Checks: before a push the cheap local ones (typecheck, eslint, prettier, the
   unit tests of the changed files, `checkLog`, `check:migrations`), and the
   complete unit suite plus Stryker on every changed mutated file. The full E2E

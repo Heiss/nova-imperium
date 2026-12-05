@@ -114,6 +114,13 @@ body:
       label: Out of scope
       description: What this issue deliberately does not cover.
   - type: textarea
+    id: abuse
+    attributes:
+      label: Abuse potential
+      description: 'How could players abuse this, alone and in combination with other features (hiding fleets or resources far away, loops, multi-accounts, protections used without cost)? Name the rule that closes each gap, or write "None: reason". See `okf/ops/abuse-review.md`.'
+    validations:
+      required: true
+  - type: textarea
     id: risks
     attributes:
       label: Risks and balance

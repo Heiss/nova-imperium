@@ -23,3 +23,7 @@ unsure (`okf/ops/loop.md`). Development is in English, the game interface is
 German. A pull request goes to review only with a green CI Gate.
 Every feature outside the core gets an on/off switch per round
 (`okf/ops/feature-switches.md`).
+Every feature is checked for abuse potential before it goes in, alone and in
+combination with other features (unfair advantages such as hiding fleets far
+away); the result is the section „Abuse potential" of its OKF page
+(`okf/ops/abuse-review.md`).
