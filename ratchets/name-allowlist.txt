@@ -20,3 +20,6 @@ ret the key of the return time in the game's own type Fleet
 url the property of the Fetch API Request (owner #546, 2026-12-03)
 tag the guild tag: the column guilds.tag and the wire key of GuildProfile (owner #546, Geklärt 2026-12-03, group A)
 toC the key of the target of a fleet in the game's own type Fleet, like dep, arr and ret (owner #546, Geklärt 2026-12-03, group A)
+off the refusal of a feature switch in the game's own contracts (ServerFeature.switch, MissionRules.switch: { name, off }; #747, needs owner-review)
+def the default of a round setting in the contract of `switchSetting` and the registry of the round settings (#747, needs owner-review)
+n the name of a mission in the contract of its texts file (MissionText: `n`, one per mission folder; #747, needs owner-review)

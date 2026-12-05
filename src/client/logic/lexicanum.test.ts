@@ -108,7 +108,8 @@ describe('the pages of the Lexicanum', () => {
     const az = page(AZ, view());
     if (az.t !== 'list') throw new Error(az.t);
     expect(az.title).toBe('Begriffe A–Z');
-    expect(az.items).toHaveLength(ARTICLES.length);
+    // The article of the Auspex-Sondenschiff mission is hidden while its switch is off, the default (#747).
+    expect(az.items).toHaveLength(ARTICLES.length - 1);
     const titles = az.items.map((i) => i.title);
     expect(titles).toEqual(
       [...titles].sort((a, b) => a.localeCompare(b, 'de')),
@@ -458,8 +459,13 @@ describe('an article of a mission', () => {
   });
 
   it('says what happens on arrival before the facts, with its links', () => {
+    // The Auspex-Sondenschiff is off by default (#747): its article needs the switch on.
+    const on = {
+      ...view(),
+      s: { ...view().s, round: { ...view().s.round, sonarOn: 1 } },
+    } as V;
     for (const m of Object.keys(MISSION)) {
-      const all = blocks(art(`mission-${m}`), 'mission');
+      const all = blocks(art(`mission-${m}`, on), 'mission');
       expect(all.map((b) => b.t)).toEqual(['text', 'facts']);
     }
     const text = of(blocks(art('mission-spy'), 'mission'), 'text')[0]!;
@@ -933,7 +939,7 @@ describe('the page of a feature switched off for the round (#404; owner, 2026-11
         // Every other article stays.
         expect(page(AZ, v)).toMatchObject({ t: 'list' });
         expect(ids(page(AZ, v))).toHaveLength(
-          ARTICLES.length - 1 - also.length,
+          ARTICLES.length - 2 - also.length,
         );
       }
   });
@@ -949,8 +955,17 @@ describe('the page of a feature switched off for the round (#404; owner, 2026-11
       expect(page(id, v)).toEqual(page('nope', v));
       expect(linked(art('rule-allies', v))).not.toContain(id);
       expect(hits('Wache stellen', v)).not.toContain(id);
-      expect(ids(page(AZ, v))).toHaveLength(ARTICLES.length - 1);
+      expect(ids(page(AZ, v))).toHaveLength(ARTICLES.length - 2);
     }
+  });
+
+  it('hides the article of the Auspex-Sondenschiff mission until the admin turns it on: off by default (#747)', () => {
+    const id = 'mission-sonar';
+    expect(opens(inRound({}))(id)).toBe(false);
+    expect(opens(inRound({ sonarOn: 0 }))(id)).toBe(false);
+    expect(opens(inRound({ sonarOn: 1 }))(id)).toBe(true);
+    expect(ids(page(AZ, inRound({ sonarOn: 1 })))).toContain(id);
+    expect(page(id, inRound({}))).toEqual(page('nope', inRound({})));
   });
 
   it('hides the Handelsposten with the marketplace, like its page (#442) [V]', () => {
@@ -1039,7 +1054,7 @@ describe('the page of a feature switched off for the round (#404; owner, 2026-11
   });
 
   it('opens every article while the round offers every view, an unknown id too', () => {
-    const v = inRound({});
+    const v = inRound({ sonarOn: 1 });
     expect(ARTICLES.every((a) => opens(v)(a.id))).toBe(true);
     expect(opens(v)('nope')).toBe(true);
   });

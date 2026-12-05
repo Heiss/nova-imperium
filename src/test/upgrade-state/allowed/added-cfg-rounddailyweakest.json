@@ -1,6 +1,0 @@
-{
-  "path": "*.cfg.roundDailyWeakest",
-  "kind": "added",
-  "reason": "The live round setting „Schwächste Spieler ohne Einfluss auf die Tagesbelohnung (%)“ (roundDailyWeakest, 0 to 50, default 10) is in cfg (#479).",
-  "source": ["commit 4f9d5f7a (#479, #588)", "okf/features/admin.md:558-559"]
-}

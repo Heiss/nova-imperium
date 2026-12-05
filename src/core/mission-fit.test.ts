@@ -43,7 +43,11 @@ describe('the missions that fit a target', () => {
   });
 
   it('are the Landnahme and the Vermessung on a free position, and nothing else (no transport)', () => {
-    expect(missionsFor(FROM, target())).toEqual(['colonize', 'survey']);
+    expect(missionsFor(FROM, target())).toEqual([
+      'colonize',
+      'survey',
+      'sonar',
+    ]);
   });
 
   it('are the transport and the deploy on an own planet', () => {
@@ -66,6 +70,7 @@ describe('the missions that fit a target', () => {
       'colonize',
       'harvest',
       'survey',
+      'sonar',
     ]);
     // On an own planet with a field too.
     expect(

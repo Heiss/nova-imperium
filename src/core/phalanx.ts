@@ -129,7 +129,7 @@ export interface ScannedFlight {
  * its target to its start, arriving at its return. A fleet that holds shows
  * as holding at its target until the end of its holding time (#55).
  */
-function leg(f: Fleet): ScannedFlight {
+export function legOf(f: Fleet): ScannedFlight {
   const ships = { ...f.ships };
   if (f.state === 'out') return { ships, from: f.from, to: f.to, arr: f.arr };
   if (f.state === 'hold')
@@ -147,5 +147,5 @@ export const scanFlights = (
 ): ScannedFlight[] =>
   fleets
     .filter((f) => f.from === id || f.to === id)
-    .map(leg)
+    .map(legOf)
     .sort((a, b) => a.arr - b.arr);

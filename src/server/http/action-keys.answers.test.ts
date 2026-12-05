@@ -20,6 +20,7 @@ const READS_WITH_DATA = [
   'roundRewind',
   'roundParticipant',
   'roundHistory',
+  'sonarScan',
 ];
 
 const files = (dir: string): string[] =>

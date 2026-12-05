@@ -89,6 +89,7 @@ describe('the missions offered for a target', () => {
     expect(offeredMissions(state(), 'p1_1_5', to(1, 2, 9), 0)).toEqual([
       'colonize',
       'survey',
+      'sonar',
     ]);
     expect(offeredMissions(state(), 'p1_1_5', to(1, 2, 16), 0)).toEqual([
       'expedition',

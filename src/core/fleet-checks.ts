@@ -16,7 +16,7 @@ import {
   type MissionRules,
   missionRules,
 } from './missions.ts';
-import type { Fleet, Levels, Resources } from './types.ts';
+import type { Fleet, Levels, Planet, Resources } from './types.ts';
 
 /**
  * Why a fleet cannot start, before its target is asked: no mission of the
@@ -85,6 +85,45 @@ export function cargoError(
 ): CargoError | null {
   if (cargo.m + cargo.c + cargo.d > capacity(ships)) return 'hold';
   return promethium < fuel + cargo.d ? 'fuel' : null;
+}
+
+/** Why the load of a mission cannot be taken: too few probes, or too little Promethium for the tank. */
+export type LoadError = 'loadProbes' | 'loadFuel';
+
+/**
+ * `send`, after the cargo (#747): the planet must hold the ships the mission
+ * loads (`load.ships`, the probes of a Sondenschiff) and the Promethium of
+ * its tank on top of the fuel. The tank is no cargo: the hold of the ship is
+ * not asked.
+ */
+export function loadError(
+  load: NonNullable<MissionRules['load']>,
+  planet: Pick<Planet, 'ships' | 'res'>,
+  fuel: number,
+): LoadError | null {
+  for (const [kind, count] of Object.entries(load.ships))
+    if ((planet.ships[kind] ?? 0) < count) return 'loadProbes';
+  return planet.res.d < fuel + load.cargo.d ? 'loadFuel' : null;
+}
+
+/** The ships and the cargo of a launch with what its mission loads added (#747). */
+export function withLoad(
+  ships: Levels,
+  cargo: Resources,
+  load: MissionRules['load'],
+): { ships: Levels; cargo: Resources } {
+  if (!load) return { ships, cargo };
+  const loaded = { ...ships };
+  for (const [kind, count] of Object.entries(load.ships))
+    loaded[kind] = (loaded[kind] ?? 0) + count;
+  return {
+    ships: loaded,
+    cargo: {
+      m: cargo.m + load.cargo.m,
+      c: cargo.c + load.cargo.c,
+      d: cargo.d + load.cargo.d,
+    },
+  };
 }
 
 /**

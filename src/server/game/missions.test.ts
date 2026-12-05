@@ -154,10 +154,11 @@ describe('the server part of every mission (contract)', () => {
     (m, r) => {
       const { ctx } = setup();
       arrive(ctx, fleetTo(ctx, m, FITS[r.target]));
-      // A Halten holds first and flies back at the end of it (#55).
+      // A Halten holds first and flies back at the end of it (#55); so does a
+      // Sondenschiff that stands for its run time (#747).
       const after = r.returns ? 'back' : 'gone';
       expect(ctx.fleets.get('f1')?.state ?? 'gone', m).toBe(
-        r.holds ? 'hold' : after,
+        r.holds || r.station !== undefined ? 'hold' : after,
       );
     },
   );
@@ -201,6 +202,9 @@ describe('the server part of every mission (contract)', () => {
       expect(ctx.fleets.all()).toEqual([]);
       return;
     }
+    // A Sondenschiff takes no cargo of the player but loads its tank and probes;
+    // src/server/game/sonar.test.ts checks its launch (#747).
+    if (r.load) return;
     const sent: Fleet[] = [];
     for (const ships of [
       { sc: 1, colony: 1, recycler: 1, dstar: 1 },
