@@ -29,9 +29,16 @@ description: Before a feature goes in (and again for existing ones) its abuse po
   simultaneous events)? Can input that the browser does not offer (a script,
   edited request) do more than the interface? Which of the existing features
   does it combine with, and what does each pair allow?
-* **[V]** An abuse that is found gets a rule (a limit, a cost, a ban of the
-  combination) decided like any other game rule (Geklärt, owner for game
-  values), a deterministic test, and a line in the section.
+* **[V]** Finding abuse is judgment work, not something a test discovers:
+  it needs a review that plays the opponent (red team) over the feature and
+  its combinations with the existing ones. CI can only prove that the review
+  was written down (`pnpm lint:abuse`), not that it was good.
+* **[V]** Every gap that is found gets a rule (a limit, a cost, a ban of the
+  combination), decided like any other game rule (Geklärt, owner for game
+  values), and a deterministic regression test in the CI gate that plays the
+  abusive sequence through (for example: send the fleet to a far target and
+  assert that it is still reachable or still counts) and fails if the gap
+  opens again. The section names the test.
 
 ## Where it lives
 
