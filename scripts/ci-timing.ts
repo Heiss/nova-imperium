@@ -8,7 +8,8 @@
 //
 //   node scripts/ci-timing.ts run <run-id>     the numbers of one run
 //   node scripts/ci-timing.ts check            the median of the last pull
-//        request runs against the budget; exit 1 above it
+//        request runs against the budget; exit 1 above it; the release
+//        pull request and runs that waited for runners are left out (#788)
 import { gh } from './already-tested.ts';
 import { readBudgets } from './budgets.ts';
 import { runCli } from './cli.ts';
@@ -69,6 +70,41 @@ export function runNumbers(jobs: readonly JobTimes[]): RunNumbers | null {
   };
 }
 
+/** The branch of the release pull request: it runs the complete mutation run by design. */
+export const RELEASE_BRANCH = 'release/main';
+
+/** A run whose slowest job waited longer for a runner measures the queue, not the work (#788). */
+export const QUEUE_MINUTES = 10;
+
+export interface SampleRun {
+  branch: string;
+  numbers: RunNumbers | null;
+}
+
+/**
+ * The wall times the budget is judged on (#788): not the release pull
+ * request (its complete mutation run is not the pull request CI) and not a
+ * run that waited more than QUEUE_MINUTES for a runner (that is the queue,
+ * for example behind the 12 shards of a release run). A run with no job
+ * counts nothing. The left-out runs are counted so the log says so.
+ */
+export function measured(runs: readonly SampleRun[]): {
+  walls: number[];
+  release: number;
+  queued: number;
+} {
+  const walls: number[] = [];
+  let release = 0;
+  let queued = 0;
+  for (const { branch, numbers } of runs) {
+    if (numbers === null) continue;
+    if (branch === RELEASE_BRANCH) release += 1;
+    else if (numbers.waitingMinutes > QUEUE_MINUTES) queued += 1;
+    else walls.push(numbers.wallMinutes);
+  }
+  return { walls, release, queued };
+}
+
 /** The median of numbers; NaN for none. */
 export function median(values: readonly number[]): number {
   if (values.length === 0) return NaN;
@@ -110,16 +146,18 @@ function main(): number {
     const runs = (
       gh(
         `/repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=${SAMPLE}`,
-      ) as { workflow_runs: { id: number }[] }
+      ) as { workflow_runs: { id: number; head_branch: string }[] }
     ).workflow_runs;
-    const walls = runs
-      .map((workflowRun) => numbersOfRun(repo, workflowRun.id))
-      .filter((figures): figures is RunNumbers => figures !== null)
-      .map((figures) => figures.wallMinutes);
+    const { walls, release, queued } = measured(
+      runs.map((workflowRun) => ({
+        branch: workflowRun.head_branch,
+        numbers: numbersOfRun(repo, workflowRun.id),
+      })),
+    );
     const budget = readBudgets().ciTime.prMinutes;
     const { within: within, median: middle } = withinBudget(walls, budget);
     console.log(
-      `Median wall time of the last ${walls.length} green pull request runs: ${middle.toFixed(1)} min (budget ${budget} min).`,
+      `Median wall time of ${walls.length} of the last ${runs.length} green pull request runs: ${middle.toFixed(1)} min (budget ${budget} min); left out: ${release} release, ${queued} that waited over ${QUEUE_MINUTES} min for a runner.`,
     );
     if (!within)
       console.error(
