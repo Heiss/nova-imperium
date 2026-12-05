@@ -12,7 +12,9 @@ import {
   addPlanet,
   addUser,
   loose,
+  queuedPushes,
   setClock,
+  subscribePush,
   testCtx,
 } from '../test-helpers.ts';
 import { tick } from './arrival.ts';
@@ -382,8 +384,63 @@ describe('an overheard battle (#775)', () => {
     });
     // No names of players (a report that names one needs the backfill of #578) and no loot.
     expect(JSON.stringify(heard[0])).not.toMatch(/Cleo|Bert|loot/);
+    // The text names the rounds, the result of the attacker and the ships of both sides.
+    expect(heard[0]).toMatchObject({
+      text: expect.stringMatching(
+        /eine Schlacht über \d+ Runden, aus Sicht des Angreifers (gewonnen|verloren|unentschieden)\. Der Angreifer setzte 5 Schiffe ein, der Verteidiger \d+\./,
+      ),
+    });
     expect(titles(game, 'u_Bert')).toEqual([]);
     expect(titles(game, 'u_Cleo')).toEqual([]);
+  });
+
+  it('pushes the report to its owner like a fleet message', () => {
+    const { game } = standing(2);
+    subscribePush(game, 'u_Anna');
+    raid(game);
+    expect(queuedPushes(game)).toContainEqual({
+      user: 'u_Anna',
+      kind: 'messages',
+      topic: 'fleet',
+    });
+  });
+
+  it('is not heard by a ship on its way, by a spent one, or by any other fleet that holds in range', () => {
+    const scene = standing(2);
+    const ship = scene.game.fleets.get(scene.id)!;
+    // Still on its way when the battle happens.
+    scene.game.fleets.save({
+      ...ship,
+      state: 'out',
+      arr: ship.arr + 10 * HOUR_MS,
+    });
+    raid(scene.game);
+    expect(titles(scene.game, 'u_Anna')).toEqual([]);
+
+    const other = standing(2);
+    addUser(other.game, 'Dana');
+    // A fleet of another mission that holds in range is no Sondenschiff; the ship of Anna is not standing.
+    other.game.fleets.save({
+      ...other.game.fleets.get(other.id)!,
+      id: 'guard',
+      owner: 'u_Dana',
+      mission: 'hold',
+    });
+    other.game.fleets.save({
+      ...other.game.fleets.get(other.id)!,
+      state: 'out',
+      arr: other.game.now() + 10 * HOUR_MS,
+    });
+    raid(other.game);
+    expect(titles(other.game, 'u_Dana')).toEqual([]);
+
+    const spent = standing(1);
+    setClock(
+      spent.game,
+      spent.game.fleets.get(spent.id)!.arr + runHours(1) * HOUR_MS - 1000,
+    );
+    raid(spent.game);
+    expect(titles(spent.game, 'u_Anna')).toEqual([]);
   });
 
   it('tells nothing for a battle out of range, to a fighter, or while the switch is off', () => {

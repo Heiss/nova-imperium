@@ -55,6 +55,38 @@ describe('watchOf', () => {
   });
 });
 
+describe('watchOf, a flight of the answer', () => {
+  const valid = {
+    ships: { recycler: 1 },
+    from: 'p1_9_3',
+    to: 'p1_8_3',
+    arr: 1,
+  };
+  const reads = (flight: unknown) =>
+    watchOf({ watch: { ...answer, flights: [flight] } }) !== null;
+
+  it('needs ships, origin, target and arrival of the right kinds', () => {
+    expect(reads(valid)).toBe(true);
+    expect(reads(null)).toBe(false);
+    expect(reads('flight')).toBe(false);
+    expect(reads({ ...valid, ships: 'none' })).toBe(false);
+    expect(reads({ ...valid, ships: null })).toBe(false);
+    expect(reads({ ...valid, from: 1 })).toBe(false);
+    expect(reads({ ...valid, to: 1 })).toBe(false);
+    expect(reads({ ...valid, arr: '1' })).toBe(false);
+    for (const field of ['ships', 'from', 'to', 'arr'])
+      expect(reads({ ...valid, [field]: undefined })).toBe(false);
+  });
+
+  it('is read together with the others, and one bad flight spoils the answer', () => {
+    expect(
+      watchOf({ watch: { ...answer, flights: [valid, valid] } }),
+    ).not.toBeNull();
+    expect(watchOf({ watch: { ...answer, flights: [valid, {}] } })).toBeNull();
+    expect(watchOf({ watch: { ...answer, flights: [{}, valid] } })).toBeNull();
+  });
+});
+
 describe('canWatch', () => {
   it('offers the scan to the owner of a Sondenschiff that stands', () => {
     expect(canWatch(ship(), 'u_Anna')).toBe(true);
