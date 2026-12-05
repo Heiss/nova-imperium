@@ -10,6 +10,8 @@ import {
   type PushKind,
 } from './push-store.ts';
 import type { RoundReset } from './db/round-reset.ts';
+import type { ServerFeature } from './game/feature.ts';
+import { noteServerError } from './error-log.ts';
 
 const TITLES: Record<PushKind, string> = {
   buildings: 'Das Werk ist vollbracht',
@@ -265,7 +267,7 @@ export async function deliverPush(ctx: Ctx, send: SendPush): Promise<void> {
   }
 }
 
-export function startPushDelivery(
+function startPushDelivery(
   ctx: Ctx,
   subject: string,
   onFailure: (error: unknown) => void,
@@ -303,3 +305,36 @@ export const accountDeletion = [
     reason: 'the push subscriptions of the account',
   },
 ] satisfies readonly AccountDeletion[];
+
+/**
+ * A failed Web Push delivery: the console keeps its short line, because push
+ * errors can name endpoints; the error log gets the scrubbed error.
+ */
+export function pushFailure(
+  context: Ctx,
+  logger: (message: string, error?: unknown) => void,
+  version: string | null,
+): (error: unknown) => void {
+  return (error) => {
+    logger('Web Push delivery failed');
+    noteServerError(context, { action: 'push', error, version }, logger);
+  };
+}
+
+export const serverFeature = {
+  // The delivery of the push messages while the server runs, if it is on (#614).
+  starts: [
+    {
+      order: 40,
+      name: 'push delivery',
+      start: ({ context, config, logger, version }) =>
+        config.webPush
+          ? startPushDelivery(
+              context,
+              config.publicUrl,
+              pushFailure(context, logger, version),
+            )
+          : undefined,
+    },
+  ],
+} satisfies ServerFeature;

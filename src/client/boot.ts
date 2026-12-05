@@ -10,6 +10,9 @@ import { render } from './render.ts';
 import { session } from './session.ts';
 import { apply, refresh } from './sync.ts';
 import { toast } from './toast.ts';
+import type { ClientPart } from './part.ts';
+import { whenBack } from './maintenance.ts';
+import { routeHistory } from './routing.ts';
 
 const ui = client.ui;
 
@@ -91,7 +94,7 @@ async function pendingSignIn(): Promise<'code' | 'app' | null> {
 }
 
 /** The token of an invitation link in the address, if there is one. */
-export const inviteToken = (): string | undefined =>
+const inviteToken = (): string | undefined =>
   /^#invite=([\w-]+)$/.exec(location.hash)?.[1];
 
 async function loadPasswordPolicy(): Promise<void> {
@@ -106,7 +109,7 @@ async function loadPasswordPolicy(): Promise<void> {
     ui.passwordMinLength = minimum;
 }
 
-export async function boot(): Promise<void> {
+async function boot(): Promise<void> {
   const policy = loadPasswordPolicy();
   if (openReset()) {
     await policy;
@@ -134,7 +137,7 @@ export async function boot(): Promise<void> {
 }
 
 /** The maintenance is over: the news may be new, and a page without a state starts again. */
-export function resumeAfterMaintenance(): void {
+function resumeAfterMaintenance(): void {
   forgetNews();
   // Maintenance during the first load left no state: load from scratch.
   void (client.game ? refresh() : boot());
@@ -153,3 +156,23 @@ export function watchLinks(): void {
     void openInvite(token).then(() => render(true));
   });
 }
+
+/**
+ * The parts that join boot with other modules (#614): the end of a
+ * maintenance, the history with an invitation link, the links of an open tab
+ * and the load of the state itself, which starts last.
+ */
+export const clientPart: readonly ClientPart[] = [
+  {
+    order: 40,
+    name: 'maintenance',
+    start: () => whenBack(resumeAfterMaintenance),
+  },
+  {
+    order: 60,
+    name: 'routing',
+    start: () => routeHistory(() => !!inviteToken()),
+  },
+  { order: 70, name: 'links', start: watchLinks },
+  { order: 90, name: 'boot', start: () => void boot() },
+];

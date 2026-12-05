@@ -20,6 +20,7 @@ import { client } from './logic/state.svelte.ts';
 import { lockPlanet, runLocked, submitLocked } from './logic/act-lock.ts';
 import { act, actHere, actOwn, apply, quiet, refresh } from './sync.ts';
 import { toast } from './toast.ts';
+import type { ClientPart } from './part.ts';
 
 const setInput = (sel: string, v: string | number): void => {
   const el = $<HTMLInputElement>(sel);
@@ -44,7 +45,7 @@ const ctx: ClientCtx = {
 };
 
 /** Puts the features on the page and listens to the clicks and forms. */
-export function startDispatch(): void {
+function startDispatch(): void {
   lockPlanet(() => client.game?.planet?.id);
   startListeners(CLIENT_FEATURES, ctx);
   const acts = assembleActs({}, CLIENT_FEATURES, ctx);
@@ -62,3 +63,10 @@ export function startDispatch(): void {
   // A rejection stays unhandled as before, so the error log sees it.
   document.addEventListener('submit', (e) => void submitLocked(e, forms));
 }
+
+/** The handlers of the buttons and forms (#614). */
+export const clientPart: ClientPart = {
+  order: 50,
+  name: 'dispatch',
+  start: startDispatch,
+};

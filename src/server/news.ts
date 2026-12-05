@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { addReport, type Ctx } from './game/context.ts';
+import type { ServerFeature } from './game/feature.ts';
 
 type Kind = 'neu' | 'geändert' | 'behoben';
 
@@ -169,3 +170,17 @@ export function announceUpdate(ctx: Ctx, news: News): number {
     return players.length;
   });
 }
+
+export const serverFeature = {
+  // Every player gets one message after an update (#81; #614).
+  starts: [
+    {
+      order: 10,
+      name: 'update notice',
+      start: ({ context, news, logger }) => {
+        const told = announceUpdate(context, news);
+        if (told) logger(`Told ${told} players about version ${news.version}.`);
+      },
+    },
+  ],
+} satisfies ServerFeature;

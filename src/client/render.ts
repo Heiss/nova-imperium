@@ -36,6 +36,8 @@ import { seeNews } from './news-seen.ts';
 import { urlOf } from './view-address.ts';
 import { runAfterRender } from './features/assemble.ts';
 import { CLIENT_FEATURES } from './features/index.gen.ts';
+import type { ClientPart } from './part.ts';
+import { whenSignedOut } from './session.ts';
 
 const ui: Ui = client.ui;
 
@@ -165,3 +167,10 @@ export function updateBar(): Planet | undefined {
   showResourceBar(bar);
   return bar.planet;
 }
+
+/** A lost session shows the login: the session module calls back into the render (#614). */
+export const clientPart: ClientPart = {
+  order: 30,
+  name: 'session',
+  start: () => whenSignedOut(() => render(true)),
+};

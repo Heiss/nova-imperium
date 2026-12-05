@@ -27,6 +27,7 @@ import { type MissionServer, land, playerOf, turnBack } from './missions.ts';
 import { lockedUntil } from './position-lock.ts';
 import { beginCause, dropCause, fleetBefore, journalFleet } from './journal.ts';
 import { EVENT_KIND } from '../../core/round-events.ts';
+import type { ServerFeature } from './feature.ts';
 
 // The formulas of the espionage (src/core/spy.ts, #285) and of the battle
 // (with its mission and the shared battle of #175) are exported here as
@@ -347,3 +348,25 @@ function failedStart(
     ctx.unions.delete(id);
   }
 }
+
+export const serverFeature = {
+  jobs: [
+    {
+      every: 'beat',
+      order: 10,
+      name: 'arrivals',
+      action: 'tick',
+      failure: 'Tick failed',
+      perform: ({ context, report }) => void tick(context, report('arrival')),
+    },
+  ],
+  // The start beat lands what came due during the downtime, before the check
+  // of the running holds (#440, 4a; #614).
+  starts: [
+    {
+      order: 20,
+      name: 'startup beat',
+      start: (environment) => environment.beat(),
+    },
+  ],
+} satisfies ServerFeature;

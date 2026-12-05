@@ -41,7 +41,7 @@ import { STATE_PARTS, stateFor } from './state.ts';
 
 const features: Listed = SERVER_FEATURES;
 const GROUPS = ['actions', 'adminActions'] as const;
-const MEMBERS = [...GROUPS, 'state', 'switch'];
+const MEMBERS = [...GROUPS, 'state', 'switch', 'jobs', 'starts'];
 const PLAIN = /^[a-z][a-zA-Z0-9]*$/;
 
 /** The action names of one group of every feature. */

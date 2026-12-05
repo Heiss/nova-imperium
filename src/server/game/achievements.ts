@@ -375,6 +375,17 @@ export function recordAchievementAction(
 
 export const serverFeature = {
   actions: { claimAchievement, claimDailyReward },
+  jobs: [
+    {
+      every: 'beat',
+      order: 30,
+      name: 'daily reward',
+      action: 'daily',
+      failure: 'Daily reward median failed',
+      // The median of the daily reward, fixed at the first beat of its day, 00:05 UTC (#479).
+      perform: ({ context }) => dailyBeat(context),
+    },
+  ],
   // Two switches of the round, one for each action (#214, #579).
   switch: [
     {

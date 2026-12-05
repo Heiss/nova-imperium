@@ -16,6 +16,8 @@ import type { Ctx } from './context.ts';
 import type { ShownSystem } from '../../core/galaxy-shown.ts';
 import type { FriendLink } from '../../core/friends.ts';
 import type { ScorePass } from './scores.ts';
+import type { Config } from '../config.ts';
+import type { News } from '../news.ts';
 
 /** What `stateFor` works out once for all parts of the state. */
 export interface StateView {
@@ -69,6 +71,61 @@ export interface StatePart<
  */
 export type Handlers = { readonly [K in ActionName]?: Handler<K> };
 
+/** What a job of the clock gets (#614). */
+export interface JobEnv {
+  context: Ctx;
+  /**
+   * The failure handler of a job: it logs the line as before and records the
+   * error in the error log under `action`.
+   */
+  report(action: string): (message: string, error: unknown) => void;
+  /** The sweep of the limits of the HTTP app; only the hourly jobs have it. */
+  sweepApp?: () => void;
+}
+
+/**
+ * A background job of the server (#614, owner, 2026-12-01): a module declares
+ * it, the clock walks the generated list in order and runs every job isolated
+ * with its own error handling. `beat` jobs run every second, `hourly` ones
+ * once an hour.
+ */
+export interface ServerJob {
+  every: 'beat' | 'hourly';
+  /** The place among the jobs of the same interval, ascending; a number is used once per interval. */
+  order: number;
+  /** A unique name of the job. */
+  name: string;
+  /** What the error log calls a job that throws, and its line (`report` of the job gets `action` too). */
+  action: string;
+  failure: string;
+  perform(environment: JobEnv): void;
+}
+
+/** What a part of the start gets once the database is open (#614). */
+export interface StartEnv {
+  context: Ctx;
+  config: Config;
+  logger: (message: string, error?: unknown) => void;
+  news: News;
+  /** The version the error log names, or null. */
+  version: string | null;
+  /** One beat of the clock, as it runs every second. */
+  beat(): void;
+}
+
+/**
+ * A part of the start of the game after the database is open (#614): the
+ * parts run by ascending `order`, and the stop function a part returns runs
+ * at the stop, in the opposite order.
+ */
+export interface ServerStart {
+  /** The place among all parts, ascending; a number is used once. */
+  order: number;
+  /** A unique name of the part. */
+  name: string;
+  start(environment: StartEnv): void | (() => void | Promise<void>);
+}
+
 /** What a server module exports as `serverFeature`; every member is optional. */
 export interface ServerFeature {
   /** The actions of the feature by name. */
@@ -77,6 +134,10 @@ export interface ServerFeature {
   adminActions?: Handlers;
   /** The keys the feature adds to the state. */
   state?: StatePart;
+  /** The background jobs of the feature (#614). */
+  jobs?: readonly ServerJob[];
+  /** What the feature starts after the database is open, and stops (#614). */
+  starts?: readonly ServerStart[];
   /**
    * The switch of a feature that is not core (owner, 2026-12-01, #579;
    * okf/ops/feature-switches.md): while it is off, the dispatcher refuses

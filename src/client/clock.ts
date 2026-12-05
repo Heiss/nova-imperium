@@ -6,6 +6,7 @@ import { viewDue } from './logic/jump-gate.ts';
 import { client } from './logic/state.svelte.ts';
 import { listMounted, render, updateBar } from './render.ts';
 import { refresh } from './sync.ts';
+import type { ClientPart } from './part.ts';
 
 const TICK_MS = 1000;
 const POLL_MS = 4000;
@@ -38,7 +39,7 @@ function tick(): void {
   if (due) setTimeout(() => void refresh(), 1500);
 }
 
-export function startClock(): void {
+function startClock(): void {
   setInterval(tick, TICK_MS);
   setInterval(() => {
     if (client.game && !document.hidden) void refresh();
@@ -47,3 +48,10 @@ export function startClock(): void {
     if (!document.hidden && client.game) void refresh();
   });
 }
+
+/** The clock of the page, after everything it updates is started (#614). */
+export const clientPart: ClientPart = {
+  order: 80,
+  name: 'clock',
+  start: startClock,
+};

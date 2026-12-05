@@ -504,6 +504,17 @@ export function unionsFor(ctx: Ctx, uid: string): UnionView[] {
 
 export const serverFeature = {
   actions: { inviteUnion },
+  jobs: [
+    {
+      every: 'hourly',
+      order: 40,
+      name: 'attack unions',
+      action: 'sweep',
+      failure: 'Sweep failed',
+      // A planned attack union no fleet reached ends silently (#466).
+      perform: ({ context }) => void context.unions.purge(context.now()),
+    },
+  ],
   // The invitation only: the state keeps listing the unions in flight (#466).
   switch: { name: 'unionOn', off: UNION_OFF_REFUSAL, actions: ['inviteUnion'] },
   state: {

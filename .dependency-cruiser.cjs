@@ -164,6 +164,26 @@ module.exports = {
       to: { path: '^src/client/' },
     },
     {
+      name: 'server-start-by-lists',
+      severity: 'error',
+      comment:
+        'server.ts starts the game through the generated lists of jobs and parts of the start (src/server/jobs.ts, #614): it imports no module that owns a job or a part itself, so a feature with a background job edits no list by hand.',
+      from: { path: '^src/server/server\\.ts$' },
+      to: {
+        path: '^src/server/(game/(arrival|scores|holding|union|achievements|surveys)|audit|news|web-push|session-sweep|http/app-sweep)\\.ts$',
+      },
+    },
+    {
+      name: 'client-start-by-lists',
+      severity: 'error',
+      comment:
+        'The entry file of the client and bootstrap.ts start the page through the generated list of the start parts (parts.gen.ts, #614): they import no module that owns a part.',
+      from: { path: '^src/client/(main|bootstrap)\\.ts$' },
+      to: {
+        path: '^src/client/(ui-init|error-log|render|dispatch|clock|boot|session|maintenance|routing)\\.ts$',
+      },
+    },
+    {
       name: 'tests-stay-out',
       severity: 'error',
       comment:
