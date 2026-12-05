@@ -108,7 +108,7 @@ only id, owner and position, never probes or run time. The free position says
 „Auspex-Sondenschiff von <owner>“ in its note. A ship on its way, one that flew
 home and any ship while the switch is off are not listed.
 
-Attacking a standing ship [E] (the owner wants it attackable, 0 defense) is not
+Attacking a standing ship [E] (owner, 2026-12-04: attackable, 0 defense) is not
 built yet [U]: an attack aims at a planet today, and its battle, loot, debris and
 rebuilding all read the planet. Proposal [V]: a target kind „Position mit
 Sondenschiff“ for the attack, a battle of the fleet against the ship alone (no
