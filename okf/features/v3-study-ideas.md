@@ -200,7 +200,30 @@ study and is written down as a direction, not as a plan.
   and what stays with the player; how generated content is checked before
   it enters a round; how NPC powers scale with the speed of a round.
 
-## 8. Further ideas of the study
+## 8. Mother ships, salvage ships and the nomads
+
+The owner's idea of 2026-12-05 (same thread).
+
+* **[E]** Places such as the „Aschenkrone“ need special ships, salvage
+  ships, to be mined - not a plain flight there and back.
+* **[E]** As with the Auspex-Sondenschiff there are carriers, mother ships
+  as in Homeworld: the mother ship stays at the place, the salvage ships
+  mine it, and the mother ship sends the freighters home.
+* **[E]** Mother ships are slow but mighty: they carry whole fleets.
+* **[E]** Every race has such a small mobile base and can have several of
+  them, to farm such expeditions permanently. At the start of the game the
+  player still has to fly there and back.
+* **[E]** Mother ships can also support the siege of a planet.
+* **[E]** A mother ship can build only very little: simple freighters or
+  small interceptors.
+* **[E]** The nomad race (spoken about before) is especially mighty here:
+  its ship is so large that it carries mother ships itself, and it can
+  produce everything in it, the heavy ships too. In return it is in deep
+  trouble when it loses its mother ship in a battle.
+* **[U]** A repair mechanic for that case: to be discussed, not now
+  (owner).
+
+## 9. Further ideas of the study
 
 * **[V]** A wandering pair of wormholes; time dilation at the Schlund (an
   expedition returns later than planned); a nova as an event of the end
