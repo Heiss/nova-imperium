@@ -25,6 +25,10 @@ okf_version: "0.2"
 # Features
 
 * [Colony ships](/features/colonization.md) - founding and managing colonies
+* [The first hours](/features/v3-first-hours.md) - the owner's ideas on leading a player in: research opens coordinates, space flight, messages and the guild in turn, the interface grows; stages of the study [V]
+* [Politics, peoples and vassals](/features/v3-politics.md) - the owner's ideas on succession, democratisation, tyranny, native species and vassals; collected, not yet designed
+* [The long game](/features/v3-long-game.md) - proposal [V]: how the ideas of the study become one game - six epochs, four threads, careers, sectors, battles on the map, time scale
+* [Ideas of the interface study V3](/features/v3-study-ideas.md) - what the owner asked for on 2026-12-05: macropolis and pit, star types, black holes, Dyson sphere and astrophage, missions, inventory, experience; proposals of the study [V]
 * [Interface v2 and planet types](/features/interface.md) - icon set, phone navigation, animated planets, planet type rule
 * [Requirements list](/features/requirements.md) - all unmet requirements, startable ones with a button
 * [Nanitenfabrik](/features/nanite-factory.md) - halves building and shipyard times, shared shipyard lock
