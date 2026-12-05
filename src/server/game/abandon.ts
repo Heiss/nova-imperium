@@ -6,7 +6,6 @@
 // for the hours of the round (D2).
 import {
   type AbandonError,
-  type FlightRef,
   abandonError,
   positionLockEnd,
 } from '../../core/abandon.ts';
@@ -35,16 +34,6 @@ export const ABANDON_ERROR: Readonly<Record<AbandonError, string>> = {
     'Die Kolonie kann nicht aufgegeben werden, solange auf ihr oder ihrem Mond gebaut wird.',
 };
 
-/** The flights of every player that start from or fly to one of the places. */
-const flightsAt = (ctx: Ctx, ids: string[]): FlightRef[] =>
-  ctx.db
-    .prepare(
-      `SELECT from_planet AS "from", to_planet AS "to" FROM fleets
-       WHERE from_planet IN (SELECT value FROM json_each(?))
-          OR to_planet IN (SELECT value FROM json_each(?))`,
-    )
-    .all(JSON.stringify(ids), JSON.stringify(ids)) as FlightRef[];
-
 /** The password like the deletion of the account, before anything else. */
 function confirmPassword(u: User, password: unknown): void {
   if (typeof password !== 'string' || !passwordMatches(u, password))
@@ -70,7 +59,7 @@ function giveUpTarget(
     moon,
     uid: u.id,
     main: mainPlanet(ctx, u)?.id ?? null,
-    flights: flightsAt(ctx, places),
+    flights: ctx.fleets.flightsAt(places),
     research: u.rq?.planet ?? null,
   });
   if (error) fail(ABANDON_ERROR[error]);
