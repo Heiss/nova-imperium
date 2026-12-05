@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: Ideas of the interface study V3
-description: What the owner asked for in the thread of the interface study V3 on 2026-12-05 - macropolis and open-pit mine, star and galaxy types, black holes and dark matter, risky routes, the Dyson sphere and the astrophage, missions, inventory, equipment and experience - with the proposals of the study marked [V].
+description: What the owner asked for in the thread of the interface study V3 on 2026-12-05 - macropolis and open-pit mine, star and galaxy types, black holes and dark matter, risky routes, the Dyson sphere and the astrophage, missions, inventory, equipment and experience, the game that opens up step by step to wars between galaxies - with the proposals of the study marked [V].
 tags: [v3, study, ideas]
 status: draft
 ---
@@ -151,7 +151,56 @@ of this page are O37 in [Open points](/open-points.md).
 * **[E]** Few clicks to the wanted information, an intuitive flow and one
   recurring design language; every action shows what is needed to decide.
 
-## 6. Further ideas of the study
+## 7. The game opens up step by step, up to wars between galaxies
+
+The owner's vision of 2026-12-05 (same thread). It reaches far beyond the
+study and is written down as a direction, not as a plan.
+
+* **[E]** All mechanics open up for the player only gradually. At the start
+  the player is limited to the own system, builds up the planet, trades
+  first with the neighbours and sees very little. The start should feel
+  classic, with the new interface.
+* **[E]** A new research in the manner of „Astronomie“ opens the view step
+  by step: first the galaxy, then the neighbouring galaxies, then the
+  galaxy cluster, and so on.
+* **[E]** This needs a great deal of content. It is developed bit by bit,
+  perhaps generated automatically through an AI connection and entered
+  through the database.
+* **[E]** The universe changes: a place such as „Der Schlund“ is used up
+  at some point (its dark matter), the dynamics between the galaxies
+  change, galaxies fall into each other, drift apart or whirl through each
+  other and exchange systems, planets collide with probabilities - all of
+  it shown on the star map.
+* **[E]** Late in the game the players no longer think in planets but in
+  systems and whole galaxies that wage war against each other.
+* **[E]** Managing hundreds of planets: the player cannot handle every
+  planet alone. A system does it, set to a focus such as „auf Eco“, „auf
+  Militär“ or „auf Forschung“, and set per sector of planets or systems.
+  It stays possible to zoom down to a single planet and to place a single
+  field by hand. This needs its own systems, research trees and mechanics.
+* **[E]** At the end the players are either rulers of galaxies or have
+  specialised in a niche such as „Erforscher“ and explore the endless
+  expanse.
+* **[E]** Missions as in Stellaris: stories told across several missions,
+  which open technologies that can be sold to other players.
+* **[E]** NPC players on the map, somewhere far away, who become active at
+  some point, as in Stellaris, and roll towards the real players as a
+  threat.
+* **[E]** The time scale: at speed 1x about five years of play until this
+  clash with the powers from outside, so that 5x comes out at about one
+  year. OGame had found a good balance here and 5x feels good with the
+  classic rules. (The owner first said two years at 1x, then corrected it
+  to about five.)
+* **[E]** Next step asked by the owner: once everything is in the OKF and
+  the interface problems of the study are fixed, play this through on the
+  current study - how does the way of operating have to change when a
+  player manages hundreds of planets?
+* **[U]** Open: the stages of „Astronomie“ and what each one shows; how
+  sectors are cut and which focuses exist; what the automation may decide
+  and what stays with the player; how generated content is checked before
+  it enters a round; how NPC powers scale with the speed of a round.
+
+## 8. Further ideas of the study
 
 * **[V]** A wandering pair of wormholes; time dilation at the Schlund (an
   expedition returns later than planned); a nova as an event of the end
