@@ -187,3 +187,34 @@ Seven questions were put to the owner; these are his answers.
   a claim of inheritance can really move a world between players; how an
   intrigue against a player stays fair when he is offline.
 
+
+## 6. Missions and politics share one vocabulary
+
+* **[E]** (owner, 2026-12-05) Missions and events on planets must
+  influence the court and politics system, and the other way round. Some
+  choices at mission level are not available under certain political
+  decisions and forms of rule. The systems are nested this way, and the
+  design must allow such content to be generated.
+* **[V]** The study couples both through one shared vocabulary, the
+  "means" (Mittel): force, mercy, own sacrifice, money, secrecy, a say
+  for the world, arming the people, levy, faith, trade. Every choice in
+  a mission carries one or two means as data.
+* **[V]** Politics to missions: a form of rule or a law locks a means.
+  Examples of the study: no force under popular rule, no force against a
+  people under the law "equal right", nothing secret under a council of
+  estates, no levy without conscription, no trade deals under a
+  protective tariff, no troops under a steward. A locked choice stays
+  visible and names the rule that locks it.
+* **[V]** Missions to politics: every world remembers a means according
+  to its traits, with the same memory mechanic as laws. Other worlds
+  hear of it in a weaker form. What the player does twice becomes an
+  expectation in the realm (a precedent), for example worlds under a
+  governor expect a say once the player has granted it elsewhere twice.
+* **[V]** Generation: an event is a situation template plus a world
+  picked from the state (mood, traits, memories, form of rule) plus
+  choices that only name their means. Locks, previews and consequences
+  follow from the means, so a generator, a table or a language model
+  only has to write the situation and tag the choices.
+* **[U]** The final list of means; whether means also apply to
+  characters at court and to other players; how many precedents make an
+  expectation; whether a generated event may change a form of rule.

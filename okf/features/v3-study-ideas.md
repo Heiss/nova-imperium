@@ -778,3 +778,19 @@ modules that were still missing in the study.
 * **[U]** Still missing in the study: raids and shared missions, and the
   rest of section 21 (time dilation, a nova, a gravitational lens).
 
+
+## 24. Ground combat in 3D and the ring in the fleet battle
+
+* **[E]** (owner, 2026-12-05) Ground combat shall be shown as a 3D
+  animation like the fleet battles, more plastic and tangible. The
+  defence ring shall be visible in the battle of Brennstein.
+* **[V]** The study renders the same hex field in 3D: terrain with
+  height, buildings, squads made of single figures whose number follows
+  their health, and every round plays as a scene (movement, fire,
+  orbital strike, air strike, drop pod, EMP). The flat plan stays as a
+  second view. Rules and values are unchanged.
+* **[V]** In the fleet battle the ring surrounds the planet, 14 turrets
+  travel to the attacked side and fire. Display only, the ring does not
+  change combat values yet.
+* **[U]** Whether the ring adds to the defence values of a battle; sound
+  for ground combat.
