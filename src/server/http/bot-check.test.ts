@@ -220,7 +220,10 @@ describe('what the player sees of the check (#181, D5)', () => {
       return JSON.stringify({ answer, state });
     };
     const off = seen();
-    await game.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
+    await game.call('POST', '/api/admin/bot-check', {
+      player: 'u_Lea',
+      stage: 1,
+    });
     expect(seen()).toBe(off);
     expect(seen()).not.toContain('botCheck');
   });
@@ -232,7 +235,10 @@ describe('what the player sees of the check (#181, D5)', () => {
         .ofPlayer('u_Lea')
         .filter((report) => report.text === CHECK_REPORT.text);
     const stage = (level: number) =>
-      game.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: level });
+      game.call('POST', '/api/admin/bot-check', {
+        player: 'u_Lea',
+        stage: level,
+      });
     await stage(1);
     expect(told()).toHaveLength(1);
     expect(told()[0]).toMatchObject({ type: 'info', ...CHECK_REPORT });
@@ -250,7 +256,10 @@ describe('what the player sees of the check (#181, D5)', () => {
       .prepare("INSERT INTO push_subscriptions VALUES ('e', 'u_Lea', 'k', 'a')")
       .run();
     const stage = (level: number) =>
-      game.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: level });
+      game.call('POST', '/api/admin/bot-check', {
+        player: 'u_Lea',
+        stage: level,
+      });
     await stage(0);
     expect(game.ctx.reports.ofPlayer('u_Lea')).toEqual([]);
     await stage(1);
@@ -263,7 +272,10 @@ describe('what the player sees of the check (#181, D5)', () => {
 
   it('goes with the account, with the audit rows the hints read', async () => {
     const game = await world();
-    await game.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
+    await game.call('POST', '/api/admin/bot-check', {
+      player: 'u_Lea',
+      stage: 1,
+    });
     played(game.ctx, 'u_Lea');
     deleteAccount(game.ctx, game.ctx.players.get('u_Lea')!, 'secret1');
     expect(game.ctx.db.prepare('SELECT * FROM bot_checks').all()).toEqual([]);
