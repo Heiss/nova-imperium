@@ -164,8 +164,8 @@ sequenceDiagram
 ## Versions and tags
 
 - **CalVer** `YY.M.MICRO` without a `v`, in Europe/Berlin: the first
-  release of a month is `.0`, every further one counts up (`26.11.0`,
-  `26.11.1`, …). The next version is the next one not taken by a tag, by
+  release of a month is `.1`, every further one counts up (`27.1.1`,
+  `27.1.2`, …; up to `26.12.0` a month started at `.0`). The next version is the next one not taken by a tag, by
   `VERSION` or by another open release branch (`scripts/changelog.ts
 next-version`).
 - **Tag.** After the CI push run of the merge is green, `tag.yml` checks
