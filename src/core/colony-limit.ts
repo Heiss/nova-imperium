@@ -365,13 +365,6 @@ export const researchOffered = (rules: ColonyRules): boolean =>
   rules.research && rules.base > 0;
 
 /**
- * Whether the research list shows an entry in the universe's round: every
- * research but the Kolonialverwaltung, which only a round with it has.
- */
-export const researchListed = (key: string, u: Universe): boolean =>
-  researchRefused(key, colonyRules(u), 0) !== 'off';
-
-/**
  * Whether the next level of the research cannot be started: the round does
  * not have it, or the configured highest level is reached (a highest level
  * of 0 is no ceiling). `undefined` for any other research.

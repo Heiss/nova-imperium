@@ -2,7 +2,6 @@
 # The list may only shrink; only the owner adds a line. Lower it with: node scripts/core-single-use.ts --write
 src/core/activity.ts
 src/core/battle.ts
-src/core/colony-limit.ts
 src/core/expedition-ships.ts
 src/core/feature-names.ts
 src/core/hold-texts.ts

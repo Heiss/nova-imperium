@@ -8,6 +8,7 @@ import {
   buildable,
   canFly,
   DEF,
+  entryOffered,
   RES,
   SHIPS,
   SILO,
@@ -24,9 +25,8 @@ import {
 import { isDemolition } from '../../core/demolition.ts';
 import { type OrderError, orderErrors } from '../../core/economy-checks.ts';
 import { activeDrive, shipSpeed } from '../../core/flight.ts';
-import { researchListed, researchNote } from '../../core/colony-limit.ts';
+import { researchNote } from '../../core/colony-limit.ts';
 import { hasLab } from '../../core/lab.ts';
-import { TRADING_POST, tradingPostOfferedIn } from '../../core/market.ts';
 import { CLOSED } from '../../core/market-text.ts';
 import { placeName } from '../../core/moon.ts';
 import {
@@ -217,12 +217,11 @@ function entry(
     icon: iconURL(key),
     cls,
     level,
-    // No „?“ for an article the player does not see: the Handelsposten
-    // while the round does not offer it (#442; its row stays where it stands).
-    explanation:
-      key === TRADING_POST && !tradingPostOfferedIn(v.s.cfg)
-        ? null
-        : explanation(key, t, v.s.me.explain, v.ui.openEx),
+    // No „?“ for an article the player does not see: an entry the round does
+    // not offer (#442, #375; its row stays where it stands).
+    explanation: entryOffered(key, v.s.cfg)
+      ? explanation(key, t, v.s.me.explain, v.ui.openEx)
+      : null,
   };
 }
 
@@ -504,7 +503,7 @@ const DISABLES: readonly OrderError[] = [
 ];
 
 function orderAction(v: V, key: string, once: boolean): CatalogAction {
-  const errors = orderErrors(v.P, v.R, key, 1);
+  const errors = orderErrors(v.P, v.R, key, 1, v.s.cfg);
   if (errors.includes('locked')) return LOCKED;
   const disabled = errors.some((e) => DISABLES.includes(e));
   return { kind: 'order', max: orderMax(v.P, key), once, disabled };
@@ -515,7 +514,7 @@ function orderAction(v: V, key: string, once: boolean): CatalogAction {
  * count (F10; the server says the same, O18 (c)).
  */
 export const orderNote = (v: V, key: string, n: number): string | null =>
-  orderErrors(v.P, v.R, key, n).includes('count')
+  orderErrors(v.P, v.R, key, n, v.s.cfg).includes('count')
     ? 'Bitte eine Anzahl eingeben.'
     : null;
 
@@ -585,20 +584,21 @@ function yardPage(
     line: null,
     queue: queue(v),
     warn: lock ? lockNotice(lock) : null,
-    rows: Object.entries(defs).map(([k, d]) => unitRow(v, k, d, cls, have)),
+    // A unit the round does not offer is not listed, unless the place has some (#375).
+    rows: Object.entries(defs)
+      .filter(([k]) => entryOffered(k, v.s.cfg) || (have[k] ?? 0) > 0)
+      .map(([k, d]) => unitRow(v, k, d, cls, have)),
   };
 }
 
 /**
- * Whether „Gebäude“ lists a building: every one, but the Handelsposten
- * while the round does not offer it only on a place where it has a level or
- * one in the queue, for „Zurückbauen“ and the running order (#442, 278a).
+ * Whether „Gebäude“ lists a building: every one the round offers; one it
+ * does not offer (the Handelsposten, #442) only on a place where it has a
+ * level or one in the queue, for „Zurückbauen“ and the running order (#442,
+ * 278a; #375).
  */
 const buildingListed = (v: V, key: string): boolean =>
-  key !== TRADING_POST ||
-  tradingPostOfferedIn(v.s.cfg) ||
-  (v.P.b[key] ?? 0) > 0 ||
-  v.P.bq?.key === key;
+  entryOffered(key, v.s.cfg) || (v.P.b[key] ?? 0) > 0 || v.P.bq?.key === key;
 
 // ----- the pages -----
 
@@ -624,9 +624,9 @@ const PAGES: Readonly<Record<CatalogKind, (v: V) => CatalogPage>> = {
           line: { text: labLine(v) },
           queue: [],
           warn: null,
-          // The Kolonialverwaltung is listed only in a round that has it (#237).
+          // A research the round does not offer is not listed (the Kolonialverwaltung, #237; #375).
           rows: Object.keys(RES)
-            .filter((k) => researchListed(k, v.s.cfg))
+            .filter((k) => entryOffered(k, v.s.cfg))
             .map((k) => researchRow(v, k)),
         }
       : noLab(v),
