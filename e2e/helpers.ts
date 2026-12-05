@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { E2E_ENV, E2E_MAILBOX, E2E_MAIL_ENV, E2E_MAIL_URL } from './env.ts';
+import { inviteInProcess, seedInProcess } from './in-process.ts';
 import { mailsTo } from './mail.ts';
 import {
   isOwnName,
@@ -32,13 +33,13 @@ export const cli = (...args: string[]): string =>
  * Changes the data of a player of the running test (e2e/seed.ts). The call
  * names the area of the test, and the seed command refuses planets outside it.
  */
-export function seed(data: { name: string; [field: string]: unknown }): string {
+export function seed(data: { name: string; [field: string]: unknown }): void {
   if (!isOwnName(data.name))
     throw new Error(
       `seed({ name: "${data.name}" }): the player was not handed out to this test by uniqueName() (e2e/own-data.ts); every test makes its own players.`,
     );
   const { n, g, s } = ownArea();
-  return run('e2e/seed.ts', [JSON.stringify({ ...data, area: { n, g, s } })]);
+  seedInProcess({ ...data, area: { n, g, s } });
 }
 
 /** `cli` and `seed` against the second server, the one that sends mails (#68). */
@@ -69,10 +70,7 @@ export async function mail(
 }
 
 export function inviteLink(email: string): string {
-  const link = cli('invite', email)
-    .split('\n')
-    .find((l) => l.includes('#invite='));
-  if (!link) throw new Error('no invitation link');
+  const link = inviteInProcess(email);
   return link.replace(/^https?:\/\/[^/]+/, '');
 }
 
@@ -110,7 +108,12 @@ export async function register(
   password = 'ein-sicheres-testpasswort',
 ): Promise<void> {
   const email = emailOf(name);
-  await page.goto(inviteLink(email));
+  const link = inviteLink(email);
+  // A page that is open already only changes its hash for this link, and the
+  // app may still be busy with the logout before it (#483: the helper used to
+  // take 0.7 s for the invitation, which hid it): load the page afresh.
+  await page.goto('about:blank');
+  await page.goto(link);
   await expect(page.locator('#a_email')).toHaveValue(email);
   await page.fill('#a_name', name);
   await page.fill('#a_pw', password);

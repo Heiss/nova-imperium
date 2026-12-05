@@ -39,8 +39,19 @@ const errors = (
 };
 
 describe('configuration', () => {
+  it('takes the instance, production unless set (#654)', () => {
+    for (const instance of ['production', 'demo', 'test'])
+      expect(ok({ ...url, ...mail, NOVA_INSTANCE: instance }).instance).toBe(
+        instance,
+      );
+    expect(errors({ ...url, ...mail, NOVA_INSTANCE: 'staging' })).toContain(
+      'NOVA_INSTANCE: production, demo, test, got "staging".',
+    );
+  });
+
   it('has safe defaults', () => {
     expect(ok({ ...url, ...mail })).toEqual({
+      instance: 'production',
       host: '127.0.0.1',
       port: 8080,
       dataDir: './data',

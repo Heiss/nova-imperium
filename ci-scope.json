@@ -73,6 +73,7 @@
     "src/server/http/security-619.routes.test.ts",
     "src/server/http/security-621.routes.test.ts",
     "src/server/http/security.test.ts",
+    "src/server/clock-command.test.ts",
     "src/server/maintenance.test.ts",
     "src/server/news.test.ts",
     "src/server/operator.test.ts",
@@ -193,7 +194,6 @@
       "src/server/db/migration-changes.test.ts",
       "src/server/http/keyed-routes.test.ts",
       "src/test/core-single-use.test.ts",
-      "src/test/literal-bounds.test.ts",
       "src/test/fleet-due-writes.test.ts",
       "src/test/pattern-ratchets.test.ts",
       "src/test/upgrade-state/allowed.test.ts",
@@ -202,6 +202,7 @@
     ],
     "robust": [
       "src/client/logic/icons.test.ts",
+      "src/test/literal-bounds.test.ts",
       "src/client/views/keyed-lists.test.ts",
       "src/client/views/options/boxes.test.ts",
       "src/client/views/registry.test.ts",
