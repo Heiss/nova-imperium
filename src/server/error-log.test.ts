@@ -359,6 +359,18 @@ describe('browser errors', () => {
     expect(rows(ctx).at(-1)).toMatchObject({ count: 2, first: 11 * DAY });
     expect(rows(ctx)[0]).toMatchObject({ count: 2 });
   });
+
+  it('starts a new entry at 00:05 UTC, not at 00:00 (#517)', () => {
+    const ctx = testCtx(10 * DAY + 5 * 60_000 - 2000);
+    const anna = addUser(ctx, 'Anna');
+    recordClientError(ctx, anna, body, '');
+    ctx.clock.t = 10 * DAY + 5 * 60_000 - 1;
+    recordClientError(ctx, anna, body, '');
+    expect(rows(ctx).map((r) => r.count)).toEqual([2]);
+    ctx.clock.t = 10 * DAY + 5 * 60_000;
+    recordClientError(ctx, anna, body, '');
+    expect(rows(ctx).map((r) => r.count)).toEqual([2, 1]);
+  });
 });
 
 describe('problem reports', () => {

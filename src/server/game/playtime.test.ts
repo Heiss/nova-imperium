@@ -2,6 +2,7 @@
 // the browser, the intervals they become and the sums derived from them.
 import { describe, expect, it } from 'vitest';
 import { DAY_MS } from '../../core/activity.ts';
+import { GAME_DAY_SHIFT, gameDayStartOf } from '../../core/game-day.ts';
 import {
   activeMs,
   type Interval,
@@ -227,8 +228,9 @@ describe('recordPlaytime', () => {
 });
 
 describe('the own statistics', () => {
-  it('splits the time at UTC midnight and keeps the days apart', () => {
-    const ctx = testCtx(10 * DAY_MS - 15_000);
+  it('splits the time at 00:05 UTC and keeps the days apart (#517)', () => {
+    const turn = 10 * DAY_MS + GAME_DAY_SHIFT;
+    const ctx = testCtx(turn - 15_000);
     const u = addUser(ctx, 'Anna');
     send(ctx, u, { seq: 0 });
     ctx.clock.t += 30_000;
@@ -236,11 +238,11 @@ describe('the own statistics', () => {
     const own = ownActivity(ctx, u);
     expect(own.days).toHaveLength(7);
     expect(own.days.slice(0, 2)).toEqual([
-      { day: 10 * DAY_MS, activeMs: 15_000, actions: 0 },
-      { day: 9 * DAY_MS, activeMs: 15_000, actions: 0 },
+      { day: turn, activeMs: 15_000, actions: 0 },
+      { day: turn - DAY_MS, activeMs: 15_000, actions: 0 },
     ]);
     expect(own.days.map((d) => d.day)).toEqual(
-      [0, 1, 2, 3, 4, 5, 6].map((i) => (10 - i) * DAY_MS),
+      [0, 1, 2, 3, 4, 5, 6].map((i) => turn - i * DAY_MS),
     );
   });
 
@@ -469,10 +471,14 @@ describe('the play actions from the round journal (#231, #235)', () => {
     // Three actions the audit log knew two days before the journal began.
     for (let i = 0; i < 3; i++)
       record(ctx, { category: 'game', action: 'build', actor: u.id });
-    ctx.db.prepare('UPDATE audit_events SET time = ?').run(8 * DAY_MS + 5);
+    ctx.db
+      .prepare('UPDATE audit_events SET time = ?')
+      .run(8 * DAY_MS + GAME_DAY_SHIFT + 5);
     play(ctx, u, 2);
     const days = ownActivity(ctx, u).days;
-    expect(days.map((d) => [d.day / DAY_MS, d.actions])).toEqual([
+    expect(
+      days.map((d) => [(d.day - GAME_DAY_SHIFT) / DAY_MS, d.actions]),
+    ).toEqual([
       [10, 2],
       [9, 0],
       [8, 3],
@@ -528,7 +534,28 @@ describe('the admin sums', () => {
       ownActivity(ctx, a).last,
     );
     const days = playerDetail(ctx, a.id).days;
-    expect(days).toEqual([{ day: 10 * DAY_MS, activeMs: week(a), actions: 0 }]);
+    expect(days).toEqual([
+      { day: 10 * DAY_MS + GAME_DAY_SHIFT, activeMs: week(a), actions: 0 },
+    ]);
+  });
+
+  it('counts the actions of the last seven days of the game from 00:05 UTC (#517)', () => {
+    const ctx = testCtx(START);
+    const a = addUser(ctx, 'Anna');
+    const since = 4 * DAY_MS + GAME_DAY_SHIFT;
+    for (const time of [since - 1, since, since + 1])
+      ctx.admin.addAuditEvent({
+        time,
+        actor: a.id,
+        category: 'game',
+        action: 'build',
+        outcome: 'ok',
+        target: null,
+        requestId: null,
+        detail: '{}',
+      });
+    const stats = playerStats(ctx) as { id: string; actions: number }[];
+    expect(stats.find((x) => x.id === a.id)!.actions).toBe(2);
   });
 
   it('shows a player without any time as zero, with the old last sighting', () => {
@@ -576,7 +603,7 @@ describe('weekMs: the sum of every player over the week (#670)', () => {
 
   /** The sum as it was before #670: a list copied for every interval. */
   const before = (context: TestCtx) => {
-    const from = START - (START % DAY_MS) - 6 * DAY_MS;
+    const from = gameDayStartOf(START) - 6 * DAY_MS;
     const byUser = new Map<string, Interval[]>();
     for (const [user, interval] of context.playtime.activeOfAll(
       from,

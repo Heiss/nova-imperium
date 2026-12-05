@@ -1,3 +1,4 @@
+import { gameDayStartOf } from '../../core/game-day.ts';
 import { DAY } from '../audit.ts';
 import { hasAuthenticator } from '../authenticator.ts';
 import { botCheckOf } from './bot-check.ts';
@@ -13,7 +14,7 @@ import { dayTable, weekMs } from './playtime.ts';
  */
 export function playerStats(ctx: Ctx) {
   const now = ctx.now();
-  const since = Math.floor(now / DAY) * DAY - 6 * DAY;
+  const since = gameDayStartOf(now) - 6 * DAY;
   const rows = ctx.db
     .prepare(
       `

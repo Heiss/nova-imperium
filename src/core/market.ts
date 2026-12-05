@@ -22,6 +22,7 @@
 // its base and a fee is never negative, so a chain of exchanges returns at
 // most what it started with unless the admin's ratios themselves gain on a
 // round trip (`gainingTrips` names those, the panel warns).
+import { gameDayOf } from './game-day.ts';
 import { switchSetting } from './live-switch.ts';
 import type { RoundGroup, RoundSetting, SettingExplain } from './round.ts';
 import type { Planet, Resources, Universe } from './types.ts';
@@ -109,11 +110,11 @@ export const FEE_STEP = { min: 0, max: 100, def: 1 } as const;
 
 /** One hour in milliseconds; the drift runs in real time. */
 export const HOUR_MS = 3_600_000;
-/** One UTC day in milliseconds; the limit counts per UTC day, as the daily reward. */
+/** One day in milliseconds. */
 export const DAY_MS = 86_400_000;
 
-/** The number of the UTC day of a time; the limit counts the amounts of one day. */
-export const dayOf = (time: number): number => Math.floor(time / DAY_MS);
+/** The number of the day of the game of a time (it changes at 00:05 UTC, #517); the limit counts the amounts of one day. */
+export const dayOf = gameDayOf;
 
 /**
  * The fee in whole percent at a level of the Handelsposten (1 or more) with

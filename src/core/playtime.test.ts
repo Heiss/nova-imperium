@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { DAY_MS } from './activity.ts';
+import { GAME_DAY_SHIFT } from './game-day.ts';
 import {
   HEARTBEAT_MS,
   IDLE_MS,
@@ -225,25 +226,27 @@ describe('union and activeMs', () => {
 });
 
 describe('dailyMs', () => {
-  it('splits an interval at UTC midnight', () => {
-    const now = 10 * DAY_MS + 3600_000;
+  it('splits an interval at 00:05 UTC, the change of the day of the game (#517)', () => {
+    const turn = 10 * DAY_MS + GAME_DAY_SHIFT;
     const days = dailyMs(
-      [{ start: 10 * DAY_MS - 15_000, end: 10 * DAY_MS + 15_000 }],
-      now,
+      [{ start: turn - 15_000, end: turn + 15_000 }],
+      turn + 3600_000,
       3,
     );
     expect(days).toEqual([
-      { day: 10 * DAY_MS, ms: 15_000 },
-      { day: 9 * DAY_MS, ms: 15_000 },
-      { day: 8 * DAY_MS, ms: 0 },
+      { day: turn, ms: 15_000 },
+      { day: turn - DAY_MS, ms: 15_000 },
+      { day: turn - 2 * DAY_MS, ms: 0 },
     ]);
   });
 
   it('runs the days from today back', () => {
-    expect(utcDay(5 * DAY_MS + 1)).toBe(5 * DAY_MS);
-    expect(dailyMs([], 5 * DAY_MS + 1, 2).map((d) => d.day)).toEqual([
-      5 * DAY_MS,
-      4 * DAY_MS,
+    const turn = 5 * DAY_MS + GAME_DAY_SHIFT;
+    expect(utcDay(turn + 1)).toBe(turn);
+    expect(utcDay(turn - 1)).toBe(turn - DAY_MS);
+    expect(dailyMs([], turn + 1, 2).map((d) => d.day)).toEqual([
+      turn,
+      turn - DAY_MS,
     ]);
   });
 });
