@@ -129,3 +129,41 @@ The owner's direction of 2026-12-05.
   worst mood when the realm is weak.
 * **[U]** Which traits exist, how the memory fades, how much of it other
   players can see or use.
+
+## 5. The owner's answers of 2026-12-05
+
+Seven questions were put to the owner; these are his answers.
+
+* **[E]** (owner, 2026-12-05) The form of rule is set per world. In addition there is general
+  politics for the whole realm, for example taxes. As in Stellaris, worlds
+  can develop a dynamic of their own, and so the story develops. The
+  player can take measures there as in Crusader Kings, suppress and so on.
+* **[E]** (owner, 2026-12-05) When the player changes things in the whole realm or passes
+  laws, this stirs discontent on different worlds, depending on their
+  traits. How to contain it is the art: for example tax gifts for some
+  worlds, at which others then look with envy; but a war unites the realm
+  against a common enemy.
+* **[E]** (owner, 2026-12-05) The commander really dies, and the player goes on with the heir
+  and his traits. He can die more often than once or twice a round. The
+  player must care for the heir in order to influence his traits;
+  otherwise he gets a steward („Truchsess“).
+* **[E]** (owner, 2026-12-05) An advisor who defects takes real knowledge with him: only
+  what he knew in his office, and with a date of expiry.
+* **[E]** (owner, 2026-12-05) Advisors, heirs and governors are game characters only. Players
+  in such roles are thinkable later, not now.
+* **[E]** (owner, 2026-12-05) Marriages and dynasties: as much as needed, not „lean“ for its
+  own sake, and so that the logic can be followed realistically.
+* **[E]** (owner, 2026-12-05) The player may start intrigues against other players (bribe
+  their advisor, support an heir). This is a core of the game.
+* **[E]** (owner, 2026-12-05) Time: one to three political decisions a day. Essential ones
+  such as marriage and children come more rarely, perhaps every two or
+  three days. Who plays many hours a day decides more often, because he can
+  react. Later politics takes over a large part of the play, next to
+  waging war: single worlds are no longer managed one by one but driven by
+  politics and directives, so the player steers systems and later whole
+  galaxies.
+* **[E]** (owner, 2026-12-05) When the player is not online, things can develop a dynamic
+  without him: not so that he suddenly stands with nothing, but so that he
+  thinks he should have been there and could have taken countermeasures.
+  Other players can react to it too, because the Herold reports.
+
