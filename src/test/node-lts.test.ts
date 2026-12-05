@@ -21,6 +21,6 @@ describe('the Node release', () => {
       ...read('Dockerfile').matchAll(/^FROM node:(\d+)[^\s@]*@sha256:/gm),
     ].map((match) => Number(match[1]));
     expect(tags.length).toBeGreaterThanOrEqual(2);
-    for (const tag of tags) expect(tag).toBe(major);
+    for (const found of tags) expect(found).toBe(major);
   });
 });
