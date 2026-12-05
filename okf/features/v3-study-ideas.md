@@ -226,6 +226,27 @@ study and is written down as a direction, not as a plan.
   and what stays with the player; how generated content is checked before
   it enters a round; how NPC powers scale with the speed of a round.
 
+### Hundreds of galaxies in the late stages
+
+The owner's request of 2026-12-05, repeating an earlier one.
+
+* **[E]** For the different stages of the game the study should generate
+  many more galaxies: later there are several hundred galaxies which the
+  player has to manage in the late game.
+* **[E]** Missions follow the model of Stellaris: a mission lives on over
+  several steps and has consequences.
+* **[V]** In the study: about 300 further galaxies in 14 clusters, known
+  step by step from stage 7 to stage 11; a cluster is a sector with a
+  focus and a governor. The window „Das Reich“ shows only the exceptions
+  that need a decision; a sector can be given a free hand, then the
+  governor decides by his trait; standing rules apply to the whole realm.
+  Single systems of far galaxies are not shown.
+* **[V]** In the study: four missions as chains. A step offers choices,
+  some need time, later steps know the earlier ones, a chain can rest and
+  wake a later mission, and the end leaves a consequence that stays.
+  Missions reach into politics (the stance of a people, a new candidate at
+  court) and trade (a secret route).
+
 ## 8. Mother ships, salvage ships and the nomads
 
 The owner's idea of 2026-12-05 (same thread).

@@ -102,5 +102,16 @@ The owner's direction of 2026-12-05.
   conditions hold (for example: low opinion, the trait „rachsüchtig“ and
   an opportunity). The player sees opinions only as far as his knowledge
   reaches; a devious character shows a false one.
+* **[V]** Built in the study: persons with visible and hidden traits and
+  a list of memories with a value and an age; the stance is the sum of the
+  memories as the traits weigh them. Each week every person checks the
+  same rules in order and does at most one thing: a devious person shows a
+  better stance than the real one, collects trust and strikes when the
+  realm is weak (succession open or a world in unrest); a person with a
+  broken promise or with blood to avenge plots and then betrays, a
+  vengeful one strikes at the heir; an honest person warns of others and
+  leaves a ruler who executes; a greedy one takes money from outside; kin
+  remember what was done to their own. The spymaster can examine a person,
+  but her report is only as true as her own stance.
 * **[U]** Which traits exist, how the memory fades, how much of it other
   players can see or use.
