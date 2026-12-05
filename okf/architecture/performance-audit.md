@@ -117,6 +117,9 @@ comment.
   9–10 ms (same machine), the arrivals test of #684 20 s → 14 s.
   D4 (2026-12-03): the column `due` of the fleets, written by `save` from
   `dueAt` and indexed (`fleets_due`); the idle due query 172 µs → 1.9 µs.
+  D7 (2026-12-04): the SQL of the state and action paths moved into the
+  repositories `achievements`, `totp`, `pushOff` and into `playtime` and
+  `fleets`; the prepares of a state build are 0 now.
 * **#481** The registries first: password, vacation and audit as entries of
   each action, the consequences of a mission with the mission, a guard;
   then the SQL by area; `http/app.ts` split by route group; the pure battle

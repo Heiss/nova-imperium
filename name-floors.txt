@@ -1077,9 +1077,9 @@ src/server/error-export.ts 12
 src/server/error-log.test.ts 43
 src/server/error-log.ts 25
 src/server/game/abandon.test.ts 89
-src/server/game/abandon.ts 11
+src/server/game/abandon.ts 9
 src/server/game/achievements.test.ts 82
-src/server/game/achievements.ts 70
+src/server/game/achievements.ts 66
 src/server/game/action-contract.test.ts 2
 src/server/game/actions.test.ts 522
 src/server/game/actions.ts 114
@@ -1270,7 +1270,7 @@ src/server/private-files.test.ts 8
 src/server/private-files.ts 1
 src/server/private-files.worker.test.ts 2
 src/server/push-options.test.ts 15
-src/server/push-options.ts 11
+src/server/push-options.ts 9
 src/server/push-store.ts 12
 src/server/seal-stored.ts 14
 src/server/sealed-secrets.test.ts 34
