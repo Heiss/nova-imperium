@@ -88,10 +88,7 @@ export function sonarFlights(
     .filter(
       (fleet) =>
         fleet.owner !== owner &&
-        !(
-          missionRules(fleet.mission)?.station !== undefined &&
-          fleet.state === 'hold'
-        ) &&
+        !(isStation(fleet) && fleet.state === 'hold') &&
         (inSonarRange(origin, fleet.fromC, level) ||
           inSonarRange(origin, fleet.toC, level)),
     )
@@ -99,11 +96,13 @@ export function sonarFlights(
     .sort((first, second) => first.arr - second.arr);
 }
 
+/** Whether the fleet is a Sondenschiff: the mission that has a run time (#747). */
+export const isStation = (fleet: Pick<Fleet, 'mission'>): boolean =>
+  missionRules(fleet.mission)?.station !== undefined;
+
 /** Whether the fleet is an own Auspex-Sondenschiff that stands and can scan (#747). */
 export const canWatch = (
   fleet: Pick<Fleet, 'owner' | 'state' | 'mission'>,
   owner: string,
 ): boolean =>
-  fleet.owner === owner &&
-  fleet.state === 'hold' &&
-  missionRules(fleet.mission)?.station !== undefined;
+  fleet.owner === owner && fleet.state === 'hold' && isStation(fleet);

@@ -5,10 +5,10 @@
 import { sonarOpen } from '../../core/sonar.ts';
 import {
   inSonarRange,
+  isStation,
   levelOfRun,
   stationOf,
 } from '../../core/sonar-station.ts';
-import { missionRules } from '../../core/missions.ts';
 import { SONAR_OVERHEARD } from '../../core/sonar-texts.ts';
 import { countUnits } from '../../core/flight.ts';
 import type { Coords, Levels } from '../../core/types.ts';
@@ -32,13 +32,12 @@ export interface Overheard {
 
 /** The owners of the standing ships in range of the battle, each once. */
 function overhearers(game: Ctx, battle: Overheard): string[] {
-  if (!sonarOpen(roundRules(game))) return [];
   const moment = game.now();
   const owners = game.fleets
     .all()
     .filter(
       (ship) =>
-        missionRules(ship.mission)?.station !== undefined &&
+        isStation(ship) &&
         ship.state === 'hold' &&
         !battle.participants.includes(ship.owner) &&
         !stationOf(ship, moment).spent &&
@@ -50,6 +49,7 @@ function overhearers(game: Ctx, battle: Overheard): string[] {
 
 /** Tells every overhearing owner of the battle, with the report of the Auspex-Sondenschiff. */
 export function overhearBattle(game: Ctx, battle: Overheard): void {
+  if (!sonarOpen(roundRules(game))) return;
   for (const owner of overhearers(game, battle))
     addReport(
       game,

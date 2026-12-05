@@ -14,6 +14,7 @@ import {
 import {
   afterStation,
   inSonarRange,
+  isStation,
   levelOfRun,
   sonarFlights,
   stationAt,
@@ -234,5 +235,13 @@ describe('the switch of the round', () => {
     expect(sonarOpen({ sonarOn: undefined })).toBe(false);
     expect(sonarOpen({ sonarOn: 0 })).toBe(false);
     expect(sonarOpen({ sonarOn: 1 })).toBe(true);
+  });
+});
+
+describe('isStation', () => {
+  it('is true for the mission with a run time and false for any other, known or not', () => {
+    expect(isStation({ mission: 'sonar' })).toBe(true);
+    expect(isStation({ mission: 'attack' })).toBe(false);
+    expect(isStation({ mission: 'nope' as Fleet['mission'] })).toBe(false);
   });
 });
