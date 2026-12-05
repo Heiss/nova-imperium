@@ -5,7 +5,8 @@
 // addresses; request bodies are never stored.
 import type { AccountDeletion } from './db/account-deletion.ts';
 import { CLIENT_ERROR_KINDS, ERROR_FIELDS as MAX } from '../core/error-log.ts';
-import { DAY, pageWindow } from './audit.ts';
+import { gameDayStartOf } from '../core/game-day.ts';
+import { pageWindow } from './audit.ts';
 import type { User } from './db/repos/players.ts';
 import { type Ctx, fail, int, UNSEEN } from './game/context.ts';
 import type { RoundReset } from './db/round-reset.ts';
@@ -194,7 +195,7 @@ function mergeOrInsert(ctx: Ctx, row: Row): void {
     )
   `,
     )
-    .run({ ...row, now, today: Math.floor(now / DAY) * DAY });
+    .run({ ...row, now, today: gameDayStartOf(now) });
   if (merged.changes === 0) insert(ctx, row);
 }
 

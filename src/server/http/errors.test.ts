@@ -91,7 +91,8 @@ describe('browser errors', () => {
 
   it('takes 20 a minute and 200 a day per player; refused ones do not count', async () => {
     const { ctx, call } = await player();
-    ctx.clock.t = 10 * DAY;
+    // The day of the game changes at 00:05 UTC (#517), so the test starts there.
+    ctx.clock.t = 10 * DAY + 5 * 60_000;
     const send = async () => (await call('POST', '/api/errors', BODY)).status;
     for (let i = 0; i < 20; i++) expect(await send()).toBe(200);
     const refused = await call('POST', '/api/errors', BODY);
@@ -107,7 +108,7 @@ describe('browser errors', () => {
     ctx.clock.t += 60000;
     expect(await send()).toBe(429);
     expect(errorRows(ctx)).toMatchObject([{ count: 200 }]);
-    ctx.clock.t = 11 * DAY;
+    ctx.clock.t = 11 * DAY + 5 * 60_000;
     expect(await send()).toBe(200);
   });
 

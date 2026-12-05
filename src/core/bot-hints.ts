@@ -6,6 +6,7 @@
 // #231) and only for the time since the check was switched on, never from
 // earlier data, and at most for the last 30 days (the retention of the audit
 // log; the play time is kept longer, so the days are cut here).
+import { gameDayStartOf } from './game-day.ts';
 import type { Interval } from './playtime.ts';
 
 const DAY_MS = 86400000;
@@ -102,7 +103,7 @@ export function botHints(
   >();
   for (const a of actions) {
     if (a.time < from || a.time > now || a.action === BRAKE_ACTION) continue;
-    const day = a.time - (a.time % DAY_MS);
+    const day = gameDayStartOf(a.time);
     const d = days.get(day) ?? { times: [], outside: 0, hits: 0 };
     days.set(day, d);
     if (a.action === LIMIT_ACTION) {

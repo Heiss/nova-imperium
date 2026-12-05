@@ -4,6 +4,7 @@
 // player reads only their own; the admin diagnostics use the same sums.
 import { countsAsPlayAction } from '../../core/action-kind.ts';
 import { DAY_MS } from '../../core/activity.ts';
+import { GAME_DAY_SHIFT } from '../../core/game-day.ts';
 import { EVENT_KIND } from '../../core/round-events.ts';
 import {
   METHOD_VERSION,
@@ -89,6 +90,7 @@ function journalActions(
     uid,
     from,
     DAY_MS,
+    GAME_DAY_SHIFT,
     EVENT_KIND.action,
   );
   const days = new Map<number, number>();
@@ -110,7 +112,7 @@ function auditActions(
   uid: string,
   from: number,
 ): Map<number, number> {
-  const rows = ctx.playtime.auditActions(uid, from, DAY_MS);
+  const rows = ctx.playtime.auditActions(uid, from, DAY_MS, GAME_DAY_SHIFT);
   const days = new Map<number, number>();
   for (const r of rows)
     if (countsAsPlayAction(r.action))
