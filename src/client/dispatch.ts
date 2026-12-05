@@ -45,7 +45,7 @@ const ctx: ClientCtx = {
 };
 
 /** Puts the features on the page and listens to the clicks and forms. */
-export function startDispatch(): void {
+function startDispatch(): void {
   lockPlanet(() => client.game?.planet?.id);
   startListeners(CLIENT_FEATURES, ctx);
   const acts = assembleActs({}, CLIENT_FEATURES, ctx);

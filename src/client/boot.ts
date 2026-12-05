@@ -94,7 +94,7 @@ async function pendingSignIn(): Promise<'code' | 'app' | null> {
 }
 
 /** The token of an invitation link in the address, if there is one. */
-export const inviteToken = (): string | undefined =>
+const inviteToken = (): string | undefined =>
   /^#invite=([\w-]+)$/.exec(location.hash)?.[1];
 
 async function loadPasswordPolicy(): Promise<void> {
@@ -109,7 +109,7 @@ async function loadPasswordPolicy(): Promise<void> {
     ui.passwordMinLength = minimum;
 }
 
-export async function boot(): Promise<void> {
+async function boot(): Promise<void> {
   const policy = loadPasswordPolicy();
   if (openReset()) {
     await policy;
@@ -137,7 +137,7 @@ export async function boot(): Promise<void> {
 }
 
 /** The maintenance is over: the news may be new, and a page without a state starts again. */
-export function resumeAfterMaintenance(): void {
+function resumeAfterMaintenance(): void {
   forgetNews();
   // Maintenance during the first load left no state: load from scratch.
   void (client.game ? refresh() : boot());

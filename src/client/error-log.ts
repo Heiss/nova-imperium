@@ -27,7 +27,7 @@ export const reportError: (error: ClientError) => void = createReporter({
 });
 
 /** Reports the errors of the page itself. */
-export function watchErrors(): void {
+function watchErrors(): void {
   window.addEventListener('error', (event) =>
     reportError({
       kind: 'error',

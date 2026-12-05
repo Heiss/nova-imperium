@@ -267,7 +267,7 @@ export async function deliverPush(ctx: Ctx, send: SendPush): Promise<void> {
   }
 }
 
-export function startPushDelivery(
+function startPushDelivery(
   ctx: Ctx,
   subject: string,
   onFailure: (error: unknown) => void,

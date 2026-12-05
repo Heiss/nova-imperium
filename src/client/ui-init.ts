@@ -7,7 +7,7 @@ import { readNewsSeen } from './news-seen.ts';
 import { paramsFromUrl, viewFromUrl } from './view-address.ts';
 import type { ClientPart } from './part.ts';
 
-export function initUi(): void {
+function initUi(): void {
   const view = viewFromUrl();
   Object.assign(client.ui, {
     view,

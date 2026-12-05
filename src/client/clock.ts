@@ -39,7 +39,7 @@ function tick(): void {
   if (due) setTimeout(() => void refresh(), 1500);
 }
 
-export function startClock(): void {
+function startClock(): void {
   setInterval(tick, TICK_MS);
   setInterval(() => {
     if (client.game && !document.hidden) void refresh();
