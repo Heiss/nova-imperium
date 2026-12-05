@@ -28,7 +28,7 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
 
 | Service | Image | Role |
 |---|---|---|
-| `app` | `ghcr.io/heiss/nova-imperium` (built from `Dockerfile`, target `app`) | The game server, port 8080 in the Docker network only. |
+| `app` | `ghcr.io/nova-imperium-game/nova-imperium` (built from `Dockerfile`, target `app`) | The game server, port 8080 in the Docker network only. |
 | `web` | `caddy:2.11-alpine` | Headers, compression, `X-Real-IP`; the only published port. |
 | `mailpit` | `axllent/mailpit:v1.33` | Demo and CI only: mail sink with a web interface on `127.0.0.1:8025`. |
 
@@ -93,7 +93,7 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   the application and the libraries, which Debian's updates may change). A last
   release of another layout (another number of layers) is no baseline: only
   the size is checked. The Docker job of the CI builds the image once more as
-  the release does and checks it against `ghcr.io/heiss/nova-imperium:latest`;
+  the release does and checks it against `ghcr.io/nova-imperium-game/nova-imperium:latest`;
   `release.yml` checks the pushed image against the release before and holds
   back the aliases when the check fails. **[V]** The measured values come from
   a build without Debian's updates (the sandbox had no access to the Debian

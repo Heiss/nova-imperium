@@ -107,19 +107,19 @@ function run(env: Record<string, string>, stubs: Stubs = {}, script = SCRIPT) {
   return { code, out, stdout, calls, bin };
 }
 
-const ENV = { IMAGE: 'ghcr.io/heiss/nova-imperium', DIGEST };
+const ENV = { IMAGE: 'ghcr.io/nova-imperium-game/nova-imperium', DIGEST };
 
 describe('the release image on a CPU without AVX (#456)', () => {
   it('starts the image by digest under QEMU with Denverton on a fresh volume and gets /healthz', () => {
     const r = run(ENV);
     expect(r.code, r.out).toBe(0);
     expect(r.out).toContain(
-      `ghcr.io/heiss/nova-imperium@${DIGEST} runs on a CPU without AVX.`,
+      `ghcr.io/nova-imperium-game/nova-imperium@${DIGEST} runs on a CPU without AVX.`,
     );
     const docker = r.calls.filter((c) => c.startsWith('docker '));
     expect(docker[0]).toBe('docker volume create nova-noavx-data');
     expect(docker[1]).toBe(
-      `docker run --detach --name nova-noavx --platform linux/amd64 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true -v nova-noavx-data:/data -v ${r.bin}/qemu-x86_64-static:/usr/local/bin/qemu-x86_64-static:ro -e NOVA_PUBLIC_URL=http://127.0.0.1:8080 -e NOVA_EMAIL_LOGIN_CODES=0 -e NOVA_DATA_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -p 127.0.0.1:8080:8080 --entrypoint /usr/local/bin/qemu-x86_64-static ghcr.io/heiss/nova-imperium@${DIGEST} -cpu Denverton,-xsavec /usr/local/bin/node src/server/main.ts`,
+      `docker run --detach --name nova-noavx --platform linux/amd64 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true -v nova-noavx-data:/data -v ${r.bin}/qemu-x86_64-static:/usr/local/bin/qemu-x86_64-static:ro -e NOVA_PUBLIC_URL=http://127.0.0.1:8080 -e NOVA_EMAIL_LOGIN_CODES=0 -e NOVA_DATA_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -p 127.0.0.1:8080:8080 --entrypoint /usr/local/bin/qemu-x86_64-static ghcr.io/nova-imperium-game/nova-imperium@${DIGEST} -cpu Denverton,-xsavec /usr/local/bin/node src/server/main.ts`,
     );
     expect(r.calls).toContain('curl -fsS http://127.0.0.1:8080/healthz');
     expect(docker.at(-1)).toBe('docker exec nova-noavx nova health --cmdline');
@@ -146,7 +146,7 @@ describe('the release image on a CPU without AVX (#456)', () => {
     expect(r.calls).toContain('docker logs --tail 60 nova-noavx');
     expect(r.out).toContain('Illegal instruction');
     expect(r.out).toContain(
-      `::error::ghcr.io/heiss/nova-imperium@${DIGEST} did not answer /healthz on a CPU without AVX.`,
+      `::error::ghcr.io/nova-imperium-game/nova-imperium@${DIGEST} did not answer /healthz on a CPU without AVX.`,
     );
   });
 
@@ -161,7 +161,7 @@ describe('the release image on a CPU without AVX (#456)', () => {
     expect(r.calls).toContain('docker logs --tail 60 nova-noavx');
     expect(r.out).toContain('Illegal instruction');
     expect(r.out).toContain(
-      `::error::ghcr.io/heiss/nova-imperium@${DIGEST} stopped on a CPU without AVX.`,
+      `::error::ghcr.io/nova-imperium-game/nova-imperium@${DIGEST} stopped on a CPU without AVX.`,
     );
   });
 
