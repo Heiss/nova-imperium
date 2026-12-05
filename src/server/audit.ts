@@ -1,6 +1,7 @@
 import { isDatabaseBusy } from './db/database.ts';
 import type { AuditFilter } from './db/repos/admin.ts';
 import { type Ctx, GameError, int, str } from './game/context.ts';
+import type { ServerFeature } from './game/feature.ts';
 
 export const DAY = 86400000;
 const RETENTION = 30 * DAY;
@@ -102,3 +103,16 @@ export function pageWindow(body: Record<string, unknown>, count: number) {
 export function purgeAudit(ctx: Ctx): void {
   ctx.admin.purge(ctx.wall() - RETENTION, DAY);
 }
+
+export const serverFeature = {
+  jobs: [
+    {
+      every: 'hourly',
+      order: 20,
+      name: 'audit',
+      action: 'sweep',
+      failure: 'Sweep failed',
+      perform: ({ context }) => purgeAudit(context),
+    },
+  ],
+} satisfies ServerFeature;

@@ -140,6 +140,15 @@ export const REPOSITORIES_FILE = 'repositories.gen.ts';
 const REPOSITORY_EXPORT = /^export const repository\b/m;
 /** Where the client views are (#317), and the list of them. */
 export const VIEWS_DIR = 'src/client/views';
+
+/**
+ * The start parts of the client (#614): every file of src/client that exports
+ * `clientPart` is listed in src/client/parts.gen.ts (`CLIENT_PARTS`), which
+ * only src/client/bootstrap.ts imports.
+ */
+export const CLIENT_PARTS_DIR = 'src/client';
+export const CLIENT_PARTS_FILE = 'parts.gen.ts';
+const CLIENT_PART_EXPORT = /^export const clientPart\b/m;
 export const CLIENT_VIEWS_FILE = 'views.gen.ts';
 /** The fixed name under which a file exports its views. */
 const VIEWS_EXPORT = /^export const clientViews\b/m;
@@ -339,6 +348,10 @@ export const scanRoundSettings = (dir: string): string[] =>
 export const scanClientFeatures = (dir: string): string[] =>
   scanExporting(dir, CLIENT_EXPORT);
 
+/** The files of the client folder that export `clientPart` (#614). */
+export const scanClientParts = (directory: string): string[] =>
+  scanExporting(directory, CLIENT_PART_EXPORT);
+
 /** The files of the server folder that export `serverFeature` (#326). */
 export const scanServerFeatures = (dir: string): string[] =>
   scanExporting(dir, SERVER_EXPORT);
@@ -437,6 +450,18 @@ export function generateClientFeatures(dir: string): boolean {
   return write(
     join(dir, CLIENT_FEATURES_FILE),
     renderClientFeatures(scanClientFeatures(dir)),
+  );
+}
+
+/** The source of the list of the start parts of the client (#614). */
+export const renderClientParts = (files: string[]): string =>
+  renderFeatureList(files, 'clientPart', 'CLIENT_PARTS');
+
+/** Writes the list of the start parts of the client when it changed; true if it did. */
+export function generateClientParts(directory: string): boolean {
+  return write(
+    join(directory, CLIENT_PARTS_FILE),
+    renderClientParts(scanClientParts(directory)),
   );
 }
 
@@ -661,6 +686,7 @@ if (import.meta.main) {
     generateLexicon(FEATURES_DIR);
     generateRoundSettings(CORE_DIR);
     generateClientFeatures(CLIENT_DIR);
+    generateClientParts(CLIENT_PARTS_DIR);
     generateServerFeatures(SERVER_DIR);
     generateRepositories(REPOS_DIR);
     generateRoundResets(SERVER_DIR);

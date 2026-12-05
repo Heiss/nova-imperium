@@ -11,6 +11,7 @@ import { endpoints } from './logic/sdk.ts';
 import { client } from './logic/state.svelte.ts';
 import { quiet } from './network.ts';
 import { sdk } from './sdk.gen.ts';
+import type { ClientPart } from './part.ts';
 
 const server = sdk(endpoints(quiet));
 
@@ -37,3 +38,10 @@ export function watchErrors(): void {
     reportError({ kind: 'rejection', ...describeError(event.reason) }),
   );
 }
+
+/** The errors of the page are noted from the start on (#614). */
+export const clientPart: ClientPart = {
+  order: 20,
+  name: 'errors',
+  start: watchErrors,
+};

@@ -25,6 +25,7 @@ import type { Levels } from '../../core/types.ts';
 import { type Ctx, universe } from './context.ts';
 import { recheckHolds } from './holding.ts';
 import { sumLevels } from '../../core/economy.ts';
+import type { ServerFeature } from './feature.ts';
 
 /** A category in both of its modes (#422): by number and by points. */
 interface CategoryValue {
@@ -256,3 +257,17 @@ export const exactPoints = (
  */
 export const topPoints = (ctx: Ctx): number =>
   Math.max(0, ...Object.values(storedScores(ctx).total));
+
+export const serverFeature = {
+  jobs: [
+    {
+      every: 'beat',
+      order: 20,
+      name: 'highscore',
+      action: 'scores',
+      failure: 'Highscore pass failed',
+      // The pass of the highscore at its time (#405), after the arrivals.
+      perform: ({ context }) => scoreBeat(context),
+    },
+  ],
+} satisfies ServerFeature;

@@ -141,6 +141,27 @@ description: 'A server module exports its actions and its part of the state as s
   pattern 13 and 14. Names are readable (#543), and each rule exists once and
   is checked by the server (#544).
 
+* **[E]** Background jobs and the start register themselves too (#614;
+  owner, 2026-12-01). A module declares `jobs` (`every` `beat` or `hourly`, a
+  unique `order` per interval, a unique `name`, the `action` and `failure`
+  line of the error log, and `perform`) and `starts` (an `order`, a `name` and
+  `start`, which may return what stops it). `src/server/jobs.ts` walks the
+  generated lists in order and runs each job isolated with its own error
+  handling; `src/server/server.ts` imports no module that owns a job or a start
+  (dependency-cruiser rule `server-start-by-lists`). The order of today is
+  pinned by `src/server/jobs.test.ts`: beat 10 arrivals, 20 highscore pass, 30
+  daily reward; sweep 10 sessions, 20 audit, 30 surveys, 40 attack unions, 50
+  limits of the app; start 10 update notice, 20 startup beat, 30 hold check,
+  40 push delivery. **[V]** The hourly sweep now isolates its jobs: one that
+  throws no longer skips the rest. **[V]** `src/server/main.ts` stays as it is
+  (owner, 2026-12-01).
+* **[E]** The client does the same (#614): `src/client/main.ts` is only
+  `startClient()`; each module exports `clientPart` (an `order`, a `name`,
+  `start`; a module may export a list), `parts.gen.ts` is generated and
+  `src/client/bootstrap.ts` walks it. `src/test/entry-files.test.ts` checks
+  that the entry file holds only imports and start calls.
+
 ## Checked by
 
 * `src/server/game/registry.test.ts` and `src/server/game/action-contract.test.ts`: the server features and their actions.
+* `src/server/jobs.test.ts`, `src/client/bootstrap.test.ts` and `src/test/entry-files.test.ts`: the order of the jobs, the start and the start parts, and the entry file (#614).

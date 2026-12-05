@@ -275,6 +275,14 @@ const holdOption: Handler<'holdOption'> = (ctx, u, d) => {
 
 export const serverFeature = {
   actions: { sendAway, holdOption },
+  // The start checks every running hold, after an update too (#440; #614).
+  starts: [
+    {
+      order: 30,
+      name: 'hold check',
+      start: ({ context }) => context.tx(() => recheckHolds(context)),
+    },
+  ],
   // While „Wache stellen“ is off, its actions are refused (#440; #579).
   switch: { name: 'holdOn', off: HOLD_OFF_REFUSAL },
   state: {

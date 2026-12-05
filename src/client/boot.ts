@@ -10,6 +10,9 @@ import { render } from './render.ts';
 import { session } from './session.ts';
 import { apply, refresh } from './sync.ts';
 import { toast } from './toast.ts';
+import type { ClientPart } from './part.ts';
+import { whenBack } from './maintenance.ts';
+import { routeHistory } from './routing.ts';
 
 const ui = client.ui;
 
@@ -153,3 +156,23 @@ export function watchLinks(): void {
     void openInvite(token).then(() => render(true));
   });
 }
+
+/**
+ * The parts that join boot with other modules (#614): the end of a
+ * maintenance, the history with an invitation link, the links of an open tab
+ * and the load of the state itself, which starts last.
+ */
+export const clientPart: readonly ClientPart[] = [
+  {
+    order: 40,
+    name: 'maintenance',
+    start: () => whenBack(resumeAfterMaintenance),
+  },
+  {
+    order: 60,
+    name: 'routing',
+    start: () => routeHistory(() => !!inviteToken()),
+  },
+  { order: 70, name: 'links', start: watchLinks },
+  { order: 90, name: 'boot', start: () => void boot() },
+];

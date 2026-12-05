@@ -13,13 +13,9 @@ import {
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { purgeAudit } from './audit.ts';
 import type { Config } from './config.ts';
 import { openDatabase } from './db/database.ts';
-import { noteServerError } from './error-log.ts';
 import { Store } from './db/store.ts';
-import { tick } from './game/arrival.ts';
-import { purgeSurveys } from './game/surveys.ts';
 import { type Ctx, createCtx } from './game/context.ts';
 import { createApp } from './http/app.ts';
 import { createMailer, type Mailer } from './mail.ts';
@@ -28,11 +24,9 @@ import {
   plannedMaintenance,
   type Phase,
 } from './maintenance.ts';
-import { announceUpdate, type News } from './news.ts';
-import { startPushDelivery } from './web-push.ts';
-import { scoreBeat } from './game/scores.ts';
-import { dailyBeat } from './game/achievements.ts';
-import { recheckHolds } from './game/holding.ts';
+import type { StartEnv } from './game/feature.ts';
+
+type News = StartEnv['news'];
 
 export const DB_FILE = 'nova.sqlite';
 const TICK_MS = 1000;
@@ -69,78 +63,10 @@ export function databaseFile(cfg: Config): string {
 
 type Log = NonNullable<StartOptions['log']>;
 
-/**
- * Logs a failed background job as before and records it in the error log
- * (issue #126); `action` names the job.
- */
-export function jobFailure(
-  ctx: Ctx,
-  log: Log,
-  action: string,
-  version: string | null = null,
-): (msg: string, e: unknown) => void {
-  return (msg, error) => {
-    log(msg, error);
-    noteServerError(ctx, { action, error, context: msg, version }, log);
-  };
-}
+import { clockBeat, hourlySweep, startParts } from './jobs.ts';
 
-/** One beat of the game clock: lands due fleets, the highscore pass and the median of the daily reward; records what fails. */
-export function clockBeat(ctx: Ctx, log: Log, version: string | null): void {
-  ctx.admin.noticeOtherWriters();
-  try {
-    tick(ctx, jobFailure(ctx, log, 'arrival', version));
-  } catch (e) {
-    jobFailure(ctx, log, 'tick', version)('Tick failed', e);
-  }
-  // The pass of the highscore at its time (#405), after the arrivals.
-  try {
-    scoreBeat(ctx);
-  } catch (e) {
-    jobFailure(ctx, log, 'scores', version)('Highscore pass failed', e);
-  }
-  // The median of the daily reward, fixed at the first beat of its day,
-  // 00:05 UTC (#479).
-  try {
-    dailyBeat(ctx);
-  } catch (e) {
-    jobFailure(ctx, log, 'daily', version)('Daily reward median failed', e);
-  }
-}
-
-/** The hourly cleanup: sessions, audit and error log, surveys (#190), attack unions that are over (#466), the app's limits. */
-export function hourlySweep(
-  ctx: Ctx,
-  sweepApp: () => void,
-  log: Log,
-  version: string | null,
-): void {
-  try {
-    ctx.players.purgeSessions(ctx.now());
-    purgeAudit(ctx);
-    purgeSurveys(ctx);
-    // A planned attack union no fleet reached ends silently (#466).
-    ctx.unions.purge(ctx.now());
-    sweepApp();
-  } catch (e) {
-    jobFailure(ctx, log, 'sweep', version)('Sweep failed', e);
-  }
-}
-
-/**
- * A failed Web Push delivery: the console keeps its short line, because push
- * errors can name endpoints; the error log gets the scrubbed error.
- */
-export function pushFailure(
-  ctx: Ctx,
-  log: Log,
-  version: string | null,
-): (error: unknown) => void {
-  return (error) => {
-    log('Web Push delivery failed');
-    noteServerError(ctx, { action: 'push', error, version }, log);
-  };
-}
+// Where the tests and the commands find them (#614).
+export { clockBeat, hourlySweep, jobFailure, pushFailure } from './jobs.ts';
 
 function startGameClock(
   ctx: Ctx,
@@ -264,13 +190,16 @@ function openGame(
     throw e;
   }
   const news = o.news ?? { version: null, versions: [] };
-  const told = announceUpdate(ctx, news);
-  if (told) log(`Told ${told} players about version ${news.version}.`);
-  // The start checks every running hold (#440), after an update too: after
-  // the beat that lands what came due during the downtime, so a hold that
-  // arrived meanwhile ends at its arrival (4a), not at the start.
-  clockBeat(ctx, log, news.version);
-  ctx.tx(() => recheckHolds(ctx));
+  // The update notice, the startup beat that lands what came due during the
+  // downtime, the check of the holds after it (#440) and the push delivery
+  // are parts of the start the modules declare (jobs.ts, #614).
+  const stopParts = startParts({
+    context: ctx,
+    config: o.cfg,
+    logger: log,
+    news,
+    version: news.version,
+  });
   const app = createApp({
     ctx,
     cfg: o.cfg,
@@ -281,20 +210,13 @@ function openGame(
     salt: addressSalt(o.cfg.dataDir),
     build: o.build ?? null,
   });
-  const stopPush = o.cfg.webPush
-    ? startPushDelivery(
-        ctx,
-        o.cfg.publicUrl,
-        pushFailure(ctx, log, news.version),
-      )
-    : null;
   const stopClock = startGameClock(ctx, app.sweep, log, news.version);
   return {
     ctx,
     handle: requestsOf(ctx, app),
     stopBackground: async (): Promise<void> => {
       stopClock();
-      await stopPush?.();
+      await stopParts();
     },
     closeDatabase: (): void => {
       db.close();

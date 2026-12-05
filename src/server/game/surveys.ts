@@ -5,6 +5,7 @@
 import { SURVEY_DAYS } from '../../core/survey.ts';
 import { DAY } from '../audit.ts';
 import type { Ctx } from './context.ts';
+import type { ServerFeature } from './feature.ts';
 
 /** Deletes the surveys older than 30 days with their reports. */
 export function purgeSurveys(ctx: Ctx): void {
@@ -13,3 +14,16 @@ export function purgeSurveys(ctx: Ctx): void {
     ctx.reports.deleteSurveys(gone);
   });
 }
+
+export const serverFeature = {
+  jobs: [
+    {
+      every: 'hourly',
+      order: 30,
+      name: 'surveys',
+      action: 'sweep',
+      failure: 'Sweep failed',
+      perform: ({ context }) => purgeSurveys(context),
+    },
+  ],
+} satisfies ServerFeature;

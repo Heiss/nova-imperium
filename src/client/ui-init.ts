@@ -5,6 +5,7 @@ import { ANIMATION_KEY, animationsOn } from './logic/planet.ts';
 import { client } from './logic/state.svelte.ts';
 import { readNewsSeen } from './news-seen.ts';
 import { paramsFromUrl, viewFromUrl } from './view-address.ts';
+import type { ClientPart } from './part.ts';
 
 export function initUi(): void {
   const view = viewFromUrl();
@@ -17,3 +18,10 @@ export function initUi(): void {
   });
   document.documentElement.classList.toggle('no-anim', !client.ui.animations);
 }
+
+/** The first part: the options of the page from the address and the storage (#614). */
+export const clientPart: ClientPart = {
+  order: 10,
+  name: 'ui',
+  start: initUi,
+};
