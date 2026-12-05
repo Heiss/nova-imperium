@@ -480,7 +480,27 @@ The owner's ideas of 2026-12-05 (same thread). They sharpen section 14.
   A change of side costs one round of flight for small craft [V]. The
   values and the list of traits are open.
 
-## 18. Further ideas of the study
+## 18. A cutting beam for the big ships, as a rare item
+
+The owner's idea of 2026-12-05 (comment on a picture of the battle in the
+study). It builds on section 4 (inventory, equipment, recipes).
+
+* **[E]** The owner loves the beams of FreeSpace 2. The big warships get an
+  upgrade with a cutting function: one attack cuts another ship apart.
+* **[E]** The weapon is so mighty, and destroys all small ships in between
+  as well, that it is an item which is built in through the inventory
+  system.
+* **[E]** Through matching tech trees, buildings and expeditions a player
+  can get a recipe to produce it himself and to sell it.
+* **[E]** It has to stay rare and expensive.
+* **[V]** For the study: the item „Schneidlanze“ sits in one slot of a
+  capital ship. It fires once per battle on an order of its own, needs a
+  round to charge in which the ship does not fire, and the beam sweeps a
+  line: the target hull is cut, squadrons and frigates on the line are
+  lost, own ones too. The charging is visible in 3D, so the opponent can
+  answer. Values open.
+
+## 19. Further ideas of the study
 
 * **[V]** A wandering pair of wormholes; time dilation at the Schlund (an
   expedition returns later than planned); a nova as an event of the end

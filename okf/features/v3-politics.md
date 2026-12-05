@@ -50,3 +50,35 @@ Nothing here is designed yet. Open questions: O38 in
   per day), or for the whole game? To ask the owner.
 * **[U]** How much of this a player may ignore without losing, and how
   it is kept from becoming a second game beside the first.
+
+## 3. First version in the study
+
+A first version to touch, built in the interface study on 2026-12-05
+(window „Hof und Politik“). Everything here is a proposal **[V]** for the
+talk with the owner; no value is decided.
+
+* **[V]** Four forms of rule per world, each with a gain and a price:
+  „Statthalter“ (faster building, tribute stirs unrest), „Ständerat“
+  (trade, loyal advisors, slower orders), „Volksherrschaft“ (research and
+  mood, war needs consent), „Tyrannei“ (no unrest, armament, less
+  research, free worlds turn against the ruler).
+* **[V]** Decisions travel: where one world votes, the mood of the worlds
+  without a vote sinks. The chain of the owner is playable: Nox votes,
+  Golgatha riots, the player allows the reform, offers a council or puts
+  it down; putting it down makes him a tyrant, Nox calls for the
+  liberation of Golgatha and a friend with free worlds offers help.
+* **[V]** Succession: a daughter (war), a nephew (trade) or a choice by
+  the council. Without a settled succession the death of the ruler brings
+  a dispute in which other players can back a claimant.
+* **[V]** Native peoples per world with four ways: leave alone, force,
+  ally, vassal. Vassals pay and send troops and break away when the mood
+  is low or another player offers protection.
+* **[V]** Advisors (see section 15 of
+  [Ideas of the interface study V3](/features/v3-study-ideas.md)) with
+  loyalty, a proposal to accept or decline, a list of what they know
+  about the player, and three ways to part: dismiss (talks if loyalty is
+  low), imprison, execute (both keep the secret and scare honest
+  candidates away).
+* **[V]** The fief between players: protection, trade and a share of a
+  monument against tribute, following into war and a say in the
+  succession.
