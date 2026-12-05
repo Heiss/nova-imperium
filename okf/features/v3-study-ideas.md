@@ -306,7 +306,69 @@ orbital docks above a planet).
   or licensed pieces; it can follow the zoom level and the situation
   (calm, tension, battle). Nothing is copied from other games.
 
-## 11. Further ideas of the study
+## 11. Ground yard, space dock and the way through the shield gate
+
+The owner's ideas of 2026-12-05 (same thread).
+
+* **[E]** Small ships are built at the beginning on the planet, in the
+  Schiffsschmiede, and one sees them start from there into the orbit.
+  Later, at a matching level, the space dock (Weltraumdock) is added and
+  builds the large ships.
+* **[E]** Ships have to pass the shield gate to get out: the picture has
+  to be logically correct. Nothing may pierce the shield gate or collide
+  with it.
+* **[E]** At a matching scale the map shows symbols only and no details
+  any more; otherwise it kills performance and overview.
+* **[V]** In the study: a building „Schiffsschmiede“. Small hulls
+  (Frachtläufer, Lastbarke, Abfangjäger, Sturmjäger) start from its
+  field, fly below the shield to the gate, through the gate and into the
+  orbit. From level 10 the dock appears in orbit and builds the large
+  hulls; orbital lifts carry material from the ground through the gate.
+  The shield encloses everything that is built (on the map the buildings
+  are drawn flatter than in the build view), the gate sits above the free
+  field that is farthest from all buildings, and the orbital platforms
+  give way to it. If the gate falls, the supply of the dock stops.
+* **[V]** Rule for details: a planet shows launches, lifts and the dock
+  only when it is large on the screen; below that a small symbol, below
+  that nothing. The same rule is meant for fleets (symbol with a count)
+  and for battles.
+
+## 12. Monuments: visible, unique, worth fighting for
+
+The owner's ideas of 2026-12-05 (same thread).
+
+* **[E]** A Dyson sphere and other monumental buildings are visible on
+  the map. Where one stands there cannot be a second one. That makes them
+  a reason for disputes, something worth fighting for.
+* **[E]** For such a building the map shows where its yield goes. For
+  the Dyson sphere: all planets of the system that belong to the party
+  owning it receive the energy, and those the owner releases it to, for
+  example guild members or friends.
+* **[E]** Monuments of others become visible only by espionage: once the
+  system has been scanned the player knows that such a thing exists
+  there.
+* **[V]** One monument per place: one sphere per star, one work per
+  black hole, nebula or asteroid belt. Who wants it has to take the
+  place or come to terms with the owner. The release is a switch per
+  group (own worlds, guild, friends) and can be sold as a share.
+
+## 13. Knowledge has categories and ages differently
+
+The owner's idea of 2026-12-05 (same thread).
+
+* **[E]** Information has to be put into categories. A Dyson sphere does
+  not simply vanish, just as a planet does not. But which fleet stands
+  where goes stale and is worthless at some point. These states are
+  important and must be shown graphically, for example by colour or by
+  levels of transparency.
+* **[V]** Three categories. Lasting: stars, planets, places, monuments;
+  once seen they stay on the map. Slow: owner, buildings, defence; they
+  fade over days and carry the date of the report. Fleeting: fleets and
+  stocks; they fade within hours, are drawn dashed and paler with every
+  hour, and disappear when they are worthless. The map key names the
+  three states.
+
+## 14. Further ideas of the study
 
 * **[V]** A wandering pair of wormholes; time dilation at the Schlund (an
   expedition returns later than planned); a nova as an event of the end
