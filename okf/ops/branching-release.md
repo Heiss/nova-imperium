@@ -20,7 +20,8 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   pushes it to `ghcr.io/nova-imperium-game/nova-imperium:<tag>`; its job „latest and
   stable“ points `:latest` and `:stable` at the image of the newest release
   tag (see below), and a GitHub release is created. "Run workflow" by hand is
-  a dry run.
+  a dry run. The image path is the owner of the repository: it moved to
+  `ghcr.io/nova-imperium-game` with 26.12.1 (#790).
 
 ## Merge queue of main (#553)
 
