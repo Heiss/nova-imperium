@@ -103,8 +103,8 @@ export function explainPage(
 }
 
 /** The line naming the zone of a night-protection setting, else null (#519). */
-const zoneLine = (key: string, zone: string | undefined): string | null =>
-  key.startsWith('roundNightProtection') && zone ? zoneNote(zone) : null;
+const zoneLine = (setting: string, zone: string | undefined): string | null =>
+  setting.startsWith('roundNightProtection') && zone ? zoneNote(zone) : null;
 
 /** The field „Eigener Wert“ of `setting`, with why its typed value adds no column, or one of none. */
 function ownField(

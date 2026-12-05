@@ -118,12 +118,12 @@ describe('the time zone of the server (#519)', () => {
 
   it('refuses an arrival at 00:30 local time in winter and in summer', () => {
     for (const zone of [BERLIN, 'America/New_York', 'Asia/Kolkata']) {
-      for (const [month, day] of [
+      for (const [month, dayOfMonth] of [
         [0, 15],
         [6, 15],
       ] as const) {
         // The instant whose wall clock reads 00:30 in the zone on that day.
-        let instant = Date.UTC(2026, month, day, 0, 30) - 14 * 3_600_000;
+        let instant = Date.UTC(2026, month, dayOfMonth, 0, 30) - 14 * 3_600_000;
         while (hourIn(zone, new Date(instant)) !== 0) instant += 3_600_000;
         instant += 30 * 60_000 - (instant % 3_600_000 || 0);
         expect(hourIn(zone, new Date(instant))).toBe(0);
@@ -136,7 +136,7 @@ describe('the time zone of the server (#519)', () => {
 
   it('keeps the wall clock exact at both changes of daylight saving time', () => {
     // Berlin, 2026: forward on 29 March at 01:00 UTC, back on 25 October at 01:00 UTC.
-    const hour = (t: number) => hourIn(BERLIN, new Date(t));
+    const hour = (time: number) => hourIn(BERLIN, new Date(time));
     expect(hour(Date.UTC(2026, 2, 29, 0, 59))).toBe(1);
     expect(hour(Date.UTC(2026, 2, 29, 1, 0))).toBe(3);
     expect(hour(Date.UTC(2026, 9, 25, 0, 59))).toBe(2);

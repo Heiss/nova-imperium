@@ -6,10 +6,10 @@ import { nightOrderRefusal } from './round.ts';
 import { serverZone } from './night-protection.ts';
 import { stateFor } from './state.ts';
 
-const original = process.env.TZ;
+const original = process.env['TZ'];
 afterEach(() => {
-  if (original === undefined) delete process.env.TZ;
-  else process.env.TZ = original;
+  if (original === undefined) delete process.env['TZ'];
+  else process.env['TZ'] = original;
 });
 
 /** 22:30 UTC in summer: 00:30 in Berlin, 22:30 in UTC. */
@@ -17,28 +17,28 @@ const ARRIVAL = Date.UTC(2026, 6, 11, 22, 30);
 
 describe('the zone of the night protection (#519)', () => {
   it('is the zone of the process: UTC without TZ, the named one with it', () => {
-    delete process.env.TZ;
+    delete process.env['TZ'];
     expect(serverZone()).toBe('UTC');
-    process.env.TZ = 'Europe/Berlin';
+    process.env['TZ'] = 'Europe/Berlin';
     expect(serverZone()).toBe('Europe/Berlin');
   });
 
   it('decides a refusal in that zone, with the zone named in it', () => {
-    const ctx = testCtx(0);
-    ctx.admin.putSettings([['roundNightProtectionOn', 1]]);
-    process.env.TZ = 'UTC';
-    expect(nightOrderRefusal(ctx, 'attack', ARRIVAL)).toBeNull();
-    process.env.TZ = 'Europe/Berlin';
-    expect(nightOrderRefusal(ctx, 'attack', ARRIVAL)).toBe(
+    const context = testCtx(0);
+    context.admin.putSettings([['roundNightProtectionOn', 1]]);
+    process.env['TZ'] = 'UTC';
+    expect(nightOrderRefusal(context, 'attack', ARRIVAL)).toBeNull();
+    process.env['TZ'] = 'Europe/Berlin';
+    expect(nightOrderRefusal(context, 'attack', ARRIVAL)).toBe(
       'Nachtruhe von 00:00 bis 07:00 Uhr (Europe/Berlin). In dieser Zeit darf der Angriff nicht ankommen.',
     );
   });
 
   it('is in the state of every player, for the browser', () => {
-    const ctx = testCtx(0);
-    const anna = addUser(ctx, 'Anna');
-    addPlanet(ctx, anna.id);
-    process.env.TZ = 'Europe/Berlin';
-    expect(stateFor(ctx, anna).timeZone).toBe('Europe/Berlin');
+    const context = testCtx(0);
+    const anna = addUser(context, 'Anna');
+    addPlanet(context, anna.id);
+    process.env['TZ'] = 'Europe/Berlin';
+    expect(stateFor(context, anna).timeZone).toBe('Europe/Berlin');
   });
 });

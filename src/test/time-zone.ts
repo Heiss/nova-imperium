@@ -6,11 +6,11 @@ import { afterAll, beforeAll } from 'vitest';
 export function inZone(zone: string): void {
   let before: string | undefined;
   beforeAll(() => {
-    before = process.env.TZ;
-    process.env.TZ = zone;
+    before = process.env['TZ'];
+    process.env['TZ'] = zone;
   });
   afterAll(() => {
-    if (before === undefined) delete process.env.TZ;
-    else process.env.TZ = before;
+    if (before === undefined) delete process.env['TZ'];
+    else process.env['TZ'] = before;
   });
 }
