@@ -8,6 +8,7 @@ import { tick } from './arrival.ts';
 import { assembleActions, gatedBy } from './assemble.ts';
 import type { Handlers } from './feature.ts';
 import { SERVER_FEATURES } from '../features.gen.ts';
+import { DUE_JOBS } from './due-jobs.ts';
 import { type Ctx, fail, GameError } from './context.ts';
 import {
   beginCause,
@@ -100,7 +101,7 @@ function run(
   d: A.Data,
   event?: AuditEntry,
 ): string | null | A.Answer {
-  tick(ctx);
+  tick(ctx, undefined, DUE_JOBS);
   beginCause();
   const u: User = ctx.players.get(uid) ?? fail('Bitte einloggen.');
   // Nothing but the end, the push settings and the private messages during

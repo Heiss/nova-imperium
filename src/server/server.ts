@@ -19,6 +19,7 @@ import { openDatabase } from './db/database.ts';
 import { noteServerError } from './error-log.ts';
 import { Store } from './db/store.ts';
 import { tick } from './game/arrival.ts';
+import { DUE_JOBS } from './game/due-jobs.ts';
 import { purgeSurveys } from './game/surveys.ts';
 import { type Ctx, createCtx } from './game/context.ts';
 import { createApp } from './http/app.ts';
@@ -89,7 +90,7 @@ export function jobFailure(
 export function clockBeat(ctx: Ctx, log: Log, version: string | null): void {
   ctx.admin.noticeOtherWriters();
   try {
-    tick(ctx, jobFailure(ctx, log, 'arrival', version));
+    tick(ctx, jobFailure(ctx, log, 'arrival', version), DUE_JOBS);
   } catch (e) {
     jobFailure(ctx, log, 'tick', version)('Tick failed', e);
   }
