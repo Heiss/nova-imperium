@@ -16,6 +16,7 @@ import type { Ctx } from './context.ts';
 import type { ShownSystem } from '../../core/galaxy-shown.ts';
 import type { FriendLink } from '../../core/friends.ts';
 import type { ScorePass } from './scores.ts';
+import type { DueJob } from '../db/repos/due-jobs.ts';
 
 /** What `stateFor` works out once for all parts of the state. */
 export interface StateView {
@@ -69,6 +70,12 @@ export interface StatePart<
  */
 export type Handlers = { readonly [K in ActionName]?: Handler<K> };
 
+/** What the clock runs for a due job: it gets the job with its data. */
+type DueJobHandler = (ctx: Ctx, job: DueJob) => void;
+
+/** The handlers of a feature by the kind of the job. */
+export type DueJobHandlers = Readonly<Record<string, DueJobHandler>>;
+
 /** What a server module exports as `serverFeature`; every member is optional. */
 export interface ServerFeature {
   /** The actions of the feature by name. */
@@ -77,6 +84,15 @@ export interface ServerFeature {
   adminActions?: Handlers;
   /** The keys the feature adds to the state. */
   state?: StatePart;
+  /**
+   * What the clock does with a due job of each kind the feature stores in
+   * `ctx.dueJobs` (#377, owner, 2026-11-30). A job runs in its own
+   * transaction at its due time in the order of time, after the fleets of the
+   * same second, also after a pause or a restart of the server; it is removed
+   * before its function runs, so the function may add the next one. A kind is
+   * used once.
+   */
+  dueJobs?: DueJobHandlers;
   /**
    * The switch of a feature that is not core (owner, 2026-12-01, #579;
    * okf/ops/feature-switches.md): while it is off, the dispatcher refuses

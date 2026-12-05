@@ -27,6 +27,8 @@ CREATE INDEX audit_target ON audit_events(target, id);
 
 CREATE INDEX audit_time ON audit_events(time);
 
+CREATE INDEX due_jobs_due ON due_jobs(due_at, id);
+
 CREATE INDEX error_events_player ON error_events(player, kind, time);
 
 CREATE INDEX error_events_time ON error_events(time);
@@ -215,6 +217,13 @@ CREATE TABLE debris (
     res_c REAL NOT NULL,
     UNIQUE (g, s, p)
   ) STRICT;
+
+CREATE TABLE due_jobs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      due_at INTEGER NOT NULL,
+      data TEXT NOT NULL DEFAULT 'null'
+    ) STRICT;
 
 CREATE TABLE error_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
