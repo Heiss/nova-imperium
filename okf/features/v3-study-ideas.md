@@ -631,6 +631,38 @@ section 7.
   his own round and gives his answer. The answers of all players become a
   text that opens the next round, and they may set a small trait of the
   new universe. A generated text needs a check before it is shown.
+* **[E]** Addition of 2026-12-05: the eye of the universe is the good
+  ending, reached when a player reaches it. Who decides to fight the power
+  from outside will very probably lose, because it grows stronger with
+  every fallen world instead of weaker. It makes more sense to follow the
+  last quest line and find the eye than to fight. But the fight shall look
+  worth striving for.
+* **[E]** The eye rises dramatically and is built up as in Outer Wilds:
+  first only a signal from afar, a distant goal that cannot be reached.
+  Then more and more hints appear in the universe about what it is. No
+  player alone gathers all of them or knows what is needed.
+* **[E]** In this phase an overview map is unlocked in the menu, as in
+  Outer Wilds. It brings together all the information that all players
+  unlock. A player enters and connects his finds in the map and thereby
+  gives his unlocks away to the others. This opens a kind of puzzle hunt.
+* **[E]** Then a second signal comes. The information condenses: one of
+  the two signals is an attempt to deceive. It belongs to a power that
+  seeks the eye as well but will never be able to reach it. It gathers all
+  information, above all by force, and looks for it in the corpses of its
+  enemies instead of working together. "Resistance is futile", in the
+  manner of the Borg.
+* **[V]** Built in the study: from stage 10 the first signal lies far
+  outside and opens the window „Spurenkarte“ (13 fields: finds of the
+  player, finds of other players, one find that a hostile player holds
+  back, and conclusions that open when their finds are known). A find of
+  the player's own is private until he enters it; conclusions that rest on
+  private finds are visible to him alone. In stage 11 the eye is drawn and
+  two quest chains run: the war against the power from outside, which pays
+  loot and fame each time while the power's strength rises, and the chain
+  to the eye, which ends the round well and asks the last question.
+* **[U]** How the finds are spread over players so that no one is left
+  without a part; what stops a player from reading everything from a
+  wiki; whether a player who holds back a find can be forced.
 
 ## 20. Trade on fixed routes, a Hansa of the stars
 
@@ -693,3 +725,32 @@ navigators) and on [Politics, peoples and vassals](/features/v3-politics.md).
   expedition returns later than planned); a nova as an event of the end
   game; a gravitational lens as a telescope against the fog; a rogue
   planet as a neutral trading post.
+
+## 22. Megastructures and found places
+
+The owner's wishes of 2026-12-05, with pictures as a model.
+
+* **[E]** The Dyson sphere looked poor and shall be worked out cleaner and
+  prettier.
+* **[E]** Around a planet a defence ring shall appear, the more defence is
+  built. The defence moves on it: in an attack the towers travel along the
+  ring, back and forth, and align themselves.
+* **[E]** Jump gates as in X: Beyond the Frontier.
+* **[E]** Halo rings can be found as places in a system. They cannot be
+  built, they must be found. They give research points and allow new
+  research.
+* **[V]** Built in the study: the sphere is a ball of collector panels
+  that closes from the equator in five stages, with the lit inner side
+  visible while it is open. The defence ring has four stages from a
+  defence value (lances, dome, platforms, silos): segments, half ring,
+  closed ring, ring fortress; 3 to 14 towers ride on it and gather on the
+  threatened side in an alarm. Jump gates stand at the rim of a system,
+  each pair is a fixed route between neighbouring systems; the guild of
+  navigators runs them and takes a toll; a look through a gate scouts the
+  system behind it. One ring world lies behind a gate of the home system;
+  an expedition gives research points and a research that exists in no
+  other way.
+* **[U]** Whether gates carry fleets without flight time or only shorten
+  it; whether a holder of a system may close a gate; how many ring worlds
+  a round has and whether they can be conquered.
+
