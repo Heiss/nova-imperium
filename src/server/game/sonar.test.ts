@@ -341,3 +341,67 @@ describe('switching the Auspex-Sondenschiff off during the round', () => {
     });
   });
 });
+
+describe('an overheard battle (#775)', () => {
+  /** Cleo attacks Bert's planet at [1:9:3], two systems from the ship, at the given time. */
+  const raid = (
+    game: ReturnType<typeof world>['game'],
+    over: Partial<Fleet> = {},
+  ) => {
+    flight(game, {
+      id: 'raid',
+      owner: 'u_Cleo',
+      from: 'p1_30_3',
+      fromC: { g: 1, s: 30, p: 3 },
+      to: 'p1_9_3',
+      toC: { g: 1, s: 9, p: 3 },
+      ships: { sonarship: 5 },
+      cargo: { m: 0, c: 0, d: 0 },
+      arr: game.now() + 5000,
+      ...over,
+    });
+    setClock(game, game.now() + 6000);
+    tick(game);
+  };
+  const titles = (game: ReturnType<typeof world>['game'], owner: string) =>
+    game.reports
+      .ofPlayer(owner)
+      .map((report) => report.title)
+      .filter((title) => title.startsWith('Abgehört'));
+
+  it('tells the owner of a standing ship in range a shortened report, once, without the loot', () => {
+    const { game } = standing(2);
+    raid(game);
+    const heard = game.reports
+      .ofPlayer('u_Anna')
+      .filter((report) => report.title.startsWith('Abgehört'));
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toMatchObject({
+      type: 'info',
+      title: 'Abgehört: Schlacht bei [1:9:3]',
+    });
+    // No names of players (a report that names one needs the backfill of #578) and no loot.
+    expect(JSON.stringify(heard[0])).not.toMatch(/Cleo|Bert|loot/);
+    expect(titles(game, 'u_Bert')).toEqual([]);
+    expect(titles(game, 'u_Cleo')).toEqual([]);
+  });
+
+  it('tells nothing for a battle out of range, to a fighter, or while the switch is off', () => {
+    const distant = standing(2);
+    raid(distant.game, { to: 'p1_30_3', toC: { g: 1, s: 30, p: 3 } });
+    expect(titles(distant.game, 'u_Anna')).toEqual([]);
+
+    const fighter = standing(2);
+    addPlanet(fighter.game, 'u_Anna', { g: 1, s: 9, p: 7 });
+    raid(fighter.game, {
+      to: 'p1_9_7',
+      toC: { g: 1, s: 9, p: 7 },
+    });
+    expect(titles(fighter.game, 'u_Anna')).toEqual([]);
+
+    const closed = standing(2);
+    closed.game.admin.putSettings([['roundSonarOn', 0]]);
+    raid(closed.game);
+    expect(titles(closed.game, 'u_Anna')).toEqual([]);
+  });
+});
