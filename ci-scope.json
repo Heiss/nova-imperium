@@ -96,6 +96,7 @@
     "src/test/core-single-use.test.ts",
     "src/test/e2e-ledger.test.ts",
     "src/test/e2e-own-data.test.ts",
+    "src/test/e2e-render-sign.test.ts",
     "src/test/e2e-shards.test.ts",
     "src/test/e2e-short-text.test.ts",
     "src/test/feature-names.test.ts",
