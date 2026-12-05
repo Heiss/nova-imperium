@@ -1,7 +1,7 @@
 // Auto-merge of Renovate security pull requests by severity (#572): the
 // packages of the description, the alerts they fix, the decision, the calls
 // to GitHub, and renovate.json and the workflow in step with the script.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   type Alert,
@@ -473,6 +473,21 @@ describe('renovate.json and the workflow (#572; owner, 2026-12-01)', () => {
       /head\.sha|head\.ref|pull_request:|pull_request_target/,
     );
     expect(code).not.toContain('ref:');
+  });
+
+  // 2026-12-05: GitHub restricts pull_request_target on public repositories;
+  // every run of this workflow ended in startup_failure until #803. No
+  // workflow may use it again, so a restricted trigger cannot switch a check
+  // off unseen.
+  it('lets no workflow use the restricted trigger pull_request_target', () => {
+    const dir = '.github/workflows';
+    const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files)
+      expect(
+        readFileSync(`${dir}/${f}`, 'utf8').replace(/^\s*#.*$/gm, ''),
+        f,
+      ).not.toContain('pull_request_target');
   });
 });
 
