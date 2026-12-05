@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inZone } from '../../test/time-zone.ts';
 import { fieldsOf } from '../../core/fields.ts';
 import { settle } from '../../core/settle.ts';
 import type { AuditEntry } from '../audit.ts';
@@ -39,6 +40,7 @@ const go = (over = {}) => ({
 });
 
 describe('night protection for fleet orders', () => {
+  inZone('Europe/Berlin');
   it('blocks a daytime launch that would arrive after midnight and allows a transport', () => {
     const { ctx, a } = setup();
     ctx.clock.t = Date.UTC(2026, 0, 11, 22, 59, 59);

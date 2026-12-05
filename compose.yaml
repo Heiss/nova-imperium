@@ -32,6 +32,9 @@ services:
       NOVA_EMAIL_LOGIN_CODES: ${NOVA_EMAIL_LOGIN_CODES:-1}
       NOVA_WEB_PUSH: ${NOVA_WEB_PUSH:-0}
       NOVA_INSTANCE: ${NOVA_INSTANCE:-production}
+      # The time zone of the night protection (#519). Berlin by default: until
+      # then the night protection held in Berlin, so an update changes nothing.
+      TZ: ${TZ:-Europe/Berlin}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_TLS: ${SMTP_TLS:-}

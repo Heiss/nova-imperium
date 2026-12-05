@@ -93,6 +93,7 @@
     "src/test/ci-scope.test.ts",
     "src/test/clock-lint.test.ts",
     "src/test/comment-paths.test.ts",
+    "src/test/compose-zone.test.ts",
     "src/test/core-single-use.test.ts",
     "src/test/e2e-ledger.test.ts",
     "src/test/e2e-own-data.test.ts",

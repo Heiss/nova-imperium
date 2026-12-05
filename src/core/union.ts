@@ -56,7 +56,7 @@ const unionSwitch = switchSetting({
 const unionTimingSwitch = switchSetting({
   key: 'roundUnionTimingOn',
   name: 'unionTimingOn',
-  label: 'Timing für Verbandsangriffe aktiviert',
+  label: 'Timing für Verbandsangriffe',
   order: 250,
   blocks: [
     { in: 'action:send', part: 'the delayed start of a new union' },

@@ -4,6 +4,7 @@
 // the main target and the catalog order; nothing is rebuilt, no
 // Trümmerfeld, a report for both sides.
 import { describe, expect, it } from 'vitest';
+import { inZone } from '../../../test/time-zone.ts';
 import { runAction } from '../../../server/game/dispatch.ts';
 import { tick } from '../../../server/game/arrival.ts';
 import { destroyMoon } from '../../../server/game/moons.ts';
@@ -62,6 +63,7 @@ const reports = (ctx: ReturnType<typeof testCtx>, uid: string) =>
   ctx.reports.ofPlayer(uid).map((r) => [r.title, r.text]);
 
 describe('missile: the launch', () => {
+  inZone('Europe/Berlin');
   it('checks the impact time for night protection before spending rockets', () => {
     const { ctx } = setup();
     ctx.clock.t = Date.UTC(2026, 0, 11, 22, 59, 59);

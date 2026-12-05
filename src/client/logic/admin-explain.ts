@@ -2,6 +2,7 @@
 // table, from the registry entry of the setting (src/core/admin-explain.ts)
 // and the universe and round of the state. Only the admin reads it; it is no
 // part of the players' Lexicanum.
+import { ZONE_LABEL } from '../../core/night-protection-texts.ts';
 import {
   explainedSettings,
   explainTable,
@@ -48,6 +49,10 @@ export const typedOf = (field: {
 /** The value of an input the number field cannot read. */
 export const UNREADABLE = '?';
 
+/** The line naming the zone of a night-protection setting, else null (#519). */
+const zoneLine = (setting: string, zone?: string): string | null =>
+  zone && setting.startsWith('roundNightProtection') ? ZONE_LABEL + zone : null;
+
 /** The field „Eigener Wert“ of a setting with a formula behind it (#358, part 2). */
 interface OwnField {
   label: string;
@@ -63,6 +68,8 @@ export interface ExplainPage {
   key: string;
   label: string;
   text: string;
+  /** The line naming the time zone the hours of a night-protection setting hold in (#519), else null. */
+  zone: string | null;
   table: { head: string[]; rows: string[][] } | null;
   /** The field for a value of the admin's own, while the table is shown. */
   own: OwnField | null;
@@ -78,7 +85,7 @@ const all = (): readonly Explained[] => (settings ??= explainedSettings());
  */
 export function explainPage(
   key: string,
-  s: Pick<GameState, 'cfg' | 'round'>,
+  s: Pick<GameState, 'cfg' | 'round' | 'timeZone'>,
   typed = '',
 ): ExplainPage | null {
   const setting = all().find((x) => x.key === key);
@@ -90,6 +97,7 @@ export function explainPage(
     key,
     label: setting.label,
     text: setting.explain.text,
+    zone: zoneLine(key, s.timeZone),
     table: table && {
       head: table.head,
       rows: table.rows.map((r) => r.cells.map(String)),
