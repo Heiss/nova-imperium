@@ -71,6 +71,32 @@ The proposals below, with 50 probe slots and the run time T = 25 + 25 · L hours
 4. **Scan view**: all flights to, from and within range ±N systems (ships, origin, target, arrival, no cargo), as `scanFlights` for every planet in range; the scanned players are not told.
 5. **Display**: the ship appears in the Sternenkarte to players with Auspex-Kartographie; it can be attacked there (0 defense), its loss destroys probes and Promethium.
 
+## Battles and their reports [E] wish (owner, 2026-12-05, #775)
+
+The owner: the Sondenschiff shall also **intercept battles and their reports**.
+Today it gives guilds extra information on who still has what and how they
+act. In **v3** ([v3](/ops/v3.md)) this becomes important, because then wars
+can be **leaked to the Herold** through such a report.
+
+Decided [E]: a battle whose position lies in the range of a standing
+Auspex-Sondenschiff (during its run time) can be read by its owner, with its
+battle report. The Herold (v3) is the later consumer; nothing of it is built now.
+
+Open [U], proposals [V] (to confirm by the owner):
+
+* What the owner gets: the **same report** as the sides, minus the loot and
+  minus the exact fleet losses of the side that is not the owner's? Proposal
+  [V]: a shortened report „Abgehört“ with the place, the time, the names of
+  the sides and the outcome (won / lost / draw) and the ships that took part,
+  not the loot and not the research of the sides.
+* A battle on the **position of the ship itself** or on a planet inside its
+  range: both count (the range is the one of the scan, level² − 1 systems).
+* One report per battle and ship, once; two ships in range of the same battle
+  give two reports to their owners; the same owner gets one.
+* Guild members see it with the guild's share of the Sternenkarte [V], as
+  with the scan; a switch of its own is not needed, it follows the switch of
+  the Sondenschiff (off by default).
+
 ## Open questions
 
 See O35 in [Open points](/open-points.md): the proposals above (research, speed and fuel, tank, operating cost) wait for confirmation.
