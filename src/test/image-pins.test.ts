@@ -15,7 +15,8 @@ const compose = readdirSync('.')
 const images = (file: string): string[] =>
   [...read(file).matchAll(/^\s+image:\s*(\S+)/gm)].map((m) => m[1]!);
 
-const OWN = /^ghcr\.io\/nova-imperium-game\/nova-imperium:\$\{NOVA_VERSION:-[\w.]+\}$/;
+const OWN =
+  /^ghcr\.io\/nova-imperium-game\/nova-imperium:\$\{NOVA_VERSION:-[\w.]+\}$/;
 
 describe('the images of the Compose files (#622)', () => {
   it('finds the Compose files and the images of them', () => {
