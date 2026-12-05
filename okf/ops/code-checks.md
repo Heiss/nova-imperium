@@ -104,6 +104,18 @@ generated: { by: claude-code/web, at: 2026-12-01T03:00:00Z }
   hold it, and a meta-test fails when a named check file does not exist.
   Pattern 7 is held by the guard of #544, patterns 10 to 16 by their
   existing checks.
+* **[E]** No value in the text of SQL (owner, 2026-12-04, #720): every value
+  reaches SQL through a `?` placeholder of a prepared statement.
+  `scripts/sql-text.ts` (`pnpm lint:sql`, in `pnpm check` and the CI) reads
+  `src/server` (the repositories and the migrations included, no test) and
+  refuses a template literal handed to `.prepare(` or `.exec(` whose `${…}`
+  part is not a constant of the code. **[V]** A constant is a `const` of the
+  file or the function bound to text, a number, or a template or sum of such;
+  any other part needs a comment `// sql-constant: <why>` in its statement.
+  No ratchet: the finding count is zero (`src/test/sql-text.test.ts` tests
+  the forms and the repository). **[U]** A statement whose whole text is a
+  variable (`prepare(sql)`) is not read yet; the statement cache of #699 and
+  its text count (`budgets.json`, `sql.texts`) bound it for now.
 * **[V]** `scripts/pattern-checks.ts` (`pnpm lint:patterns`, in
   `pnpm check` and in the CI against `HEAD^1`): one pass of the TypeScript
   parser over the production files of `src/` (no tests, no `src/test/`, no

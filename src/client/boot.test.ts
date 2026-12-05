@@ -7,12 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./api.ts', () => ({ api: vi.fn() }));
 vi.mock('./render.ts', () => ({ render: vi.fn() }));
 vi.mock('./toast.ts', () => ({ toast: vi.fn() }));
-vi.mock('./news.ts', () => ({ forgetNews: vi.fn() }));
+vi.mock('./news.ts', () => ({ forgetNews: vi.fn(), loadNews: vi.fn() }));
 vi.mock('./sync.ts', () => ({ apply: vi.fn(), refresh: vi.fn() }));
 import { api } from './api.ts';
-import { watchLinks } from './boot.ts';
+import { boot, watchLinks } from './boot.ts';
 import { login } from './logic/login.ts';
 import { client } from './logic/state.svelte.ts';
+import { loadNews } from './news.ts';
+import { session } from './session.ts';
 import { apply } from './sync.ts';
 import { toast } from './toast.ts';
 
@@ -154,5 +156,120 @@ describe('the link of a sign-in mail in a tab with a reset screen', () => {
     expect(client.ui.auth).toBe('reset');
     expect(apply).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith(refused.message, refused);
+  });
+});
+
+describe('the start of the page (#482 D5)', () => {
+  /** An answer that arrives when `settle` is called, in any order. */
+  function later<Answer>(): {
+    promise: Promise<Answer>;
+    resolve: (answer: Answer) => void;
+    reject: (error: unknown) => void;
+  } {
+    let resolve!: (answer: Answer) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<Answer>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    });
+    return { promise, resolve, reject };
+  }
+
+  beforeEach(() => {
+    location.hash = '';
+    session.booting = true;
+    vi.mocked(loadNews).mockReset();
+  });
+
+  it('asks for the policy, the state and the news before any of them has answered', async () => {
+    const policy = later<Record<string, unknown>>();
+    const state = later<Record<string, unknown>>();
+    vi.mocked(api).mockImplementation(((address: string) =>
+      address === '/api/account/policy'
+        ? policy.promise
+        : state.promise) as unknown as typeof api);
+    const started = boot();
+    await tick();
+    expect(vi.mocked(api).mock.calls.map(([address]) => address)).toEqual([
+      '/api/account/policy',
+      '/api/state',
+    ]);
+    expect(loadNews).toHaveBeenCalledTimes(1);
+    expect(apply).not.toHaveBeenCalled();
+    // The state may come first: it is taken once the policy is there.
+    const game = { ['me']: { id: 'anna' } };
+    state.resolve(game);
+    await tick();
+    expect(apply).not.toHaveBeenCalled();
+    policy.resolve({ passwordMinLength: 12, webPush: true });
+    await started;
+    expect(apply).toHaveBeenCalledWith(game);
+    expect(client.ui.passwordMinLength).toBe(12);
+    expect(session.booting).toBe(false);
+    expect(client.ui.auth).toBeNull();
+  });
+
+  it('shows the login when the state is refused, also when it was refused before the policy came', async () => {
+    const policy = later<Record<string, unknown>>();
+    vi.mocked(api).mockImplementation(((address: string) =>
+      address === '/api/account/policy'
+        ? policy.promise
+        : address === '/api/state'
+          ? Promise.reject(new Error('Bitte einloggen.'))
+          : Promise.resolve({ pending: false })) as unknown as typeof api);
+    const started = boot();
+    await tick();
+    policy.resolve({});
+    await started;
+    expect(apply).not.toHaveBeenCalled();
+    expect(client.ui.auth).toBe('login');
+    expect(session.booting).toBe(false);
+    expect(vi.mocked(api).mock.calls.map(([address]) => address)).toEqual([
+      '/api/account/policy',
+      '/api/state',
+      '/api/login/pending',
+    ]);
+  });
+
+  it('takes a state that cannot be shown for no session', async () => {
+    vi.mocked(api).mockImplementation(((address: string) =>
+      Promise.resolve(
+        address === '/api/state' ? { ['me']: null } : {},
+      )) as unknown as typeof api);
+    vi.mocked(apply).mockImplementation(() => {
+      throw new Error('kaputt');
+    });
+    await boot();
+    expect(client.ui.auth).toBe('login');
+    expect(session.booting).toBe(false);
+  });
+
+  it('asks for no state and no news before the link of a sign-in mail has signed in', async () => {
+    location.hash = '#code=123456';
+    const game = { ['me']: { id: 'anna' } };
+    vi.mocked(api).mockImplementation(((address: string) =>
+      Promise.resolve(
+        address === '/api/login/code' ? { ok: true, state: game } : {},
+      )) as unknown as typeof api);
+    await boot();
+    expect(vi.mocked(api).mock.calls.map(([address]) => address)).toEqual([
+      '/api/account/policy',
+      '/api/login/code',
+    ]);
+    expect(loadNews).not.toHaveBeenCalled();
+    expect(apply).toHaveBeenCalledWith(game);
+  });
+
+  it('asks for nothing but the policy and the check of a reset link', async () => {
+    location.hash = `#reset=${OLD}`;
+    vi.mocked(api).mockResolvedValue({ ['app']: false });
+    await boot();
+    expect(
+      vi
+        .mocked(api)
+        .mock.calls.map(([address]) => address)
+        .sort(),
+    ).toEqual(['/api/account/policy', '/api/password/reset/check']);
+    expect(loadNews).not.toHaveBeenCalled();
   });
 });

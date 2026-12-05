@@ -274,6 +274,7 @@ class SqliteFleets implements Fleets {
     const extra = extraColumns(f);
     const names = Object.keys(extra);
     const withDue = this.hasDue();
+    // sql-constant: the extra column names are the fixed keys of extraColumns, `due` a fixed column.
     this.db
       .prepare(
         `INSERT INTO fleets (id, owner, from_planet, from_g, from_s, from_p, to_planet, to_g, to_s, to_p,

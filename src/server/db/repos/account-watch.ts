@@ -432,7 +432,7 @@ class SqliteAccountWatch implements AccountWatch {
     field: 'agreed' | 'confirmed',
     moment: number,
   ): void {
-    // `field` is one of the two column names (its type).
+    // sql-constant: `field` is one of the two column names (its type).
     this.database
       .prepare(
         `UPDATE shared_connections SET ${field} = ? WHERE low = ? AND high = ?`,

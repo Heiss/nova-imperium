@@ -167,6 +167,9 @@
     "src/test/upgrade-state/upgrade-state.test.ts",
     "src/test/vitest-isolation.test.ts",
     "src/test/wall-clock.test.ts",
+    "src/test/readme.test.ts",
+    "src/test/untrusted-text.test.ts",
+    "src/test/sql-text.test.ts",
     "src/test/workflow-triggers.test.ts"
   ],
   "reads": {
@@ -202,6 +205,7 @@
       "src/test/upgrade-state/allowed.test.ts",
       "src/test/upgrade-state/upgrade-state.test.ts",
       "src/test/vitest-isolation.test.ts",
+      "src/test/sql-text.test.ts",
       "src/test/workflow-triggers.test.ts"
     ],
     "robust": [
@@ -262,7 +266,9 @@
       "src/test/release-metadata.test.ts",
       "src/test/security-hotfix.test.ts",
       "src/test/stryker-tests.test.ts",
-      "src/test/type-escapes.test.ts"
+      "src/test/type-escapes.test.ts",
+      "src/test/readme.test.ts",
+      "src/test/untrusted-text.test.ts"
     ]
   }
 }
