@@ -368,7 +368,75 @@ The owner's idea of 2026-12-05 (same thread).
   hour, and disappear when they are worthless. The map key names the
   three states.
 
-## 14. Further ideas of the study
+## 14. Battle: strategy and tactics per round, the game flies the manoeuvre
+
+The owner's ideas of 2026-12-05 (same thread). They continue section 9.
+
+* **[E]** The fleet battle becomes a simplified scenario in the manner of
+  Homeworld. The player cannot set everything at any time as in a
+  real-time strategy game. Per round he sets at least a little
+  positioning, the fleet formation, the distribution of energy, bundled
+  fire and what is concentrated on next, and then sees how it turns out.
+  The 3D view gives him an idea of the outcome. He sets strategy and
+  tactics; the manoeuvre itself is done by the game.
+* **[E]** The same holds for the defence: the defender sets priorities
+  too. What is in focus in round 1, in round 2 and so on. Perhaps target
+  priorities such as left flank or right flank, fast fighters first or
+  the big hulls first, and when the own fleet joins in, for example from
+  the flank.
+* **[E]** Further strategies become available through research and
+  through experience from battles.
+* **[V]** This fits the round calculation of section 9: orders are the
+  input of a round, the list of events is its output. An order sheet per
+  round holds formation (line, wedge, screen), focus (class and flank),
+  energy (weapons, shields, drive) and the moment of joining. Without
+  new orders the last sheet stays valid, so a battle of days does not
+  need a player at every round. This also answers „turn-based“ of
+  [Politics, peoples and vassals](/features/v3-politics.md) for the
+  battles: rounds, not a running fight.
+
+## 15. Advisors
+
+The owner's ideas of 2026-12-05 (same thread).
+
+* **[E]** In the Kommandozentrale different advisors are unlocked later
+  through research, as in Civilization. The player decides himself where
+  he puts his focus, but with the right advisors he gets much more
+  information about what the world around him does, even where he does
+  not see it directly through Auspex or Herold.
+* **[E]** Advisors can be hired and fired. As in Crusader Kings
+  everything has consequences: an advisor who goes to another player can
+  say that he was with the first one and may carry useful information,
+  such as the priorities set, the research pushed most, perhaps where
+  planets are or which technologies were found.
+* **[E]** So it pays to treat advisors well and to give them something
+  when they propose something; otherwise they leave, or the player has to
+  imprison or kill them, which deters further advisors or attracts the
+  wrong ones.
+* **[U]** How many advisors, what each one reveals, what a leak is worth
+  and how it is kept fair between players.
+
+## 16. The guild of navigators and drifting galaxies
+
+The owner's ideas of 2026-12-05 (same thread).
+
+* **[E]** A role for players: charting safe routes, like the Spacing
+  Guild in Dune. It offers a cheap and fast alternative to the ordinary
+  warp drive and makes the long routes of the later mid game and the
+  late game bearable. Its speciality is transport ships that carry a
+  whole fleet.
+* **[E]** Without it flights take days, even at speed 5x, because there
+  are more and more blockades and obstacles in interstellar space.
+* **[E]** The galaxies move apart: the drift of galaxies is real.
+  Galaxies that could be reached in one hour at the beginning, even with
+  little research, are a day apart later and stay bearable only through
+  routes, the anomalies on the map and jump gates.
+* **[V]** This is the career „Erforscher“ or „Händler“ of
+  [The long game](/features/v3-long-game.md) with an income of its own:
+  a charted route is a product, sold as passage or as a chart, and it
+  ages with the drift, so charting never ends.
+
+## 17. Further ideas of the study
 
 * **[V]** A wandering pair of wormholes; time dilation at the Schlund (an
   expedition returns later than planned); a nova as an event of the end
