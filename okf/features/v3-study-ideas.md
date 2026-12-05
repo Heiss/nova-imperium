@@ -500,7 +500,114 @@ study). It builds on section 4 (inventory, equipment, recipes).
   lost, own ones too. The charging is visible in 3D, so the opponent can
   answer. Values open.
 
-## 19. Further ideas of the study
+## 19. The end of the universe ends the round
+
+The owner's idea of 2026-12-05. It gives the round an end that belongs to
+the story and connects to the old texts and the found knowledge of
+section 7.
+
+* **[E]** The owner loves Outer Wilds and its story: at the end the
+  universe dies and is either revived by the player or the cycle ends. He
+  sees much potential for social conflict in this.
+* **[E]** In Outer Wilds the stars go out one by one around the player,
+  and attentive players notice it in every cycle. Our cycle is the round.
+* **[E]** We play millions of years. The game gets a reckoning of time of
+  its own, shown like a star date in Star Trek: it is somewhat nonsense,
+  but it is enough to read the rough progress of the round from it.
+* **[E]** At the end of Outer Wilds a probe of an ancient race tells the
+  player how the story of the universe is to be understood. The owner
+  wishes something similar. We have no loop of 22 minutes but many
+  players, so a mechanic is needed for how the information is spread, and
+  how the players draw conclusions from it for the last fight for survival
+  and for keeping the universe. At least the players believe that it can
+  be prevented.
+* **[E]** It leads to the inevitable end of the universe and to the
+  extinction of all players: the universe collapses into the eye of the
+  universe, and in the end everything is reduced to one question: what is
+  the meaning of life. The player answers it from the different points of
+  his round.
+* **[E]** To think about: how the answers are generated from the course of
+  the game (probably by an LLM) and what follows from them for the next
+  round.
+* **[E]** The owner also likes the invisible sphere that can be seen only
+  from certain angles (possible here because the camera moves), and the
+  story that builds up by finding more and more old texts. That fits the
+  wish to follow Stellaris.
+* **[V]** Proposal for the reckoning of time: an era and a year counted
+  from the first jump, plus a sign of the sky of the birth of each
+  commander; one hour of play is a fixed span of years. Values open.
+* **[V]** Proposal for the spread of information: the old texts are
+  fragments that lie at different places (ruins, expeditions, the Schlund,
+  natives). No player can find all of them. A fragment can be kept secret,
+  traded, stolen by spies, forged or published in the „Herold“. The stars
+  go out from the rim towards the centre, which every player can see on
+  the map, but only the texts say why.
+* **[V]** Proposal for the social conflict: the texts name several ways to
+  act that exclude each other (for example to feed the eye, to seal it, to
+  flee through it). Each needs many players and costs them much. Whether
+  one of them works is not known to the players. The end comes in every
+  case; the ways decide what is carried over.
+* **[V]** Proposal for the last question: each player sees a summary of
+  his own round and gives his answer. The answers of all players become a
+  text that opens the next round, and they may set a small trait of the
+  new universe. A generated text needs a check before it is shown.
+
+## 20. Trade on fixed routes, a Hansa of the stars
+
+The owner's idea of 2026-12-05. It builds on section 16 (the guild of
+navigators) and on [Politics, peoples and vassals](/features/v3-politics.md).
+
+* **[E]** Crusader Kings III has a new expansion that puts trade into the
+  focus and lets one play the Hansa. The owner wishes that here too, with
+  fixed trade routes, above all with the guild of navigators. The
+  expansion is to be researched first; he thinks it can be a good base for
+  our trade system, also in its connection to politics.
+* Research (2026-12-05): the expansion is „Silk & Silver“, released on
+  2026-11-17 with patch 1.21. What it does:
+  * Every duchy is a market that stays fixed. The owner of the market sets
+    the toll, grants monopolies and commissions merchants.
+  * 44 goods in 20 categories of need. Some come only from buildings that
+    convert other goods. There is no price by supply and demand: the
+    prosperity of a market sets the price.
+  * Three kinds of routes. Profit routes of merchants and republics visit
+    up to three markets with up to six goods and pay tolls. Supply routes
+    of rulers move basic goods between their own markets without profit
+    and are served first. Commission routes: a ruler hires a merchant to
+    deliver one good for ten years.
+  * Where several traders meet in a market, their competitiveness decides
+    the share. A monopoly locks the others out of one category.
+  * Merchant families are landless, run a company, lend money, need a
+    landed patron, and can sabotage or take over a rival.
+  * Republics vote in an assembly, build trade posts in foreign counties
+    and fear the uprising of their capital.
+  * Trade leagues of republics (the Hansa) have a cohesion that grows with
+    their monopolies. They share strength and knowledge and may wage a
+    trade war, enforce a monopoly or proclaim a commune.
+* **[V]** Proposal for Nova Imperium: every system or sector is a market
+  with a prosperity; its owner sets the toll. Routes are fixed lanes
+  between markets that the guild of navigators keeps safe and known, so a
+  route has a place on the map, can be seen, protected, taxed, raided and
+  blockaded.
+* **[V]** A player can lean towards trade as a career: fewer worlds, a
+  trading house with posts on the worlds of others, loans to other
+  players. A ruler supplies his own worlds or commissions a trader.
+* **[V]** Leagues of players across guilds, with a cohesion that grows
+  with shared monopolies and falls when members undercut each other.
+  A league may wage a trade war that takes posts and monopolies, not
+  worlds.
+* **[V]** Connection to politics: the form of rule of a world decides
+  what it may do in trade (a free world trades better and votes on tolls,
+  a tyranny can force a monopoly). A vassal gets access to the routes of
+  his lord. The treasurer among the advisors reports on prices and
+  hoarding.
+* **[U]** How this lives next to the existing exchange („Börse“); how many
+  goods beyond the three resources; whether prices follow prosperity as in
+  the model or supply and demand; how raiding of a route stays fair for
+  players who are offline.
+* Sources: <https://ck3.paradoxwikis.com/Patch_1.21>,
+  <https://accountshark.net/blog/crusader-kings-3-silk-and-silver-release-time-price-merchants-republics-trade-leagues-monopolies-guide>.
+
+## 21. Further ideas of the study
 
 * **[V]** A wandering pair of wormholes; time dilation at the Schlund (an
   expedition returns later than planned); a nova as an event of the end
