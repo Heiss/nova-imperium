@@ -1,13 +1,13 @@
 // The check for control by an AI or a program, per player (#181; owner,
 // 2026-11-14: D1, the admin switches it on for one player; 2026-11-21: D2 to
 // D5, only hints for the admin, from the server, not retroactive, 30 days,
-// on until the admin turns it off, no message to the player). The switch is
+// on until the admin turns it off; since 2026-11-30 the player sees when it is on: a report when it is switched on from „Aus“). The switch is
 // a row of `bot_checks`; the hints are worked out when the admin opens the
 // player record (src/core/bot-hints.ts) and are never stored. The switch is
 // a stage control since #468 (owner, 2026-11-28, decision 3): „Prüfen“ or
 // „Prüfen“ with a light or a strong brake (src/core/bot-brake.ts, the brake
-// itself in http/action-limit.ts). The check does not reach the player; only
-// a brake does, by its refusals, and by a report while the switch
+// itself in http/action-limit.ts). The check reaches the player only by that report; a
+// brake also does, by its refusals, and by a report while the switch
 // „Nachricht bei Bremse“ is on (owner, comment 4).
 import type { AuditEntry } from '../audit.ts';
 import {
@@ -17,6 +17,7 @@ import {
   brakeTold,
   stageOf,
 } from '../../core/bot-brake.ts';
+import { CHECK_REPORT } from '../../core/bot-check-texts.ts';
 import { botHints, type BotDay, hintsFrom } from '../../core/bot-hints.ts';
 import type { BotCheckRow } from '../db/repos/admin.ts';
 import { botSettings } from './bot-settings.ts';
@@ -72,6 +73,7 @@ export function switchBotCheck(
   entry.target = target.id;
   entry.detail = { before: was, stage };
   ctx.admin.setBotCheck(target.id, next(ctx, before, stage));
+  if (was === 0 && stage !== 0) checkReport(ctx, target.id);
   if (brakes(stage) && !brakes(was)) brakeReport(ctx, target.id);
   return botCheckOf(ctx, target.id);
 }
@@ -83,6 +85,16 @@ const next = (
   stage: BotStage,
 ): BotCheckRow | null =>
   stage === 0 ? null : { since: before?.since ?? ctx.now(), stage };
+
+/** The report of a check switched on from „Aus“: the player sees when it is on (owner, 2026-11-30, D5). */
+function checkReport(context: Ctx, userId: string): void {
+  addReport(
+    context,
+    userId,
+    { time: context.now(), type: 'info', participants: [], ...CHECK_REPORT },
+    { topic: 'announcement', body: CHECK_REPORT.text },
+  );
+}
 
 /** The report of a brake switched on, while „Nachricht bei Bremse“ is on (owner, comment 4). */
 function brakeReport(ctx: Ctx, uid: string): void {

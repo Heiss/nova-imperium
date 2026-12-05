@@ -12,6 +12,9 @@ describe('the rule page „Fair spielen“ (#181)', () => {
     expect(JSON.stringify(page.sections(defaultState()))).toContain(
       'Das Spiel darf nicht von einer KI oder einem Programm bedient werden',
     );
+    expect(JSON.stringify(page.sections(defaultState()))).toContain(
+      'bekommst du einen Hinweis',
+    );
   });
 });
 

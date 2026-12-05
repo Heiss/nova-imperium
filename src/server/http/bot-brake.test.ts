@@ -42,7 +42,7 @@ const told = (s: Admin, on: boolean) =>
 const reports = (s: Admin) =>
   s.ctx.reports
     .ofPlayer('u_Lea')
-    .filter((r) => r.title === BRAKE_REPORT.title)
+    .filter((r) => r.text === BRAKE_REPORT.text)
     .map((r) => r.text);
 
 describe('the stage of the check (#468, decision 3)', () => {
@@ -99,9 +99,9 @@ describe('the report of a brake (#468, comment 4; coordinator, 2026-11-28)', () 
     expect(
       s.ctx.db
         .prepare(
-          "SELECT kind, body, topic FROM push_jobs WHERE topic = 'announcement'",
+          "SELECT kind, body, topic FROM push_jobs WHERE topic = 'announcement' AND body = ?",
         )
-        .all(),
+        .all(BRAKE_REPORT.text),
     ).toEqual(
       Array.from({ length: 3 }, () => ({
         kind: 'messages',
