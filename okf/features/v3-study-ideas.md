@@ -436,7 +436,51 @@ The owner's ideas of 2026-12-05 (same thread).
   a charted route is a product, sold as passage or as a chart, and it
   ages with the drift, so charting never ends.
 
-## 17. Further ideas of the study
+## 17. Squadrons with traits, capital ships with a course, battles of many rounds
+
+The owner's ideas of 2026-12-05 (same thread). They sharpen section 14.
+
+* **[E]** Small craft are steered in squadrons. The game gathers them by
+  itself and groups them by type.
+* **[E]** The big ships, such as the „Weltenbrecher“, are steered as in
+  Eve Online: the player sets coordinates and a tactic such as broadside
+  or ramming. They are so slow that one order is enough for the whole
+  round. The next round can be planned again.
+* **[E]** A battle consists of several rounds. In classic OGame the
+  number was limited to 6. Here the attacking player picks the strategy:
+  greatest losses for the enemy, as long as possible, the number of
+  rounds in effect unlimited. The default is at most 6 rounds. The admin
+  can limit it. The retreat can be sounded at any time.
+* **[E]** A squadron gets traits that it keeps to, such as „always
+  attack from above“ or „flank“. Every trait has a price: flanking takes
+  time, always from above costs flight manoeuvres and makes the squadron
+  predictable.
+* **[E]** The opponent does not see the traits. Because the battle is
+  shown in 3D he can guess them by watching and set his defence: focus
+  the small ships, protect the fleet from above in the next round and so
+  on. This again has two sides. A specialised defence is much stronger
+  where it expects the attack and weaker elsewhere: if the attacker then
+  orders „all from below“, the defence is weak there at first.
+* **[E]** Changing the side costs the attacker too: from above first and
+  from below next means flight time in which the ships do not fire.
+* **[E]** Shields have a direction. After attacks from above the upper
+  shields are down while the lower ones still hold, unless the defender
+  called the tactic to shift the shields upwards or to balance them. With
+  luck the ships attack from behind while the defender put all shields to
+  the front: jackpot.
+* **[E]** The defender can call „defend the ships from behind above
+  all“. That evens out the weak side, but the ships then carry a strong
+  malus in every attack and everything goes onto the structure.
+* **[E]** As before, every shot can destroy the ship: the lower the
+  structure, the higher the chance.
+* **[V]** For the study: a squadron card holds side of approach (above,
+  below, left, right, behind, front) and one trait; a capital card holds
+  a target point and a stance (broadside, ram, hold). The defence card
+  holds a guarded side and a shield setting (balanced, towards one side).
+  A change of side costs one round of flight for small craft [V]. The
+  values and the list of traits are open.
+
+## 18. Further ideas of the study
 
 * **[V]** A wandering pair of wormholes; time dilation at the Schlund (an
   expedition returns later than planned); a nova as an event of the end
