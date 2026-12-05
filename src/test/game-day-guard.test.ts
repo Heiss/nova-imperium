@@ -6,13 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** `file` to the reason it still cuts days at 00:00 UTC. */
-const ALLOWED: Record<string, string> = {
-  'src/server/game/account-watch.ts':
-    'the shared connections count whole UTC days of access marks; not a day of the game named by #517, owner question open',
-  'src/core/bot-hints.ts':
-    'the hints of the check for automated play show UTC days (#181); not named by #517, owner question open',
-};
+/** `file` to the reason it still cuts days at 00:00 UTC; none does today. */
+const ALLOWED: Record<string, string> = {};
 
 const BY_HAND = [
   /Math\.floor\([^)]*\/\s*(?:DAY|DAY_MS|86_?400_?000)\b/,
@@ -64,10 +59,5 @@ describe('the day of the game (#517)', () => {
       .filter((file) => !Object.hasOwn(ALLOWED, file))
       .flatMap((file) => dayCutsByHand(readFileSync(file, 'utf8'), file));
     expect(found).toEqual([]);
-  });
-
-  it('lists only files that exist and still cut days', () => {
-    for (const file of Object.keys(ALLOWED))
-      expect(dayCutsByHand(readFileSync(file, 'utf8'), file)).not.toEqual([]);
   });
 });
