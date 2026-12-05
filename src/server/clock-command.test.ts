@@ -205,14 +205,11 @@ describe('nova clock (#654)', () => {
           20,
           0,
         )
-        .map((row) => {
-          const event = row as {
-            category: string;
-            action: string;
-            outcome: string;
-            detail: string;
-          };
-          return [event.category, event.action, event.outcome, event.detail];
+        .map((entry) => {
+          const fields = new Map(Object.entries(Object(entry)));
+          return ['category', 'action', 'outcome', 'detail'].map((name) =>
+            String(fields.get(name)),
+          );
         })
         .reverse();
     await clock.exec('pause');
