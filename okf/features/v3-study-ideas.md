@@ -1,0 +1,159 @@
+---
+type: Specification
+title: Ideas of the interface study V3
+description: What the owner asked for in the thread of the interface study V3 on 2026-12-05 - macropolis and open-pit mine, star and galaxy types, black holes and dark matter, risky routes, the Dyson sphere and the astrophage, missions, inventory, equipment and experience - with the proposals of the study marked [V].
+tags: [v3, study, ideas]
+status: draft
+---
+
+# Ideas of the interface study V3
+
+The owner gave these ideas on 2026-12-05 in the thread of the interface
+study V3 (the clickable study, one HTML page). They are collected here so
+that none is lost. **[E]** marks what the owner said he wants, **[V]** what
+the study added or how it shows the idea (all its numbers are example
+values), **[U]** what is open. Nothing here is built in the game. Which rule
+set an idea belongs to is open as O36 ([v3](/ops/v3.md)); the open questions
+of this page are O37 in [Open points](/open-points.md).
+
+## 1. Macropolis and open-pit mine
+
+* **[E]** The meaning: the macropolis stands for unrestrained
+  industrialisation, the mine for the ruthless exploitation of the planet.
+* **[E]** There are two kinds of built fields: resource fields and all other
+  buildings („Makropolentypen“). Adjacent fields of the same kind grow
+  together:
+  * all adjacent non-resource buildings, whatever their type, are ONE
+    macropolis with a district per building type;
+  * all adjacent resource fields, whatever the resource, are ONE large pit
+    that runs across all these fields, and one sees exactly what is mined
+    where.
+* **[E]** Both grow with the number of connected fields and with the levels.
+  They are built up procedurally and should look like the reference
+  pictures: a stepped hive city for the macropolis (several levels, higher
+  with the level), Dante's Inferno for the pit (rings into the depth).
+* **[E]** The pit is no nice place: no clouds where it is mined, at a high
+  level one looks almost into the core of the planet, and a grotesque
+  contempt for humanity becomes clearer the deeper it goes.
+* **[E]** The development of a planet: at the start the buildings pierce
+  the cloud cover, the clouds become fewer, at the end there are none and
+  the planet is barren. The study shows this on several planets of
+  different stages.
+* **[E]** Everything may look more martial.
+* **[E]** Working dots: while idle they stay near their building and do not
+  hop far; a little hopping between the fields of a building is wanted.
+* **[E]** A shield around a planet has an opening portal (a ring gate) that
+  turns with the planet.
+* **[E]** The pollution of industry is visible (the owner named Warhammer
+  40,000 as the mood).
+* **[U]** The races: the idea has to be thought through for every race; for
+  „die Brut“ the buildings might stay single. The owner wants to talk about
+  it later, not now.
+* **[V]** How the study builds it: every field is split into small
+  triangles, the fields of a group share this grid, and the distance of a
+  triangle to the edge of the whole group gives its level - upwards as
+  terraces for the macropolis, downwards as rings for the pit. A higher
+  building level makes the steps steeper, more fields make the group deeper.
+  A crown spire stands on the summit, a landmark per building marks its
+  district, bastions with guns stand on the outer corners. The pit colours
+  walls and floors by resource and glows at the bottom from a total depth
+  on. Mines, refineries and the forge pollute: soot, smoke, smog, toxic
+  plumes in the sea; the „barren planet“ follows the sum of all levels.
+  A shield gate: who holds it, opens the shield (idea for sieges).
+
+## 2. Star types, galaxy types and places in the void
+
+* **[E]** Different galaxy types and system types (twin stars, cold giants
+  and so on), each with advantages, for variety and recognition. Pulsars
+  are shown and may affect flight routes. With more than two galaxies there
+  are black holes between them. Dark matter too. Physically „correct“
+  details are welcome where they enrich the game and give new places for
+  expeditions.
+* **[E]** High risk, high reward: like the „Kessel Run“ a route that brings
+  the fleet to its target faster but risks losses.
+* **[E]** Black holes and dark matter are drawn „for real“, simulated like
+  the planets, as far as HTML allows.
+* **[V]** The study: eight star types (yellow dwarf, twin star, red dwarf,
+  cold giant, blue giant, white dwarf, pulsar, nebula), each with one plus
+  and one minus; three galaxies (spiral, irregular dwarf, elliptical); the
+  black hole „Der Schlund“ between the galaxies and one in every core; a
+  stream of dark matter between galaxy 1 and 2; the supernova remnant
+  „Aschenkrone“. Routes in the fleet order: Kernpassage (40 % faster, 8 %
+  loss per ship), Schlundpassage (half the time between galaxies, 12 %
+  loss), Stromroute (30 % less fuel, invisible, 10 % slower); pulsar wind
+  ±15 %, nebula +20 % flight time. Expeditions to these places bring
+  resources and „Dunkle Materie“.
+
+## 3. Dyson sphere and astrophage
+
+* **[E]** A Dyson sphere as research, which then encloses the suns of a
+  system.
+* **[E]** Events: a virus that dims the sun, as the astrophage in „Der
+  Astronaut“ (Project Hail Mary) or as with the Dyson sphere in the games
+  of Paradox.
+* **[E]** The longer a round runs, and through research, new galaxies are
+  discovered. There the players see that Dyson spheres already exist and
+  rebuild them.
+* **[E]** At some point the own system is hit by astrophages. The players
+  search the antidote by expedition and together with others - or steal the
+  energy of the others (the PvP side).
+* **[U]** Everything else: cost and stages of the sphere, what it yields,
+  how the event starts and spreads, how the antidote is found and shared.
+
+## 4. Missions, inventory, equipment and experience
+
+* **[E]** Missions are issued by players through the Herold or by NPCs that
+  want or search something.
+* **[E]** An inventory for the things of missions; an equipment system; an
+  experience system for fleets and defence, which gain abilities with it,
+  for example rapid fire against more and more types - so losing them
+  hurts. For everything military.
+* **[E]** Buildings gain experience too, by age and by an overdrive mode:
+  they produce resources, ships or research faster or more, with a
+  probability of failure, and gain experience by it.
+* **[E]** Items of the inventory give a fleet or pilot bonuses and shields.
+  Research raises the starting experience of new ships (start at level 2,
+  a better shield).
+* **[E]** A found shield can be taken apart in research; with a probability
+  the player gets the recipe and chooses which ship type starts with it.
+  This raises the cost and can slow the ships or bring other drawbacks: a
+  strong shield needs much energy, so the ship fires slower or weaker and
+  needs a stronger core, by research or by further items.
+* **[E]** Raids as in World of Warcraft: many missions can be done alone,
+  some are harder and have a level; a missing level can be made up by more
+  players. Missions can be shared, except when they need certain items in
+  the inventory of the fleet.
+* **[E]** Special orders: a mission may need a device that is built in the
+  shipyard as an order of its own (cost and time), loaded and carried. If
+  the fleet is lost, the device is lost, unless the enemy takes it.
+* **[E]** Missions put playing together first: more PvE, which PvP can make
+  harder; the game is too much PvP so far. A mission gives an item that
+  somebody else needs; the backend matches the missions so that a „what do
+  you give me“ arises and leads to talks. The game should be worth playing
+  for months.
+* **[E]** Missions can in principle use every part of the game. This is
+  built later, but so that more and more mission types can be added.
+* **[V]** The study: a mission is a chain of steps from a kit of step types
+  (deliver, build, produce, scout, expedition, fight, escort, research,
+  hold, hand over), so a new type is data, not new code.
+
+## 5. Interface
+
+* **[E]** Many things on the map and in the views can be clicked; a click
+  opens either a Lexicanum article or a window with more information, as
+  for the stream of dark matter.
+* **[E]** The radial menu for building names the cost in its info text.
+* **[E]** No rotate buttons at the planet: a curved cross with arrows is
+  shown in the centre while the player does not interact in the build
+  zoom, with a hint the first time, fitted to phone or desktop. Tutorials
+  can be switched off in the options.
+* **[E]** On the desktop the menu uses the width that is there.
+* **[E]** Few clicks to the wanted information, an intuitive flow and one
+  recurring design language; every action shows what is needed to decide.
+
+## 6. Further ideas of the study
+
+* **[V]** A wandering pair of wormholes; time dilation at the Schlund (an
+  expedition returns later than planned); a nova as an event of the end
+  game; a gravitational lens as a telescope against the fog; a rogue
+  planet as a neutral trading post.

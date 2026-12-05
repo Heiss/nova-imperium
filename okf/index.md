@@ -25,6 +25,7 @@ okf_version: "0.2"
 # Features
 
 * [Colony ships](/features/colonization.md) - founding and managing colonies
+* [Ideas of the interface study V3](/features/v3-study-ideas.md) - what the owner asked for on 2026-12-05: macropolis and pit, star types, black holes, Dyson sphere and astrophage, missions, inventory, experience; proposals of the study [V]
 * [Interface v2 and planet types](/features/interface.md) - icon set, phone navigation, animated planets, planet type rule
 * [Requirements list](/features/requirements.md) - all unmet requirements, startable ones with a button
 * [Nanitenfabrik](/features/nanite-factory.md) - halves building and shipyard times, shared shipyard lock
