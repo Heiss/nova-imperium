@@ -554,7 +554,10 @@ describe('the admin sums', () => {
         requestId: null,
         detail: '{}',
       });
-    const stats = playerStats(world) as { id: string; actions: number }[];
+    const stats = playerStats(world) as unknown as {
+      id: string;
+      actions: number;
+    }[];
     expect(stats.find((stat) => stat.id === anna.id)!.actions).toBe(2);
   });
 
