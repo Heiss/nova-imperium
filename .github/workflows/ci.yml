@@ -822,8 +822,9 @@ jobs:
           retention-days: 7
 
   # Each shard keeps its own incremental result: unchanged code keeps its
-  # cached result on pull requests and on main, except the static mutants,
-  # which always run again (#201). The nightly run (mutation.yml) tests
+  # cached result on pull requests and on main, except the static mutants
+  # that are not killed and the mutants without coverage, which run again
+  # (#201, #371, #777). The nightly run (mutation.yml) tests
   # every mutant. A shard runs without
   # Stryker's break threshold; the gate below checks the merged report.
   mutation-shard:
@@ -862,9 +863,11 @@ jobs:
         run: node scripts/mutation-shards.ts config "$SHARD"
       # A static mutant (code run when its module loads, so every test runs
       # against it) never gets an added covering test, and Stryker takes
-      # over its old result even when a new test kills it now. So static
-      # mutants always run again; every other result stays (owner,
-      # 2026-11-14, #201).
+      # over its old result even when a new test kills it now. So a static
+      # mutant that is not killed runs again, and so does every mutant
+      # without coverage (a test file may have joined the run since); every
+      # other result stays (owner, 2026-11-14, #201; 2026-11-30, #371;
+      # #777).
       - name: Static mutants run again
         run: node scripts/mutation-shards.ts drop-static
       - name: Incremental run
