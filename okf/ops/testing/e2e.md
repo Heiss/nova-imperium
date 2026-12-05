@@ -110,6 +110,16 @@ description: 'Playwright E2E tests: the acceptance criteria of a pull request, s
   run one fixed seed next to the normal run; that costs another run of the
   suite.
 
+* **[E]** A test learns of a render only from what the page shows (owner,
+  2026-11-30, #368). It never marks a node and waits for its replacement as
+  the sign of a render: a view that stays mounted keeps its nodes (#353, #359,
+  #361), so such a wait hid the bug of #352 and broke when the nodes stayed.
+  `pollRender` of `e2e/helpers.ts` is the way: a seeded change that the
+  header then shows. `src/test/e2e-render-sign.test.ts` refuses the old
+  pattern in `e2e/` (a `data-mark` on a node, `waitForReplaced`,
+  `waitForRedraw`); a case that needs it for a view still mounted anew is
+  listed there with its reason (today `e2e/playtime.spec.ts`: the box of the play time is drawn anew by „Aktualisieren“).
+
 * **[E]** A pull request into `main` runs the complete E2E suite, split over
   several jobs; the release pull request does not run it (owner,
   2026-11-23, 64a, #387, #372). **[V]** Four jobs „E2E tests (part N)“
