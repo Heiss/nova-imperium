@@ -185,11 +185,11 @@ async function main(): Promise<number> {
   return 0;
 }
 
-if (import.meta.main)
-  main().then(
-    (code) => (process.exitCode = code),
-    (error: unknown) => {
-      console.error(error instanceof Error ? error.message : error);
-      process.exitCode = 1;
-    },
-  );
+if (import.meta.main) {
+  try {
+    process.exitCode = await main();
+  } catch (failure) {
+    console.error(failure instanceof Error ? failure.message : failure);
+    process.exitCode = 1;
+  }
+}
