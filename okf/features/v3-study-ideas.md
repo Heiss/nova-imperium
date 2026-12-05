@@ -771,6 +771,10 @@ modules that were still missing in the study.
   the own gate and raising the toll are remembered by merchant worlds.
 * **[V]** Reckoning of time (section 19): a star date with an age per
   stage, and stars that go out in the last two stages.
-* **[U]** Still missing in the study: the inside of the far galaxies,
-  raids and shared missions, the smaller ideas of section 21.
+* **[V]** The inside of the far galaxies: 40 systems per galaxy with
+  planets, generated from the seed of the galaxy when the player zooms in,
+  without a break in the zoom. From section 21: a wandering pair of
+  wormholes and a rogue planet as a neutral trading post.
+* **[U]** Still missing in the study: raids and shared missions, and the
+  rest of section 21 (time dilation, a nova, a gravitational lens).
 
