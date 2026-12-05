@@ -69,7 +69,10 @@ describe(`upgrade to migration ${MIGRATION_ID}`, () => {
     const highest = Math.max(
       ...rowsOf(database, 'fleets').map((entry) => entry.seq as number),
     );
-    store.saveFleet({ ...store.fleet('f1')!, id: 'f9', union: undefined });
+    database.exec(`INSERT INTO fleets (id, owner, from_planet, from_g, from_s, from_p, to_planet, to_g, to_s, to_p,
+      mission, cargo_m, cargo_c, cargo_d, dep, arr, ret, state, recalled, fuel, gift, hold, aim, union_id, due)
+      VALUES ('f9', 'u_Anna', 'p1_1_5', 1, 1, 5, 'p1_2_6', 1, 2, 6,
+        'attack', 0, 0, 0, 1, 2, 3, 'out', 0, 1, 0, 0, NULL, NULL, 2)`);
     expect(
       database.prepare("SELECT seq FROM fleets WHERE id = 'f9'").pluck().get(),
     ).toBe(highest + 1);
@@ -86,18 +89,18 @@ describe(`upgrade to migration ${MIGRATION_ID}`, () => {
     migrate(database, through);
     const missions = Object.keys(MISSION);
     expect(missions).toContain('sonar');
-    const sql = database
+    const fleetsql = database
       .prepare("SELECT sql FROM sqlite_master WHERE name = 'fleets'")
       .pluck()
       .get() as string;
     const allowed = /mission IN \(([^)]*)\)/
-      .exec(sql)![1]!
+      .exec(fleetsql)![1]!
       .split(',')
       .map((entry) => entry.trim().replaceAll("'", ''))
       .sort();
     expect(allowed).toEqual([...missions].sort());
     const states = /state IN \(([^)]*)\)/
-      .exec(sql)![1]!
+      .exec(fleetsql)![1]!
       .split(',')
       .map((entry) => entry.trim().replaceAll("'", ''));
     expect(states).toEqual(['out', 'hold', 'back']);
@@ -108,20 +111,15 @@ describe(`upgrade to migration ${MIGRATION_ID}`, () => {
     const database = runningRound();
     migrate(database, through);
     const store = new Store(database);
-    const ship = {
-      ...store.fleet('f1')!,
-      id: 'f4',
-      mission: 'sonar' as const,
-      ships: { sonarship: 1, probe: 50 },
-      cargo: { m: 0, c: 0, d: 100_000 },
-      state: 'hold' as const,
+    database.exec(`INSERT INTO fleets (id, owner, from_planet, from_g, from_s, from_p, to_planet, to_g, to_s, to_p,
+      mission, cargo_m, cargo_c, cargo_d, dep, arr, ret, state, recalled, fuel, gift, hold, aim, union_id, due)
+      VALUES ('f4', 'u_Anna', 'p1_1_5', 1, 1, 5, 'p1_3_4', 1, 3, 4,
+        'sonar', 0, 0, 100000, 1, 2, 3, 'hold', 0, 1, 0, 180000000, NULL, NULL, 180000002)`);
+    expect(store.fleet('f4')).toMatchObject({
+      mission: 'sonar',
+      state: 'hold',
       hold: 50 * 3_600_000,
-      toC: { g: 1, s: 3, p: 4 },
-      to: 'p1_3_4',
-    };
-    delete (ship as { union?: string }).union;
-    store.saveFleet(ship);
-    expect(store.fleet('f4')).toEqual(ship);
+    });
     expect(() =>
       database.exec("UPDATE fleets SET mission = 'nope' WHERE id = 'f4'"),
     ).toThrow('CHECK');

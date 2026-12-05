@@ -148,16 +148,16 @@ describe('the launch of an Auspex-Sondenschiff', () => {
     );
     expect(
       attempt({}, ({ game }) => {
-        const p = game.planets.get('p1_5_4')!;
-        p.ships.probe = 49;
-        game.planets.save(p);
+        const home = game.planets.get('p1_5_4')!;
+        home.ships.probe = 49;
+        game.planets.save(home);
       }),
     ).toThrow('Spähschädel');
     expect(
       attempt({}, ({ game }) => {
-        const p = game.planets.get('p1_5_4')!;
-        p.res.d = SONAR_TANK;
-        game.planets.save(p);
+        const home = game.planets.get('p1_5_4')!;
+        home.res.d = SONAR_TANK;
+        game.planets.save(home);
       }),
     ).toThrow('Promethium');
     const second = world(2);

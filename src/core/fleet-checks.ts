@@ -101,8 +101,8 @@ export function loadError(
   planet: Pick<Planet, 'ships' | 'res'>,
   fuel: number,
 ): LoadError | null {
-  for (const [k, n] of Object.entries(load.ships))
-    if ((planet.ships[k] ?? 0) < n) return 'loadProbes';
+  for (const [kind, count] of Object.entries(load.ships))
+    if ((planet.ships[kind] ?? 0) < count) return 'loadProbes';
   return planet.res.d < fuel + load.cargo.d ? 'loadFuel' : null;
 }
 
@@ -114,8 +114,8 @@ export function withLoad(
 ): { ships: Levels; cargo: Resources } {
   if (!load) return { ships, cargo };
   const loaded = { ...ships };
-  for (const [k, n] of Object.entries(load.ships))
-    loaded[k] = (loaded[k] ?? 0) + n;
+  for (const [kind, count] of Object.entries(load.ships))
+    loaded[kind] = (loaded[kind] ?? 0) + count;
   return {
     ships: loaded,
     cargo: {
