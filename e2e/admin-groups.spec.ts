@@ -33,6 +33,8 @@ const ROUND_HEADINGS = [
   // The switch of the chat window (#496), live.
   'Chatfenster',
   'Nachtruhe',
+  // The switch of the Auspex-Sondenschiff (#747), live, off by default.
+  'Auspex-Sondenschiff',
 ];
 
 /** The tab „Universum“: the base values, then the features with live settings, in the same order. */
@@ -62,6 +64,8 @@ const UNIVERSE_HEADINGS = [
   // The switch of the chat window (#496), live.
   'Chatfenster',
   'Nachtruhe',
+  // The switch of the Auspex-Sondenschiff (#747), live, off by default.
+  'Auspex-Sondenschiff',
 ];
 
 async function violations(page: Page): Promise<string[]> {

@@ -23,7 +23,7 @@ import {
 import { vacationNotice } from './vacation.ts';
 import type { ServerFeature } from './feature.ts';
 import { newScores } from './scores.ts';
-import { recheckHolds } from './holding.ts';
+import { recheckRunning } from './holding.ts';
 import { forgetDeletedNames } from '../delete-account.ts';
 import { ANNOUNCEMENT_TITLE, ANNOUNCEMENT_TOPIC } from '../announcements.ts';
 
@@ -63,7 +63,8 @@ export const saveSettings: Handler<'settings'> = (ctx, u, d) => {
   ctx.admin.saveUniverse(universeOf(input));
   recordRoundEvent(ctx, ROUND_EVENT.settings, { settings: universe(ctx) });
   // „Wache stellen“, „Verbündete“ or the guilds may have changed (#440).
-  recheckHolds(ctx);
+  // The Auspex-Sondenschiff may have been switched off too (#747).
+  recheckRunning(ctx);
   return 'Einstellungen gespeichert.';
 };
 

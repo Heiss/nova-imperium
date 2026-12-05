@@ -851,7 +851,7 @@ describe('mutation shards: the merge', () => {
   });
 });
 
-describe('mutation shards: static mutants run again (#201)', () => {
+describe('mutation shards: what runs again in an incremental run (#201, #371, #777)', () => {
   const dir = mkdtempSync(joinPath(tmpdir(), 'nova-static-'));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
   const killed = at(3, 3, { static: false, status: 'Killed', killedBy: ['1'] });
@@ -876,14 +876,17 @@ describe('mutation shards: static mutants run again (#201)', () => {
     return file;
   };
 
-  it('removes every static result and keeps every other one', () => {
+  it('removes a static result that is not killed and every result without coverage', () => {
     const last = cached();
     const { report, dropped } = withoutStatic(last);
-    expect(dropped).toBe(3);
+    expect(dropped).toBe(2);
     expect(report).toEqual({
       ...cached(),
       files: {
-        'src/a.ts': { source: 'const a = 1;', mutants: [killed, survived] },
+        'src/a.ts': {
+          source: 'const a = 1;',
+          mutants: [killed, fixed(2, 'Killed'), survived],
+        },
         'src/b.ts': { source: 'b', mutants: [] },
         'src/c.ts': { source: 'c', mutants: [] },
       },
@@ -891,20 +894,48 @@ describe('mutation shards: static mutants run again (#201)', () => {
     expect(last).toEqual(cached());
   });
 
-  it('keeps a result whose static flag is not true', () => {
+  it('removes a NoCoverage result, static or not (#777)', () => {
     const report: Report = {
-      files: { 'a.ts': { mutants: [at(1), at(2, 2, { static: false })] } },
+      files: {
+        'a.ts': {
+          mutants: [
+            at(1, 1, { static: false, status: 'NoCoverage' }),
+            at(2, 2, { static: true, status: 'NoCoverage' }),
+            at(3, 3, { static: false, status: 'Survived' }),
+          ],
+        },
+      },
+    };
+    expect(withoutStatic(report)).toEqual({
+      report: {
+        files: {
+          'a.ts': {
+            mutants: [at(3, 3, { static: false, status: 'Survived' })],
+          },
+        },
+      },
+      dropped: 2,
+    });
+  });
+
+  it('keeps a killed static result and a result whose static flag is not true', () => {
+    const report: Report = {
+      files: {
+        'a.ts': {
+          mutants: [at(1), at(2, 2, { static: false }), fixed(3, 'Killed')],
+        },
+      },
     };
     expect(withoutStatic(report)).toEqual({ report, dropped: 0 });
   });
 
-  it('rewrites the incremental file without the static results', () => {
+  it('rewrites the incremental file without those results', () => {
     const file = write('incremental.json', JSON.stringify(cached()));
-    expect(dropStatic(file)).toBe(`3 static mutants of ${file} run again.`);
+    expect(dropStatic(file)).toBe(`2 mutants of ${file} run again.`);
     const written = readFileSync(file, 'utf8');
     expect(written.endsWith('}\n')).toBe(true);
     expect(JSON.parse(written)).toEqual(withoutStatic(cached()).report);
-    expect(dropStatic(file)).toBe(`0 static mutants of ${file} run again.`);
+    expect(dropStatic(file)).toBe(`0 mutants of ${file} run again.`);
   });
 
   it('does nothing without an incremental file', () => {

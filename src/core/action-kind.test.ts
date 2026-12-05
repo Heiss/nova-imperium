@@ -29,6 +29,7 @@ describe('ACTION_KIND (#335)', () => {
         'roundRewind',
         'scan',
         'sentPrivateMessages',
+        'sonarScan',
       ].sort(),
     );
     expect(of('view')).toEqual(['roundArchive', 'roundHistory']);

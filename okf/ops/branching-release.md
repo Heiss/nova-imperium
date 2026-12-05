@@ -15,12 +15,17 @@ generated: { by: claude-code/web, at: 2026-11-06T21:00:00Z }
   merged with a squash merge.
 * **[E]** Only a pull request with a green "CI Gate" goes to review.
 * **[E]** Release: a Git tag in CalVer `YY.M.MICRO` (for example `26.11.0`,
-  no `v`). The tag workflow verifies a successful CI push run for the exact
+  no `v`). **[E]** The MICRO count of a month starts at 1, not at 0 (owner,
+  2026-12-05: a first release `.0` made no sense): the first release of a
+  month is `27.1.1`. The releases up to `26.12.0` keep their numbers, and
+  both scripts still accept a `.0` tag when they compare (`nextVersion` in
+  `scripts/changelog.ts`). The tag workflow verifies a successful CI push run for the exact
   tagged commit. It then builds the image for linux/amd64 and linux/arm64 and
-  pushes it to `ghcr.io/heiss/nova-imperium:<tag>`; its job „latest and
+  pushes it to `ghcr.io/nova-imperium-game/nova-imperium:<tag>`; its job „latest and
   stable“ points `:latest` and `:stable` at the image of the newest release
   tag (see below), and a GitHub release is created. "Run workflow" by hand is
-  a dry run.
+  a dry run. The image path is the owner of the repository: it moved to
+  `ghcr.io/nova-imperium-game` with 26.12.1 (#790).
 
 ## Merge queue of main (#553)
 

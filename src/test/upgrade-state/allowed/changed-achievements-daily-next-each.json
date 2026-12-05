@@ -1,6 +1,0 @@
-{
-  "path": "*.achievements.daily.next[*]",
-  "kind": "changed",
-  "reason": "The amounts of the next day of the daily reward follow the same median (#479); see achievements.daily.reward. Not recomputed by hand.",
-  "source": ["commit 4f9d5f7a (#479, #588)", "okf/features/admin.md:551-559"]
-}

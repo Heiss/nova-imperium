@@ -7,3 +7,6 @@ export const MARKET_NAME = 'Marktplatz';
 
 /** The mission and the switch of the round of #440. */
 export const HOLD_NAME = 'Wache stellen';
+
+/** The ship, the research and the mission of #747, and the switch of the round. */
+export const SONAR_NAME = 'Auspex-Sondenschiff';

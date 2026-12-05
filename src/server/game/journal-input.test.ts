@@ -62,6 +62,7 @@ const KINDS: Record<string, Kinds> = {
   tearDownMissiles: { keep: ['planet', 'key', 'n'] },
   jump: { keep: ['planet', 'ships', 'to'] },
   scan: { keep: ['planet', 'target'] },
+  sonarScan: { keep: ['fleet'] },
   trade: { keep: ['planet', 'give', 'get', 'amount', 'price'] },
   inviteUnion: { keep: ['id'], name: ['name'] },
   cancelPlan: { keep: ['id'] },

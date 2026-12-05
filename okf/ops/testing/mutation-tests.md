@@ -18,11 +18,15 @@ description: 'Stryker mutation tests, the score that blocks, static mutants, the
   complete every night (owner, 2026-11-11). Tag workflows verify the
   earlier CI result.
 
-* **[E]** Static mutants always run again (owner, 2026-11-14, #201):
-  before every incremental run, the step „Static mutants run again“
-  (`scripts/mutation-shards.ts drop-static`) removes the cached results of
-  the static mutants from the incremental file of the shard; every other
-  result stays cached. The nightly run stays complete (`--force`); the
+* **[E]** Static mutants that are not killed run again, and so do mutants
+  without coverage (owner, 2026-11-14, #201, narrowed 2026-11-30, #371
+  option 1; #777): before every incremental run, the step „Static mutants
+  run again“ (`scripts/mutation-shards.ts drop-static`) removes from the
+  incremental file of the shard the cached results of the static mutants
+  that are not „Killed“ and every „NoCoverage“ result (stale when a test
+  file joined the mutation run, #772); a killed static result stays (Stryker
+  drops it itself when its killing test is gone) and every other result
+  stays cached. The nightly run stays complete (`--force`); the
   release pull request did too until #387, since then it runs no mutation
   job. A static mutant changes code that runs when its
   module loads (`static: true` in the report, written by StrykerJS for a
