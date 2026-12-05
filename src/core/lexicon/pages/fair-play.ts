@@ -1,7 +1,9 @@
 // The rule page „Fair spielen“ (#181; owner, 2026-11-21, D5): a general rule
 // that the game must not be played by an AI or a program, and that the
-// Spielleitung can check it. No player is told when the check is switched on
-// for them. The words are a draft of Claude for the owner to check ([V]).
+// Spielleitung can check it. Since the owner's decision of 2026-11-30 the
+// player is told when the check is switched on for them (a report, text of
+// CHECK_REPORT in src/core/bot-check-texts.ts). The words are a draft of Claude for
+// the owner to check ([V]).
 // The section „Ein Konto, eine Person“ is the owner's text (#540,
 // 2026-11-30, [E]).
 import { say, section } from '../say.ts';
@@ -12,7 +14,7 @@ const ruleSection = (): PageSection =>
     'automation',
     'Selbst spielen',
     say(
-      'Das Spiel darf nicht von einer KI oder einem Programm bedient werden: Jede Aktion kommt von dir. Die Spielleitung kann das für einzelne Spieler prüfen.',
+      'Das Spiel darf nicht von einer KI oder einem Programm bedient werden: Jede Aktion kommt von dir. Die Spielleitung kann das für einzelne Spieler prüfen. Wird die Prüfung für dich eingeschaltet, bekommst du einen Hinweis.',
     ),
   );
 

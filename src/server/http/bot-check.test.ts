@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CHECK_REPORT } from '../../core/bot-check-texts.ts';
 import { asAdmin, start } from '../../test/http.ts';
 import { record } from '../audit.ts';
 import { deleteAccount } from '../delete-account.ts';
@@ -204,8 +205,8 @@ describe('POST /api/admin/bot-check (#181)', () => {
   });
 });
 
-describe('the player cannot tell the check (#181, D5)', () => {
-  it('gets the same state and the same answers with the check on and off', async () => {
+describe('what the player sees of the check (#181, D5)', () => {
+  it('gets the same state and the same answers with the check on and off, apart from the report of the switch-on', async () => {
     const s = await world();
     const seen = () => {
       let answer: unknown;
@@ -215,12 +216,49 @@ describe('the player cannot tell the check (#181, D5)', () => {
         answer = (error as Error).message;
       }
       const lea = s.ctx.players.get('u_Lea')!;
-      return JSON.stringify({ answer, state: stateFor(s.ctx, lea) });
+      const state = { ...stateFor(s.ctx, lea), reports: [] };
+      return JSON.stringify({ answer, state });
     };
     const off = seen();
     await s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: 1 });
     expect(seen()).toBe(off);
     expect(seen()).not.toContain('botCheck');
+  });
+
+  it('gets one report when the check is switched on from „Aus“, none between stages or when it ends', async () => {
+    const s = await world();
+    const told = () =>
+      s.ctx.reports
+        .ofPlayer('u_Lea')
+        .filter((r) => r.text === CHECK_REPORT.text);
+    const stage = (n: number) =>
+      s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: n });
+    await stage(1);
+    expect(told()).toHaveLength(1);
+    expect(told()[0]).toMatchObject({ type: 'info', ...CHECK_REPORT });
+    await stage(2);
+    await stage(1);
+    await stage(0);
+    expect(told()).toHaveLength(1);
+    await stage(1);
+    expect(told()).toHaveLength(2);
+  });
+
+  it('sends no report when „Aus“ is set while it is off, and sends the report as a push of „Servernachrichten“', async () => {
+    const s = await world();
+    s.ctx.db
+      .prepare("INSERT INTO push_subscriptions VALUES ('e', 'u_Lea', 'k', 'a')")
+      .run();
+    const stage = (n: number) =>
+      s.call('POST', '/api/admin/bot-check', { player: 'u_Lea', stage: n });
+    await stage(0);
+    expect(s.ctx.reports.ofPlayer('u_Lea')).toEqual([]);
+    await stage(1);
+    expect(
+      s.ctx.db.prepare('SELECT kind, body, topic FROM push_jobs').all(),
+    ).toEqual([
+      { kind: 'messages', body: CHECK_REPORT.text, topic: 'announcement' },
+    ]);
   });
 
   it('goes with the account, with the audit rows the hints read', async () => {
