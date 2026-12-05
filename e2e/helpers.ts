@@ -108,7 +108,12 @@ export async function register(
   password = 'ein-sicheres-testpasswort',
 ): Promise<void> {
   const email = emailOf(name);
-  await page.goto(inviteLink(email));
+  const link = inviteLink(email);
+  // A page that is open already only changes its hash for this link, and the
+  // app may still be busy with the logout before it (#483: the helper used to
+  // take 0.7 s for the invitation, which hid it): load the page afresh.
+  await page.goto('about:blank');
+  await page.goto(link);
   await expect(page.locator('#a_email')).toHaveValue(email);
   await page.fill('#a_name', name);
   await page.fill('#a_pw', password);
