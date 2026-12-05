@@ -82,3 +82,25 @@ talk with the owner; no value is decided.
 * **[V]** The fief between players: protection, trade and a share of a
   monument against tribute, following into war and a say in the
   succession.
+
+## 4. Politics is a system, not a script
+
+The owner's direction of 2026-12-05.
+
+* **[E]** Politics works in systems as in Dwarf Fortress and is not
+  programmed in advance; it follows logically. An advisor whom the player
+  has betrayed will betray the player too. An advisor with the trait
+  „tückisch“ earns the player's trust first and betrays him later. So as
+  in Dwarf Fortress or Crusader Kings III.
+* **[E]** The model for politics is Crusader Kings; the model for missions
+  is Stellaris: a mission lives on over several steps and has
+  consequences.
+* **[V]** Proposal: every character (advisor, heir, governor, leader of a
+  people) has traits, a memory of what was done to him and by whom, an
+  opinion of every other character that is computed from both, and goals
+  of his own. Events are not written as chains: a rule fires when its
+  conditions hold (for example: low opinion, the trait „rachsüchtig“ and
+  an opportunity). The player sees opinions only as far as his knowledge
+  reaches; a devious character shows a false one.
+* **[U]** Which traits exist, how the memory fades, how much of it other
+  players can see or use.

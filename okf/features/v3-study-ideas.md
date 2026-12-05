@@ -328,6 +328,25 @@ The owner's wish of 2026-12-05.
   camera far out, zooming out of it leads back to the map at the same
   place. The change is a blend between two renderers, not yet one scene.
 
+* **[E]** (2026-12-05, after the first version) A blend is not a
+  stepless zoom. The owner wants one continuous zoom from the map into the
+  battle.
+* **[V]** In the study now: the map draws the battle in space as soon as
+  the planet is large enough, with one camera that tilts from above
+  towards the fleets the closer one gets; the battle view takes over the
+  same camera without a cut, and zooming out hands it back.
+* **[E]** The sounds were not atmospheric: the shield sounded like a
+  children's party, the engines were not right, gun fire, the big lasers
+  and exploding ships could not be heard. They should sound real and
+  muffled as through the hull of a ship; real sound files from the web may
+  be used if they fit.
+* **[V]** In the study: recordings from the pack „Sci-fi Sounds“ by Kenney
+  (Creative Commons Zero), played lower and through a low-pass filter.
+* **[E]** The small ships need models, they look out of place; the
+  defences need real models too and no symbols.
+* **[V]** In the study: a fighter model that banks in its turns, and a
+  lance tower with base, buttresses, shaft and emitter.
+
 ## 10. Shipyards in orbit, music and sound
 
 The owner's ideas of 2026-12-05 (same thread, with a reference picture of
