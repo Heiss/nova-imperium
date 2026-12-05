@@ -4,6 +4,7 @@
 // The error log itself is still raw SQL in error-log.ts until a follow-up.
 import type { AccountDeletion } from '../account-deletion.ts';
 import { UNIVERSE_SPECS } from '../../../core/universe.ts';
+import type { ClockState } from '../../../core/game-clock.ts';
 import type { Universe } from '../../../core/types.ts';
 import type { Db } from '../database.ts';
 import type { RepositoryModule } from './contract.ts';
@@ -49,6 +50,9 @@ export interface Admin {
   saveUniverse(u: Universe): void;
   /** One stored setting, or undefined (the „Endzeit“ of #161, the round of #283). */
   setting(key: string): number | undefined;
+  /** The state of the game clock (#654): frozen or running with a skew. */
+  clock(): ClockState;
+  saveClock(state: ClockState): void;
   /** Writes settings in the given order. */
   putSettings(entries: [key: string, value: number][]): void;
   /**
@@ -145,6 +149,22 @@ class SqliteAdmin implements Admin {
 
   setting(key: string): number | undefined {
     return this.settings().get(key);
+  }
+
+  clock(): ClockState {
+    const stored = this.settings();
+    const frozen = stored.get('clockFrozen') ?? 0;
+    return {
+      frozen: frozen > 0 ? frozen : null,
+      skew: stored.get('clockSkew') ?? 0,
+    };
+  }
+
+  saveClock(state: ClockState): void {
+    this.putSettings([
+      ['clockFrozen', state.frozen ?? 0],
+      ['clockSkew', state.skew],
+    ]);
   }
 
   putSettings(entries: [key: string, value: number][]): void {

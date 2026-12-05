@@ -13,7 +13,13 @@ export interface SmtpConfig {
   from: string;
 }
 
+/** What the instance is for (#654): fast-forward of the game clock only outside production. */
+const INSTANCES = ['production', 'demo', 'test'] as const;
+type Instance = (typeof INSTANCES)[number];
+
 export interface Config {
+  /** `NOVA_INSTANCE`, production unless set. */
+  instance: Instance;
   host: string;
   port: number;
   dataDir: string;
@@ -76,6 +82,7 @@ export const SETTINGS = [
   'NOVA_TRUST_PROXY',
   'NOVA_EMAIL_LOGIN_CODES',
   'NOVA_WEB_PUSH',
+  'NOVA_INSTANCE',
   ...Object.values(NUMBERS).map((n) => n.name),
   'SMTP_HOST',
   'SMTP_PORT',
@@ -147,6 +154,16 @@ class Collector {
     this.errors.push(`${name}: 0 or 1, got "${raw}".`);
     return false;
   }
+}
+
+function instance(collector: Collector): Instance {
+  const raw = collector.text('NOVA_INSTANCE') || 'production';
+  const found = INSTANCES.find((name) => name === raw);
+  if (found) return found;
+  collector.errors.push(
+    `NOVA_INSTANCE: ${INSTANCES.join(', ')}, got "${raw}".`,
+  );
+  return 'production';
 }
 
 function publicUrl(c: Collector): string {
@@ -230,31 +247,32 @@ export function loadConfig(
   env: Env,
   readFile: ReadFile,
 ): { config: Config } | { errors: string[] } {
-  const c = new Collector(env, readFile);
-  const url = publicUrl(c);
+  const collector = new Collector(env, readFile);
+  const url = publicUrl(collector);
   const config: Config = {
-    host: c.text('NOVA_HOST') || '127.0.0.1',
-    port: c.number(NUMBERS.port),
-    dataDir: c.text('NOVA_DATA_DIR') || './data',
+    instance: instance(collector),
+    host: collector.text('NOVA_HOST') || '127.0.0.1',
+    port: collector.number(NUMBERS.port),
+    dataDir: collector.text('NOVA_DATA_DIR') || './data',
     publicUrl: url,
     secureCookies: url.startsWith('https:'),
-    trustProxy: c.flag('NOVA_TRUST_PROXY'),
-    sessionDays: c.number(NUMBERS.sessionDays),
-    passwordMinLength: c.number(NUMBERS.passwordMinLength),
-    inviteDays: c.number(NUMBERS.inviteDays),
-    rateLimitAttempts: c.number(NUMBERS.rateLimitAttempts),
-    rateLimitMinutes: c.number(NUMBERS.rateLimitMinutes),
+    trustProxy: collector.flag('NOVA_TRUST_PROXY'),
+    sessionDays: collector.number(NUMBERS.sessionDays),
+    passwordMinLength: collector.number(NUMBERS.passwordMinLength),
+    inviteDays: collector.number(NUMBERS.inviteDays),
+    rateLimitAttempts: collector.number(NUMBERS.rateLimitAttempts),
+    rateLimitMinutes: collector.number(NUMBERS.rateLimitMinutes),
     // On unless set to 0 (owner, 2026-11-25, 94b, #401).
-    emailLoginCodes: c.flag('NOVA_EMAIL_LOGIN_CODES', true),
-    webPush: c.flag('NOVA_WEB_PUSH'),
-    smtp: smtp(c),
-    dataKey: dataKey(c),
+    emailLoginCodes: collector.flag('NOVA_EMAIL_LOGIN_CODES', true),
+    webPush: collector.flag('NOVA_WEB_PUSH'),
+    smtp: smtp(collector),
+    dataKey: dataKey(collector),
   };
   if (config.emailLoginCodes && !config.smtp)
-    c.errors.push(
+    collector.errors.push(
       'NOVA_EMAIL_LOGIN_CODES is on by default and requires SMTP_HOST and the mail settings; set NOVA_EMAIL_LOGIN_CODES=0 to sign in without a mail code.',
     );
   if (config.webPush && !config.secureCookies)
-    c.errors.push('NOVA_WEB_PUSH requires an HTTPS NOVA_PUBLIC_URL.');
-  return c.errors.length ? { errors: c.errors } : { config };
+    collector.errors.push('NOVA_WEB_PUSH requires an HTTPS NOVA_PUBLIC_URL.');
+  return collector.errors.length ? { errors: collector.errors } : { config };
 }

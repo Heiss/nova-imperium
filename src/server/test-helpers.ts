@@ -282,6 +282,7 @@ export function setClock(context: TestCtx, time: number): void {
 }
 
 export const testConfig = (over: Partial<Config> = {}): Config => ({
+  instance: 'production',
   host: '127.0.0.1',
   port: 0,
   dataDir: './data',
