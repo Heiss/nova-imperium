@@ -73,6 +73,7 @@
     "src/server/http/security-619.routes.test.ts",
     "src/server/http/security-621.routes.test.ts",
     "src/server/http/security.test.ts",
+    "src/server/clock-command.test.ts",
     "src/server/maintenance.test.ts",
     "src/server/news.test.ts",
     "src/server/operator.test.ts",

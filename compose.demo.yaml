@@ -2,6 +2,8 @@
 # instead of the internet. Set up with `docker/init-env.sh --demo`.
 services:
   app:
+    environment:
+      NOVA_INSTANCE: demo
     depends_on:
       - mailpit
 

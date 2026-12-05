@@ -195,6 +195,7 @@ describe('commands that need no database', () => {
       'NOVA_TRUST_PROXY=1',
       'NOVA_EMAIL_LOGIN_CODES=1',
       'NOVA_WEB_PUSH=1',
+      'NOVA_INSTANCE=production',
       'NOVA_PORT=8123',
       'NOVA_SESSION_DAYS=11',
       'NOVA_PASSWORD_MIN_LENGTH=12',
