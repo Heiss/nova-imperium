@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOUR_MS } from '../../core/holding.ts';
 import { SONAR_PROBES, SONAR_TANK, runHours } from '../../core/sonar.ts';
-import { SONAR_OFF_REFUSAL } from '../../core/sonar-texts.ts';
+import { SONAR_ERROR, SONAR_OFF_REFUSAL } from '../../core/sonar-texts.ts';
 import type { Fleet } from '../../core/types.ts';
 import {
   addPlanet,
@@ -21,7 +21,8 @@ import { tick } from './arrival.ts';
 import { answerOf } from './actions.ts';
 import { ACTIONS, runAction } from './dispatch.ts';
 import { send } from './fleet-actions.ts';
-import { recheckSonar } from './sonar.ts';
+import { recheckSonar, serverFeature, sonarAt, stationedAt } from './sonar.ts';
+import { stateFor } from './state.ts';
 
 /** What the scan answers as `data.watch`. */
 interface Watch {
@@ -460,5 +461,143 @@ describe('an overheard battle (#775)', () => {
     closed.game.admin.putSettings([['roundSonarOn', 0]]);
     raid(closed.game);
     expect(titles(closed.game, 'u_Anna')).toEqual([]);
+  });
+});
+
+describe('the standing ships in the state (#782)', () => {
+  const seen = (game: ReturnType<typeof world>['game'], owner: string) =>
+    (
+      stateFor(game, game.players.get(owner)!) as {
+        sonarShips: {
+          id: string;
+          owner: string;
+          g: number;
+          s: number;
+          p: number;
+        }[];
+      }
+    ).sonarShips;
+
+  it('shows a ship that stands to its owner and to a player with the Auspex-Kartographie, at its position and with nothing else', () => {
+    const { game, id } = standing(2);
+    addUser(game, 'Dana', { research: { carto: 1 } });
+    const ship = { id, owner: 'u_Anna', ...FREE };
+    expect(seen(game, 'u_Anna')).toEqual([ship]);
+    expect(seen(game, 'u_Dana')).toEqual([ship]);
+  });
+
+  it('shows it to no other player', () => {
+    const { game } = standing(2);
+    expect(seen(game, 'u_Bert')).toEqual([]);
+  });
+
+  it('shows no ship on its way and none after it flew home', () => {
+    const { game, anna } = world(2);
+    addUser(game, 'Dana', { research: { carto: 1 } });
+    launch(game, anna);
+    expect(seen(game, 'u_Dana')).toEqual([]);
+    expect(seen(game, 'u_Anna')).toEqual([]);
+    const ship = game.fleets.all().find((entry) => entry.mission === 'sonar')!;
+    setClock(game, ship.arr);
+    tick(game);
+    expect(seen(game, 'u_Dana')).toHaveLength(1);
+    game.admin.putSettings([['roundSonarOn', 0]]);
+    recheckSonar(game);
+    expect(seen(game, 'u_Dana')).toEqual([]);
+  });
+});
+
+describe('the ships at a position (sonarAt, stationedAt)', () => {
+  it('finds a ship that stands besides the one named, and no other fleet', () => {
+    const { game, id } = standing(2);
+    expect(sonarAt(game, FREE_ID)?.id).toBe(id);
+    expect(sonarAt(game, FREE_ID, id)).toBeUndefined();
+    expect(sonarAt(game, FREE_ID, 'other')?.id).toBe(id);
+    expect(stationedAt(game, FREE_ID, id)).toBe(false);
+    expect(stationedAt(game, FREE_ID, 'other')).toBe(true);
+    expect(stationedAt(game, 'p1_9_9', 'other')).toBe(false);
+  });
+
+  it('does not count a ship that is only on its way, or a fleet of another mission, as stationed', () => {
+    const { game, anna } = world(2);
+    launch(game, anna);
+    const sent = game.fleets.all()[0]!.id;
+    expect(sonarAt(game, FREE_ID)).toBeDefined();
+    expect(stationedAt(game, FREE_ID, 'other')).toBe(false);
+    flight(game, { id: 'guest', to: FREE_ID, toC: FREE, state: 'hold' });
+    expect(stationedAt(game, FREE_ID, 'other')).toBe(false);
+    expect(sonarAt(game, FREE_ID, sent)).toBeUndefined();
+  });
+});
+
+describe('the scan, its refusals and its audit entry', () => {
+  it('refuses a ship that is on its way, and writes what it saw into the entry', () => {
+    const { game, anna, id } = standing(2);
+    const scanOf = serverFeature.actions.sonarScan;
+    const entry = { detail: undefined } as unknown as Parameters<
+      typeof scanOf
+    >[3];
+    scanOf(game, game.players.get(anna.id)!, { fleet: id }, entry);
+    expect(entry!.detail).toEqual({ fleet: id, target: FREE_ID, flights: 0 });
+
+    const ship = game.fleets.get(id)!;
+    game.fleets.save({ ...ship, state: 'out' });
+    expect(() =>
+      scanOf(game, game.players.get(anna.id)!, { fleet: id }),
+    ).toThrow(SONAR_ERROR.gone);
+  });
+});
+
+describe('the way home after the switch went off', () => {
+  it('lets a standing ship fly back as long as its way out took, and one on its way as long as it flew', () => {
+    const standingShip = standing(1);
+    const ship = standingShip.game.fleets.get(standingShip.id)!;
+    const moment = ship.arr + HOUR_MS;
+    setClock(standingShip.game, moment);
+    standingShip.game.admin.putSettings([['roundSonarOn', 0]]);
+    recheckSonar(standingShip.game);
+    expect(standingShip.game.fleets.get(standingShip.id)!.ret).toBe(
+      moment + (ship.arr - ship.dep),
+    );
+
+    const onWay = world(1);
+    launch(onWay.game, onWay.anna);
+    const flying = onWay.game.fleets.all()[0]!;
+    const later = flying.dep + 1000;
+    setClock(onWay.game, later);
+    onWay.game.admin.putSettings([['roundSonarOn', 0]]);
+    recheckSonar(onWay.game);
+    expect(onWay.game.fleets.get(flying.id)!.ret).toBe(
+      later + (later - flying.dep),
+    );
+  });
+
+  it('pushes the report like a fleet message', () => {
+    const { game } = standing(1);
+    subscribePush(game, 'u_Anna');
+    game.admin.putSettings([['roundSonarOn', 0]]);
+    recheckSonar(game);
+    expect(queuedPushes(game)).toContainEqual({
+      user: 'u_Anna',
+      kind: 'messages',
+      topic: 'fleet',
+    });
+  });
+});
+
+describe('the part of the state', () => {
+  it('names its key', () => {
+    expect(serverFeature.state.keys).toEqual(['sonarShips']);
+  });
+
+  it('shows a ship to its owner whatever the research, and to nobody else without it', () => {
+    const { game } = standing(2);
+    expect(
+      Object.keys(
+        serverFeature.state.build(game, game.players.get('u_Anna')!, {
+          fleets: game.fleets.all(),
+        } as never),
+      ),
+    ).toEqual(['sonarShips']);
   });
 });

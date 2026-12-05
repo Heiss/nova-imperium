@@ -28,6 +28,7 @@ import { canLaunch } from './missiles.ts';
 import { moonAt, moonMarkId } from './moon.ts';
 import { type Countdown, countdown } from './overview.ts';
 import { canScan, scanRows, scanTitle } from './phalanx.ts';
+import { shipNote } from './sonar-watch.ts';
 import { canSurvey } from './survey.ts';
 import type { GalaxyPlanet } from './types.ts';
 import { freeShips } from './union.ts';
@@ -452,7 +453,7 @@ function galaxyRow(v: V, p: number, rk: Ranks): GalaxyRow {
       c,
       marks,
       [...offered, ...harvest],
-      free.note,
+      shipNote(s, c, free.note),
       'Position',
     );
   }

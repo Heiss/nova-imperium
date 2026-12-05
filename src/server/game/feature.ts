@@ -7,7 +7,7 @@ import type { ActivityLimits } from '../../core/activity.ts';
 import type { PmOpen } from '../../core/private-messages.ts';
 import type { Main } from '../../core/main-planet.ts';
 import type { RoundRules } from '../../core/round.ts';
-import type { Planet } from '../../core/types.ts';
+import type { Fleet, Planet } from '../../core/types.ts';
 import type { Place } from '../db/repos/planets.ts';
 import type { User } from '../db/repos/players.ts';
 import type { ActionName } from '../../core/actions.ts';
@@ -25,6 +25,8 @@ export interface StateView {
   main: Main<Planet>;
   /** The shown planet: the selected own planet, else the main planet. */
   planet: Planet | null;
+  /** Every fleet, read once for the fleets of the player and the ships on the Sternenkarte. */
+  fleets: readonly Fleet[];
   /** The planets and moons of the universe, shared by the ranking and the galaxy view. */
   places: readonly Place[];
   /** The friendships and requests of the player, read once for the buddy list and the main planets of the ranking. */

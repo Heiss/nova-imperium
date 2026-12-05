@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientFleet } from './types.ts';
 import { canWatch } from '../../core/sonar-station.ts';
-import { watchOf, watchPanel } from './sonar-watch.ts';
+import { shipNote, watchOf, watchPanel } from './sonar-watch.ts';
 
 const answer = {
   fleet: 'f1',
@@ -110,5 +110,39 @@ describe('watchPanel', () => {
     ]);
     expect(panel.flights[0]!.ships).toContain('2 ');
     expect(panel.flights[0]!.due.end).toBe(5_000);
+  });
+});
+
+describe('shipNote', () => {
+  const state = {
+    sonarShips: [{ id: 'f1', owner: 'u_Anna', g: 1, s: 8, p: 9 }],
+    players: { u_Anna: { name: 'Anna' } },
+  } as unknown as Parameters<typeof shipNote>[0];
+  const spot = { g: 1, s: 8, p: 9 };
+
+  it('names the owner of the ship that stands at the position', () => {
+    expect(shipNote(state, spot, '–')).toBe('Auspex-Sondenschiff von Anna');
+    expect(shipNote(state, spot, 'gesperrt bis 12:00')).toBe(
+      'gesperrt bis 12:00 · Auspex-Sondenschiff von Anna',
+    );
+  });
+
+  it('leaves the note as it is at any other position, galaxy or system', () => {
+    expect(shipNote(state, { ...spot, p: 1 }, '–')).toBe('–');
+    expect(shipNote(state, { ...spot, s: 9 }, '–')).toBe('–');
+    expect(shipNote(state, { ...spot, g: 2 }, '–')).toBe('–');
+  });
+
+  it('knows no ship in a state without the list, and an owner it cannot name', () => {
+    expect(
+      shipNote(
+        { players: {} } as unknown as Parameters<typeof shipNote>[0],
+        spot,
+        '–',
+      ),
+    ).toBe('–');
+    expect(shipNote({ ...state, players: {} }, spot, '–')).toBe(
+      'Auspex-Sondenschiff von ?',
+    );
   });
 });

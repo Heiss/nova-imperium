@@ -296,8 +296,7 @@ const fleetsOf: Build<'fleets'> = (ctx, u, view) => {
   // The settled Auspex-Lehre: a level finished by now counts (#228).
   const spy = researchOf(ctx, u).research.spy ?? 0;
   const recognition = recognitionOf(view.round);
-  return ctx.fleets
-    .all()
+  return view.fleets
     .filter((f) => f.owner === u.id || atPlanet(f, view.planet))
     .map((f) => (f.owner === u.id ? f : foreignView(f, spy, recognition)));
 };
@@ -350,6 +349,7 @@ export function stateFor(
     round,
     main,
     planet: requested?.owner === u.id ? requested : main.planet,
+    fleets: ctx.fleets.all(),
     places: ctx.planets.places(),
     friendLinks: ctx.friends.links(u.id),
     // The stored pass, N times a day (#405), read once for the whole state.

@@ -4,7 +4,9 @@
 // ship has left and per flight its ships, origin, target and arrival, by
 // arrival. Free of charge while probes are aboard (src/server/game/sonar.ts).
 import type { ScannedFlight } from '../../core/phalanx.ts';
-import { SONAR_PANEL } from '../../core/sonar-texts.ts';
+import { SONAR_PANEL, SONAR_STARMAP } from '../../core/sonar-texts.ts';
+import type { Coords } from '../../core/types.ts';
+import type { GameState } from './types.ts';
 import { fmt } from './format.ts';
 import { type Countdown, countdown } from './overview.ts';
 import { placeText, shipsText } from './phalanx.ts';
@@ -74,3 +76,20 @@ export const watchPanel = (watch: Watch, moment: number): WatchPanel => ({
     due: countdown(flight.arr, moment),
   })),
 });
+
+/**
+ * The note of a free position (#782): the ship that stands there, with its
+ * owner, after what the position said so far („–“ says nothing).
+ */
+export function shipNote(
+  state: Pick<GameState, 'sonarShips' | 'players'>,
+  spot: Coords,
+  base: string,
+): string {
+  const ship = (state.sonarShips ?? []).find(
+    (entry) => entry.g === spot.g && entry.s === spot.s && entry.p === spot.p,
+  );
+  if (!ship) return base;
+  const note = SONAR_STARMAP.note(state.players[ship.owner]?.name ?? '?');
+  return base === '–' ? note : `${base} · ${note}`;
+}

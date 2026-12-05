@@ -23,7 +23,8 @@ import { type Handler } from './actions.ts';
 import { type Ctx, addReport, coords, fail } from './context.ts';
 import { turnBack } from './missions.ts';
 import { roundRules } from './round.ts';
-import type { ServerFeature } from './feature.ts';
+import type { ServerFeature, StatePart } from './feature.ts';
+import type { StateShape } from '../../core/state/sonar.ts';
 
 /** The ship that stands at, or flies to, the place besides `except`, or undefined. */
 export const sonarAt = (
@@ -118,8 +119,35 @@ export function recheckSonar(game: Ctx): void {
   }
 }
 
+/**
+ * The ships that stand, for the Sternenkarte (#782): a player sees the own
+ * ones, and all of them only with the research Auspex-Kartographie (owner,
+ * 2026-12-04). Nothing else of a ship is told: no probes, no run time.
+ */
+const standingShips = (
+  fleets: readonly Fleet[],
+  owner: string,
+  carto: number,
+) =>
+  fleets
+    .filter(
+      (ship) =>
+        isStation(ship) &&
+        ship.state === 'hold' &&
+        (ship.owner === owner || carto >= 1),
+    )
+    .map((ship) => ({ id: ship.id, owner: ship.owner, ...ship.toC }));
+
 export const serverFeature = {
   actions: { sonarScan },
+  state: {
+    // The next free ten above the highest (260).
+    order: 270,
+    keys: ['sonarShips'],
+    build: (_ctx, user, view) => ({
+      sonarShips: standingShips(view.fleets, user.id, user.research.carto ?? 0),
+    }),
+  } satisfies StatePart<StateShape>,
   // While the Auspex-Sondenschiff is off, its action is refused (#579).
   switch: { name: sonarSwitch.setting.name, off: SONAR_OFF_REFUSAL },
 } satisfies ServerFeature;
