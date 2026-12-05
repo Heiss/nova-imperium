@@ -6,6 +6,7 @@ import type { Db } from '../database.ts';
 import type { AccountDeletion } from '../account-deletion.ts';
 import type { RepositoryModule } from './contract.ts';
 import { GONE } from '../../../core/account-watch-texts.ts';
+import { GAME_DAY_SHIFT } from '../../../core/game-day.ts';
 import type { RoundReset } from '../round-reset.ts';
 import {
   isPlain,
@@ -143,7 +144,7 @@ interface CaseLine {
   detail: string;
 }
 
-/** A day in milliseconds, for the days of the marks. */
+/** A day in milliseconds, for the days of the marks (days of the game, from 00:05 UTC, #517). */
 const DAY_MS = 86_400_000;
 
 /** The two players of a pair in their stored order. */
@@ -283,10 +284,10 @@ class SqliteAccountWatch implements AccountWatch {
     const record = readOne(
       this.database
         .prepare(
-          `SELECT COUNT(DISTINCT minute / ${DAY_MS}) AS days FROM access_marks
+          `SELECT COUNT(DISTINCT CAST((minute - ?) / ? AS INTEGER)) AS days FROM access_marks
          WHERE player = ? AND minute < ?`,
         )
-        .get(player, before),
+        .get(GAME_DAY_SHIFT, DAY_MS, player, before),
       { days: 'number' },
     );
     return record.days;

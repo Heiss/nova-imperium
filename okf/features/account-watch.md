@@ -23,7 +23,7 @@ notices when a wrong proxy setup hides the real addresses.
   person on a PC and a phone at once is no case. The server learns the known
   devices of an account (device class and browser family, as a salted hash);
   two addresses at once count only when a device is not a known one.
-* **[E]** A device is known when it was seen on an earlier UTC day within the
+* **[E]** A device is known when it was seen on an earlier day of the game (00:05 UTC, #517) within the
   last 7 days (owner, 2026-12-01; a change from 30). Two versions of one
   device within one minute from two addresses are no sign of their own
   (owner, 2026-12-01; a change): no browser version is kept.
@@ -76,7 +76,7 @@ notices when a wrong proxy setup hides the real addresses.
   and two starts at once share one salt; an empty or broken file stops the
   start (`src/server/address-salt.ts`). While „Erkennung“ is off nothing is
   computed, counted or kept.
-* **[V]** A device is known when the account used it on an earlier UTC day
+* **[V]** A device is known when the account used it on an earlier day of the game (00:05 UTC, #517)
   within the last 7 days (`KNOWN_DAYS`; the marks themselves are kept 30
   days). An account is no case of sharing before it has marks on 7 days
   before the day (the learning period, `LEARN_DAYS`; security review of the

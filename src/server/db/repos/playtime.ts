@@ -64,12 +64,13 @@ export interface Playtime {
   lastActiveEnds(): Record<string, number>;
   /**
    * The successful actions of a player in the round journal (events of `kind`)
-   * since `from`, per UTC day (of `dayMs`) and cause (#335).
+   * since `from`, per day of the game (of `dayMs`, starting `shiftMs` after midnight UTC, #517) and cause (#335).
    */
   journalActions(
     user: string,
     from: number,
     dayMs: number,
+    shiftMs: number,
     kind: string,
   ): { day: number; cause: string; actions: number }[];
   /** The successful game actions of a player in the audit log since `from`, per day and action. */
@@ -77,6 +78,7 @@ export interface Playtime {
     user: string,
     from: number,
     dayMs: number,
+    shiftMs: number,
   ): { day: number; action: string; actions: number }[];
   /** The first moment the journal recorded an event of `kind`, null before the first one. */
   firstJournalAction(kind: string): number | null;
@@ -219,14 +221,15 @@ class SqlitePlaytime implements Playtime {
     user: string,
     from: number,
     dayMs: number,
+    shiftMs: number,
     kind: string,
   ): { day: number; cause: string; actions: number }[] {
     return this.db
       .prepare<
-        [number, string, string, number],
+        [number, number, string, string, number],
         { day: number; cause: string; actions: number }
       >(
-        `SELECT e.recorded - e.recorded % ? AS day,
+        `SELECT e.recorded - (e.recorded - ?) % ? AS day,
            json_extract(e.payload, '$.cause') AS cause, COUNT(*) AS actions
          FROM round_events e
          JOIN round_participants p ON p.round = e.round AND p.seat = e.seat
@@ -234,25 +237,26 @@ class SqlitePlaytime implements Playtime {
            AND json_extract(e.payload, '$.ok') = 1
          GROUP BY day, cause`,
       )
-      .all(dayMs, user, kind, from);
+      .all(shiftMs, dayMs, user, kind, from);
   }
 
   auditActions(
     user: string,
     from: number,
     dayMs: number,
+    shiftMs: number,
   ): { day: number; action: string; actions: number }[] {
     return this.db
       .prepare<
-        [number, string, number],
+        [number, number, string, number],
         { day: number; action: string; actions: number }
       >(
-        `SELECT time - time % ? AS day, action, COUNT(*) AS actions
+        `SELECT time - (time - ?) % ? AS day, action, COUNT(*) AS actions
          FROM audit_events
          WHERE actor = ? AND category = 'game' AND outcome = 'ok' AND time >= ?
          GROUP BY day, action`,
       )
-      .all(dayMs, user, from);
+      .all(shiftMs, dayMs, user, from);
   }
 
   firstJournalAction(kind: string): number | null {

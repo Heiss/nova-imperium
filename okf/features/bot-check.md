@@ -72,7 +72,7 @@ description: „Automatisierung prüfen“ per player in the admin's player reco
   read from `max(since, now − 30 days)`: the audit log keeps 30 days, the
   play time until the round is deleted, so the cut of 30 days is made by the
   hints (pinned by a test with older data still present).
-* **[V]** A day (UTC) is shown when it has an action or a hit, newest first:
+* **[V]** A day (of the game, from 00:05 UTC, #517) is shown when it has an action or a hit, newest first:
   the number of game actions; of them, those in no interval of active play
   time; the hits of the action limit; and of the gaps between two
   successive actions of that day the shortest, the median and the middle

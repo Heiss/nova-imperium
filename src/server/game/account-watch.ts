@@ -25,6 +25,7 @@ import {
   type WarningCode,
 } from '../../core/account-watch-texts.ts';
 import { ACCOUNT_DETECT } from '../../core/bot-brake.ts';
+import { gameDayStartOf } from '../../core/game-day.ts';
 import { DAY, record } from '../audit.ts';
 import {
   type CaseKind,
@@ -66,8 +67,8 @@ export function watchSwitches(context: Ctx): { detect: boolean } {
 /** The minute of a time. */
 export const minuteOf = (time: number): number => time - (time % MINUTE);
 
-/** The start of the UTC day of a time. */
-export const dayOf = (time: number): number => time - (time % DAY);
+/** The start of the day of the game of a time: 00:05 UTC (#517). */
+export const dayOf = gameDayStartOf;
 
 /**
  * Whether the marks of one account in one minute are sharing: two sessions

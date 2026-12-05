@@ -92,7 +92,7 @@ are [Activity indicators](/features/activity-indicators.md).
   heartbeats then continue the open interval, so the credit is the same.
 * **[V]** The totals: the union of the stored intervals of the account
   intersected with the window (`union`, `activeMs`, `dailyMs`), so two pages
-  or devices count a real second once; the day windows are UTC days (an
+  or devices count a real second once; the day windows are days of the game, from 00:05 UTC (#517) (an
   interval over midnight is split on read).
 * **[V]** Usage sessions (#232 Q1, decided: 30 minutes): the number of the
   player's session, counting from 1: a new one when 30 minutes or more passed

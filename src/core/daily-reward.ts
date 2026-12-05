@@ -4,19 +4,17 @@
 // changes at 00:05 UTC, and the median is fixed once a day at 00:05 UTC
 // without the weakest share of the players by total points. Pure functions;
 // the server collects the production and the points.
+import { GAME_DAY_SHIFT, gameDayOf, gameDayStart } from './game-day.ts';
 import type { Cost } from './types.ts';
 
-const DAY = 86_400_000;
-
-/** The day of the reward changes at 00:05 UTC (#479, owner, 2026-11-30). */
-export const REWARD_SHIFT = 5 * 60_000;
+/** The day of the reward changes at 00:05 UTC (#479, owner, 2026-11-30), as every day of the game (#517). */
+export const REWARD_SHIFT = GAME_DAY_SHIFT;
 
 /** The day of the reward at `now`: whole days since the epoch, each from 00:05 UTC. */
-export const rewardDayOf = (now: number): number =>
-  Math.floor((now - REWARD_SHIFT) / DAY);
+export const rewardDayOf = gameDayOf;
 
 /** When the reward day `day` starts: 00:05 UTC. */
-export const rewardDayStart = (day: number): number => day * DAY + REWARD_SHIFT;
+export const rewardDayStart = gameDayStart;
 
 /** From this day of the round on, the reward is 90 minutes of production. */
 export const LAST_RISING_DAY = 30;

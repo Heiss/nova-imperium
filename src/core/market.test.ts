@@ -59,6 +59,7 @@ import {
 } from './round.ts';
 import { DEFAULT_UNIVERSE, liveSpecs, universeErrors } from './universe.ts';
 import { priceChanged, rateText } from './market-text.ts';
+import { GAME_DAY_SHIFT } from './game-day.ts';
 
 /** The base terms of an exchange at level 1: 500 per 1,000, the base price, a fee of 10 %. */
 const T: Terms = { ratio: 500, price: 1_000_000, fee: 100 };
@@ -128,10 +129,12 @@ describe('the numbers of the marketplace [V]', () => {
       expect(pairOf(bad[0], bad[1]), String(bad)).toBeNull();
   });
 
-  it('counts the limit per UTC day', () => {
-    expect(dayOf(0)).toBe(0);
-    expect(dayOf(DAY_MS - 1)).toBe(0);
-    expect(dayOf(DAY_MS)).toBe(1);
+  it('counts the limit per day of the game, which changes at 00:05 UTC (#517)', () => {
+    expect(dayOf(GAME_DAY_SHIFT)).toBe(0);
+    expect(dayOf(GAME_DAY_SHIFT - 1)).toBe(-1);
+    expect(dayOf(DAY_MS)).toBe(0);
+    expect(dayOf(DAY_MS + GAME_DAY_SHIFT - 1)).toBe(0);
+    expect(dayOf(DAY_MS + GAME_DAY_SHIFT)).toBe(1);
     expect(dayOf(1_763_300_000_000)).toBe(20408);
   });
 });

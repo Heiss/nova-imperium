@@ -9,6 +9,7 @@
 // unfocused page stops it at once, and a new usage session starts after a
 // pause of 30 minutes (Q1, owner, 2026-11-16).
 import { DAY_MS } from './activity.ts';
+import { gameDayStartOf } from './game-day.ts';
 
 /** The regular report of an active page, and the most time one report confirms. */
 export const HEARTBEAT_MS = 30_000;
@@ -199,8 +200,8 @@ export function activeMs(
   return sum;
 }
 
-/** The start of the UTC day of a time. */
-export const utcDay = (t: number): number => Math.floor(t / DAY_MS) * DAY_MS;
+/** The start of the day of the game of a time: 00:05 UTC (#517). */
+export const utcDay = gameDayStartOf;
 
 /** The time of each of the `count` UTC days ending with the day of `now`, newest first. */
 export function dailyMs(

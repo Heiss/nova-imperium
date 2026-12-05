@@ -397,15 +397,15 @@ describe('the limit per player per day (D5)', () => {
     );
   });
 
-  it('starts over at the next UTC day, not 24 hours after the first exchange', () => {
+  it('starts over at 00:05 UTC of the next day, not 24 hours after the first exchange', () => {
     const ctx = world();
     ctx.admin.putSettings([['roundMarketLimit', 1000]]);
     trade(ctx);
-    ctx.clock.t = Date.UTC(2026, 10, 18, 23, 59, 59);
+    ctx.clock.t = Date.UTC(2026, 10, 19, 0, 4, 59);
     expect(refusal(() => trade(ctx, { amount: 1 }))).toBe(
       'Tageslimit erreicht: Heute kannst du noch 0 tauschen.',
     );
-    ctx.clock.t = Date.UTC(2026, 10, 19, 0, 0, 0);
+    ctx.clock.t = Date.UTC(2026, 10, 19, 0, 5, 0);
     expect(dayOf(ctx.now())).toBe(dayOf(START) + 1);
     expect(trade(ctx, { amount: 1000 })).toMatch(/^1\.000 Adamant gegen/);
     expect(ctx.market.used('u_Anna', dayOf(START))).toBe(0);
