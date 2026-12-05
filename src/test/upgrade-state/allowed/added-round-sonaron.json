@@ -1,0 +1,10 @@
+{
+  "kind": "added",
+  "path": "*.round.sonarOn",
+  "reason": "The rules of the round read the new switch of the Auspex-Sondenschiff, 0 (off) when the universe has no value (#747, owner, 2026-12-04).",
+  "source": [
+    "okf/features/auspex-probe-ship.md, section Switch of the round",
+    "src/core/sonar.ts: sonarSwitch",
+    "owner, 2026-12-04, thread of #747: default ist aus"
+  ]
+}

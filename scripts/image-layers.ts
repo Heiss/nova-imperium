@@ -14,8 +14,9 @@
 //   - the node_modules layer of such an update has the digest of the last
 //     release: a different one means the build is not reproducible.
 //
-// A last release of another layout (another number of layers) is no baseline:
-// then only the size of the whole image is checked, and the numbers are
+// A last release of another layout (another number of layers), or none in
+// the registry (the first release under a new image path, #790), is no
+// baseline: then only the size of the whole image is checked, and the numbers are
 // written down.
 //
 //   node scripts/image-layers.ts archive <image.tar>        the layers of an image
@@ -254,13 +255,37 @@ function checkCommand(lastFile: string, nowFile: string, deps: string): number {
   return problems.length ? 1 : 0;
 }
 
+/** Whether the registry says the image does not exist (a name or a tag it never had), not that it could not be reached. */
+export function isMissingImage(error: unknown): boolean {
+  const text =
+    typeof error === 'object' && error !== null && 'stderr' in error
+      ? String(error.stderr)
+      : String(error);
+  return /not found|manifest unknown|name unknown/i.test(text);
+}
+
+/**
+ * The layers of an image for a baseline: none when the registry has no such
+ * image (the first release under a new image path has no earlier one there,
+ * #790), which `check` treats as no baseline; any other failure still fails.
+ */
+export function baselineLayers(image: string): Layer[] {
+  try {
+    return layersOfRegistry(image);
+  } catch (error) {
+    if (!isMissingImage(error)) throw error;
+    console.error(`${image} is not in the registry: no baseline.`);
+    return [];
+  }
+}
+
 const COMMANDS: Record<string, (args: string[]) => number> = {
   archive: ([file]) => {
     console.log(JSON.stringify(layersOfArchive(file!)));
     return 0;
   },
   fetch: ([image]) => {
-    console.log(JSON.stringify(layersOfRegistry(image!)));
+    console.log(JSON.stringify(baselineLayers(image!)));
     return 0;
   },
   check: ([last, built, deps]) => checkCommand(last!, built!, deps!),

@@ -1,3 +1,4 @@
+// Mutation test (#772): its test runs under Stryker, so every line is mutated.
 // The ratchet of the limits written as numbers (#581; owner, 2026-12-01:
 // every limit is one constant in src/core, no numeric literal as a bound).
 // Counted per file of src/client, src/core, src/features and src/server,

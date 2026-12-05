@@ -208,7 +208,7 @@ expensive check: it relies on the results of `main`. After the merge and its
 CI push run, `tag.yml` tags the commit with the version in `VERSION`, and the
 tag publishes the image and a GitHub release with the changelog section as
 notes. Tags use `YY.M.MICRO` in
-Europe/Berlin, starting at 0 each month. Details and the flow diagram:
+Europe/Berlin, starting at 1 each month (up to 26.12.0 at 0). Details and the flow diagram:
 `okf/ops/branching-release.md`.
 
 The image contains `CHANGELOG.md` and `VERSION`. The game shows the

@@ -251,7 +251,7 @@ CREATE TABLE fleets (
       to_g INTEGER NOT NULL,
       to_s INTEGER NOT NULL,
       to_p INTEGER NOT NULL,
-      mission TEXT NOT NULL CHECK (mission IN ('attack', 'transport', 'spy', 'colonize', 'deploy', 'harvest', 'hold', 'moonbreak', 'survey', 'missile', 'expedition')),
+      mission TEXT NOT NULL CHECK (mission IN ('attack', 'transport', 'spy', 'colonize', 'deploy', 'harvest', 'hold', 'moonbreak', 'survey', 'missile', 'expedition', 'sonar')),
       cargo_m REAL NOT NULL,
       cargo_c REAL NOT NULL,
       cargo_d REAL NOT NULL,
@@ -263,8 +263,11 @@ CREATE TABLE fleets (
       fuel INTEGER NOT NULL DEFAULT 0,
       gift INTEGER NOT NULL DEFAULT 0 CHECK (gift IN (0, 1)),
       hold INTEGER NOT NULL DEFAULT 0 CHECK (hold >= 0),
-      aim TEXT
-    , union_id TEXT, seq INTEGER NOT NULL DEFAULT 0 CHECK (seq >= 0), due INTEGER NOT NULL DEFAULT 0) STRICT;
+      aim TEXT,
+      union_id TEXT,
+      seq INTEGER NOT NULL DEFAULT 0 CHECK (seq >= 0),
+      due INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
 
 CREATE TABLE friendships (
       requester TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

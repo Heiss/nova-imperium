@@ -318,6 +318,18 @@ const flightActs = ({
     }
   },
   recall: (d) => act('recall', { id: d.id }),
+  // The scan of a standing Auspex-Sondenschiff (#747): its answer shows in the panel above the movements.
+  sonarwatch: async (target) => {
+    if (!(await act('sonarScan', { fleet: target.id }))) return;
+    render(true);
+    document
+      .querySelector<HTMLElement>('#watch-h')
+      ?.focus({ preventScroll: true });
+  },
+  sonarwatchClose: () => {
+    client.ui.watch = null;
+    render(true);
+  },
   jump: async () => {
     const to = document.querySelector<HTMLSelectElement>('#jg_to')?.value;
     if (await actHere('jump', { to, ships: readFleetForm().ships }))

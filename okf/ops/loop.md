@@ -293,6 +293,13 @@ tasks).
   **stops** once the owner has merged it, not when it has told the owner
   (owner, 2026-11-13, #149; replaces „tells the owner and stops“); since
   2026-11-23 only after its tag and its merged retrospective [V] (below).
+* **[E]** The release pull request is merged by auto-merge when its CI Gate
+  is green; the owner no longer merges it by hand (owner, 2026-12-05, #712).
+  The loop switches auto-merge on and stays on the pull request until it is
+  merged; if it is not added to the merge queue although the gate is green,
+  it switches auto-merge off and on once (#787). This replaces „the owner
+  merges the release pull request“ above and in „Never“ of `.claude/loop.md`.
+
 * **[E]** Nightly failures first (owner, 2026-11-23, #387): every night a
   complete run on `main` (`ci.yml` on its schedule: the unit suite, the E2E
   suite, the image with the Compose stack and the upgrade test;
@@ -377,7 +384,7 @@ tasks).
   `main` while the release pull request is open, not only a security
   merge, rebuilds it and sets it back to draft, and its last full run no
   longer counts. The loop keeps running after „Make the release ready“
-  until the owner has merged the release pull request; after each rebuild
+  until the release pull request is merged (auto-merge, 2026-12-05); after each rebuild
   it makes the release ready again (texts and cheap jobs, „Ready for
   review“, the green full run and the candidate image) and then tells the
   owner again. That message is the only notice besides the draft state:

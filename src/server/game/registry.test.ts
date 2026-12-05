@@ -158,13 +158,13 @@ describe('the list of the server features', () => {
   });
 });
 
-/** A world with Anna where the switch <name> of the round is off. */
-function worldOff(name?: string) {
+/** A world with Anna where the switch <name> of the round is off, or has `value` (1: on, also for a switch that is off by default, #747). */
+function worldOff(name?: string, value = 0) {
   const ctx = testCtx();
   const anna = addUser(ctx, 'Anna');
   addPlanet(ctx, anna.id);
   const setting = ROUND_SETTINGS.find((x) => x.name === name);
-  if (setting) ctx.admin.putSettings([[setting.key, 0]]);
+  if (setting) ctx.admin.putSettings([[setting.key, value]]);
   return { ctx, anna };
 }
 
@@ -180,7 +180,7 @@ function expectOff(
   feature: ServerFeature,
   one: FeatureSwitch,
 ): void {
-  const on = worldOff();
+  const on = worldOff(one.name, 1);
   expect(switchOn(roundRules(on.ctx), one.name), name).toBe(true);
   const { ctx, anna } = worldOff(one.name);
   const types = one.actions ?? Object.keys(feature.actions ?? {});

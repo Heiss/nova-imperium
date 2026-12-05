@@ -32,7 +32,7 @@ import { announceUpdate, type News } from './news.ts';
 import { startPushDelivery } from './web-push.ts';
 import { scoreBeat } from './game/scores.ts';
 import { dailyBeat } from './game/achievements.ts';
-import { recheckHolds } from './game/holding.ts';
+import { recheckRunning } from './game/holding.ts';
 
 export const DB_FILE = 'nova.sqlite';
 const TICK_MS = 1000;
@@ -270,7 +270,7 @@ function openGame(
   // the beat that lands what came due during the downtime, so a hold that
   // arrived meanwhile ends at its arrival (4a), not at the start.
   clockBeat(ctx, log, news.version);
-  ctx.tx(() => recheckHolds(ctx));
+  ctx.tx(() => recheckRunning(ctx));
   const app = createApp({
     ctx,
     cfg: o.cfg,

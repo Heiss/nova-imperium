@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { readBudgets } from '../../scripts/budgets.ts';
 import {
   bytesOf,
+  isMissingImage,
   type Layer,
   layersOf,
   problemsOf,
@@ -227,7 +228,7 @@ describe('the Dockerfile and the builds of the image (#484)', () => {
     expect(workflow).toContain('cat docker/source-date-epoch');
     expect(workflow).toContain('rewrite-timestamp=true');
     expect(workflow).toContain(
-      'node scripts/image-layers.ts fetch ghcr.io/heiss/nova-imperium:latest',
+      'node scripts/image-layers.ts fetch ghcr.io/nova-imperium-game/nova-imperium:latest',
     );
     expect(workflow).toContain(
       'node scripts/image-layers.ts check last-layers.json now-layers.json "$deps"',
@@ -236,5 +237,27 @@ describe('the Dockerfile and the builds of the image (#484)', () => {
     expect(release).toContain(
       'node scripts/image-layers.ts check last-layers.json now-layers.json "$deps"',
     );
+  });
+});
+
+describe('a baseline image that the registry does not have (#790)', () => {
+  it('is told from a registry that could not be reached', () => {
+    const failed = (stderr: string) =>
+      Object.assign(new Error('x'), { stderr });
+    expect(
+      isMissingImage(
+        failed('ERROR: ghcr.io/o/nova-imperium:26.12.0: not found'),
+      ),
+    ).toBe(true);
+    expect(
+      isMissingImage(failed('Error response from daemon: manifest unknown')),
+    ).toBe(true);
+    expect(
+      isMissingImage(failed('name unknown: repository name not known')),
+    ).toBe(true);
+    expect(isMissingImage(failed('dial tcp: i/o timeout'))).toBe(false);
+    expect(isMissingImage(failed('401 Unauthorized'))).toBe(false);
+    expect(isMissingImage('manifest unknown')).toBe(true);
+    expect(isMissingImage(undefined)).toBe(false);
   });
 });

@@ -162,6 +162,8 @@ export const MISSIONS = {
   missile: { classic: 'Raketenangriff', name: 'Raketenangriff' },
   // #93: the name of the issue's interface, kept by the naming [V].
   expedition: { classic: 'Expedition', name: 'Expedition' },
+  // #747: an own mission without a classic name; the name is [V] of the builder.
+  sonar: { classic: null, name: 'Auspex-Sondenschiff stationieren' },
 } as const;
 
 /**

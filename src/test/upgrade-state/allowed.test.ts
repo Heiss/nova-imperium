@@ -28,13 +28,17 @@ describe('the declared differences of the upgrade (#653, layer 2)', () => {
   });
 
   it('are read from the folder, each with a reason and a source', () => {
-    expect(ALLOWED.length).toBeGreaterThan(0);
     for (const entry of ALLOWED) {
       expect(entry.reason.trim()).not.toBe('');
       expect(entry.source.length).toBeGreaterThan(0);
     }
     const pairs = ALLOWED.map((entry) => `${entry.kind} ${entry.path}`);
     expect(new Set(pairs).size).toBe(pairs.length);
+  });
+
+  it('may be none: the folder is emptied at each release, when the tag moves', () => {
+    expect(readDeclared(folderWith({}))).toEqual([]);
+    expect(readDeclared(folderWith({ '.gitkeep': '' }))).toEqual([]);
   });
 
   it('read a good file and refuse a file with another name, another field or a missing source', () => {
