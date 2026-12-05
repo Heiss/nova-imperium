@@ -1,0 +1,10 @@
+{
+  "kind": "added",
+  "path": "*.timeZone",
+  "reason": "The state of every player carries the time zone of the server, UTC when TZ is not set, so that the browser names the zone of the night protection (#519, owner, 2026-12-05).",
+  "source": [
+    "okf/log/2026-12-05-night-protection-zone.md",
+    "src/server/game/night-protection.ts: serverZone",
+    "owner, 2026-12-05, thread of #519: Nachtruhe nach der Zeitzone des Servers"
+  ]
+}
