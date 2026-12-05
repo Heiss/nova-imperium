@@ -1,7 +1,7 @@
 // The repository moved from Heiss/nova-imperium to nova-imperium-game/nova-imperium
 // (owner, 2026-12-04, #755). A script or workflow that names the old owner
 // breaks silently in Actions (release.sh refused the new origin). The image
-// paths ghcr.io/heiss stay until the first release under the new path.
+// path moved with the first release under it, 26.12.1 (#790).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(import.meta.dirname, '../..');
 const DIRS = ['scripts', '.github/workflows'];
 const ALLOWED = [
-  'ghcr.io/heiss', // image path, moves after the first release (hotfix thread)
   '(nova-imperium-game|heiss)', // release.sh: old origin URLs still accepted
 ];
 
@@ -29,6 +28,35 @@ describe('no hardcoded old owner in scripts and workflows (#755)', () => {
               found.push(`${folder}/${name}:${index + 1}: ${line.trim()}`);
           });
       }
+    expect(found).toEqual([]);
+  });
+});
+
+describe('one image path in every file (#790)', () => {
+  it('names only the owner of this repository in a ghcr.io reference', () => {
+    const files = [
+      'compose.yaml',
+      'compose.demo.yaml',
+      ...[
+        '.github/workflows',
+        'docs',
+        'okf/architecture',
+        'okf/data',
+        'okf/ops',
+        'website/src/content/docs',
+      ].flatMap((folder) =>
+        readdirSync(join(ROOT, folder), { recursive: true, encoding: 'utf8' })
+          .filter((name) => /\.(ya?ml|md|ts)$/.test(name))
+          .map((name) => join(folder, name)),
+      ),
+    ];
+    const found: string[] = [];
+    for (const file of files)
+      for (const match of readFileSync(join(ROOT, file), 'utf8').matchAll(
+        /ghcr\.io\/([a-z0-9-]+)\/nova-imperium/gi,
+      ))
+        if (match[1]!.toLowerCase() !== 'nova-imperium-game')
+          found.push(`${file}: ${match[0]}`);
     expect(found).toEqual([]);
   });
 });

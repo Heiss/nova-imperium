@@ -22,6 +22,7 @@ import { record } from '../audit.ts';
 import { type Ctx, type ReportInput, addReport, coords } from './context.ts';
 import { keepPeak } from './achievements.ts';
 import { heldAt } from './holding.ts';
+import { overhearBattle } from './sonar-overhear.ts';
 import {
   type Arrival,
   type Player,
@@ -477,6 +478,16 @@ export function attackReports(
   };
   addReport(ctx, t.owner, defender, { topic: 'attacked' });
   reportHeldOwners(ctx, x, defender, 'attacked');
+  // A Auspex-Sondenschiff in range overhears the battle (#775).
+  overhearBattle(ctx, {
+    place: f.toC,
+    time: f.arr,
+    participants: report.participants,
+    outcome: WON[x.res.winner],
+    rounds: x.res.rounds,
+    attShips: f.ships,
+    defShips: x.defBefore,
+  });
 }
 
 /**

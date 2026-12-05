@@ -1,13 +1,17 @@
 ---
 type: feature
 title: Auspex-Sondenschiff (stationary scan ship)
-description: Proposed stationary ship that consumes Spähschädel to scan a system's fleet movements like an Auspex-Phalanx, without a moon; placed on an empty position, very slow. Design proposal, not built; the parameters are open points (O35).
+description: Stationary ship that consumes Spähschädel to scan the flights of its range like an Auspex-Phalanx, without a moon; placed on a free position, very slow. Core and server built (#747, parts 1 and 2), client open; an admin switch of the round, off by default.
 ---
 
 # Auspex-Sondenschiff
 
-Wish of the owner (Peter, 2026-12-04). Status: **proposal, not built**. Every
-value below marked [U] waits for the owner's answer (O35); nothing is invented.
+Wish of the owner (Peter, 2026-12-04). Status: **core and server built** (#747, parts 1 and 2), the client (Sternenkarte, scan view, Lexicanum) and the attack on a standing ship are open. Every value below marked [U] waits for the owner's answer (O35); nothing is invented.
+
+## Switch of the round [E] (owner, 2026-12-04)
+
+* **[E]** The ship is a **customization the admin can turn off** ([A switch for every feature](/ops/feature-switches.md)): `roundSonarOn`, label „Auspex-Sondenschiff“, **off by default**, in a running universe too (the owner, 2026-12-04: „default ist aus“). Off: the mission is not offered, a launch and the action `sonarScan` are refused, and every ship on its way or standing flies home at once with what it has left, and its owner gets a report. The ship and the research stay in the catalog. The Lexicanum article of the mission is hidden while it is off.
+* **[V]** Built as in the log [2026-12-04 Auspex-Sondenschiff, server](/log/2026-12-04-auspex-sonar-server.md): the mission `sonar`, load at the launch, run time in real time, use computed from the hours (no tick), the scan `sonarScan` with `data.watch`.
 
 ## Today (checked in the code, 2026-12-04)
 
@@ -66,6 +70,34 @@ The proposals below, with 50 probe slots and the run time T = 25 + 25 · L hours
 3. **Operation** (revised after the owner's feedback, 2026-12-04: 1 probe per 4 h was too cheap, and a full tank and a full probe store must last equally long): the run time at level L is **T = 25 + 25 · L hours** (L1: 50 h, L5: 150 h, L10: 275 h). A full load of **50 Spähschädel** and the full tank of **100,000 Promethium** are both used up exactly at T: the n-th probe is lost at n · T / 50 hours (whole hours rounded down, deterministic), Promethium is used as 100,000 · hours / T. At L1 that is 1 probe per hour and 2,000 Promethium per hour; at L5 1 probe per 3 hours and 667 Promethium per hour. Six probes cover only 6 h at L1. A scan is free while probes are aboard. When probes or Promethium run out the ship flies home (fuel for the way home reserved in the tank). Cost of one full run at L1: 50,000 Psikristall (probes) plus 100,000 Promethium.
 4. **Scan view**: all flights to, from and within range ±N systems (ships, origin, target, arrival, no cargo), as `scanFlights` for every planet in range; the scanned players are not told.
 5. **Display**: the ship appears in the Sternenkarte to players with Auspex-Kartographie; it can be attacked there (0 defense), its loss destroys probes and Promethium.
+
+## Battles and their reports [E] wish (owner, 2026-12-05, #775)
+
+The owner: the Sondenschiff shall also **intercept battles and their reports**.
+Today it gives guilds extra information on who still has what and how they
+act. In **v3** ([v3](/ops/v3.md)) this becomes important, because then wars
+can be **leaked to the Herold** through such a report.
+
+Decided [E] (owner, 2026-12-05): a battle whose position lies in the range of a standing
+Auspex-Sondenschiff (during its run time) can be read by its owner, with its
+battle report. The Herold (v3) is the later consumer; nothing of it is built now.
+
+Built [V] (#775), the proposal of the builder, to be confirmed by the owner:
+
+* What the owner gets: a shortened report „Abgehört“ (type info): the place,
+  how many rounds, the result from the attacker's side and how many ships each
+  side sent in; no loot, no research and **no names of players**. A report
+  that names a player must be recorded for the backfill of #578
+  (`src/server/test-helpers.ts`, guard `report-backfill-guard`); naming the
+  sides is a follow-up that extends that migration [U].
+* A battle on a position inside the range of the scan counts (level² − 1
+  systems, same galaxy), also in the system of the ship itself.
+* Once per battle and owner. Nobody who fought hears his own battle
+  (`src/server/game/sonar-overhear.ts`).
+* Behind the switch of the Sondenschiff (off by default); a ship that is spent
+  or on its way hears nothing.
+* Only battles of the missions that report through `attackReports` (attack,
+  moonbreak) are heard; the other battle paths stay as they are [U].
 
 ## Open questions
 

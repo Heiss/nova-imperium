@@ -14,7 +14,7 @@ name: nova-imperium
 
 services:
   app:
-    image: ghcr.io/heiss/nova-imperium:${NOVA_VERSION:-latest}
+    image: ghcr.io/nova-imperium-game/nova-imperium:${NOVA_VERSION:-latest}
     build:
       context: .
       target: app

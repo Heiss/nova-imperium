@@ -203,6 +203,7 @@ describe('catalog', () => {
       'survey',
       'missile',
       'expedition',
+      'sonar',
     ]);
     expect(C.MISSION).toEqual(
       Object.fromEntries(Object.entries(MISSIONS).map(([k, m]) => [k, m.name])),

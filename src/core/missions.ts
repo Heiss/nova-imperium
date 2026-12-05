@@ -10,7 +10,7 @@ import { MISSIONS } from '../features/index.gen.ts';
 import type { PlanetCount } from './colony-limit.ts';
 import type { RoundRules } from './round.ts';
 import { missionText } from './text.ts';
-import type { Fleet, Levels, Mission, Planet } from './types.ts';
+import type { Fleet, Levels, Mission, Planet, Resources } from './types.ts';
 import { vacationProtects } from './vacation.ts';
 
 /**
@@ -65,7 +65,10 @@ export type SendError =
   | 'expeditionLocked'
   | 'expeditionSlots'
   | 'notExpedition'
-  | 'expeditionSpace';
+  | 'expeditionSpace'
+  | 'sonarShip'
+  | 'sonarLocked'
+  | 'sonarTaken';
 
 /**
  * How a mission starts: as a fleet from the fleet form, or as missiles from
@@ -144,6 +147,12 @@ export interface SendTarget {
    * The server determines it; only a Halten asks. Missing: takes them.
    */
   refusesHolds?(owner: string): boolean;
+  /**
+   * Whether a Sondenschiff already stands at the position or flies there
+   * (#747, one per position, owner, 2026-12-04); only the Sondierung asks.
+   * Missing: none does.
+   */
+  sonarTaken?: boolean;
   /**
    * The owners of the fleets that hold at the planet or fly there to hold,
    * one per fleet (#55); only a Halten asks.
@@ -232,6 +241,18 @@ export interface MissionRules {
    * the general one.
    */
   readonly withoutShips?: 'noProbes';
+  /**
+   * What the server loads into the fleet from the planet besides the ships
+   * and the cargo the player picks (#747): the probes in the hold and the
+   * Promethium in the tank of a Sondenschiff. Missing: nothing.
+   */
+  readonly load?: { readonly ships: Levels; readonly cargo: Resources };
+  /**
+   * The hours the fleet stands at the target from its research, a time
+   * of its own that is not chosen and needs no fuel (#747, the Sondenschiff).
+   * Missing: it does not stand.
+   */
+  readonly station?: (research: Levels) => number;
   /** The check of the mission itself, after the target kind; a code or nothing. */
   canSend(fleet: SendFleet, target: SendTarget): SendError | undefined;
 }
