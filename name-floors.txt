@@ -567,7 +567,7 @@ src/core/components/storage.ts 6
 src/core/components/unit.test.ts 7
 src/core/components/unit.ts 2
 src/core/daily-reward.test.ts 51
-src/core/daily-reward.ts 18
+src/core/daily-reward.ts 15
 src/core/debris.test.ts 31
 src/core/debris.ts 12
 src/core/demolition.test.ts 127
@@ -711,8 +711,8 @@ src/core/place.ts 2
 src/core/planet-name.test.ts 1
 src/core/planet-type.test.ts 11
 src/core/planet-type.ts 7
-src/core/playtime.test.ts 153
-src/core/playtime.ts 26
+src/core/playtime.test.ts 152
+src/core/playtime.ts 25
 src/core/power.ts 1
 src/core/private-messages.test.ts 12
 src/core/private-messages.ts 5

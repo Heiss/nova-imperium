@@ -361,15 +361,15 @@ describe('browser errors', () => {
   });
 
   it('starts a new entry at 00:05 UTC, not at 00:00 (#517)', () => {
-    const ctx = testCtx(10 * DAY + 5 * 60_000 - 2000);
-    const anna = addUser(ctx, 'Anna');
-    recordClientError(ctx, anna, body, '');
-    ctx.clock.t = 10 * DAY + 5 * 60_000 - 1;
-    recordClientError(ctx, anna, body, '');
-    expect(rows(ctx).map((r) => r.count)).toEqual([2]);
-    ctx.clock.t = 10 * DAY + 5 * 60_000;
-    recordClientError(ctx, anna, body, '');
-    expect(rows(ctx).map((r) => r.count)).toEqual([2, 1]);
+    const world = testCtx(10 * DAY + 5 * 60_000 - 2000);
+    const anna = addUser(world, 'Anna');
+    recordClientError(world, anna, body, '');
+    world.clock['t'] = 10 * DAY + 5 * 60_000 - 1;
+    recordClientError(world, anna, body, '');
+    expect(rows(world).map((entry) => entry.count)).toEqual([2]);
+    world.clock['t'] = 10 * DAY + 5 * 60_000;
+    recordClientError(world, anna, body, '');
+    expect(rows(world).map((entry) => entry.count)).toEqual([2, 1]);
   });
 });
 

@@ -540,13 +540,13 @@ describe('the admin sums', () => {
   });
 
   it('counts the actions of the last seven days of the game from 00:05 UTC (#517)', () => {
-    const ctx = testCtx(START);
-    const a = addUser(ctx, 'Anna');
+    const world = testCtx(START);
+    const anna = addUser(world, 'Anna');
     const since = 4 * DAY_MS + GAME_DAY_SHIFT;
     for (const time of [since - 1, since, since + 1])
-      ctx.admin.addAuditEvent({
+      world.admin.addAuditEvent({
         time,
-        actor: a.id,
+        actor: anna.id,
         category: 'game',
         action: 'build',
         outcome: 'ok',
@@ -554,8 +554,8 @@ describe('the admin sums', () => {
         requestId: null,
         detail: '{}',
       });
-    const stats = playerStats(ctx) as { id: string; actions: number }[];
-    expect(stats.find((x) => x.id === a.id)!.actions).toBe(2);
+    const stats = playerStats(world) as { id: string; actions: number }[];
+    expect(stats.find((stat) => stat.id === anna.id)!.actions).toBe(2);
   });
 
   it('shows a player without any time as zero, with the old last sighting', () => {

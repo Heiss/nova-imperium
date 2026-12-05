@@ -14,12 +14,14 @@ const BY_HAND = [
   /%\s*(?:DAY|DAY_MS|86_?400_?000)\b/,
 ];
 
-function sources(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const file = path.join(dir, e.name);
-    if (e.isDirectory())
-      return e.name === 'test' || e.name === 'migrations' ? [] : sources(file);
-    return /\.(ts|svelte)$/.test(e.name) && !/\.test\.ts$/.test(e.name)
+function sources(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(folder, entry.name);
+    if (entry.isDirectory())
+      return entry.name === 'test' || entry.name === 'migrations'
+        ? []
+        : sources(file);
+    return /\.(ts|svelte)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name)
       ? [file]
       : [];
   });
