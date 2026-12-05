@@ -110,14 +110,18 @@ describe('changelog sections', () => {
 describe('versions', () => {
   const november = new Date('2026-11-12T10:00:00Z');
 
-  it('count up within the month and start at 0 in a new one', () => {
+  it('count up within the month and start at 1 in a new one', () => {
     expect(nextVersion(['26.11.0', '26.11.18', '26.11.9'], november)).toBe(
       '26.11.19',
     );
     expect(
       nextVersion(['26.10.4', 'v1', '26.11.x', '26.11.01'], november),
-    ).toBe('26.11.0');
-    expect(nextVersion([], new Date('2026-12-31T23:30:00Z'))).toBe('27.1.0');
+    ).toBe('26.11.1');
+    expect(nextVersion([], new Date('2026-12-31T23:30:00Z'))).toBe('27.1.1');
+    // A month whose only release is the old .0 goes on with .1.
+    expect(nextVersion(['26.12.0'], new Date('2026-12-05T10:00:00Z'))).toBe(
+      '26.12.1',
+    );
   });
 
   it('date in German in Berlin time: 23:30 UTC is already the next day', () => {
