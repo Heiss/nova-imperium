@@ -25,6 +25,7 @@
   } from '../logic/fleet.ts';
   import Due from './Due.svelte';
   import FleetMoves from './FleetMoves.svelte';
+  import WatchPanel from './WatchPanel.svelte';
 
   let { page }: { page: FleetPage } = $props();
   const form = $derived(page.form);
@@ -34,6 +35,7 @@
 </script>
 
 <h2>Flotte</h2>
+{#if page.watch}<WatchPanel panel={page.watch} />{/if}
 <div class="box">
   <div class="hd">{page.heading}</div>
   <div class="bd"><FleetMoves fleets={page.fleets} /></div>

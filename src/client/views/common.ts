@@ -3,6 +3,7 @@ import type { NewsData } from '../logic/news.ts';
 import type { Planet, ResearchState } from '../../core/types.ts';
 import { dur } from '../logic/format.ts';
 import type { Scan } from '../logic/phalanx.ts';
+import type { Watch } from '../logic/sonar-watch.ts';
 import type { HighscoreCategory } from '../logic/highscore.ts';
 import type { HoldChoice } from '../logic/options/holding.ts';
 import type { PushChoice } from '../logic/push-options.ts';
@@ -26,6 +27,8 @@ export interface Ui extends PushChoice, HoldChoice {
   gsheet?: string | null;
   /** The answer of the last scan of the Auspex-Phalanx (#53), shown from its moon. */
   scan?: Scan | null;
+  /** The answer of the last scan of an Auspex-Sondenschiff (#747), shown in the fleet view. */
+  watch?: Watch | null;
   fm: string;
   /** The kind of target the player chose in the fleet form, kept over a redraw (the „Mond“ option is not there yet then). */
   fk?: 'planet' | 'moon' | undefined;

@@ -1,0 +1,82 @@
+// The scan of the Auspex-Sondenschiff in the fleet view (#747): what the answer
+// of the server must hold, when „Scan“ is offered, and the rows of the panel.
+import { describe, expect, it } from 'vitest';
+import type { ClientFleet } from './types.ts';
+import { canWatch } from '../../core/sonar-station.ts';
+import { watchOf, watchPanel } from './sonar-watch.ts';
+
+const answer = {
+  fleet: 'f1',
+  place: 'p1_8_9',
+  range: 3,
+  probes: 40,
+  tank: 80_000,
+  flights: [
+    {
+      ships: { recycler: 2, colony: 1 },
+      from: 'p1_9_3',
+      to: 'p1_10_1',
+      arr: 5_000,
+    },
+    {
+      ships: { recycler: 3 },
+      from: 'p1_9_3',
+      to: 'p1_8_3',
+      arr: 9_000,
+      holds: true,
+    },
+  ],
+};
+
+const ship = (over: Partial<ClientFleet> = {}): ClientFleet =>
+  ({
+    id: 'f1',
+    owner: 'u_Anna',
+    mission: 'sonar',
+    state: 'hold',
+    ships: { sonarship: 1, probe: 50 },
+    ...over,
+  }) as ClientFleet;
+
+describe('watchOf', () => {
+  it('reads the watch of an answer and nothing else', () => {
+    expect(watchOf({ watch: answer })).toEqual(answer);
+    expect(watchOf(null)).toBeNull();
+    expect(watchOf({})).toBeNull();
+    expect(watchOf({ watch: { ...answer, probes: '40' } })).toBeNull();
+    expect(watchOf({ watch: { ...answer, tank: undefined } })).toBeNull();
+    expect(watchOf({ watch: { ...answer, range: null } })).toBeNull();
+    expect(watchOf({ watch: { ...answer, fleet: 1 } })).toBeNull();
+    expect(watchOf({ watch: { ...answer, place: 1 } })).toBeNull();
+    expect(watchOf({ watch: { ...answer, flights: 'none' } })).toBeNull();
+    expect(
+      watchOf({ watch: { ...answer, flights: [{ ships: {}, from: 'a' }] } }),
+    ).toBeNull();
+  });
+});
+
+describe('canWatch', () => {
+  it('offers the scan to the owner of a Sondenschiff that stands', () => {
+    expect(canWatch(ship(), 'u_Anna')).toBe(true);
+    expect(canWatch(ship(), 'u_Bert')).toBe(false);
+    expect(canWatch(ship({ state: 'out' }), 'u_Anna')).toBe(false);
+    expect(canWatch(ship({ state: 'back' }), 'u_Anna')).toBe(false);
+    expect(canWatch(ship({ mission: 'hold' }), 'u_Anna')).toBe(false);
+  });
+});
+
+describe('watchPanel', () => {
+  it('words the title, what is left and one row per flight', () => {
+    const panel = watchPanel(watchOf({ watch: answer })!, 1_000);
+    expect(panel.title).toBe(
+      'Auspex-Sondenschiff bei [1:8:9]: Flüge im Bereich von 3 Systemen',
+    );
+    expect(panel.left).toBe('An Bord: 40 Spähschädel, 80.000 Promethium.');
+    expect(panel.flights.map((line) => [line.from, line.to])).toEqual([
+      ['[1:9:3]', '[1:10:1]'],
+      ['[1:9:3]', 'hält bei [1:8:3]'],
+    ]);
+    expect(panel.flights[0]!.ships).toContain('2 ');
+    expect(panel.flights[0]!.due.end).toBe(5_000);
+  });
+});

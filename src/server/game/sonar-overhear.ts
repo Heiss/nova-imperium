@@ -31,7 +31,7 @@ export interface Overheard {
 }
 
 /** The owners of the standing ships in range of the battle, each once. */
-export function overhearers(game: Ctx, battle: Overheard): string[] {
+function overhearers(game: Ctx, battle: Overheard): string[] {
   if (!sonarOpen(roundRules(game))) return [];
   const moment = game.now();
   const owners = game.fleets

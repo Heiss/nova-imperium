@@ -98,3 +98,12 @@ export function sonarFlights(
     .map(legOf)
     .sort((first, second) => first.arr - second.arr);
 }
+
+/** Whether the fleet is an own Auspex-Sondenschiff that stands and can scan (#747). */
+export const canWatch = (
+  fleet: Pick<Fleet, 'owner' | 'state' | 'mission'>,
+  owner: string,
+): boolean =>
+  fleet.owner === owner &&
+  fleet.state === 'hold' &&
+  missionRules(fleet.mission)?.station !== undefined;
