@@ -83,13 +83,21 @@ description: „Automatisierung prüfen“ per player in the admin's player reco
 * **[V]** Account deletion: the audit rows of the account (as actor or
   target) are deleted by `deleteAccount`, the play time and `bot_checks` go
   by `ON DELETE CASCADE`; the hints read nothing else (not the journal).
-* **[V]** The player cannot tell: nothing of the check is in the state or
-  in an answer (a test compares the state and an answer with the check on
-  and off). A brake of #468 shows only in its refusals, and with
-  „Nachricht bei Bremse“ in the report and the hint; „Prüfen“ alone still
-  shows nothing. The admin's page shows it in its own block below „Diagnose und
-  Protokoll“ (`AdminBotCheck.svelte`), so the record keeps its frozen
-  reference of #118.
+* **[E]** (owner, 2026-11-30, D5; text chosen by the owner 2026-12-05,
+  #181) The player sees when the check is on for them: switching it on from
+  „Aus“ sends one report „Hinweis der Spielleitung: Für dein Konto ist die
+  Prüfung auf automatisiertes Spielen eingeschaltet. Mehr dazu steht unter
+  „Fair spielen“ im Lexicanum.“ (`CHECK_REPORT` in `src/core/bot-check-texts.ts`,
+  push kind „Servernachrichten“, not between the stages, not when it ends).
+  The hints and the stage stay out of the state and of every answer (a test
+  compares the state and an answer with the check on and off, apart from the
+  report). A brake of #468 shows also in its refusals, and with „Nachricht
+  bei Bremse“ in its own report and hint. The admin's page shows the check in
+  its own block below „Diagnose und Protokoll“ (`AdminBotCheck.svelte`), so
+  the record keeps its frozen reference of #118. This replaces the earlier
+  rule „the player cannot tell“ (2026-11-21).
+* **[V]** The rule page „Fair spielen“ adds „Wird die Prüfung für dich
+  eingeschaltet, bekommst du einen Hinweis.“ (a draft for the owner to check).
 
 ## The brake (#468, S1) [V]
 

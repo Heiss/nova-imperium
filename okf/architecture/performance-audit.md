@@ -130,7 +130,7 @@ comment.
   to 3 repetitions of a lost action with the key of #450 after 2, 5 and
   10 s, 8 s each, stopped once the server is known unreachable (then O27 of
   [Data exchange and realtime](/architecture/realtime.md) holds); policy,
-  state and news requested together; QR and WebAuthn lazy; a version of the
+  state and news requested together (D5 built 2026-12-03, [V]: three requests at once in `boot`, no combined endpoint); QR and WebAuthn lazy; a version of the
   state instead of `JSON.stringify`; all to `main`.
 * **#483** Partial mutation parts by weight; Stryker concurrency 2; an
   in-process E2E helper per worker; 6 E2E parts after a shuffled run;

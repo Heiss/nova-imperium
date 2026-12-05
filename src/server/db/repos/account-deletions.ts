@@ -23,11 +23,13 @@ export function runDeletion(
     .sort((first, other) => first.order - other.order);
   for (const step of deletes)
     database
+      // sql-constant: table and where are text of the deletion declarations of the repositories.
       .prepare(`DELETE FROM ${step.table} WHERE ${step.where}`)
       .run(actor);
   for (const step of steps)
     for (const column of columnsOf(step))
       database
+        // sql-constant: table and column are names of the deletion declarations of the repositories.
         .prepare(
           `UPDATE ${step.table} SET ${column} = NULL WHERE ${column} = ?`,
         )

@@ -486,6 +486,10 @@ jobs:
       # type escapes (`as`, `!`, `any`, switched-off checks) than on its base
       # (scripts/type-escapes.ts, #560), the same base as above.
       - run: pnpm lint:escapes HEAD^1
+      # No value in the text of SQL (scripts/sql-text.ts, #720): a template
+      # literal of `.prepare(` or `.exec(` in src/server holds only constants of
+      # the code or a part marked with its reason; no ratchet, no budget.
+      - run: pnpm lint:sql
       - run: pnpm format:check
       - run: pnpm typecheck
       # The limits written as numbers (scripts/literal-bounds.ts, #581):

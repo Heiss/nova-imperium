@@ -21,12 +21,14 @@ import { inUniverse } from '../../core/universe.ts';
 import type { Fleet, Planet } from '../../core/types.ts';
 import { type Ctx, addReport, coords, resLine, universe } from './context.ts';
 import { dueAt } from '../../core/holding.ts';
+import type { DueJob } from '../db/repos/due-jobs.ts';
 import { endHold } from './holding.ts';
 import { dropPlanned, startPlanned } from './union-start.ts';
 import { type MissionServer, land, playerOf, turnBack } from './missions.ts';
 import { lockedUntil } from './position-lock.ts';
 import { beginCause, dropCause, fleetBefore, journalFleet } from './journal.ts';
 import { EVENT_KIND } from '../../core/round-events.ts';
+import type { DueJobHandlers } from './feature.ts';
 
 // The formulas of the espionage (src/core/spy.ts, #285) and of the battle
 // (with its mission and the shared battle of #175) are exported here as
@@ -198,12 +200,50 @@ function runFleet(
 /** What a due fleet is about to do: the same twice means it did not move on. */
 const stepOf = (f: Fleet): string => `${f.id} ${f.state} ${dueAt(f)}`;
 
+/**
+ * One due job in its own transaction (#377): removed before its function
+ * runs, so the function can add the next one; a job that fails or has no
+ * handler is logged and stays removed, like a broken fleet.
+ */
+function runJob(
+  context: Ctx,
+  entry: DueJob,
+  current: number,
+  handlers: DueJobHandlers,
+  report: (message: string, error: unknown) => void,
+): Run {
+  let outcome: Run = 'ran';
+  try {
+    context.tx(() => {
+      const live = context.dueJobs.find(entry.id);
+      if (!live || live.dueAt > current) {
+        outcome = 'skipped';
+        return;
+      }
+      context.dueJobs.delete(live.id);
+      const handler = Object.hasOwn(handlers, live.kind)
+        ? handlers[live.kind]
+        : null;
+      if (!handler)
+        throw new Error(`No handler for the due job kind ${live.kind}`);
+      handler(context, live);
+    });
+  } catch (error) {
+    if (isDatabaseBusy(error)) return 'busy';
+    report(`Due job ${entry.id} (${entry.kind}) failed and was removed`, error);
+    context.tx(() => context.dueJobs.delete(entry.id));
+  }
+  return outcome;
+}
+
 /** The next due event of a tick: its name, what it is, and how it runs. */
 interface DueEvent {
   key: string;
-  /** The fleet or the union it belongs to. */
+  /** The fleet, the union or the job it belongs to. */
   id: string;
   start: boolean;
+  /** A due job (#377). */
+  job?: boolean;
   run(): Run;
 }
 
@@ -211,31 +251,77 @@ interface DueEvent {
 interface Stuck {
   fleets: string[];
   starts: Set<string>;
+  jobs: number[];
 }
 
-/** The earliest due event but the stuck ones; a planned start after the fleets of the same second (#556, 3). */
+/** A due event with its time. */
+interface Timed {
+  event: DueEvent;
+  moment: number;
+}
+
+/** The earliest due fleet event or planned start but the stuck ones; a planned start after the fleets of the same second (#556, 3). */
+function nextArrival(
+  context: Ctx,
+  current: number,
+  report: (message: string, error: unknown) => void,
+  stuck: Stuck,
+): Timed | null {
+  const fleet = context.fleets.nextDue(current, stuck.fleets);
+  const union = context.unions
+    .dueStarts(current)
+    .find((entry) => !stuck.starts.has(entry.id));
+  const startAt = union?.start?.at;
+  if (union && startAt !== undefined && (!fleet || startAt < dueAt(fleet)))
+    return {
+      moment: startAt,
+      event: {
+        key: `union ${union.id} start`,
+        id: union.id,
+        start: true,
+        run: () => runStart(context, union.id, current, report),
+      },
+    };
+  if (!fleet) return null;
+  return {
+    moment: dueAt(fleet),
+    event: {
+      key: `fleet ${stepOf(fleet)}`,
+      id: fleet.id,
+      start: false,
+      run: () => runFleet(context, fleet, current, report),
+    },
+  };
+}
+
+/**
+ * The earliest due event but the stuck ones: a fleet or planned start, or a
+ * due job (#377), which runs after the fleets and the starts of its second
+ * (owner, 2026-11-30: the arrivals first, then the jobs).
+ */
 function nextEvent(
-  ctx: Ctx,
-  now: number,
-  log: (msg: string, e: unknown) => void,
+  context: Ctx,
+  current: number,
+  handlers: DueJobHandlers,
+  report: (message: string, error: unknown) => void,
   stuck: Stuck,
 ): DueEvent | null {
-  const f = ctx.fleets.nextDue(now, stuck.fleets);
-  const start = ctx.unions.dueStarts(now).find((u) => !stuck.starts.has(u.id));
-  if (start && (!f || start.start!.at < dueAt(f)))
+  const arrival = nextArrival(context, current, report, stuck);
+  // With no kind registered no job can be due: the table is not read at all,
+  // so an empty registry changes nothing, not even a statement (#377).
+  const entry =
+    Object.keys(handlers).length > 0
+      ? context.dueJobs.nextDue(current, stuck.jobs)
+      : null;
+  if (entry && (!arrival || entry.dueAt < arrival.moment))
     return {
-      key: `union ${start.id} start`,
-      id: start.id,
-      start: true,
-      run: () => runStart(ctx, start.id, now, log),
+      key: `job ${entry.id} ${entry.kind} ${entry.dueAt}`,
+      id: String(entry.id),
+      start: false,
+      job: true,
+      run: () => runJob(context, entry, current, handlers, report),
     };
-  if (!f) return null;
-  return {
-    key: `fleet ${stepOf(f)}`,
-    id: f.id,
-    start: false,
-    run: () => runFleet(ctx, f, now, log),
-  };
+  return arrival?.event ?? null;
 }
 
 /**
@@ -250,7 +336,8 @@ function passOver(
   stuck: Stuck,
   log: (msg: string, e: unknown) => void,
 ): void {
-  if (e.start) stuck.starts.add(e.id);
+  if (e.job) stuck.jobs.push(Number(e.id));
+  else if (e.start) stuck.starts.add(e.id);
   else stuck.fleets.push(e.id);
   if (alarmed.has(e.key)) return;
   alarmed.add(e.key);
@@ -268,21 +355,24 @@ function passOver(
  * time with the fleets, after the fleets of the same second (#556, 3). A
  * broken fleet is logged and removed. An event that ran and is due again
  * unchanged is passed over for the rest of this tick and kept, and the admin
- * gets an alarm in the error log, once (owner, 2026-12-01). Answers the
- * number of events that ran.
+ * gets an alarm in the error log, once (owner, 2026-12-01). The due jobs of
+ * the features (#377) run in the same order of time, after the fleets and
+ * the planned starts of the same second; `jobs` says what each kind does.
+ * Answers the number of events that ran.
  */
 export function tick(
   ctx: Ctx,
   log: (msg: string, e: unknown) => void = console.error,
+  jobs: DueJobHandlers = {},
 ): number {
   const now = ctx.now();
   const seen = new Map<string, Run>();
-  const stuck: Stuck = { fleets: [], starts: new Set() };
+  const stuck: Stuck = { fleets: [], starts: new Set(), jobs: [] };
   let done = 0;
   for (
-    let e = nextEvent(ctx, now, log, stuck);
+    let e = nextEvent(ctx, now, jobs, log, stuck);
     e;
-    e = nextEvent(ctx, now, log, stuck)
+    e = nextEvent(ctx, now, jobs, log, stuck)
   ) {
     const before = seen.get(e.key);
     // Listed again after it was no longer due: the list is behind, stop.

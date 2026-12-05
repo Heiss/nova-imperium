@@ -94,8 +94,8 @@ export interface Guilds {
   /** Every member and applicant with their name. */
   players(): GuildPlayer[];
   membership(uid: string): Membership | undefined;
-  /** Whether another guild than `except` has the tag or the name. */
-  taken(except: string, tag: string, name: string): boolean;
+  /** Whether another guild than `except` (none: any guild) has the tag or the name. */
+  taken(except: string | null, tag: string, name: string): boolean;
   /**
    * Founds a guild with the ranks Leitung (`r0_<id>`, held by the founder)
    * and Mitglied (`r1_<id>`, the default rank, with the rights of
@@ -199,10 +199,12 @@ class SqliteGuilds implements Guilds {
       .get(uid) as Membership | undefined;
   }
 
-  taken(except: string, tag: string, name: string): boolean {
+  taken(except: string | null, tag: string, name: string): boolean {
     return (
       this.db
-        .prepare('SELECT 1 FROM guilds WHERE id != ? AND (tag = ? OR name = ?)')
+        .prepare(
+          'SELECT 1 FROM guilds WHERE id IS NOT ? AND (tag = ? OR name = ?)',
+        )
         .get(except, tag, name) !== undefined
     );
   }
