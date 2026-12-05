@@ -16,35 +16,35 @@ of [The long game](/features/v3-long-game.md). Open questions: O38 in
 
 ## 1. What the owner asked for
 
-* **[E]** Astronomie unlocks, as its very first level, the coordinate
+* **[E]** (owner, 2026-12-05) Astronomie unlocks, as its very first level, the coordinate
   system itself.
-* **[E]** Communication technology unlocks first the first space flight,
+* **[E]** (owner, 2026-12-05) Communication technology unlocks first the first space flight,
   then satellites with communication, and only then can the player write
   messages to others, because only then he „hears“ them. He can join a
   guild only when the first space ships exist. Only then does it all
   start. It works like the protection of beginners: the player is led to
   the game.
-* **[E]** The systems of the game open slowly, and the interface is
+* **[E]** (owner, 2026-12-05) The systems of the game open slowly, and the interface is
   slimmed down. Only a few points are shown at first, the others are
   added one after the other. The Lexikanum shows only the essential too.
-* **[E]** In the options this can be switched off: then everything is
+* **[E]** (owner, 2026-12-05) In the options this can be switched off: then everything is
   visible at once, but greyed out while not available, with a tooltip
   that says why. So a beginner finds his way in as well.
-* **[E]** This is at the same time a kind of tutorial with the hints. The
+* **[E]** (owner, 2026-12-05) This is at the same time a kind of tutorial with the hints. The
   Kommando is slimmed down too and above all points to the next good
   step and to how building on the planet works, to reduce complexity.
-* **[E]** Perhaps the first planet can be built on only in a small part
+* **[E]** (owner, 2026-12-05) Perhaps the first planet can be built on only in a small part
   that shows few obstacles, so that all important buildings can be placed
   easily. Only the second planet starts with the hurdles as they are
   generated everywhere.
-* **[E]** The star map is limited to the own system at the beginning. The
+* **[E]** (owner, 2026-12-05) The star map is limited to the own system at the beginning. The
   player sees his planet; the other planets are greyed out without real
   information, perhaps some with a question mark, like Pluto, of which it
   was unclear for a long time whether it exists.
-* **[E]** Some star systems have asteroid belts that can be mined later
+* **[E]** (owner, 2026-12-05) Some star systems have asteroid belts that can be mined later
   by salvage ship or lived in, as in The Expanse. New missions in the
   manner of Stellaris with political consequences follow from that.
-* **[E]** For trying it out the study gets a switch in an admin window,
+* **[E]** (owner, 2026-12-05) For trying it out the study gets a switch in an admin window,
   only for the owner, to jump between stages of the game: the very
   beginning with one planet, three points in the early game, two to three
   in the mid game, three in the late game and two in the end game of the

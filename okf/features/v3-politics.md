@@ -16,23 +16,23 @@ Nothing here is designed yet. Open questions: O38 in
 
 ## 1. What the owner asked for
 
-* **[E]** Politics comes into the game: with benefits, drawbacks and
+* **[E]** (owner, 2026-12-05) Politics comes into the game: with benefits, drawbacks and
   problems that also affect other players. Succession to the throne,
   democratisation on planets and so on, with effects on what the player
   is able to do.
-* **[E]** Intrigue and politics can be influenced through the
+* **[E]** (owner, 2026-12-05) Intrigue and politics can be influenced through the
   multiplayer. Example: the democratisation of one planet has effects on
   another one; its ruler puts down the riots and so becomes a tyrant;
   the population of the first planet then wants to attack the tyrant,
   because it sees its democracy in danger.
-* **[E]** On worlds that a player takes there are in part already
+* **[E]** (owner, 2026-12-05) On worlds that a player takes there are in part already
   species. He can leave them alone, force his will on them, or make them
   allies or vassals as in Stellaris; they can break away again.
-* **[E]** Between players this does not work as such, but a player can
+* **[E]** (owner, 2026-12-05) Between players this does not work as such, but a player can
   receive benefits as a vassal when he submits to another player.
-* **[E]** Asteroid belts in some systems, mined by salvage ship or lived
+* **[E]** (owner, 2026-12-05) Asteroid belts in some systems, mined by salvage ship or lived
   in, bring missions with political consequences.
-* **[E]** The owner's words for the whole: „a turn-based 4X building
+* **[E]** (owner, 2026-12-05) The owner's words for the whole: „a turn-based 4X building
   game with ideas from Homeworld, Stellaris, Crusader Kings, Heroes of
   Might and Magic and similar titles“.
 
@@ -87,12 +87,12 @@ talk with the owner; no value is decided.
 
 The owner's direction of 2026-12-05.
 
-* **[E]** Politics works in systems as in Dwarf Fortress and is not
+* **[E]** (owner, 2026-12-05) Politics works in systems as in Dwarf Fortress and is not
   programmed in advance; it follows logically. An advisor whom the player
   has betrayed will betray the player too. An advisor with the trait
   „tückisch“ earns the player's trust first and betrays him later. So as
   in Dwarf Fortress or Crusader Kings III.
-* **[E]** The model for politics is Crusader Kings; the model for missions
+* **[E]** (owner, 2026-12-05) The model for politics is Crusader Kings; the model for missions
   is Stellaris: a mission lives on over several steps and has
   consequences.
 * **[V]** Proposal: every character (advisor, heir, governor, leader of a
