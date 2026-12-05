@@ -151,6 +151,32 @@ of this page are O37 in [Open points](/open-points.md).
 * **[E]** Few clicks to the wanted information, an intuitive flow and one
   recurring design language; every action shows what is needed to decide.
 
+## 6. Finding one's way: the map offers the actions
+
+* **[E]** The owner (2026-12-05): how do I attack alone, without a union?
+  How do I explore an unknown system or planet - one after the other, to
+  lift the fog of war - and how does the universe build up as Astronomie
+  is researched further? All of this must be reflected in the interface
+  and be found intuitively. „If I have to ask you, it is a bad sign“: then
+  the structure of the interface has to be thought over again.
+* **[E]** Unknown systems and planets are explored with the Auspex
+  (Auspex-Kartographie), where the map says „Nebel“ today.
+* **[V]** The study answers with one pattern: every thing selected on the
+  map shows a card „Was kann ich hier tun?“ with one row per action, the
+  verb first, then cost and duration, the sensible action highlighted and
+  a blocked one with its reason. A system in the fog offers „Erkunden“, a
+  foreign world „Ausspähen“, „Angreifen“ (alone), „Im Verband angreifen“,
+  „Belagern“ and „Rohstoffe schicken“.
+* **[V]** The fog lifts in three steps: Astronomie shows where stars are,
+  „Erkunden“ (a Spähschädel to the system) shows who settles there for 24
+  hours, „Ausspähen“ of a world shows resources, fleet and defence.
+* **[V]** Astronomie in seven stages: 0 Heimatsystem, 1 Nachbarschaft,
+  2 Sektor, 3 Galaxie (with the core), 4 Nachbargalaxie (with the stream
+  of dark matter), 5 Galaxienhaufen (Schlund, Aschenkrone), 6 Tiefer Raum
+  (a far galaxy with Dyson spheres). The map draws the border of the known
+  as a dashed line and names what the next stage shows; a chip „Horizont“
+  beside the zoom buttons opens the stages.
+
 ## 7. The game opens up step by step, up to wars between galaxies
 
 The owner's vision of 2026-12-05 (same thread). It reaches far beyond the
@@ -223,7 +249,64 @@ The owner's idea of 2026-12-05 (same thread).
 * **[U]** A repair mechanic for that case: to be discussed, not now
   (owner).
 
-## 9. Further ideas of the study
+## 9. Battles in real time, in 3D, on the map
+
+The owner's idea of 2026-12-05 (same thread, „der Mega-Hammer“).
+
+* **[E]** What began with the Herold and the battle reports becomes a part
+  of the map: from the overview of the universe the player zooms straight
+  into a battle.
+* **[E]** The rounds of a battle are shown in „real time“: not computed
+  in one go, a battle can last for „days“. It can be set to fight „auf
+  Gedeih und Verderb“ (to the bitter end).
+* **[E]** The player zooms onto the fleets and ships around a planet and
+  reads their state: every single ship has a life bar and single systems
+  that can fail. A fleet looks battered after a battle. On the defence one
+  sees real lances being destroyed.
+* **[E]** Everything in 3D, with an automatic camera and camera moves to
+  take part.
+* **[E]** The Herold is fed from this: a cut of about one minute, computed
+  and rendered on the machine and offered in the Herold, perhaps as a
+  compressed video file (mp4).
+* **[E]** Players can also watch live: when it is their planet, their
+  fleet, or when they have spied on it with Auspex.
+* **[E]** It has to run with good performance at the fleet sizes of the
+  game.
+* **[E]** With the Weltenbrecher, which breaks planets open in 3D, and
+  with debris fields that slowly form a moon when the probability says so.
+* **[V]** Feasibility (assistant, not measured): the server stays the only
+  place that decides a battle; it writes a list of events per round and
+  the browser only plays them. Drawn with WebGL and instancing, tens of
+  thousands of ships are possible on a desktop when small ships are drawn
+  as squadrons and only large ships as single models; the phone gets a
+  lower level of detail. A state per single ship is cheap for capital
+  ships and expensive for swarms, so the proposal is: single state with
+  subsystems for large ships, one state per squadron for small ones. The
+  cut of the Herold needs no video file: it is the same list of events
+  with a camera script, a few kilobytes, sharp at every size; an mp4 is an
+  optional export (the browser can record its own canvas, or the server
+  renders headless). **[U]** Not measured yet: frame times on a phone,
+  the size of the event lists of very large battles.
+
+## 10. Shipyards in orbit, music and sound
+
+The owner's ideas of 2026-12-05 (same thread, with a reference picture of
+orbital docks above a planet).
+
+* **[E]** Ships from the Schiffsschmiede rise into the orbit: the
+  materials still lie on the planet, but one sees transport ships and a
+  few orbital lifts going up, and the ship is assembled above in a dock,
+  as in Star Trek.
+* **[E]** Background music and sound effects for the battles and
+  everything else. The interface has sounds too, fitting but not
+  intrusive. Inspiration: games such as Stellaris or Homeworld.
+* **[V]** The interface sounds can be synthesised in the browser (Web
+  Audio), short and quiet, off until the player switches them on, with one
+  volume control each for music, effects and interface. Music needs own
+  or licensed pieces; it can follow the zoom level and the situation
+  (calm, tension, battle). Nothing is copied from other games.
+
+## 11. Further ideas of the study
 
 * **[V]** A wandering pair of wormholes; time dilation at the Schlund (an
   expedition returns later than planned); a nova as an event of the end
