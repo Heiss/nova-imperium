@@ -288,6 +288,21 @@ The owner's idea of 2026-12-05 (same thread, „der Mega-Hammer“).
   renders headless). **[U]** Not measured yet: frame times on a phone,
   the size of the event lists of very large battles.
 
+### The director films like a hand camera
+
+The owner's wish of 2026-12-05 after seeing the battle of the study.
+
+* **[E]** The director of the battle is already good. It should also have
+  zooms like in Battlestar Galactica (the series of the early 2000s), a
+  shaky camera, muffled sounds and so on.
+* **[V]** In the study: the director snaps the zoom in shortly before a
+  known event and out after it, finds a ship in a wide shot, follows its
+  subject with a small delay and corrects the frame after each zoom, and
+  sways and rolls slightly; hits shake it. All sound is heard as through
+  the hull: low, dull, with a deep drone, and a big explosion dulls it
+  further for a moment. Both have a switch; the hand camera is off when
+  the device asks for reduced motion.
+
 ## 10. Shipyards in orbit, music and sound
 
 The owner's ideas of 2026-12-05 (same thread, with a reference picture of
