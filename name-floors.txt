@@ -147,7 +147,7 @@ scripts/os-coverage.ts 17
 scripts/planet-textures.ts 37
 scripts/power-table.ts 3
 scripts/ratchet.ts 2
-scripts/security-automerge.ts 43
+scripts/security-automerge.ts 42
 scripts/security-hotfix.ts 49
 scripts/size-ratchet.ts 5
 scripts/source-check.ts 42
@@ -1380,7 +1380,7 @@ src/test/round-rewind-view.test.ts 16
 src/test/sbom-gate.test.ts 5
 src/test/scrypt-memo.ts 1
 src/test/security-622.test.ts 7
-src/test/security-automerge.test.ts 29
+src/test/security-automerge.test.ts 28
 src/test/security-hotfix.test.ts 25
 src/test/seed-relocate.test.ts 17
 src/test/size-ratchet.test.ts 20

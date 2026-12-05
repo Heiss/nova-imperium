@@ -9,6 +9,9 @@ import {
   decide,
   type Fetch,
   fixedBy,
+  isSecurityPull,
+  type PullRow,
+  sweep,
   verified,
   MARKER,
   OWNER_LABEL,
@@ -299,7 +302,7 @@ const row = (number: number, severity: string, patched: string | null) => ({
 
 const pr = {
   repo: 'Heiss/nova-imperium',
-  pr: 9,
+  pull: 9,
   nodeId: 'PR_x',
   body: BODY,
   token: 'tok',
@@ -455,21 +458,78 @@ describe('renovate.json and the workflow (#572; owner, 2026-12-01)', () => {
     expect(alerts.packageRules).toBeUndefined();
   });
 
-  it('labels the security pull requests as the workflow and the script expect', () => {
+  it('labels the security pull requests as the script expects and runs from main on a schedule', () => {
     const alerts = config.vulnerabilityAlerts as { labels: string[] };
     expect(alerts.labels).toEqual([SECURITY_LABEL]);
-    expect(workflow).toContain(
-      `contains(github.event.pull_request.labels.*.name, '${SECURITY_LABEL}')`,
-    );
-    expect(workflow).toContain(
-      "github.event.pull_request.user.login == 'renovate[bot]'",
-    );
     expect(workflow).toContain('permission-vulnerability-alerts: read');
-    expect(workflow).toContain('node scripts/security-automerge.ts');
-    // The code of the pull request is never checked out.
-    expect(workflow).toContain(
-      'ref: ${{ github.event.repository.default_branch }}',
+    expect(workflow).toContain('node scripts/security-automerge.ts sweep');
+    expect(workflow).toContain('schedule:');
+    // The code of a pull request is never checked out or run.
+    const code = workflow
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n');
+    expect(code).not.toMatch(
+      /head\.sha|head\.ref|pull_request:|pull_request_target/,
     );
-    expect(workflow).not.toMatch(/head\.sha|head\.ref/);
+    expect(code).not.toContain('ref:');
+  });
+});
+
+describe('the sweep of the security pull requests (#787)', () => {
+  const entry = (over: Partial<PullRow> = {}): PullRow => ({
+    number: 5,
+    node_id: 'PR_5',
+    body: BODY,
+    user: { login: 'renovate[bot]' },
+    head: { repo: { full_name: 'o/r' } },
+    labels: [{ name: SECURITY_LABEL }],
+    auto_merge: null,
+    ...over,
+  });
+
+  it('takes only Renovate, from this repository, with the label and without auto-merge', () => {
+    expect(isSecurityPull(entry(), 'o/r')).toBe(true);
+    expect(isSecurityPull(entry({ user: { login: 'someone' } }), 'o/r')).toBe(
+      false,
+    );
+    expect(isSecurityPull(entry({ user: null }), 'o/r')).toBe(false);
+    expect(
+      isSecurityPull(entry({ head: { repo: { full_name: 'x/r' } } }), 'o/r'),
+    ).toBe(false);
+    expect(isSecurityPull(entry({ head: { repo: null } }), 'o/r')).toBe(false);
+    expect(isSecurityPull(entry({ labels: [] }), 'o/r')).toBe(false);
+    expect(
+      isSecurityPull(entry({ auto_merge: { enabled_by: 'x' } }), 'o/r'),
+    ).toBe(false);
+  });
+
+  it('runs every waiting pull request and says so when none waits', async () => {
+    const calls: string[] = [];
+    const fetcher: Fetch = (address) => {
+      calls.push(address);
+      if (address.includes('/pulls?state=open'))
+        return Promise.resolve(
+          Response.json([entry(), entry({ number: 6, auto_merge: {} })]),
+        );
+      if (address.includes('/pulls/5/files'))
+        return Promise.resolve(Response.json([]));
+      return Promise.resolve(Response.json([]));
+    };
+    const lines = await sweep('o/r', 'tok', fetcher);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^#5: /);
+    expect(calls.some((address) => address.includes('/pulls/6/'))).toBe(false);
+    expect(
+      await sweep('o/r', 'tok', () => Promise.resolve(Response.json([]))),
+    ).toEqual(['No security pull request waits.']);
+  });
+
+  it('fails when the list of pull requests cannot be read', async () => {
+    await expect(
+      sweep('o/r', 'tok', () =>
+        Promise.resolve(new Response('no', { status: 403 })),
+      ),
+    ).rejects.toThrow('open pull requests: 403');
   });
 });
