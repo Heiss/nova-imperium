@@ -127,7 +127,9 @@ function byOwner(
   owner: string,
 ): boolean {
   return (
+    // In an organization, GitHub reports its owners as MEMBER, never OWNER (#764).
     item.author_association === 'OWNER' ||
+    item.author_association === 'MEMBER' ||
     item.user?.login.toLowerCase() === owner.toLowerCase()
   );
 }
