@@ -4,23 +4,20 @@ import type { RoundSetting } from './round.ts';
 
 export const roundHeading = 'Nachtruhe';
 
-/** The zone that holds without a `TZ` of the server (#519, owner, 2026-11-30). */
-export const DEFAULT_ZONE = 'UTC';
-
-const formats = new Map<string, Intl.DateTimeFormat>();
+let lastZone = '';
+let lastFormat: Intl.DateTimeFormat | undefined;
 
 /** The hour (0 to 23) of `date` on the wall clock of `zone`, also across a change of daylight saving time. */
 export function hourIn(zone: string, date: Date): number {
-  let format = formats.get(zone);
-  if (!format) {
-    format = new Intl.DateTimeFormat('en-GB', {
+  if (!lastFormat || lastZone !== zone) {
+    lastZone = zone;
+    lastFormat = new Intl.DateTimeFormat('en-GB', {
       timeZone: zone,
       hour: '2-digit',
       hourCycle: 'h23',
     });
-    formats.set(zone, format);
   }
-  return Number(format.format(date));
+  return Number(lastFormat.format(date));
 }
 const timeLabel = (hour: number): string =>
   `${String(hour).padStart(2, '0')}:00`;
@@ -61,7 +58,7 @@ export const roundSettings = [
     choices: hours,
     live: true,
     explain: {
-      text: 'Ab dieser Uhrzeit sind Ankünfte gesperrt. Es gilt die Zeitzone des Servers (`TZ`, ohne Angabe UTC), auch bei Sommerzeit; sie steht unter der Erklärung.',
+      text: 'Ab dieser Uhrzeit sind Ankünfte gesperrt.',
     },
   },
   {
@@ -96,7 +93,7 @@ export function nightAttackRefusal(
   round: NightProtection,
   mission: string,
   arrival: number,
-  zone: string,
+  zone: string | undefined = 'UTC',
 ): string | null {
   if (!nightSwitch.isOn(round)) return null;
   const target = missionRules(mission)?.target;

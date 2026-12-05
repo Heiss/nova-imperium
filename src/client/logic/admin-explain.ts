@@ -2,7 +2,7 @@
 // table, from the registry entry of the setting (src/core/admin-explain.ts)
 // and the universe and round of the state. Only the admin reads it; it is no
 // part of the players' Lexicanum.
-import { zoneNote } from '../../core/night-protection-texts.ts';
+import { ZONE_LABEL } from '../../core/night-protection-texts.ts';
 import {
   explainedSettings,
   explainTable,
@@ -93,7 +93,10 @@ export function explainPage(
     key,
     label: setting.label,
     text: setting.explain.text,
-    zone: zoneLine(key, s.timeZone),
+    zone:
+      s.timeZone && key.startsWith('roundNightProtection')
+        ? ZONE_LABEL + s.timeZone
+        : null,
     table: table && {
       head: table.head,
       rows: table.rows.map((r) => r.cells.map(String)),
@@ -101,10 +104,6 @@ export function explainPage(
     own: table && setting.explain.own ? ownField(setting, s, own) : null,
   };
 }
-
-/** The line naming the zone of a night-protection setting, else null (#519). */
-const zoneLine = (setting: string, zone: string | undefined): string | null =>
-  setting.startsWith('roundNightProtection') && zone ? zoneNote(zone) : null;
 
 /** The field „Eigener Wert“ of `setting`, with why its typed value adds no column, or one of none. */
 function ownField(
