@@ -1088,7 +1088,7 @@ src/server/game/admin-state.ts 5
 src/server/game/admin.test.ts 88
 src/server/game/admin.ts 24
 src/server/game/arrival.test.ts 103
-src/server/game/arrival.ts 53
+src/server/game/arrival.ts 50
 src/server/game/assemble.ts 11
 src/server/game/bot-check.ts 8
 src/server/game/bot-settings.ts 10

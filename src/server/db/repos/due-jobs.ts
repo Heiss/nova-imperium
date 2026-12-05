@@ -16,19 +16,19 @@ export interface DueJob {
   /** The kind of the job: the key of `serverFeature.dueJobs`. */
   kind: string;
   /** When it is due, in the time of the game clock. */
-  due: number;
+  dueAt: number;
   /** What the feature stored with it: any JSON value. */
   data: unknown;
 }
 
 export interface DueJobs {
   /** Stores a job and answers its id. */
-  add(kind: string, due: number, data?: unknown): number;
-  get(id: number): DueJob | null;
-  /** The earliest job that is due at or before `now` but the ones of `skip`; ties by id. */
-  nextDue(now: number, skip: readonly number[]): DueJob | null;
+  store(kind: string, dueAt: number, data?: unknown): number;
+  find(id: number): DueJob | null;
+  /** The earliest job that is due at or before `current` but the ones of `skip`; ties by id. */
+  nextDue(current: number, skip: readonly number[]): DueJob | null;
   /** Every job, by due time and id. */
-  all(): DueJob[];
+  list(): DueJob[];
   /** Removes a job; false when it was gone. */
   delete(id: number): boolean;
 }
@@ -36,62 +36,65 @@ export interface DueJobs {
 const SHAPE = {
   id: 'number',
   kind: 'string',
-  due: 'number',
+  due_at: 'number',
   data: 'string',
 } as const;
 
-const jobOf = (r: Typed<typeof SHAPE>): DueJob => ({
-  id: r.id,
-  kind: r.kind,
-  due: r.due,
-  data: JSON.parse(r.data),
+const jobOf = (record: Typed<typeof SHAPE>): DueJob => ({
+  id: record.id,
+  kind: record.kind,
+  dueAt: record.due_at,
+  data: JSON.parse(record.data),
 });
 
 class SqliteDueJobs implements DueJobs {
-  private readonly db: Db;
-  constructor(db: Db) {
-    this.db = db;
+  private readonly connection: Db;
+  constructor(connection: Db) {
+    this.connection = connection;
   }
 
-  add(kind: string, due: number, data: unknown = null): number {
-    const info = this.db
-      .prepare('INSERT INTO due_jobs (kind, due, data) VALUES (?, ?, ?)')
-      .run(kind, due, JSON.stringify(data ?? null));
+  store(kind: string, dueAt: number, data: unknown = null): number {
+    const info = this.connection
+      .prepare('INSERT INTO due_jobs (kind, due_at, data) VALUES (?, ?, ?)')
+      .run(kind, dueAt, JSON.stringify(data ?? null));
     return Number(info.lastInsertRowid);
   }
 
-  get(id: number): DueJob | null {
-    const row = readRow(
-      this.db.prepare('SELECT * FROM due_jobs WHERE id = ?').get(id),
+  find(id: number): DueJob | null {
+    const found = readRow(
+      this.connection.prepare('SELECT * FROM due_jobs WHERE id = ?').get(id),
       SHAPE,
     );
-    return row ? jobOf(row) : null;
+    return found ? jobOf(found) : null;
   }
 
-  nextDue(now: number, skip: readonly number[]): DueJob | null {
-    const row = readRow(
-      this.db
+  nextDue(current: number, skip: readonly number[]): DueJob | null {
+    const found = readRow(
+      this.connection
         .prepare(
-          `SELECT * FROM due_jobs WHERE due <= ?
+          `SELECT * FROM due_jobs WHERE due_at <= ?
              AND id NOT IN (SELECT value FROM json_each(?))
-           ORDER BY due, id LIMIT 1`,
+           ORDER BY due_at, id LIMIT 1`,
         )
-        .get(now, JSON.stringify(skip)),
+        .get(current, JSON.stringify(skip)),
       SHAPE,
     );
-    return row ? jobOf(row) : null;
+    return found ? jobOf(found) : null;
   }
 
-  all(): DueJob[] {
+  list(): DueJob[] {
     return readRows(
-      this.db.prepare('SELECT * FROM due_jobs ORDER BY due, id').all(),
+      this.connection
+        .prepare('SELECT * FROM due_jobs ORDER BY due_at, id')
+        .all(),
       SHAPE,
     ).map(jobOf);
   }
 
   delete(id: number): boolean {
     return (
-      this.db.prepare('DELETE FROM due_jobs WHERE id = ?').run(id).changes > 0
+      this.connection.prepare('DELETE FROM due_jobs WHERE id = ?').run(id)
+        .changes > 0
     );
   }
 }
@@ -99,7 +102,7 @@ class SqliteDueJobs implements DueJobs {
 /** The due jobs of the game clock (#377). */
 export const repository = {
   key: 'dueJobs',
-  make: (db: Db): DueJobs => new SqliteDueJobs(db),
+  make: (connection: Db): DueJobs => new SqliteDueJobs(connection),
 } as const satisfies RepositoryModule;
 
 /** The jobs belong to the round whose features stored them: a new round empties the table [V]. */

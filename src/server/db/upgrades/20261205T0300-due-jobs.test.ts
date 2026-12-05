@@ -6,48 +6,48 @@ import { databaseAt, migrationsThrough } from '../../../test/migrations.ts';
 import { migrate, type Db } from '../database.ts';
 import migrations from '../migrations/377/migrations.ts';
 
-const ID = '20261205T0300-due-jobs';
-const through = migrationsThrough(ID);
+const MIGRATION = '20261205T0300-due-jobs';
+const through = migrationsThrough(MIGRATION);
 
 type Rows = Record<string, unknown>[];
-const all = (db: Db, table: string): Rows =>
-  db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all() as Rows;
+const rows = (database: Db, table: string): Rows =>
+  database.prepare(`SELECT * FROM ${table} ORDER BY 1`).all() as Rows;
 
 function runningRound(): Db {
-  const db = databaseAt(through.length - 1);
-  db.exec(`
+  const database = databaseAt(through.length - 1);
+  database.exec(`
     INSERT INTO users (id, name, salt, pw_hash, created) VALUES
       ('u_Anna', 'Anna', 's', 'h', 1);
   `);
-  return db;
+  return database;
 }
 
-describe(`upgrade to migration ${ID}`, () => {
+describe(`upgrade to migration ${MIGRATION}`, () => {
   it('adds the empty table and keeps every other row', () => {
-    expect(migrations.map((m) => m.id)).toContain(ID);
-    const db = runningRound();
-    const old = all(db, 'users');
-    expect(migrate(db, through)).toBe(1);
-    expect(all(db, 'users')).toEqual(old);
-    expect(all(db, 'due_jobs')).toEqual([]);
-    db.close();
+    expect(migrations.map((entry) => entry.id)).toContain(MIGRATION);
+    const database = runningRound();
+    const before = rows(database, 'users');
+    expect(migrate(database, through)).toBe(1);
+    expect(rows(database, 'users')).toEqual(before);
+    expect(rows(database, 'due_jobs')).toEqual([]);
+    database.close();
   });
 
   it('keeps kind, due time and data of a job, with rising ids and an index on the due time', () => {
-    const db = runningRound();
-    migrate(db, through);
-    db.exec(`
-      INSERT INTO due_jobs (kind, due, data) VALUES ('vote', 5, '{"id":1}');
-      INSERT INTO due_jobs (kind, due) VALUES ('turn', 3);
+    const database = runningRound();
+    migrate(database, through);
+    database.exec(`
+      INSERT INTO due_jobs (kind, due_at, data) VALUES ('vote', 5, '{"id":1}');
+      INSERT INTO due_jobs (kind, due_at) VALUES ('turn', 3);
     `);
-    expect(all(db, 'due_jobs')).toEqual([
-      { id: 1, kind: 'vote', due: 5, data: '{"id":1}' },
-      { id: 2, kind: 'turn', due: 3, data: 'null' },
+    expect(rows(database, 'due_jobs')).toEqual([
+      { id: 1, kind: 'vote', due_at: 5, data: '{"id":1}' },
+      { id: 2, kind: 'turn', due_at: 3, data: 'null' },
     ]);
-    const indexes = db.prepare(`PRAGMA index_list(due_jobs)`).all() as {
+    const indexes = database.prepare(`PRAGMA index_list(due_jobs)`).all() as {
       name: string;
     }[];
     expect(indexes.map((i) => i.name)).toContain('due_jobs_due');
-    db.close();
+    database.close();
   });
 });

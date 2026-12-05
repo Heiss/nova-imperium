@@ -206,32 +206,34 @@ const stepOf = (f: Fleet): string => `${f.id} ${f.state} ${dueAt(f)}`;
  * handler is logged and stays removed, like a broken fleet.
  */
 function runJob(
-  ctx: Ctx,
-  job: DueJob,
-  now: number,
-  jobs: DueJobHandlers,
-  log: (msg: string, e: unknown) => void,
+  context: Ctx,
+  entry: DueJob,
+  current: number,
+  handlers: DueJobHandlers,
+  report: (message: string, error: unknown) => void,
 ): Run {
-  let run: Run = 'ran';
+  let outcome: Run = 'ran';
   try {
-    ctx.tx(() => {
-      const live = ctx.dueJobs.get(job.id);
-      if (!live || live.due > now) {
-        run = 'skipped';
+    context.tx(() => {
+      const live = context.dueJobs.find(entry.id);
+      if (!live || live.dueAt > current) {
+        outcome = 'skipped';
         return;
       }
-      ctx.dueJobs.delete(live.id);
-      const handler = Object.hasOwn(jobs, live.kind) ? jobs[live.kind] : null;
+      context.dueJobs.delete(live.id);
+      const handler = Object.hasOwn(handlers, live.kind)
+        ? handlers[live.kind]
+        : null;
       if (!handler)
         throw new Error(`No handler for the due job kind ${live.kind}`);
-      handler(ctx, live);
+      handler(context, live);
     });
-  } catch (e) {
-    if (isDatabaseBusy(e)) return 'busy';
-    log(`Due job ${job.id} (${job.kind}) failed and was removed`, e);
-    ctx.tx(() => ctx.dueJobs.delete(job.id));
+  } catch (error) {
+    if (isDatabaseBusy(error)) return 'busy';
+    report(`Due job ${entry.id} (${entry.kind}) failed and was removed`, error);
+    context.tx(() => context.dueJobs.delete(entry.id));
   }
-  return run;
+  return outcome;
 }
 
 /** The next due event of a tick: its name, what it is, and how it runs. */
@@ -255,37 +257,39 @@ interface Stuck {
 /** A due event with its time. */
 interface Timed {
   event: DueEvent;
-  at: number;
+  moment: number;
 }
 
 /** The earliest due fleet event or planned start but the stuck ones; a planned start after the fleets of the same second (#556, 3). */
 function nextArrival(
-  ctx: Ctx,
-  now: number,
-  log: (msg: string, e: unknown) => void,
+  context: Ctx,
+  current: number,
+  report: (message: string, error: unknown) => void,
   stuck: Stuck,
 ): Timed | null {
-  const f = ctx.fleets.nextDue(now, stuck.fleets);
-  const start = ctx.unions.dueStarts(now).find((u) => !stuck.starts.has(u.id));
-  const startAt = start?.start?.at;
-  if (start && startAt !== undefined && (!f || startAt < dueAt(f)))
+  const fleet = context.fleets.nextDue(current, stuck.fleets);
+  const union = context.unions
+    .dueStarts(current)
+    .find((entry) => !stuck.starts.has(entry.id));
+  const startAt = union?.start?.at;
+  if (union && startAt !== undefined && (!fleet || startAt < dueAt(fleet)))
     return {
-      at: startAt,
+      moment: startAt,
       event: {
-        key: `union ${start.id} start`,
-        id: start.id,
+        key: `union ${union.id} start`,
+        id: union.id,
         start: true,
-        run: () => runStart(ctx, start.id, now, log),
+        run: () => runStart(context, union.id, current, report),
       },
     };
-  if (!f) return null;
+  if (!fleet) return null;
   return {
-    at: dueAt(f),
+    moment: dueAt(fleet),
     event: {
-      key: `fleet ${stepOf(f)}`,
-      id: f.id,
+      key: `fleet ${stepOf(fleet)}`,
+      id: fleet.id,
       start: false,
-      run: () => runFleet(ctx, f, now, log),
+      run: () => runFleet(context, fleet, current, report),
     },
   };
 }
@@ -296,26 +300,28 @@ function nextArrival(
  * (owner, 2026-11-30: the arrivals first, then the jobs).
  */
 function nextEvent(
-  ctx: Ctx,
-  now: number,
-  jobs: DueJobHandlers,
-  log: (msg: string, e: unknown) => void,
+  context: Ctx,
+  current: number,
+  handlers: DueJobHandlers,
+  report: (message: string, error: unknown) => void,
   stuck: Stuck,
 ): DueEvent | null {
-  const other = nextArrival(ctx, now, log, stuck);
+  const arrival = nextArrival(context, current, report, stuck);
   // With no kind registered no job can be due: the table is not read at all,
   // so an empty registry changes nothing, not even a statement (#377).
-  const job =
-    Object.keys(jobs).length > 0 ? ctx.dueJobs.nextDue(now, stuck.jobs) : null;
-  if (job && (!other || job.due < other.at))
+  const entry =
+    Object.keys(handlers).length > 0
+      ? context.dueJobs.nextDue(current, stuck.jobs)
+      : null;
+  if (entry && (!arrival || entry.dueAt < arrival.moment))
     return {
-      key: `job ${job.id} ${job.kind} ${job.due}`,
-      id: String(job.id),
+      key: `job ${entry.id} ${entry.kind} ${entry.dueAt}`,
+      id: String(entry.id),
       start: false,
       job: true,
-      run: () => runJob(ctx, job, now, jobs, log),
+      run: () => runJob(context, entry, current, handlers, report),
     };
-  return other?.event ?? null;
+  return arrival?.event ?? null;
 }
 
 /**

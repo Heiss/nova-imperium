@@ -16,10 +16,10 @@ const migrations: Migration[] = [
     CREATE TABLE due_jobs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       kind TEXT NOT NULL,
-      due INTEGER NOT NULL,
+      due_at INTEGER NOT NULL,
       data TEXT NOT NULL DEFAULT 'null'
     ) STRICT;
-    CREATE INDEX due_jobs_due ON due_jobs(due, id);
+    CREATE INDEX due_jobs_due ON due_jobs(due_at, id);
   `,
     changes: [],
   },
